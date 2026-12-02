@@ -1,0 +1,461 @@
+package com.crownandblade.world;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * One village: a ring of houses around a square, a field behind each house, and
+ * the people who work them.
+ *
+ * The layout is generated rather than authored, but not randomly scattered. A
+ * Powermonger village reads as a settlement because it has a centre, a frontage
+ * and a hinterland - houses face inward onto a square with a well or a
+ * monument, and cultivated land sits behind them, away from the centre. Random
+ * placement produces a camp, not a village.
+ *
+ * Food is a single store rather than per-household. Villagers carry what they
+ * gather back to the square and eat from the pile, which is what makes a
+ * settlement worth capturing and what makes starving one out a strategy.
+ */
+public final class Settlement {
+
+    public enum Job {
+        FARMER, LUMBERJACK, HUNTER, FISHER
+    }
+
+    /**
+     * What a villager's body is doing, which is not the same as their trade.
+     */
+    public enum Pose {
+        WALK, CARRY, TILL, CHOP, HUNT, FISH
+    }
+
+    public enum Centre {
+        WELL, MONUMENT
+    }
+
+    /**
+     * What a village can arm its people with. Rarity rises left to right.
+     */
+    public enum Weapon {
+        BOW, SPEAR, SWORD
+    }
+
+    public enum HouseKind {
+        COTTAGE, LONGHOUSE, BARN
+    }
+
+    public enum Crop {
+        WHEAT, ROOTS, FLAX
+    }
+
+    /**
+     * Days of food one person eats.
+     */
+    private static final float EAT_PER_DAY = 0.09f;
+
+    /**
+     * Food in store per resident needed before anyone is born.
+     */
+    private static final float BIRTH_THRESHOLD = 2.2f;
+
+    public static final class House {
+
+        public float x, z;
+        public float angle;
+        public HouseKind kind;
+        public byte variant;
+    }
+
+    /**
+     * A tilled rectangle, oriented away from the square.
+     */
+    public static final class Field {
+
+        public float x, z;
+        public float angle;
+        public float halfWidth, halfDepth;
+        public Crop crop;
+        public float growth;
+        public byte variant;
+    }
+
+    public static final class Villager {
+
+        public float x, z;
+        public float targetX, targetZ;
+        public Job job;
+        public boolean carrying;
+        public boolean working;
+        public float workLeft;
+        public float ageDays;
+        public byte variant;
+        public int frame;
+        public float strideCarry;
+        public float workPhase;
+        public float load;
+
+        /**
+         * What this worker went out for - kept so it can be tracked or
+         * released.
+         */
+        public Fauna.Sheep prey;
+
+        /**
+         * False until someone has actually sent this person somewhere.
+         */
+        public boolean hasWorkSite;
+        public boolean hasBoat;
+        public int fieldIndex = -1;
+
+        /**
+         * Condition, 0 to 100. Idle for now, but villagers will defend their
+         * homes, and a starved village fielding full-strength defenders would
+         * make sieges pointless.
+         */
+        public int health = 100;
+        public static final int MAX_HEALTH = 100;
+
+        /**
+         * What this person is carrying as kit, as opposed to as cargo.
+         *
+         * Null means unarmed. A villager who takes up arms to defend the
+         * village borrows from the settlement store and returns it afterwards,
+         * so this has to be a field rather than something derived from trade -
+         * a fisher with a spear is still a fisher.
+         */
+        public Weapon weapon;
+
+        public boolean hasKit() {
+            return hasBoat || weapon != null;
+        }
+        public float claimX = Float.NaN, claimZ = Float.NaN;
+
+        /**
+         * Trade decides the tool, this decides the motion. A woodcutter walking
+         * home is not chopping, and drawing him mid-swing on the road is the
+         * thing that makes procedural crowds look broken.
+         */
+        public Pose pose() {
+            if (carrying) {
+                return Pose.CARRY;
+            }
+            if (!working) {
+                return Pose.WALK;
+            }
+            switch (job) {
+                case FARMER:
+                    return Pose.TILL;
+                case LUMBERJACK:
+                    return Pose.CHOP;
+                case HUNTER:
+                    return Pose.HUNT;
+                case FISHER:
+                default:
+                    return Pose.FISH;
+            }
+        }
+    }
+
+    public final int id;
+    public final float x, z;
+    public final Centre centre;
+    public final float radius;
+
+    public final List<House> houses = new ArrayList<>();
+    public final List<Field> fields = new ArrayList<>();
+    public final List<Villager> villagers = new ArrayList<>();
+
+    public float food;
+    public int capacity;
+
+    /**
+     * Everyone starts hostile; conquest is the only thing that changes this.
+     */
+    public Faction owner = Faction.ENEMY;
+
+    /**
+     * How willingly the village obeys its lord, 0 to 1.
+     *
+     * Powermonger's villages were not property, they were populations with an
+     * opinion. Loyalty is the number that makes a conquest reversible: take a
+     * village and neglect it and it throws you out on its own, without any
+     * enemy army involved.
+     */
+    public float loyalty = 0.75f;
+
+    public float wood;
+    public int boats;
+    public final int[] weapons = new int[Weapon.values().length];
+
+    /**
+     * Bank spots fishers work from. Several, not one: spreading them radially
+     * around a single point put half the village's fishers inland.
+     */
+    public final List<float[]> shores = new ArrayList<>();
+
+    public float shoreX() {
+        return shores.isEmpty() ? Float.NaN : shores.get(0)[0];
+    }
+
+    public float shoreZ() {
+        return shores.isEmpty() ? Float.NaN : shores.get(0)[1];
+    }
+
+    Settlement(int id, float x, float z, BattleMap map, Random rng) {
+        this.id = id;
+        this.x = x;
+        this.z = z;
+        this.centre = rng.nextFloat() < 0.35f ? Centre.MONUMENT : Centre.WELL;
+
+        int houseCount = 5 + rng.nextInt(4);
+        this.radius = 8f + rng.nextFloat() * 4f;
+        this.capacity = houseCount * 3;
+        // A floor on the starting stores, as in the 3D build: a village that
+        // begins one bad day from famine dies before the player ever sees it.
+        this.food = Math.max(8f, houseCount * 2.5f);
+        this.wood = 4f;
+
+        float spin = rng.nextFloat() * (float) Math.PI * 2f;
+        for (int i = 0; i < houseCount; i++) {
+            float angle = spin + (float) (Math.PI * 2 * i / houseCount);
+            float jitter = 0.85f + rng.nextFloat() * 0.3f;
+
+            House h = new House();
+            h.x = x + (float) Math.cos(angle) * radius * jitter;
+            h.z = z + (float) Math.sin(angle) * radius * jitter;
+            h.angle = angle;
+            // One barn per village at most: a hamlet of barns is a depot.
+            h.kind = (i == 0 && houseCount >= 6) ? HouseKind.BARN
+                    : (rng.nextFloat() < 0.30f ? HouseKind.LONGHOUSE : HouseKind.COTTAGE);
+            h.variant = (byte) rng.nextInt(VARIANTS);
+            if (!usable(map, h.x, h.z)) {
+                continue;
+            }
+            houses.add(h);
+
+            // The field goes behind the house, on the far side from the square.
+            Field f = new Field();
+            f.x = x + (float) Math.cos(angle) * (radius * jitter + 8f);
+            f.z = z + (float) Math.sin(angle) * (radius * jitter + 8f);
+            f.angle = angle;
+            f.halfWidth = 4.5f + rng.nextFloat() * 1.6f;
+            f.halfDepth = 3.0f + rng.nextFloat() * 1.2f;
+            f.crop = Crop.values()[rng.nextInt(Crop.values().length)];
+            f.growth = rng.nextFloat();
+            f.variant = (byte) rng.nextInt(VARIANTS);
+            // Every corner must be dry, or the plot ends up half in the water.
+            if (cornersUsable(map, f)) {
+                fields.add(f);
+            }
+        }
+
+    }
+
+    /**
+     * Distinct individual forms a village object can take.
+     */
+    public static final int VARIANTS = 4;
+
+    public int population() {
+        return villagers.size();
+    }
+
+    public boolean hasShore() {
+        return !shores.isEmpty();
+    }
+
+    void add(Random rng, float ageDays) {
+        Villager v = new Villager();
+        v.job = pickJob(rng);
+        v.x = x + (rng.nextFloat() - 0.5f) * radius;
+        v.z = z + (rng.nextFloat() - 0.5f) * radius;
+        v.targetX = v.x;
+        v.targetZ = v.z;
+        v.ageDays = ageDays;
+        v.variant = (byte) rng.nextInt(VARIANTS);
+        villagers.add(v);
+    }
+
+    /**
+     * Trades that keep the village fed, weighted toward farming.
+     *
+     * Fishing is only offered where there is water in reach - a village on a
+     * ridge with a fisher who has nowhere to fish would starve while looking
+     * fully staffed.
+     */
+    private Job pickJob(Random rng) {
+        // One farmer per plot, no more: extra farmers walk to a field already
+        // being worked and harvest a crop somebody else just cleared.
+        int farmers = 0;
+        for (Villager v : villagers) {
+            if (v.job == Job.FARMER) {
+                farmers++;
+            }
+        }
+        if (farmers < fields.size()) {
+            return Job.FARMER;
+        }
+
+        float roll = rng.nextFloat();
+
+        // Fewer woodcutters than before: timber no longer feeds anyone, so a
+        // village staffed with them starves while its woodpile grows.
+        if (roll < 0.60f) {
+            return Job.LUMBERJACK;
+        }
+        if (roll < 0.84f) {
+            return Job.HUNTER;
+        }
+        return hasShore() ? Job.FISHER : Job.LUMBERJACK;
+    }
+
+    /**
+     * Daily upkeep, mood, births and smithing; true when the store ran dry.
+     */
+    boolean consume(Random rng, float consumptionModifier) {
+        boolean starving = false;
+        food -= population() * EAT_PER_DAY * consumptionModifier;
+        if (food < 0f) {
+            food = 0f;
+            starving = true;
+            // Hunger wears people down before it kills them, so a besieged
+            // village grows weaker rather than staying full strength and then
+            // suddenly losing someone.
+            for (Villager v : villagers) {
+                v.health = Math.max(5, v.health - 6);
+            }
+            if (!villagers.isEmpty() && rng.nextFloat() < 0.25f) {
+                villagers.remove(villagers.size() - 1);
+            }
+        }
+
+        // Mood follows the larder, and falls faster than it rises: a village
+        // remembers a hungry winter longer than a fat autumn.
+        float perHead = population() > 0 ? food / population() : 0f;
+        if (starving) {
+            loyalty -= 0.055f;
+        } else if (perHead > 2.0f) {
+            loyalty += 0.012f;
+            for (Villager v : villagers) {
+                v.health = Math.min(Villager.MAX_HEALTH, v.health + 3);
+            }
+        } else {
+            loyalty -= 0.004f;
+        }
+        loyalty = Math.max(0f, Math.min(1f, loyalty));
+        if (loyalty <= 0f) {
+            revolt();
+        }
+
+        if (!starving && population() < capacity
+                && food > population() * BIRTH_THRESHOLD && rng.nextFloat() < 0.05f) {
+            add(rng, 0f);
+            food -= 1.5f;
+        }
+        // Boats first: the smithy eats timber three at a time and never let
+        // the pile reach the nine a hull needs.
+        buildBoat(rng);
+        forge(rng);
+        return starving;
+    }
+
+    /**
+     * Timber becomes arms slowly, and only up to one per head - a village of
+     * eight cannot stockpile forty swords, which is what would let a single
+     * captured hamlet outfit an army.
+     */
+    private void forge(Random rng) {
+        if (wood < 3f || armsCount() >= population()) {
+            return;
+        }
+        wood -= 3f;
+        float roll = rng.nextFloat();
+        Weapon made = roll < 0.55f ? Weapon.BOW : (roll < 0.88f ? Weapon.SPEAR : Weapon.SWORD);
+        weapons[made.ordinal()]++;
+    }
+
+    public int armsCount() {
+        int total = 0;
+        for (int n : weapons) {
+            total += n;
+        }
+        return total;
+    }
+
+    /**
+     * The village throws off its lord. A conquered one returns to the enemy;
+     * one that was already hostile simply stops answering to anybody.
+     */
+    private void revolt() {
+        owner = owner == Faction.PLAYER ? Faction.ENEMY : Faction.NEUTRAL;
+        loyalty = 0.40f;
+    }
+
+    private static boolean usable(BattleMap map, float x, float z) {
+        int max = BattleMap.VERTS - 1;
+        int ix = Math.round(x);
+        int iz = Math.round(z);
+        return ix >= 0 && iz >= 0 && ix <= max && iz <= max && !map.isWater(ix, iz);
+    }
+
+    private static boolean cornersUsable(BattleMap map, Field f) {
+        float ca = (float) Math.cos(f.angle);
+        float sa = (float) Math.sin(f.angle);
+        for (int i = 0; i < 4; i++) {
+            float sx = (i == 0 || i == 3) ? -f.halfWidth : f.halfWidth;
+            float sz = (i < 2) ? -f.halfDepth : f.halfDepth;
+            if (!usable(map, f.x + ca * sx - sa * sz, f.z + sa * sx + ca * sz)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Fills the village with people.
+     *
+     * Separate from the constructor because trades depend on the shore, and the
+     * shore is found after the village exists. Doing it in the constructor
+     * meant every fisher roll fell through to woodcutting.
+     */
+    void populate(Random rng) {
+        int start = Math.max(3, houses.size() * 2);
+        for (int i = 0; i < start; i++) {
+            add(rng, rng.nextFloat() * 900f);
+        }
+    }
+
+    /**
+     * A boat costs more timber than a weapon and is capped low.
+     *
+     * Deliberately scarce: a boat is what lets a fisher work open water, and
+     * later what lets anyone cross it at all. A village with a dozen of them
+     * would make water stop being a barrier.
+     */
+    private void buildBoat(Random rng) {
+        int fishers = 0;
+        for (Villager v : villagers) {
+            if (v.job == Job.FISHER) {
+                fishers++;
+            }
+        }
+        // A cap of min(3, fishers) collapses to zero in a village with no
+        // fisher, which silently disabled boatbuilding everywhere.
+        // Hulls in the shed plus hulls already out on the water: without
+        // counting the ones in use the village keeps building forever.
+        int afloat = 0;
+        for (Villager v : villagers) {
+            if (v.hasBoat) {
+                afloat++;
+            }
+        }
+        int cap = Math.min(3, Math.max(1, fishers));
+        if (!hasShore() || wood < 9f || boats + afloat >= cap || rng.nextFloat() > 0.30f) {
+            return;
+        }
+        wood -= 9f;
+        boats++;
+    }
+}

@@ -1,0 +1,583 @@
+package com.crownandblade.world;
+
+import com.crownandblade.core.GameClock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Every village on a region, and the work its people do.
+ *
+ * Placement is scored rather than random. A village needs flat dry ground for
+ * its houses, grass around it for fields and grazing, and ideally water in
+ * reach - the same things that decided where real villages went. Candidates are
+ * sampled and the best kept, with a spacing rule so two villages never share
+ * the same meadow.
+ *
+ * The work cycle is deliberately the same shape for every trade: walk out,
+ * work, walk back, drop food. Only the target and the yield differ. That keeps
+ * four occupations in one state machine and means adding a fifth later costs a
+ * case label rather than a system.
+ */
+public final class Settlements {
+
+    private static final int CANDIDATES = 900;
+
+    /**
+     * World units two villages must keep between them.
+     */
+    private static final float SPACING = 110f;
+
+    /**
+     * How far a worker will travel from home before giving up on a target.
+     */
+    private static final float WORK_RANGE = 70f;
+
+    private static final float WALK_SPEED = 15f;
+
+    private final BattleMap map;
+    private final Random rng;
+    private final List<Settlement> settlements = new ArrayList<>();
+
+    private double lastPassDay = -1;
+    private Remnants remnants;
+
+    public void setRemnants(Remnants remnants) {
+        this.remnants = remnants;
+    }
+
+    private VillageMask mask;
+
+    public Settlements(BattleMap map, long seed, int count) {
+        this.map = map;
+        this.rng = new Random(seed ^ 0x1D8E4C21L);
+        place(count);
+        mask = new VillageMask(map, settlements);
+    }
+
+    public VillageMask mask() {
+        return mask;
+    }
+
+    public List<Settlement> all() {
+        return settlements;
+    }
+
+    public int population() {
+        int total = 0;
+        for (Settlement s : settlements) {
+            total += s.population();
+        }
+        return total;
+    }
+
+    // ----------------------------------------------------------- placement
+    private void place(int count) {
+        for (int attempt = 0; attempt < CANDIDATES && settlements.size() < count; attempt++) {
+            float x = 40f + rng.nextFloat() * (BattleMap.span() - 80f);
+            float z = 40f + rng.nextFloat() * (BattleMap.span() - 80f);
+            if (score(x, z) < 0.55f) {
+                continue;
+            }
+            boolean crowded = false;
+            for (Settlement s : settlements) {
+                float dx = s.x - x, dz = s.z - z;
+                if (dx * dx + dz * dz < SPACING * SPACING) {
+                    crowded = true;
+                    break;
+                }
+            }
+            if (crowded) {
+                continue;
+            }
+            Settlement s = new Settlement(settlements.size(), x, z, map, rng);
+            // A village that lost buildings to water is a village with its
+            // feet in the sea; reject the site rather than ship a ruin.
+            if (s.houses.size() < 5 || s.fields.size() < s.houses.size()) {
+                continue;
+            }
+            findShore(s);
+            s.populate(rng);
+            settlements.add(s);
+        }
+    }
+
+    /**
+     * Dry, level ground with room around it scores highest.
+     */
+    private float score(float x, float z) {
+        int max = BattleMap.VERTS - 1;
+        int ix = Math.round(x);
+        int iz = Math.round(z);
+        if (ix < 0 || iz < 0 || ix > max || iz > max || map.isWater(ix, iz)) {
+            return 0f;
+        }
+        float altitude = map.height(ix, iz) - map.waterLine();
+        if (altitude > 0.24f) {
+            return 0f;
+        }
+
+        // Sample a ring: a spot on a spit of land looks fine at its centre and
+        // has nowhere to put houses.
+        int dry = 0;
+        int samples = 12;
+        float flat = 0f;
+        float base = map.elevationAt(x, z);
+        for (int i = 0; i < samples; i++) {
+            double a = Math.PI * 2 * i / samples;
+            float sx = x + (float) Math.cos(a) * 26f;
+            float sz = z + (float) Math.sin(a) * 26f;
+            int jx = Math.round(sx);
+            int jz = Math.round(sz);
+            if (jx < 0 || jz < 0 || jx > max || jz > max || map.isWater(jx, jz)) {
+                continue;
+            }
+            dry++;
+            flat += Math.abs(map.elevationAt(sx, sz) - base);
+        }
+        if (dry < samples - 2) {
+            return 0f;
+        }
+        float roughness = flat / dry;
+        return Math.max(0f, 1f - roughness / 14f);
+    }
+
+    private void findShore(Settlement s) {
+        float bestDistance = Float.MAX_VALUE;
+        for (int i = 0; i < 1200; i++) {
+            double a = rng.nextFloat() * Math.PI * 2;
+            float r = 12f + rng.nextFloat() * WORK_RANGE;
+            float sx = s.x + (float) Math.cos(a) * r;
+            float sz = s.z + (float) Math.sin(a) * r;
+            int ix = Math.round(sx);
+            int iz = Math.round(sz);
+            int max = BattleMap.VERTS - 1;
+            if (ix < 1 || iz < 1 || ix >= max || iz >= max) {
+                continue;
+            }
+            // The bank, not the water: a spot on land with water beside it.
+            if (map.isWater(ix, iz)) {
+                continue;
+            }
+            // Nudge onto the very lip of the bank: standing on the last dry
+            // vertex still leaves a gap, because the water surface is flat and
+            // the ground rises away from it.
+            float nx = 0f, nz = 0f;
+            if (map.isWater(ix + 1, iz)) {
+                nx = 1f;
+            } else if (map.isWater(ix - 1, iz)) {
+                nx = -1f;
+            } else if (map.isWater(ix, iz + 1)) {
+                nz = 1f;
+            } else if (map.isWater(ix, iz - 1)) {
+                nz = -1f;
+            } else {
+                continue;
+            }
+            // Nearest bank, not the first one found: a random shore can be on
+            // the far side of the village from every fisher who lives there.
+            float bx = sx + nx * 0.8f;
+            float bz = sz + nz * 0.8f;
+            boolean crowded = false;
+            for (float[] spot : s.shores) {
+                if ((spot[0] - bx) * (spot[0] - bx) + (spot[1] - bz) * (spot[1] - bz) < 36f) {
+                    crowded = true;
+                    break;
+                }
+            }
+            if (!crowded && s.shores.size() < 6) {
+                s.shores.add(new float[]{bx, bz});
+            }
+            if (s.shores.size() >= 6) {
+                return;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ movement
+    public void advance(float gameDays) {
+        if (gameDays <= 0f) {
+            return;
+        }
+        for (Settlement s : settlements) {
+            for (Settlement.Villager v : s.villagers) {
+                // A sheep walks away while the hunter walks toward it. Tracking
+                // only once a day sends him to where it stood, which is what
+                // made hunters mime a kill in an empty meadow.
+                if (v.prey != null && !v.carrying && !v.working) {
+                    v.targetX = v.prey.x;
+                    v.targetZ = v.prey.z;
+                }
+                if (v.working) {
+                    v.workLeft -= gameDays;
+                    // Work has its own beat. Tying every frame to distance
+                    // covered was right for walking and left a working figure
+                    // frozen on frame zero, since work covers no ground.
+                    v.workPhase += gameDays * 26f;
+                    v.frame = ((int) v.workPhase) & 3;
+                    continue;
+                }
+                float dx = v.targetX - v.x;
+                float dz = v.targetZ - v.z;
+                float dist = (float) Math.sqrt(dx * dx + dz * dz);
+                if (dist < 1.2f) {
+                    continue;
+                }
+                float step = Math.min(dist, WALK_SPEED * gameDays);
+                float nx = v.x + dx / dist * step;
+                float nz = v.z + dz / dist * step;
+                boolean blocked = !onMap(nx, nz)
+                        || (map.isWater(clamp(nx), clamp(nz)) && !v.hasBoat);
+                if (blocked) {
+                    v.targetX = v.x;
+                    v.targetZ = v.z;
+                    continue;
+                }
+                v.x = nx;
+                v.z = nz;
+
+                v.strideCarry += step;
+                if (v.strideCarry >= 1.4f) {
+                    v.strideCarry = 0f;
+                    v.frame = (v.frame + 1) & 3;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------- simulation
+    private GameClock.Season season = GameClock.Season.SUMMER;
+
+    public void simulate(double day, GameClock.Season season,
+            Vegetation vegetation, Fauna fauna) {
+        this.season = season;
+        if (lastPassDay >= 0 && day - lastPassDay < 1.0) {
+            return;
+        }
+        boolean first = lastPassDay < 0;
+        lastPassDay = day;
+        if (first) {
+            return;
+        }
+
+        for (Settlement s : settlements) {
+            if (season != GameClock.Season.WINTER) {
+                for (Settlement.Field f : s.fields) {
+                    f.growth = Math.min(1f, f.growth + 0.045f);
+                }
+            }
+            for (Settlement.Villager v : s.villagers) {
+                v.ageDays += 1f;
+                step(s, v, vegetation, fauna, day);
+            }
+            s.consume(rng, seasonConsumption());
+        }
+    }
+
+    /**
+     * One decision per villager per day: arrive, work, or set off again.
+     */
+    private void step(Settlement s, Settlement.Villager v,
+            Vegetation vegetation, Fauna fauna, double day) {
+        if (v.working) {
+            if (v.workLeft > 0f) {
+                return;
+            }
+            v.working = false;
+            v.carrying = true;
+            v.load = v.job == Settlement.Job.LUMBERJACK
+                    ? 1.4f : yieldOf(v.job) * seasonYield(v.job);
+            harvest(s, v, vegetation, fauna, day);
+            v.targetX = s.x;
+            v.targetZ = s.z;
+            return;
+        }
+
+        boolean atTarget = Math.abs(v.x - v.targetX) < 2f && Math.abs(v.z - v.targetZ) < 2f;
+        if (!atTarget) {
+            return;
+        }
+
+        if (!v.hasWorkSite) {
+            v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
+            return;
+        }
+
+        if (v.carrying) {
+            // Home with a load: the store is shared, not the carrier's own.
+            if (v.job == Settlement.Job.LUMBERJACK) {
+                s.wood += v.load;
+            } else {
+                s.food += v.load;
+            }
+            v.carrying = false;
+            v.load = 0f;
+            v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
+            return;
+        }
+        v.working = true;
+        v.workLeft = 0.6f + rng.nextFloat() * 0.8f;
+        if (v.job == Settlement.Job.LUMBERJACK && !Float.isNaN(v.claimX)) {
+            chopEvents.add(new float[]{v.claimX, v.claimZ});
+        }
+        if (v.prey != null) {
+            v.prey.hunted = true;
+        }
+    }
+
+    /**
+     * Takes from the world what the trade takes; not every trade does.
+     */
+    private void harvest(Settlement s, Settlement.Villager v,
+            Vegetation vegetation, Fauna fauna, double day) {
+        if (v.job == Settlement.Job.LUMBERJACK) {
+            if (vegetation != null && !Float.isNaN(v.claimX)
+                    && vegetation.fellAt(v.claimX, v.claimZ)) {
+                if (remnants != null) {
+                    remnants.add(Remnants.Kind.STUMP, v.claimX, v.claimZ, day);
+                }
+            } else {
+                // The tree was gone - no timber for a trip spent chopping air.
+                v.load = 0f;
+            }
+            v.claimX = Float.NaN;
+            v.claimZ = Float.NaN;
+            return;
+        }
+        if (v.job != Settlement.Job.HUNTER || fauna == null) {
+            return;
+        }
+        // Kill the animal that was actually stalked, not whichever one happens
+        // to be nearby when the work timer runs out.
+        if (v.prey != null && fauna.remove(v.prey)) {
+            if (remnants != null) {
+                remnants.add(Remnants.Kind.BONES, v.prey.x, v.prey.z, day);
+            }
+            v.prey = null;
+            return;
+        }
+        if (v.prey != null) {
+            v.prey.hunted = false;
+            v.prey.claimed = false;
+        }
+        v.load = 0f;
+        v.prey = null;
+    }
+
+    /**
+     * @return false when there is nothing to work at, so the caller does not
+     * mistake standing about for being on the job. Without this a hunter with
+     * no game left still marched out, mimed a kill and carried home an empty
+     * load.
+     */
+    private boolean sendToWork(Settlement s, Settlement.Villager v,
+            Vegetation vegetation, Fauna fauna) {
+        switch (v.job) {
+            case FARMER: {
+                if (s.fields.isEmpty() || season == GameClock.Season.WINTER) {
+                    // Nothing grows under snow. Idle farmers eating the store
+                    // through winter is the pressure, not a bug to paper over.
+                    v.targetX = s.x;
+                    v.targetZ = s.z;
+                    return true;
+                }
+                // Each farmer keeps his own plot for life. Drawing at random
+                // sends two of them to one field and leaves another fallow.
+                if (v.fieldIndex < 0 || v.fieldIndex >= s.fields.size()) {
+                    v.fieldIndex = s.villagers.indexOf(v) % s.fields.size();
+                }
+                Settlement.Field f = s.fields.get(v.fieldIndex);
+                f.growth = 0f;
+                v.targetX = f.x;
+                v.targetZ = f.z;
+                return true;
+            }
+            case FISHER:
+                if (s.hasShore()) {
+                    if (!v.hasBoat && s.boats > 0) {
+                        s.boats--;
+                        v.hasBoat = true;
+                    }
+                    if (v.hasBoat) {
+                        // With a boat he works open water instead of the bank.
+                        float[] spot = openWater(s);
+                        if (spot != null) {
+                            v.targetX = spot[0];
+                            v.targetZ = spot[1];
+                            return true;
+                        }
+                    }
+                    // One of the surveyed bank spots, all of which are known to
+                    // be dry ground with water beside them.
+                    float[] spot = s.shores.get(rng.nextInt(s.shores.size()));
+                    v.targetX = spot[0];
+                    v.targetZ = spot[1];
+                    return true;
+                }
+                idle(s, v);
+                return false;
+            case HUNTER: {
+                Fauna.Sheep best = null;
+                float bestDist = WORK_RANGE * WORK_RANGE;
+                if (fauna != null) {
+                    for (Fauna.Sheep sheep : fauna.sheep()) {
+                        if (sheep.claimed) {
+                            continue;
+                        }
+                        float dx = sheep.x - v.x;
+                        float dz = sheep.z - v.z;
+                        float d = dx * dx + dz * dz;
+                        if (d < bestDist) {
+                            bestDist = d;
+                            best = sheep;
+                        }
+                    }
+                }
+                v.prey = best;
+                if (best != null) {
+                    best.claimed = true;
+                }
+                if (best != null) {
+                    v.targetX = best.x;
+                    v.targetZ = best.z;
+                    return true;
+                }
+                idle(s, v);
+                return false;
+            }
+            case LUMBERJACK:
+            default: {
+                float[] tree = vegetation == null ? null
+                        : vegetation.claimTreeNear(v.x, v.z, WORK_RANGE);
+                if (tree != null) {
+                    v.claimX = tree[0];
+                    v.claimZ = tree[1];
+                    v.targetX = tree[0];
+                    v.targetZ = tree[1];
+                    return true;
+                }
+                idle(s, v);
+                return false;
+            }
+        }
+    }
+
+    /**
+     * A spot in the woods around home, on land.
+     */
+    private void wander(Settlement s, Settlement.Villager v) {
+        for (int i = 0; i < 12; i++) {
+            double a = rng.nextFloat() * Math.PI * 2;
+            float r = 22f + rng.nextFloat() * (WORK_RANGE - 22f);
+            float tx = s.x + (float) Math.cos(a) * r;
+            float tz = s.z + (float) Math.sin(a) * r;
+            if (onMap(tx, tz) && !map.isWater(clamp(tx), clamp(tz))) {
+                v.targetX = tx;
+                v.targetZ = tz;
+                return;
+            }
+        }
+        v.targetX = s.x;
+        v.targetZ = s.z;
+    }
+
+    private static float yieldOf(Settlement.Job job) {
+        switch (job) {
+            case FARMER:
+                return 1.6f;
+            case FISHER:
+                return 1.3f;
+            case HUNTER:
+                return 2.1f;
+            case LUMBERJACK:
+            default:
+                // Timber is not food; the woodcutter's load is handled apart.
+                return 0f;
+        }
+    }
+
+    private static int clamp(float v) {
+        int i = Math.round(v);
+        return i < 0 ? 0 : Math.min(BattleMap.VERTS - 1, i);
+    }
+
+    /**
+     * Clamping an index is not a bounds test: a point past the edge lands on
+     * the border cell, which is usually dry, so the step was accepted and the
+     * walker strolled out of the world.
+     */
+    private static boolean onMap(float x, float z) {
+        float max = BattleMap.VERTS - 1;
+        return x >= 1f && z >= 1f && x <= max - 1f && z <= max - 1f;
+    }
+
+    private float seasonConsumption() {
+        return season == GameClock.Season.WINTER ? 1.5f : 1f;
+    }
+
+    /**
+     * Season multiplier on what a trip brings home. Hunting and fishing are
+     * left alone - a deer in autumn is still a deer. Only what grows follows
+     * the calendar.
+     */
+    private float seasonYield(Settlement.Job job) {
+        if (job != Settlement.Job.FARMER) {
+            return 1f;
+        }
+        switch (season) {
+            case SPRING:
+                return 1.5f;
+            case SUMMER:
+                return 1.8f;
+            case AUTUMN:
+                return 1.2f;
+            case WINTER:
+            default:
+                return 0f;
+        }
+    }
+
+    private final List<float[]> chopEvents = new ArrayList<>();
+
+    /**
+     * Work worth hearing, with where it happened.
+     *
+     * Returned rather than played here: this class knows nothing about the
+     * camera, and a chop on the far side of the region must not be audible. The
+     * caller decides what is in earshot.
+     */
+    public List<float[]> drainChopEvents() {
+        if (chopEvents.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(chopEvents);
+        chopEvents.clear();
+        return out;
+    }
+
+    /**
+     * A patch of water off the village's shore, for a fisher with a boat.
+     */
+    private float[] openWater(Settlement s) {
+        for (int i = 0; i < 60; i++) {
+            double a = rng.nextFloat() * Math.PI * 2;
+            float r = 8f + rng.nextFloat() * 26f;
+            float[] from = s.shores.get(rng.nextInt(s.shores.size()));
+            float wx = from[0] + (float) Math.cos(a) * r;
+            float wz = from[1] + (float) Math.sin(a) * r;
+            if (onMap(wx, wz) && map.isOpenWater(wx, wz)) {
+                return new float[]{wx, wz};
+            }
+        }
+        return null;
+    }
+
+    /**
+     * No work to be had: stay on the square and try again tomorrow.
+     */
+    private void idle(Settlement s, Settlement.Villager v) {
+        v.targetX = s.x;
+        v.targetZ = s.z;
+        v.load = 0f;
+    }
+}

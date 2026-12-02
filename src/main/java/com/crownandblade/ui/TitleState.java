@@ -1,0 +1,283 @@
+package com.crownandblade.ui;
+
+import com.crownandblade.Main;
+import com.crownandblade.audio.Music;
+import com.crownandblade.audio.Sfx;
+import com.crownandblade.core.Campaign;
+import com.jme3.audio.AudioNode;
+import com.crownandblade.core.Config;
+import com.crownandblade.core.I18n;
+import com.crownandblade.core.ScreenManager;
+import com.jme3.app.Application;
+import com.jme3.app.SimpleApplication;
+import com.jme3.app.state.BaseAppState;
+import com.jme3.math.ColorRGBA;
+import com.jme3.math.Vector3f;
+import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
+import com.simsilica.lemur.Axis;
+import com.simsilica.lemur.Button;
+import com.simsilica.lemur.Command;
+import com.simsilica.lemur.Container;
+import com.simsilica.lemur.Insets3f;
+import com.simsilica.lemur.Label;
+import com.simsilica.lemur.component.SpringGridLayout;
+import java.io.File;
+import java.util.Locale;
+
+/**
+ * Title screen: procedural banner, main menu and a language selector.
+ *
+ * Owns a single node under guiNode, so cleanup is one removeFromParent call.
+ * Submenus replace the current panel instead of stacking, which keeps mouse
+ * picking unambiguous.
+ *
+ * Switching language rebuilds the whole screen - simpler and less error prone
+ * than walking the tree to retext every control. The banner seed is carried
+ * into the new instance so the title keeps its colours across the rebuild.
+ */
+public class TitleState extends BaseAppState {
+
+    public static final String TITLE_TEXT = "CROWN AND|BLADE";
+    private static final int SLOTS = 4;
+
+    private static final ColorRGBA LANG_ON = new ColorRGBA(1.00f, 0.88f, 0.55f, 1f);
+    private static final ColorRGBA LANG_OFF = new ColorRGBA(0.62f, 0.62f, 0.62f, 1f);
+    /**
+     * Screen fraction below which panels must not reach - language row lives
+     * there.
+     */
+    private static final float PANEL_TOP = 0.56f;
+    private static final float PANEL_FLOOR = 0.20f;
+
+    private final long bannerSeed;
+
+    private Node ui;
+    private Container panel;
+    private Label status;
+    private AudioNode theme;
+    private java.util.List<String> licensePages;
+    private int licensePage;
+    private float width, height, fontSize;
+
+    public TitleState() {
+        this(System.nanoTime());
+    }
+
+    public TitleState(long bannerSeed) {
+        this.bannerSeed = bannerSeed;
+    }
+
+    @Override
+    protected void initialize(Application app) {
+        width = app.getCamera().getWidth();
+        height = app.getCamera().getHeight();
+        fontSize = Math.max(16f, height * 0.026f);
+
+        ui = new Node("title-ui");
+        ((SimpleApplication) app).getGuiNode().attachChild(ui);
+
+        Geometry banner = TitleBanner.build(app.getAssetManager(), TITLE_TEXT,
+                height * 0.115f, bannerSeed);
+        banner.setLocalTranslation(width * 0.5f, height * 0.74f, 0f);
+        ui.attachChild(banner);
+
+        status = new Label("");
+        status.setFontSize(fontSize * 0.8f);
+        status.setColor(new ColorRGBA(0.85f, 0.78f, 0.55f, 1f));
+        ui.attachChild(status);
+        setStatus("");
+
+        buildLanguageRow();
+        showMainMenu();
+
+        // Composed on first entry to the title screen, which costs a fraction
+        // of a second once rather than lengthening application startup.
+        theme = Music.compose(bannerSeed);
+        theme.play();
+    }
+
+    // ---------------------------------------------------------------- menus
+    private void showMainMenu() {
+        Container c = newPanel();
+        addButton(c, I18n.get("btn.newgame"), src -> onNewGame());
+        addButton(c, I18n.get("btn.loadgame"), src -> showLoadMenu());
+        addButton(c, I18n.get("btn.closegame"), src -> getApplication().stop());
+        addButton(c, I18n.get("btn.licenses"), src -> showLicenses());
+        place(c);
+        setStatus("");
+    }
+
+    private void showLoadMenu() {
+        Container c = newPanel();
+        for (int i = 1; i <= SLOTS; i++) {
+            final int slot = i;
+            String key = saveFile(slot).exists() ? "btn.slot" : "btn.slot.empty";
+            addButton(c, I18n.get(key, slot), src -> onLoadSlot(slot));
+        }
+        addButton(c, I18n.get("btn.back"), src -> showMainMenu());
+        place(c);
+        setStatus("");
+    }
+
+    private void showLicenses() {
+        if (licensePages == null) {
+            // A monospace-ish estimate: the bundled font averages about half
+            // the point size per glyph. Being a few columns out only changes
+            // where lines wrap, never whether the text fits.
+            float glyph = fontSize * 0.62f * 0.5f;
+            int columns = (int) (width * 0.62f / glyph);
+            // Rows are derived from the space that is actually free between
+            // the panel anchor and the language row, minus the header and the
+            // navigation strip. Guessing a row count instead is what let the
+            // panel grow down over the language buttons.
+            float available = height * (PANEL_TOP - PANEL_FLOOR)
+                    - fontSize * 2.6f;
+            int rows = (int) (available / (fontSize * 0.62f * 1.25f));
+            licensePages = LicenseText.pages(columns, rows);
+            licensePage = 0;
+        }
+        showLicensePage();
+    }
+
+    private void showLicensePage() {
+        Container c = newPanel();
+
+        Label header = c.addChild(new Label("Crown and Blade " + Main.VERSION));
+        header.setFontSize(fontSize * 0.8f);
+
+        Label text = c.addChild(new Label(licensePages.get(licensePage)));
+        text.setFontSize(fontSize * 0.62f);
+
+        Container nav = c.addChild(new Container(
+                new SpringGridLayout(Axis.X, Axis.Y)));
+        addButton(nav, I18n.get("btn.prev"), src -> turnLicensePage(-1));
+        Label counter = nav.addChild(new Label("  "
+                + I18n.get("lic.page", licensePage + 1, licensePages.size()) + "  "));
+        counter.setFontSize(fontSize * 0.7f);
+        addButton(nav, I18n.get("btn.next"), src -> turnLicensePage(1));
+        addButton(nav, I18n.get("btn.back"), src -> showMainMenu());
+
+        place(c);
+        setStatus("");
+    }
+
+    private void turnLicensePage(int delta) {
+        int next = licensePage + delta;
+        if (next < 0 || next >= licensePages.size()) {
+            return;
+        }
+        licensePage = next;
+        showLicensePage();
+    }
+
+    /**
+     * Row of language codes in the lower part of the screen.
+     */
+    private void buildLanguageRow() {
+        Container row = new Container(new SpringGridLayout(Axis.X, Axis.Y));
+        for (String code : I18n.LANGUAGES) {
+            final String lang = code;
+            Button b = row.addChild(new Button(code.toUpperCase(Locale.ROOT)));
+            b.setFontSize(fontSize * 0.75f);
+            UiStyle.decorate(b);
+            b.setInsets(new Insets3f(4f, 12f, 4f, 12f));
+            b.setColor(code.equals(I18n.language()) ? LANG_ON : LANG_OFF);
+            b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
+            b.addClickCommands(src -> {
+                Sfx.play(Sfx.Cue.CLICK);
+                onLanguage(lang);
+            });
+        }
+        Vector3f pref = row.getPreferredSize();
+        row.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * 0.06f + pref.y, 5f);
+        ui.attachChild(row);
+    }
+
+    // ------------------------------------------------------------- commands
+    private void onLanguage(String code) {
+        if (code.equals(I18n.language())) {
+            return;
+        }
+        I18n.setLanguage(code);
+        Config.set(Config.KEY_LANGUAGE, code);
+        // Rebuild with the same banner seed so only the words change.
+        getStateManager().getState(ScreenManager.class).switchTo(new TitleState(bannerSeed));
+    }
+
+    private void onNewGame() {
+        getStateManager().getState(ScreenManager.class)
+                .switchTo(new WorldMapState(Campaign.fresh()));
+    }
+
+    private void onLoadSlot(int slot) {
+        if (!saveFile(slot).exists()) {
+            setStatus(I18n.get("msg.slotempty", slot));
+            return;
+        }
+        // Wired up once the game state exists and can be serialized.
+        setStatus(I18n.get("msg.loadmissing"));
+    }
+
+    private static File saveFile(int slot) {
+        return new File(Main.dataDir(), "slot" + slot + ".cnb");
+    }
+
+    // -------------------------------------------------------------- helpers
+    private Container newPanel() {
+        if (panel != null) {
+            panel.removeFromParent();
+        }
+        return new Container();
+    }
+
+    private Button addButton(Container c, String text, Command<Button> action) {
+        Button b = c.addChild(new Button(text));
+        b.setFontSize(fontSize);
+        UiStyle.decorate(b);
+        b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
+        b.addClickCommands(src -> Sfx.play(Sfx.Cue.CLICK));
+        b.addClickCommands(action);
+        return b;
+    }
+
+    /**
+     * Centres the panel horizontally and hangs it below the banner.
+     */
+    private void place(Container c) {
+        Vector3f pref = c.getPreferredSize();
+        // Anchor the top edge: Lemur lays out downward, so a taller submenu
+        // grows into empty space instead of climbing into the title.
+        c.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * PANEL_TOP, 5f);
+        ui.attachChild(c);
+        panel = c;
+    }
+
+    private void setStatus(String text) {
+        status.setText(text);
+        Vector3f pref = status.getPreferredSize();
+        status.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * 0.14f, 5f);
+    }
+
+    @Override
+    protected void cleanup(Application app) {
+        if (theme != null) {
+            theme.stop();
+            theme = null;
+        }
+        if (ui != null) {
+            ui.removeFromParent();
+            ui = null;
+        }
+        panel = null;
+        status = null;
+    }
+
+    @Override
+    protected void onEnable() {
+    }
+
+    @Override
+    protected void onDisable() {
+    }
+}

@@ -1,0 +1,446 @@
+package com.crownandblade.world;
+
+import com.crownandblade.render.SpriteFactory;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Living plant cover of a region: conifers, broadleaf trees and shrubs.
+ *
+ * Plants do not tick. Each one stores the day it sprouted, and its size is a
+ * function of the current day, so growth costs nothing until something asks how
+ * big a plant is. Only birth and death need visiting, and that happens once per
+ * game day rather than once per simulation tick - at speed 40 the difference is
+ * between five passes a second and four hundred.
+ *
+ * Density is capped per bucket rather than globally so a forest cannot collapse
+ * into one solid mass while the rest of the region stays bare, and the total is
+ * capped as well because everything here ends up as triangles.
+ */
+public final class Vegetation {
+
+    public enum Species {
+        CONIFER, BROADLEAF, SHRUB
+    }
+
+    public static final class Plant {
+
+        public float x, z;
+        public Species species;
+        public float birthDay;
+        public float lifespan;
+        public float vigour;
+        public byte variant;
+        public boolean claimed;
+    }
+
+    /**
+     * Distinct individual forms a plant can take; the renderer draws one per
+     * value.
+     */
+    public static final int VARIANTS = 4;
+
+    /**
+     * Hard ceiling on plant count - the mesh has to draw all of them.
+     */
+    private static final int MAX_PLANTS = 4200;
+
+    /**
+     * Buckets across the map for the local density limit.
+     */
+    private static final int BUCKETS = 64;
+    private static final int MAX_PER_BUCKET = 4;
+
+    private static final int SEED_ATTEMPTS = 60000;
+
+    private final BattleMap map;
+    private final Random rng;
+    private final long noiseSeed;
+    private final List<Plant> plants = new ArrayList<>();
+    private final short[] density = new short[BUCKETS * BUCKETS];
+
+    /**
+     * Chunks per side; the plant mesh is split so one birth is cheap.
+     */
+    public static final int CHUNKS = 8;
+
+    private final boolean[] dirty = new boolean[CHUNKS * CHUNKS];
+    private int revision;
+    private double lastPassDay = -1;
+
+    private final VillageMask mask;
+
+    public Vegetation(BattleMap map, VillageMask mask, long seed) {
+        this.map = map;
+        this.mask = mask;
+        this.rng = new Random(seed);
+        this.noiseSeed = seed + 4801L;
+        seedInitial();
+    }
+
+    public List<Plant> plants() {
+        return plants;
+    }
+
+    public int count() {
+        return plants.size();
+    }
+
+    /**
+     * Bumped whenever the plant set changes, so the mesh knows to rebuild.
+     */
+    public int revision() {
+        return revision;
+    }
+
+    /**
+     * Growth curve, 0 at sprouting to 1 at maturity, tapering at the end of
+     * life so a dying tree visibly shrinks back rather than vanishing whole.
+     */
+    public float scaleOf(Plant p, double day) {
+        float age = (float) (day - p.birthDay);
+        if (age <= 0f) {
+            return 0.02f;
+        }
+        float maturity = p.lifespan * 0.35f;
+        float grown = age < maturity ? age / maturity : 1f;
+        float left = 1f - age / p.lifespan;
+        float fading = left < 0.12f ? Math.max(0f, left / 0.12f) : 1f;
+        return Math.max(0.02f, grown * fading) * p.vigour;
+    }
+
+    // ----------------------------------------------------------- simulation
+    /**
+     * Runs birth and death at most once per game day.
+     */
+    public void simulate(double day) {
+        if (lastPassDay >= 0 && day - lastPassDay < 1.0) {
+            return;
+        }
+        boolean first = lastPassDay < 0;
+        lastPassDay = day;
+        if (first) {
+            return;
+        }
+
+        for (int i = plants.size() - 1; i >= 0; i--) {
+            Plant p = plants.get(i);
+            if (day - p.birthDay >= p.lifespan) {
+                bucketAdd(p.x, p.z, -1);
+                dirty[chunkOf(p.x, p.z)] = true;
+                plants.set(i, plants.get(plants.size() - 1));
+                plants.remove(plants.size() - 1);
+                revision++;
+            }
+        }
+
+        if (plants.size() >= MAX_PLANTS) {
+            return;
+        }
+        // A sample of the population tries to spread each day; visiting every
+        // plant would make the cost of a day depend on how green the map is.
+        int tries = Math.max(16, plants.size() / 40);
+        for (int i = 0; i < tries && plants.size() < MAX_PLANTS; i++) {
+            Plant parent = plants.get(rng.nextInt(plants.size()));
+            if (day - parent.birthDay < parent.lifespan * 0.35f) {
+                continue;
+            }
+            float reach = parent.species == Species.SHRUB ? 9f : 22f;
+            float nx = parent.x + (rng.nextFloat() - 0.5f) * 2f * reach;
+            float nz = parent.z + (rng.nextFloat() - 0.5f) * 2f * reach;
+            tryPlant(parent.species, nx, nz, (float) day);
+        }
+    }
+
+    // ------------------------------------------------------------- placement
+    private void seedInitial() {
+        int max = BattleMap.VERTS - 2;
+        for (int i = 0; i < SEED_ATTEMPTS && plants.size() < MAX_PLANTS; i++) {
+            float x = rng.nextFloat() * max;
+            float z = rng.nextFloat() * max;
+            Species species = pickSpecies(x, z);
+            if (species == null) {
+                continue;
+            }
+            // Ages are spread backwards so the starting forest is mixed rather
+            // than a plantation where every tree matures on the same day.
+            float lifespan = lifespanOf(species);
+            float birth = -rng.nextFloat() * lifespan * 0.8f;
+            addPlant(species, x, z, birth, lifespan);
+        }
+    }
+
+    private void tryPlant(Species species, float x, float z, float day) {
+        if (suitability(species, x, z) < rng.nextFloat()) {
+            return;
+        }
+        addPlant(species, x, z, day, lifespanOf(species));
+    }
+
+    private void addPlant(Species species, float x, float z, float birthDay, float lifespan) {
+        int max = BattleMap.VERTS - 2;
+        if (x < 0f || z < 0f || x > max || z > max) {
+            return;
+        }
+        if (bucketCount(x, z) >= MAX_PER_BUCKET) {
+            return;
+        }
+        Plant p = new Plant();
+        p.species = species;
+        p.x = x;
+        p.z = z;
+        p.birthDay = birthDay;
+        p.lifespan = lifespan;
+        p.vigour = 0.75f + rng.nextFloat() * 0.5f;
+        p.variant = (byte) rng.nextInt(VARIANTS);
+        plants.add(p);
+        bucketAdd(x, z, 1);
+        dirty[chunkOf(x, z)] = true;
+        revision++;
+    }
+
+    private Species pickSpecies(float x, float z) {
+        float roll = rng.nextFloat();
+        for (Species s : Species.values()) {
+            float chance = suitability(s, x, z);
+            if (roll < chance) {
+                return s;
+            }
+            roll -= chance;
+        }
+        return null;
+    }
+
+    /**
+     * How readily a species takes at a spot: altitude band, slope and local
+     * moisture. Conifers climb higher and hold steeper ground, broadleaf wants
+     * low damp land, shrubs fill what is left.
+     */
+    private float suitability(Species species, float x, float z) {
+        int ix = Math.round(x);
+        int iz = Math.round(z);
+        int max = BattleMap.VERTS - 1;
+        if (ix < 0 || iz < 0 || ix > max || iz > max || map.isWater(ix, iz)) {
+            return 0f;
+        }
+
+        float altitude = map.height(ix, iz) - map.waterLine();
+        float slope = slopeAt(ix, iz);
+        float u = x / BattleMap.span();
+        float v = z / BattleMap.span();
+        // The same field the terrain was classified from, so woodland terrain
+        // and actual trees agree instead of being two unrelated patterns.
+        float moisture = map.moisture(ix, iz);
+
+        // Woodland mask: without it trees spread evenly and the region ends up
+        // wall to wall forest. Below the threshold is open ground - meadows and
+        // clearings - where only shrubs take hold.
+        float woodland = WorldMap.detail(u, v, noiseSeed + 313L, 3, 9f, 0.5f);
+        float canopy = Math.max(0f, (woodland - 0.46f) / 0.30f);
+        canopy = Math.min(1f, canopy);
+
+        // Nothing grows on a square, a yard, a field or a road. This applies
+        // to shrubs as well - a bush in the middle of the market is the same
+        // mistake as a pine in it.
+        float free = 1f - mask.cleared(x, z);
+        if (free <= 0.02f) {
+            return 0f;
+        }
+        canopy *= free;
+
+        switch (species) {
+            case CONIFER:
+                return band(altitude, 0.10f, 0.34f) * (1f - moisture * 0.4f)
+                        * Math.max(0.25f, 1f - slope * 0.5f) * canopy * 0.75f;
+            case BROADLEAF:
+                return band(altitude, 0.005f, 0.20f) * (0.35f + moisture * 0.75f)
+                        * Math.max(0.15f, 1f - slope) * canopy * 0.80f;
+            case SHRUB:
+            default:
+                return band(altitude, 0.002f, 0.36f) * Math.max(0.3f, 1f - slope * 0.6f)
+                        * (1f - canopy * 0.55f) * free * 0.22f;
+        }
+    }
+
+    /**
+     * 1 in the middle of the band, fading to 0 at its edges.
+     */
+    private static float band(float value, float low, float high) {
+        if (value <= low || value >= high) {
+            return 0f;
+        }
+        float t = (value - low) / (high - low);
+        return (float) Math.sin(t * Math.PI);
+    }
+
+    private float slopeAt(int x, int z) {
+        int max = BattleMap.VERTS - 1;
+        float dx = map.elevation(Math.min(max, x + 1), z) - map.elevation(Math.max(0, x - 1), z);
+        float dz = map.elevation(x, Math.min(max, z + 1)) - map.elevation(x, Math.max(0, z - 1));
+        return Math.min(1f, (float) Math.sqrt(dx * dx + dz * dz) / 12f);
+    }
+
+    private float lifespanOf(Species species) {
+        switch (species) {
+            case CONIFER:
+                return 420f + rng.nextFloat() * 480f;
+            case BROADLEAF:
+                return 320f + rng.nextFloat() * 380f;
+            case SHRUB:
+            default:
+                return 90f + rng.nextFloat() * 120f;
+        }
+    }
+
+    // --------------------------------------------------------------- density
+    private int bucketIndex(float x, float z) {
+        int bx = (int) (x / BattleMap.span() * BUCKETS);
+        int bz = (int) (z / BattleMap.span() * BUCKETS);
+        bx = Math.max(0, Math.min(BUCKETS - 1, bx));
+        bz = Math.max(0, Math.min(BUCKETS - 1, bz));
+        return bz * BUCKETS + bx;
+    }
+
+    private int bucketCount(float x, float z) {
+        return density[bucketIndex(x, z)];
+    }
+
+    private void bucketAdd(float x, float z, int delta) {
+        int i = bucketIndex(x, z);
+        density[i] = (short) Math.max(0, density[i] + delta);
+    }
+
+    public static int chunkOf(float x, float z) {
+        int cx = (int) (x / BattleMap.span() * CHUNKS);
+        int cz = (int) (z / BattleMap.span() * CHUNKS);
+        cx = Math.max(0, Math.min(CHUNKS - 1, cx));
+        cz = Math.max(0, Math.min(CHUNKS - 1, cz));
+        return cz * CHUNKS + cx;
+    }
+
+    public boolean isDirty(int chunk) {
+        return dirty[chunk];
+    }
+
+    public void clearDirty(int chunk) {
+        dirty[chunk] = false;
+    }
+
+    public void markAllDirty() {
+        java.util.Arrays.fill(dirty, true);
+    }
+
+    /**
+     * Fells the nearest tree to a point, if one is close enough.
+     *
+     * @return position of the felled tree, or null when nothing was in reach
+     */
+    public float[] fellNear(float x, float z, float radius) {
+        int best = -1;
+        float bestDistance = radius * radius;
+        for (int i = 0; i < plants.size(); i++) {
+            Plant p = plants.get(i);
+            if (p.species == Species.SHRUB) {
+                continue;
+            }
+            float dx = p.x - x;
+            float dz = p.z - z;
+            float d = dx * dx + dz * dz;
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            return null;
+        }
+        Plant p = plants.get(best);
+        float[] at = {p.x, p.z};
+        bucketAdd(p.x, p.z, -1);
+        dirty[chunkOf(p.x, p.z)] = true;
+        plants.set(best, plants.get(plants.size() - 1));
+        plants.remove(plants.size() - 1);
+        revision++;
+        return at;
+    }
+
+    /**
+     * Nearest tree to a point, for a woodcutter choosing where to walk.
+     */
+    public float[] nearestTree(float x, float z, float radius) {
+        float[] at = null;
+        float bestDistance = radius * radius;
+        for (Plant p : plants) {
+            if (p.species == Species.SHRUB) {
+                continue;
+            }
+            float dx = p.x - x;
+            float dz = p.z - z;
+            float d = dx * dx + dz * dz;
+            if (d < bestDistance) {
+                bestDistance = d;
+                at = new float[]{p.x, p.z};
+            }
+        }
+        return at;
+    }
+
+    /**
+     * Claims the nearest unclaimed tree, so two woodcutters never walk to the
+     * same trunk. Without this the first one fells it and the rest arrive at a
+     * stump, chop air, and carry home timber that was never cut.
+     */
+    public float[] claimTreeNear(float x, float z, float radius) {
+        Plant best = null;
+        float bestDistance = radius * radius;
+        for (Plant p : plants) {
+            if (p.species == Species.SHRUB || p.claimed) {
+                continue;
+            }
+            float dx = p.x - x;
+            float dz = p.z - z;
+            float d = dx * dx + dz * dz;
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = p;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        best.claimed = true;
+        return new float[]{best.x, best.z};
+    }
+
+    /**
+     * Releases a claim without felling - the worker gave up or died.
+     */
+    public void release(float x, float z) {
+        for (Plant p : plants) {
+            if (p.claimed && Math.abs(p.x - x) < 0.01f && Math.abs(p.z - z) < 0.01f) {
+                p.claimed = false;
+                return;
+            }
+        }
+    }
+
+    /**
+     * Fells exactly the claimed tree at this spot; false when it is gone.
+     */
+    public boolean fellAt(float x, float z) {
+        for (int i = 0; i < plants.size(); i++) {
+            Plant p = plants.get(i);
+            if (Math.abs(p.x - x) > 0.01f || Math.abs(p.z - z) > 0.01f) {
+                continue;
+            }
+            bucketAdd(p.x, p.z, -1);
+            dirty[chunkOf(p.x, p.z)] = true;
+            plants.set(i, plants.get(plants.size() - 1));
+            plants.remove(plants.size() - 1);
+            revision++;
+            return true;
+        }
+        return false;
+    }
+}

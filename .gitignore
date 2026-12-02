@@ -1,0 +1,17 @@
+# Gradle build output
+build/
+.gradle/
+
+# NetBeans / jME SDK
+nbproject/private/
+.nb-gradle/
+
+# IDE and OS clutter
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
