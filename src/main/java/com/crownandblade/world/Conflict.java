@@ -27,8 +27,23 @@ public final class Conflict {
         CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT
     }
 
+    /** An arrow in flight, for the eye; it does its harm when it lands. */
+    public static final class Arrow {
+
+        public float x0, z0, x1, z1;
+        public float age, duration;
+        Unit shooter, target;
+        int damage;
+
+        public float progress() {
+            return Math.min(1f, age / duration);
+        }
+    }
+
     public static final class Event {
 
+        /** For a melee blow: steel rather than fists. */
+        public boolean armed;
         public final EventKind kind;
         public final float x, z;
         public final Faction faction;
@@ -56,6 +71,11 @@ public final class Conflict {
     private final List<Unit> corpses = new ArrayList<>();
     private final List<Event> events = new ArrayList<>();
     private final List<Unit> fighters = new ArrayList<>();
+    private final List<Arrow> arrows = new ArrayList<>();
+
+    public List<Arrow> arrows() {
+        return arrows;
+    }
 
     public Conflict(BattleMap map, Settlements settlements, List<Warband> bands,
                     Remnants remnants, long seed) {
@@ -107,6 +127,16 @@ public final class Conflict {
         }
         for (int i = 0; i < fighters.size(); i++) {
             think(fighters.get(i), gameDays);
+        }
+        for (int i = arrows.size() - 1; i >= 0; i--) {
+            Arrow a = arrows.get(i);
+            a.age += gameDays;
+            if (a.age >= a.duration) {
+                arrows.remove(i);
+                if (a.damage > 0 && a.target.distanceTo(a.x1, a.z1) < 1.6f) {
+                    land(a.shooter, a.target, a.damage);
+                }
+            }
         }
         collect(day);
         rot(gameDays, day);
@@ -276,17 +306,46 @@ public final class Conflict {
         u.animTime = 0f;
         boolean bow = u.weapon == Settlement.Weapon.BOW;
         float chance = bow ? 0.62f : 0.72f;
-        events.add(new Event(bow ? EventKind.SHOT : EventKind.CLASH, u.x, u.z, u.faction(), null));
-        if (rng.nextFloat() >= chance) {
+        boolean hit = rng.nextFloat() < chance;
+        int dmg = hit ? Math.round(u.damage() * (0.8f + 0.4f * rng.nextFloat())) : 0;
+        if (bow) {
+            // The arrow is in the air for a moment, and only lands when it
+            // arrives - a target that moves on in the meantime is missed.
+            events.add(new Event(EventKind.SHOT, u.x, u.z, u.faction(), null));
+            Arrow arrow = new Arrow();
+            arrow.shooter = u;
+            arrow.target = t;
+            arrow.x0 = u.x;
+            arrow.z0 = u.z;
+            arrow.x1 = t.x + (rng.nextFloat() - 0.5f) * (hit ? 0.4f : 3f);
+            arrow.z1 = t.z + (rng.nextFloat() - 0.5f) * (hit ? 0.4f : 3f);
+            arrow.duration = 0.025f + u.distanceTo(t) * 0.0016f;
+            arrow.damage = dmg;
+            arrows.add(arrow);
             return;
         }
-        int dmg = Math.round(u.damage() * (0.8f + 0.4f * rng.nextFloat()));
+        Event clash = new Event(EventKind.CLASH, u.x, u.z, u.faction(), null);
+        clash.armed = u.weapon != null || u instanceof Warband.Captain;
+        events.add(clash);
+        if (!hit) {
+            return;
+        }
+        land(u, t, dmg);
+    }
+
+    /** A blow or an arrow that connected. */
+    private void land(Unit u, Unit t, int dmg) {
+        if (!t.alive()) {
+            return;
+        }
         boolean killed = t.wound(dmg);
         if (killed) {
             events.add(new Event(t instanceof Warband.Captain ? EventKind.CAPTAIN_FELL : EventKind.DEATH,
                     t.x, t.z, t.faction(), t instanceof Warband.Captain ? ((Warband.Captain) t).name : null));
-            u.target = null;
-        } else if (t.target == null && canFight(t)) {
+            if (u.target == t) {
+                u.target = null;
+            }
+        } else if (t.target == null && canFight(t) && u.alive()) {
             // Struck, and able to answer: the victim turns on the attacker.
             t.target = u;
         }
@@ -492,6 +551,10 @@ public final class Conflict {
                     }
                     corpses.add(v);
                 }
+            }
+            for (Settlement.Villager v : s.fallen) {
+                // Starved, not slain - but a soul all the same.
+                events.add(new Event(EventKind.DEATH, v.x, v.z, v.faction(), null));
             }
             corpses.addAll(s.fallen);
             s.fallen.clear();

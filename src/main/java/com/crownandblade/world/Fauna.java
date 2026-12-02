@@ -231,6 +231,7 @@ public final class Fauna {
             return;
         }
         wingPhase += gameDays * 60f;
+        ageCarcasses(gameDays);
 
         for (Sheep s : sheep) {
             s.moving = false;
@@ -476,6 +477,65 @@ public final class Fauna {
         gx = Math.max(0, Math.min(GRASS_RES - 1, gx));
         gz = Math.max(0, Math.min(GRASS_RES - 1, gz));
         return gz * GRASS_RES + gx;
+    }
+
+    /** A killed animal lying where it fell, until it is cut up and gone. */
+    public static final class Carcass {
+
+        public float x, z;
+        public int facing;
+        public float ageDays;
+        public boolean adult;
+    }
+
+    /** Game days a carcass lies before only bones are left. */
+    public static final float CARCASS_DAYS = 2.5f;
+
+    private final List<Carcass> carcasses = new ArrayList<>();
+    private final List<float[]> picked = new ArrayList<>();
+
+    public List<Carcass> carcasses() {
+        return carcasses;
+    }
+
+    /**
+     * Kills an animal where it stands. It falls, lies a while, and leaves
+     * bones - a kill that simply vanished read as a bug, not as a hunt.
+     *
+     * @return false when it was already gone
+     */
+    public boolean slaughter(Sheep target) {
+        if (!remove(target)) {
+            return false;
+        }
+        Carcass c = new Carcass();
+        c.x = target.x;
+        c.z = target.z;
+        c.facing = target.facing;
+        c.adult = target.adult();
+        carcasses.add(c);
+        return true;
+    }
+
+    /** Places where a carcass was picked clean since the last call. */
+    public List<float[]> drainPicked() {
+        if (picked.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(picked);
+        picked.clear();
+        return out;
+    }
+
+    private void ageCarcasses(float gameDays) {
+        for (int i = carcasses.size() - 1; i >= 0; i--) {
+            Carcass c = carcasses.get(i);
+            c.ageDays += gameDays;
+            if (c.ageDays > CARCASS_DAYS) {
+                carcasses.remove(i);
+                picked.add(new float[]{c.x, c.z});
+            }
+        }
     }
 
     /**

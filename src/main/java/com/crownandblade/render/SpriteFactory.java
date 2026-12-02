@@ -1,16 +1,12 @@
 package com.crownandblade.render;
 
-import com.crownandblade.core.GameClock;
 import com.crownandblade.world.Remnants;
 import com.crownandblade.world.Settlement;
-import com.crownandblade.world.Vegetation;
 import com.jme3.math.ColorRGBA;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static com.crownandblade.render.Shape.darker;
-import static com.crownandblade.render.Shape.hsb;
-import static com.crownandblade.render.Shape.lerp;
 import static com.crownandblade.render.Shape.rnd;
 
 /**
@@ -21,10 +17,9 @@ import static com.crownandblade.render.Shape.rnd;
  * a handful of them, so everything is cached on its full identity - species,
  * season and variant.
  *
- * The tree builders come from the All Our Winters factory: a conifer is a
- * shaded trunk with flared roots and lit tiers, a broadleaf is a crown built
- * from overlapping shaded clusters. Both change with the season - spring
- * blossom, summer fruit, autumn colour, winter snow caps and bare branches.
+ * What remains here is the small vector furniture - crops, remnants, weather,
+ * birds, fish, boats, arrows, the selection ring. Trees, people, animals and
+ * buildings are modelled in 3D and baked (render.bake).
  */
 public final class SpriteFactory {
 
@@ -33,48 +28,11 @@ public final class SpriteFactory {
     private SpriteFactory() {
     }
 
-    public static Shape plant(Vegetation.Species species, GameClock.Season season, int variant) {
-        int form = Math.floorMod(variant, Vegetation.VARIANTS);
-        int s = seasonIndex(season);
-        return CACHE.computeIfAbsent(species + "_" + s + "_" + form,
-                k -> buildPlant(species, s, variantSeed(species, form)));
-    }
-
     /**
      * Drops every cached shape; call after editing shape code at runtime.
      */
     public static void clear() {
         CACHE.clear();
-    }
-
-    private static int seasonIndex(GameClock.Season season) {
-        switch (season) {
-            case SPRING:
-                return 0;
-            case AUTUMN:
-                return 2;
-            case WINTER:
-                return 3;
-            case SUMMER:
-            default:
-                return 1;
-        }
-    }
-
-    private static long variantSeed(Vegetation.Species species, int form) {
-        return (species.ordinal() * 31L + form + 1L) * 0x9E3779B97F4A7C15L;
-    }
-
-    private static Shape buildPlant(Vegetation.Species species, int season, long seed) {
-        switch (species) {
-            case CONIFER:
-                return conifer(seed, season);
-            case BROADLEAF:
-                return broadleaf(seed, season);
-            case SHRUB:
-            default:
-                return shrub(seed, season);
-        }
     }
 
     // ------------------------------------------------------------- weather
@@ -299,159 +257,6 @@ public final class SpriteFactory {
         b.ellipseRot((shX + tipX) * 0.5, (shY + tipY) * 0.5, len * 0.55, width, angle, c);
     }
 
-    // --------------------------------------------------------------- trees
-    private static Shape conifer(long s, int season) {
-        Shape.Builder b = Shape.builder();
-        ColorRGBA trunk = new ColorRGBA(0.45f, 0.30f, 0.15f, 1f);
-        ColorRGBA snow = new ColorRGBA(0.95f, 0.96f, 1.0f, 1f);
-        double trunkH = 0.30 + 0.10 * rnd(s, 1);
-
-        b.rectGrad(-0.05, 0, 0.10, trunkH, darker(trunk), trunk);
-        b.tri(-0.05, 0, -0.13, 0, -0.05, 0.08, darker(trunk));
-        b.tri(0.05, 0, 0.13, 0, 0.05, 0.08, trunk);
-
-        int hue = (int) (110 + rnd(s, 4) * 30) - (season == 2 ? 18 : 0);
-        ColorRGBA pine = hsb(hue, 0.85f, 0.40f);
-        ColorRGBA pineDark = hsb(hue, 0.90f, 0.25f);
-        ColorRGBA pineLight = season == 3 ? new ColorRGBA(0.90f, 0.93f, 0.97f, 1f)
-                : hsb(hue, 0.75f, 0.55f);
-
-        int layers = 3 + (int) (rnd(s, 2) * 2);
-        double top = 1.0 - trunkH * 0.6;
-        double layerH = top / layers * 1.7;
-        double y = trunkH * 0.75;
-        double w = 0.30 + 0.10 * rnd(s, 7);
-
-        for (int i = 0; i < layers; i++) {
-            ColorRGBA c = (i == layers - 1) ? pineLight : (i % 2 == 0 ? pine : pineDark);
-            double tipY = Math.min(1.0, y + layerH);
-            b.tri(-w, y, w, y, 0, tipY, c);
-            // Sunlit right edge of each tier.
-            b.line(0, tipY, w * 0.85, y + layerH * 0.12, 0.025,
-                    lerp(c, new ColorRGBA(1f, 1f, 1f, 1f), 0.25f));
-            if (season == 3) {
-                b.ellipse(0, tipY - 0.03, w * 0.24, 0.035, snow);
-            }
-            y += layerH * 0.6;
-            w *= 0.7;
-        }
-        return b.build();
-    }
-
-    private static Shape broadleaf(long s, int season) {
-        Shape.Builder b = Shape.builder();
-        ColorRGBA trunk = new ColorRGBA(0.45f, 0.30f, 0.15f, 1f);
-        ColorRGBA snow = new ColorRGBA(0.95f, 0.96f, 1.0f, 1f);
-        double trunkH = 0.34 + 0.14 * rnd(s, 1);
-
-        b.rectGrad(-0.07, 0, 0.14, trunkH, darker(trunk), trunk);
-        b.line(-0.02, 0.05, -0.02, trunkH * 0.8, 0.018, darker(trunk));
-        b.tri(-0.07, 0, -0.16, 0, -0.07, 0.10, darker(trunk));
-        b.tri(0.07, 0, 0.16, 0, 0.07, 0.10, trunk);
-
-        if (season == 3) {
-            // Bare tree: limbs instead of a crown, then snow along the branches.
-            ColorRGBA limb = darker(trunk);
-            for (int i = 0; i < 5; i++) {
-                double a = 0.6 + i * 0.45 + rnd(s, 60 + i) * 0.2;
-                double ex = Math.cos(a) * 0.34, ey = trunkH + Math.sin(a) * 0.42;
-                b.line(0, trunkH * 0.85, ex, Math.min(1.0, ey), 0.035, limb);
-                b.line(ex, Math.min(1.0, ey), ex * 1.5, Math.min(1.0, ey + 0.10), 0.02, limb);
-                b.ellipse(ex, Math.min(1.0, ey) + 0.02, 0.05, 0.02, snow);
-            }
-            return b.build();
-        }
-
-        ColorRGBA leaf, leafDark, leafLight;
-        switch (season) {
-            case 0: {
-                int h = (int) (78 + rnd(s, 4) * 42);
-                leaf = hsb(h, 0.70f, 0.62f);
-                leafDark = hsb(h, 0.75f, 0.42f);
-                leafLight = hsb(h, 0.55f, 0.78f);
-                break;
-            }
-            case 2: {
-                int h = (int) (8 + rnd(s, 4) * 38);
-                leaf = hsb(h, 0.88f, 0.60f);
-                leafDark = hsb(h, 0.92f, 0.40f);
-                leafLight = hsb(h + 8, 0.80f, 0.75f);
-                break;
-            }
-            default: {
-                int h = (int) (60 + rnd(s, 4) * 60);
-                leaf = hsb(h, 0.75f, 0.55f);
-                leafDark = hsb(h, 0.80f, 0.35f);
-                leafLight = hsb(h, 0.65f, 0.70f);
-                break;
-            }
-        }
-
-        double crownY = trunkH + 0.30;
-        double baseR = 0.20 + 0.10 * rnd(s, 3);
-        int clusters = 12 + (int) (rnd(s, 5) * 6);
-        for (int i = 0; i < clusters; i++) {
-            double angle = rnd(s, 10 + i) * Math.PI * 2;
-            double dist = rnd(s, 20 + i) * 0.34;
-            double cx = Math.cos(angle) * dist;
-            double cy = crownY + Math.sin(angle) * dist * 0.7;
-            double cr = baseR * (0.55 + 0.45 * rnd(s, 30 + i));
-            ColorRGBA c = i % 3 == 0 ? leafDark : (i % 3 == 1 ? leaf : leafLight);
-            b.ellipseGrad(cx, cy, cr, cr * 0.9, darker(c), c);
-        }
-        for (int i = 0; i < 4; i++) {
-            // Sunlight from the upper left, the same direction the terrain uses.
-            double cx = -0.18 + rnd(s, 40 + i) * 0.22;
-            double cy = crownY + 0.14 + rnd(s, 50 + i) * 0.16;
-            b.ellipse(cx, cy, baseR * 0.42, baseR * 0.36, leafLight);
-        }
-
-        if (season == 0) {
-            for (int i = 0; i < 6; i++) {
-                double cx = (rnd(s, 60 + i) - 0.5) * 0.55;
-                double cy = crownY + (rnd(s, 70 + i) - 0.3) * 0.40;
-                b.ellipse(cx, cy, 0.035, 0.035, new ColorRGBA(1f, 0.78f, 0.86f, 1f));
-            }
-        } else if (season == 1 && rnd(s, 80) < 0.5) {
-            for (int i = 0; i < 4; i++) {
-                double cx = (rnd(s, 81 + i) - 0.5) * 0.48;
-                double cy = crownY + (rnd(s, 86 + i) - 0.4) * 0.36;
-                b.ellipse(cx, cy, 0.03, 0.03, new ColorRGBA(0.92f, 0.18f, 0.20f, 1f));
-                b.ellipse(cx - 0.01, cy + 0.01, 0.01, 0.01, new ColorRGBA(1f, 0.75f, 0.75f, 1f));
-            }
-        }
-        return b.build();
-    }
-
-    private static Shape shrub(long s, int season) {
-        Shape.Builder b = Shape.builder();
-        boolean bare = season == 3;
-
-        ColorRGBA bush = bare ? new ColorRGBA(0.34f, 0.32f, 0.26f, 1f)
-                : (season == 2 ? new ColorRGBA(0.48f, 0.40f, 0.18f, 1f)
-                        : new ColorRGBA(0.20f, 0.50f, 0.15f, 1f));
-        ColorRGBA bushLight = lerp(bush, new ColorRGBA(1f, 1f, 1f, 1f), 0.25f);
-
-        b.ellipseGrad(-0.26, 0.34, 0.34, 0.28, darker(bush), bush);
-        b.ellipseGrad(0.26, 0.32, 0.32, 0.26, darker(bush), bush);
-        b.ellipseGrad(0, 0.50, 0.36, 0.32, bush, bushLight);
-        b.ellipse(-0.14, 0.66, 0.18, 0.12, bushLight);
-
-        if (season == 1) {
-            ColorRGBA berry = new ColorRGBA(0.9f, 0.1f, 0.2f, 1f);
-            double[][] fruit = {{-0.22, 0.44}, {-0.05, 0.34}, {0.20, 0.42}, {0.08, 0.56}};
-            for (int i = 0; i < fruit.length; i++) {
-                double fx = fruit[i][0], fy = fruit[i][1];
-                b.ellipseGrad(fx, fy, 0.055, 0.055, darker(berry), berry);
-                b.ellipse(fx - 0.018, fy + 0.018, 0.018, 0.018,
-                        new ColorRGBA(1.0f, 0.62f, 0.62f, 1f));
-            }
-        } else if (bare) {
-            b.ellipse(-0.10, 0.66, 0.20, 0.07, new ColorRGBA(0.93f, 0.95f, 1.0f, 1f));
-        }
-        return b.build();
-    }
-
     // --------------------------------------------------------------- water
     /**
      * Leaping fish; frame gives the tilt through the arc.
@@ -502,6 +307,29 @@ public final class SpriteFactory {
     }
 
     // ------------------------------------------------------------- warband
+    /** Directions an arrow is drawn in; finer than this nobody can tell. */
+    public static final int ARROW_ANGLES = 32;
+
+    /**
+     * An arrow in flight, centred on its midpoint and pointing along the
+     * given bucket's angle in the sprite plane.
+     */
+    public static Shape arrow(int bucket) {
+        int b = Math.floorMod(bucket, ARROW_ANGLES);
+        return CACHE.computeIfAbsent("arrow" + b, k -> {
+            Shape.Builder sb = Shape.builder();
+            sb.setRotation(b * Math.PI * 2 / ARROW_ANGLES);
+            ColorRGBA shaft = new ColorRGBA(0.36f, 0.24f, 0.14f, 1f);
+            ColorRGBA head = new ColorRGBA(0.75f, 0.77f, 0.80f, 1f);
+            ColorRGBA fletch = new ColorRGBA(0.92f, 0.90f, 0.84f, 1f);
+            sb.line(-0.5, 0, 0.42, 0, 0.045, shaft);
+            sb.tri(0.40, 0.045, 0.40, -0.045, 0.56, 0, head);
+            sb.tri(-0.50, 0, -0.36, 0, -0.52, 0.07, fletch);
+            sb.tri(-0.50, 0, -0.36, 0, -0.52, -0.07, fletch);
+            return sb.build();
+        });
+    }
+
     public static Shape selectionRing() {
         return CACHE.computeIfAbsent("selring", k -> buildSelectionRing());
     }

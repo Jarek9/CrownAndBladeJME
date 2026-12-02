@@ -38,8 +38,17 @@ public final class WorldSprites {
         }
     }
 
+    /** Seconds a soul takes to rise out of sight. */
+    private static final float SOUL_SECONDS = 3.6f;
+
     private final Sprites sprites;
     private final FrameBatch batch;
+    private final java.util.List<float[]> souls = new java.util.ArrayList<>();
+
+    /** Releases a soul from where someone fell; it rises on real time. */
+    public void addSoul(float x, float y, float z, float realTime) {
+        souls.add(new float[]{x, y, z, realTime});
+    }
     private final ColorRGBA work = new ColorRGBA();
 
     public WorldSprites(Sprites sprites, AssetManager assets, Node parent) {
@@ -101,6 +110,12 @@ public final class WorldSprites {
         return sheet.frame(ANIM[u.act.ordinal()], u.facing, (int) u.animTime);
     }
 
+    public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
+                           com.crownandblade.core.GameClock.Season season) {
+        return sprites.tree(com.crownandblade.render.bake.Trees.Species.valueOf(p.species.name()),
+                season.ordinal(), p.variant);
+    }
+
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         return sprites.house(Structures.Kind.valueOf(h.kind.name()), h.variant, orientation, h.ruined);
@@ -159,6 +174,28 @@ public final class WorldSprites {
                 colour = tint(villagerCloth(c.faction()), ((Settlement.Villager) c).variant);
             }
             figure(c, map.elevationAt(c.x, c.z), colour, alpha);
+        }
+
+        for (Fauna.Carcass c : fauna.carcasses()) {
+            float size = c.adult ? 1f : 0.68f;
+            float alpha = Math.min(1f, (Fauna.CARCASS_DAYS - c.ageDays) * 2f);
+            batch.add(sprites.sheep(Animals.Anim.DEATH, c.facing, (int) (c.ageDays * 40f)),
+                    c.x, map.elevationAt(c.x, c.z), c.z, size, 1f, 1f, 1f, alpha, LIFT_FIGURE * size);
+        }
+
+        for (int i = souls.size() - 1; i >= 0; i--) {
+            float[] s = souls.get(i);
+            float t = (realTime - s[3]) / SOUL_SECONDS;
+            if (t >= 1f || t < 0f) {
+                souls.remove(i);
+                continue;
+            }
+            // Rises slowly at first, then faster, swaying as it goes.
+            float rise = 0.6f + t * t * 9f + t * 3f;
+            float sway = (float) Math.sin((realTime - s[3]) * 2.6f + i) * 0.5f * t;
+            float alpha = t < 0.15f ? t / 0.15f : 1f - (t - 0.15f) / 0.85f;
+            batch.add(sprites.soul((int) ((realTime - s[3]) * 6f)), s[0] + sway * 0.7f, s[1] + rise,
+                    s[2] - sway * 0.7f, 0.9f, 1f, 1f, 1f, alpha * 0.9f, LIFT_FIGURE + 1f);
         }
 
         for (Fauna.Sheep s : fauna.sheep()) {

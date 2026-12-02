@@ -4,9 +4,6 @@ import com.crownandblade.core.GameClock;
 import com.crownandblade.core.I18n;
 import com.crownandblade.render.Frame;
 import com.crownandblade.render.WorldSprites;
-import com.crownandblade.render.Shape;
-import com.crownandblade.render.SpriteFactory;
-import com.crownandblade.render.VegetationMesh;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Fauna;
 import com.crownandblade.world.Settlement;
@@ -78,16 +75,10 @@ public final class Picker {
         Pick best = new Pick();
         float bestDepth = Float.MAX_VALUE;
 
-        // Plants are vector billboards spanned by the camera's right vector
-        // and world up.
-        Vector3f right = cam.getLeft().clone().negateLocal().normalizeLocal();
-
         for (Vegetation.Plant p : vegetation.plants()) {
-            float size = plantHeight(p) * Math.max(0.1f, vegetation.scaleOf(p, day));
-            Shape shape = SpriteFactory.plant(p.species, season, p.variant);
-            float base = map.elevationAt(p.x, p.z);
-            float depth = boxDepth(cam, cursor, right, p.x, base, p.z,
-                    shape.top * size, shape.halfWidth * size);
+            float size = Math.max(0.1f, vegetation.scaleOf(p, day));
+            float depth = frameDepth(cam, cursor, p.x, map.elevationAt(p.x, p.z), p.z,
+                    sprites.treeFrame(p, season), size);
             if (depth < bestDepth) {
                 bestDepth = depth;
                 best = new Pick();
@@ -220,40 +211,6 @@ public final class Picker {
             return Float.MAX_VALUE;
         }
         return a.z;
-    }
-
-    /**
-     * Screen-space box test for a billboard.
-     *
-     * A point-and-radius test cannot work here: a tree is tall and narrow, so a
-     * circle around its middle covers the crown and misses trunk and tip, while
-     * a sheep is a few pixels high and loses every contest to the trees around
-     * it. The sprite plane is spanned by the camera's right vector and world
-     * up, and projection is parallel, so projecting the base, the top and one
-     * point out to the side gives the exact rectangle the player sees.
-     *
-     * @return depth of the hit, or MAX_VALUE when the cursor is outside; the
-     * caller keeps the smallest, so a sheep standing in front of a tree wins
-     * over the tree behind it
-     */
-    private static float boxDepth(Camera cam, Vector2f cursor, Vector3f right,
-            float x, float y, float z,
-            float height, float halfWidth) {
-        Vector3f base = cam.getScreenCoordinates(new Vector3f(x, y, z));
-        Vector3f top = cam.getScreenCoordinates(new Vector3f(x, y + height, z));
-        Vector3f side = cam.getScreenCoordinates(new Vector3f(
-                x + right.x * halfWidth, y, z + right.z * halfWidth));
-
-        float halfPixels = Math.abs(side.x - base.x) + PAD;
-        if (cursor.x < base.x - halfPixels || cursor.x > base.x + halfPixels) {
-            return Float.MAX_VALUE;
-        }
-        float low = Math.min(base.y, top.y) - PAD;
-        float high = Math.max(base.y, top.y) + PAD;
-        if (cursor.y < low || cursor.y > high) {
-            return Float.MAX_VALUE;
-        }
-        return base.z;
     }
 
     /**
@@ -430,12 +387,6 @@ public final class Picker {
 
     private static int clamp(int v) {
         return v < 0 ? 0 : Math.min(BattleMap.VERTS - 1, v);
-    }
-
-    private static float plantHeight(Vegetation.Plant p) {
-        // Single source of truth: a second copy here silently drifted from the
-        // renderer's and put every hit box at the wrong height.
-        return VegetationMesh.heightOf(p.species);
     }
 
     /**

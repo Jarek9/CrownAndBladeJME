@@ -7,6 +7,10 @@ import com.crownandblade.world.WorldMap;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
+import com.jme3.texture.Image;
+import com.jme3.texture.Texture;
+import com.jme3.texture.Texture2D;
+import com.jme3.texture.image.ColorSpace;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
@@ -55,45 +59,17 @@ public final class TerrainMesh {
     // ------------------------------------------------------- playable region
     public static Geometry build(AssetManager assets, BattleMap map, VillageMask mask) {
         int n = BattleMap.VERTS;
+        float span = BattleMap.span();
         float[] pos = new float[n * n * 3];
-        float[] col = new float[n * n * 4];
-
-        ColorRGBA cobble = new ColorRGBA(0.52f, 0.50f, 0.47f, 1f);
-        ColorRGBA dirt = new ColorRGBA(0.42f, 0.33f, 0.21f, 1f);
-        ColorRGBA tilledSoil = new ColorRGBA(0.34f, 0.24f, 0.15f, 1f);
-
+        float[] tex = new float[n * n * 2];
         for (int y = 0; y < n; y++) {
             for (int x = 0; x < n; x++) {
                 int i = y * n + x;
                 pos[i * 3] = x * BattleMap.CELL;
                 pos[i * 3 + 1] = map.elevation(x, y);
                 pos[i * 3 + 2] = y * BattleMap.CELL;
-
-                WorldMap.Terrain t = map.terrain(x, y);
-                float shade = map.isWater(x, y) ? 0.92f : shadeAt(map, x, y);
-                writeColour(col, i, t, shade);
-
-                if (map.isWater(x, y)) {
-                    continue;
-                }
-                // Paving and tracks are painted into the terrain rather than
-                // laid on top of it: an overlay quad on a slope would either
-                // float or sink, and this cannot do either.
-                float paved = mask.paving(x, y);
-                float track = mask.track(x, y);
-                float tilled = mask.tilled(x, y);
-                if (tilled > 0f) {
-                    // Alternate the furrow shade by row so ploughing is visible
-                    // in the ground itself, not only in what grows on it.
-                    ColorRGBA furrow = ((x + y) % 3 == 0) ? darker(tilledSoil) : tilledSoil;
-                    blend(col, i, furrow, tilled * shade);
-                }
-                if (paved > 0f) {
-                    blend(col, i, cobble, paved * shade);
-                }
-                if (track > 0f) {
-                    blend(col, i, dirt, track * (1f - paved) * shade);
-                }
+                tex[i * 2] = x * BattleMap.CELL / span;
+                tex[i * 2 + 1] = y * BattleMap.CELL / span;
             }
         }
         int cells = n - 1;
@@ -104,19 +80,32 @@ public final class TerrainMesh {
                 k = quad(idx, k, y * n + x, n);
             }
         }
-        return geometry(assets, "terrain", pos, col, idx);
-    }
 
-    /**
-     * Slope shading from the four neighbouring heights.
-     */
-    private static float shadeAt(BattleMap map, int x, int y) {
-        int max = BattleMap.VERTS - 1;
-        float left = map.elevation(Math.max(0, x - 1), y);
-        float right = map.elevation(Math.min(max, x + 1), y);
-        float up = map.elevation(x, Math.max(0, y - 1));
-        float down = map.elevation(x, Math.min(max, y + 1));
-        return shade(left, right, up, down, BattleMap.CELL);
+        // The ground is painted, not vertex-coloured: four texels to a world
+        // unit carry detail and light the one-unit grid never could.
+        int size = (int) span * TerrainTexture.DENSITY;
+        byte[] rgba = TerrainTexture.paint(map, mask, size);
+        Image image = new Image(Image.Format.RGBA8, size, size,
+                BufferUtils.createByteBuffer(rgba), ColorSpace.Linear);
+        Texture2D texture = new Texture2D(image);
+        texture.setMinFilter(Texture.MinFilter.Trilinear);
+        texture.setMagFilter(Texture.MagFilter.Bilinear);
+        texture.setAnisotropicFilter(4);
+        texture.setWrap(Texture.WrapMode.EdgeClamp);
+
+        Mesh mesh = new Mesh();
+        mesh.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(pos));
+        mesh.setBuffer(VertexBuffer.Type.TexCoord, 2, BufferUtils.createFloatBuffer(tex));
+        mesh.setBuffer(VertexBuffer.Type.Index, 3, BufferUtils.createIntBuffer(idx));
+        mesh.updateBound();
+
+        Material mat = new Material(assets, "MatDefs/Terrain.j3md");
+        mat.setTexture("ColorMap", texture);
+        mat.setColor("Color", ColorRGBA.White);
+        mat.setFloat("Time", 0f);
+        Geometry geom = new Geometry("terrain", mesh);
+        geom.setMaterial(mat);
+        return geom;
     }
 
     // ------------------------------------------------------ surrounding land
@@ -239,16 +228,5 @@ public final class TerrainMesh {
 
     private static float clamp(float v) {
         return v < 0f ? 0f : (v > 1f ? 1f : v);
-    }
-
-    private static void blend(float[] target, int index, ColorRGBA c, float amount) {
-        float k = Math.max(0f, Math.min(1f, amount));
-        target[index * 4] += (c.r * k - target[index * 4]) * k;
-        target[index * 4 + 1] += (c.g * k - target[index * 4 + 1]) * k;
-        target[index * 4 + 2] += (c.b * k - target[index * 4 + 2]) * k;
-    }
-    
-        private static ColorRGBA darker(ColorRGBA c) {
-        return new ColorRGBA(c.r * 0.78f, c.g * 0.78f, c.b * 0.78f, 1f);
     }
 }

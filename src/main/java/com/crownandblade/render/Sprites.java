@@ -4,6 +4,7 @@ import com.crownandblade.render.bake.Animals;
 import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Raster;
 import com.crownandblade.render.bake.Structures;
+import com.crownandblade.render.bake.Trees;
 import com.crownandblade.Main;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
@@ -200,6 +201,14 @@ public final class Sprites {
         return sheets.get("fire")[Math.floorMod(frame, Structures.FIRE_FRAMES)];
     }
 
+    public Frame soul(int frame) {
+        return sheets.get("soul")[Math.floorMod(frame, Structures.SOUL_FRAMES)];
+    }
+
+    public Frame tree(Trees.Species species, int season, int variant) {
+        return sheets.get("tree:" + species)[(season & 3) * Trees.VARIANTS + (variant & 3)];
+    }
+
     public Frame smoke() {
         return sheets.get("smoke")[0];
     }
@@ -369,6 +378,20 @@ public final class Sprites {
             jobs.add(new Job("fire", f, 0.8, 1.3, SCALE, r -> Structures.fire(r, ff)));
         }
         jobs.add(new Job("smoke", 0, 0.8, 1.0, SCALE, Structures::smoke));
+        for (Trees.Species sp : Trees.Species.values()) {
+            boolean shrub = sp == Trees.Species.SHRUB;
+            for (int season = 0; season < Trees.SEASONS; season++) {
+                for (int v = 0; v < Trees.VARIANTS; v++) {
+                    final int ss = season, vv = v;
+                    jobs.add(new Job("tree:" + sp, season * Trees.VARIANTS + v, shrub ? 1.0 : 2.2,
+                            shrub ? 1.5 : 5.0, SCALE, r -> Trees.draw(r, sp, ss, vv)));
+                }
+            }
+        }
+        for (int f = 0; f < Structures.SOUL_FRAMES; f++) {
+            final int ff = f;
+            jobs.add(new Job("soul", f, 0.8, 1.8, SCALE, r -> Structures.soul(r, ff)));
+        }
         for (Animals.Anim anim : Animals.Anim.values()) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
@@ -487,7 +510,7 @@ public final class Sprites {
     private static long bakeKey() {
         long h = 1469598103934665603L;
         Class<?>[] sources = {Sprites.class, Raster.class, Figure.class, Structures.class,
-            Animals.class, com.crownandblade.render.bake.Mat.class,
+            Animals.class, Trees.class, com.crownandblade.render.bake.Mat.class,
             com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
         for (Class<?> c : sources) {
             String res = "/" + c.getName().replace('.', '/') + ".class";

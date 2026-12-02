@@ -1,0 +1,51 @@
+package com.crownandblade.render;
+
+import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.Conflict;
+import com.jme3.asset.AssetManager;
+import com.jme3.math.ColorRGBA;
+import com.jme3.scene.Geometry;
+import java.util.List;
+
+/**
+ * Arrows in the air.
+ *
+ * Each follows a shallow arc from bow to target and is drawn pointing along
+ * its own flight, so a volley reads as a volley - rising, turning over and
+ * dropping - rather than men twanging strings at nothing.
+ */
+public final class ProjectileMesh {
+
+    private static final float LENGTH = 1.0f;
+    private static final float BOW_HEIGHT = 1.35f;
+    private static final ColorRGBA PLAIN = new ColorRGBA(1f, 1f, 1f, 1f);
+
+    /** Camera axes; must match the battle camera like everything billboarded. */
+    private static final float RX = 0.70710678f, RZ = -0.70710678f;
+    private static final float UX = -0.44612f, UY = 0.77586f, UZ = -0.44612f;
+
+    private ProjectileMesh() {
+    }
+
+    public static Geometry build(AssetManager assets, BattleMap map, List<Conflict.Arrow> arrows) {
+        SpriteBatch batch = new SpriteBatch(arrows.size() * 16 + 16);
+        for (Conflict.Arrow a : arrows) {
+            float t = a.progress();
+            float dx = a.x1 - a.x0, dz = a.z1 - a.z0;
+            float dist = (float) Math.sqrt(dx * dx + dz * dz);
+            float arc = dist * 0.16f;
+            float g0 = map.elevationAt(a.x0, a.z0) + BOW_HEIGHT;
+            float g1 = map.elevationAt(a.x1, a.z1) + 0.9f;
+            float x = a.x0 + dx * t, z = a.z0 + dz * t;
+            float y = g0 + (g1 - g0) * t + 4f * arc * t * (1f - t);
+            // Velocity, for the arrow's heading on screen.
+            float vx = dx, vz = dz, vy = (g1 - g0) + 4f * arc * (1f - 2f * t);
+            float sx = vx * RX + vz * RZ;
+            float sy = (vx * UX + vy * UY + vz * UZ) / UY;
+            double angle = Math.atan2(sy, sx);
+            int bucket = (int) Math.round(angle / (Math.PI * 2) * SpriteFactory.ARROW_ANGLES);
+            batch.add(SpriteFactory.arrow(bucket), x, y, z, LENGTH, PLAIN);
+        }
+        return batch.build(assets, "arrows");
+    }
+}

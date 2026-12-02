@@ -1,0 +1,22 @@
+MaterialDef CnbTerrain {
+
+    MaterialParameters {
+        Texture2D ColorMap
+        Color Color
+        Float Time
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Terrain.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Terrain.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+            WorldMatrix
+        }
+
+        Defines {
+            HAS_COLOR : Color
+        }
+    }
+}

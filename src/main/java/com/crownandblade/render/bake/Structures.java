@@ -466,6 +466,35 @@ public final class Structures {
         r.capsule(V.of(0, 0.06, 0), V.of(0, 0.32, 0), 0.10, 0.03, core);
     }
 
+    public static final int SOUL_FRAMES = 4;
+
+    /**
+     * A departing soul: a small pale figure trailing into a wisp, arms raised.
+     * Powermonger let the dead rise to the sky, and it is the one touch that
+     * makes a skirmish read as lives lost rather than units removed.
+     */
+    public static void soul(Raster r, int frame) {
+        r.castShadow = false;
+        r.ink = 0.25;
+        double sway = Math.sin(frame * Math.PI * 2 / SOUL_FRAMES);
+        Mat glow = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double facing = Math.max(0, nx * View.TOWARD.x + ny * View.TOWARD.y + nz * View.TOWARD.z);
+            double k = 0.72 + 0.28 * facing;
+            out[0] = 0.78 * k;
+            out[1] = 0.90 * k;
+            out[2] = 1.00 * k;
+        }).glowing();
+        V right = View.RIGHT;
+        r.capsule(V.of(0, 0.05, 0).add(right, 0.10 * sway), V.of(0, 0.55, 0), 0.02, 0.17, glow);
+        r.capsule(V.of(0, 0.55, 0), V.of(0, 1.15, 0), 0.19, 0.12, glow);
+        r.sphere(V.of(0, 1.32, 0), 0.11, glow);
+        for (int side = -1; side <= 1; side += 2) {
+            V shoulder = V.of(0, 1.12, 0).add(right, side * 0.12);
+            V hand = shoulder.add(right, side * (0.22 + 0.04 * sway)).add(V.UP, 0.32 + 0.05 * side * sway);
+            r.capsule(shoulder, hand, 0.05, 0.035, glow);
+        }
+    }
+
     /** Emissive flame colour, hotter at the root and toward the core. */
     private static Mat flame(double heat) {
         Mat m = Mat.paint((x, y, z, nx, ny, nz, out) -> {

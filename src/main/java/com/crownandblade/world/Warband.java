@@ -114,7 +114,8 @@ public final class Warband {
 
     public final Faction faction;
     public final Captain captain;
-    public final float rallyX, rallyZ;
+    /** Where the band last made camp; deserters drift back to it. */
+    public float rallyX, rallyZ;
 
     public float ageDays = 30f * 160f;
     public float food = START_FOOD;
@@ -153,6 +154,8 @@ public final class Warband {
     private int routeIndex;
     private float routedX = Float.NaN, routedZ;
     private float routeAge;
+    private float bestApproach = Float.MAX_VALUE;
+    private float noProgress;
 
     /** Lets the captain plan marches around water instead of into it. */
     public void setPathfinder(Pathfinder paths) {
@@ -181,6 +184,8 @@ public final class Warband {
             route = paths == null ? new ArrayList<>(List.of(new float[]{orderX, orderZ}))
                     : paths.route(captain.x, captain.z, orderX, orderZ);
             routeIndex = 0;
+            bestApproach = Float.MAX_VALUE;
+            noProgress = 0f;
             routedX = orderX;
             routedZ = orderZ;
             routeAge = 0f;
@@ -194,8 +199,27 @@ public final class Warband {
                 break;
             }
             routeIndex++;
+            bestApproach = Float.MAX_VALUE;
         }
-        return route.get(routeIndex);
+        // Progress watchdog: sliding along a shore can keep him moving
+        // without getting any closer. If the waypoint has not come nearer
+        // in a while, plan again from where he actually stands, and let him
+        // wade if that still does not help.
+        float[] w = route.get(routeIndex);
+        float d = captain.distanceTo(w[0], w[1]);
+        if (d < bestApproach - 0.5f) {
+            bestApproach = d;
+            noProgress = 0f;
+        } else {
+            noProgress += gameDays;
+            if (noProgress > 0.35f) {
+                noProgress = 0f;
+                bestApproach = Float.MAX_VALUE;
+                captain.stuck = Math.max(captain.stuck, 0.8f);
+                routedX = Float.NaN;
+            }
+        }
+        return w;
     }
 
     public Warband(BattleMap map, Faction faction, float campX, float campZ, long seed,
@@ -244,9 +268,13 @@ public final class Warband {
     public static float[] findCamp(BattleMap map, Settlements settlements, Random rng,
                                    float minDistance, float nearX, float nearZ,
                                    Pathfinder paths) {
-        float bestX = BattleMap.span() * 0.5f;
-        float bestZ = BattleMap.span() * 0.5f;
+        float bestX = Float.NaN;
+        float bestZ = Float.NaN;
         float bestScore = -Float.MAX_VALUE;
+        // Fallback when nothing satisfies the spacing: the farthest open
+        // ground from any village that is still on the main land. Never the
+        // map centre blindly - that can be the middle of a lake.
+        float fallX = Float.NaN, fallZ = Float.NaN, fallD = -1f;
         for (int i = 0; i < 3000; i++) {
             float px = 30f + rng.nextFloat() * (BattleMap.span() - 60f);
             float pz = 30f + rng.nextFloat() * (BattleMap.span() - 60f);
@@ -264,6 +292,11 @@ public final class Warband {
                 float dx = s.x - px;
                 float dz = s.z - pz;
                 nearest = Math.min(nearest, dx * dx + dz * dz);
+            }
+            if (nearest > fallD) {
+                fallD = nearest;
+                fallX = px;
+                fallZ = pz;
             }
             if (nearest < minDistance * minDistance) {
                 continue;
@@ -285,6 +318,10 @@ public final class Warband {
                 bestX = px;
                 bestZ = pz;
             }
+        }
+        if (Float.isNaN(bestX)) {
+            bestX = Float.isNaN(fallX) ? BattleMap.span() * 0.5f : fallX;
+            bestZ = Float.isNaN(fallZ) ? BattleMap.span() * 0.5f : fallZ;
         }
         return new float[]{bestX, bestZ};
     }
@@ -364,6 +401,48 @@ public final class Warband {
         enemy = null;
         village = null;
         campfireLit = false;
+    }
+
+    /**
+     * Halts and makes camp: a fire, the men round it, rest. A camped band
+     * heals faster and eats less, which is what makes stopping a decision
+     * rather than an absence of orders.
+     */
+    public void pitchCamp() {
+        orderCamp();
+        V2 spot = fireSpot();
+        rallyX = spot.x;
+        rallyZ = spot.z;
+        campfireLit = true;
+    }
+
+    private V2 fireSpot() {
+        // The fire goes a couple of strides in front of him, on dry ground.
+        float fx = captain.x, fz = captain.z;
+        for (int k = 0; k < 8; k++) {
+            double a = Math.PI * 2 * k / 8;
+            float tx = captain.x + (float) Math.cos(a) * 2.4f;
+            float tz = captain.z + (float) Math.sin(a) * 2.4f;
+            if (Unit.passable(map, tx, tz, false)) {
+                fx = tx;
+                fz = tz;
+                break;
+            }
+        }
+        return new V2(fx, fz);
+    }
+
+    private static final class V2 {
+        final float x, z;
+
+        V2(float x, float z) {
+            this.x = x;
+            this.z = z;
+        }
+    }
+
+    public boolean isCamped() {
+        return order == Order.CAMP && campfireLit;
     }
 
     public void orderCamp() {
@@ -506,6 +585,83 @@ public final class Warband {
         return n;
     }
 
+    // ---------------------------------------------------------------- trade
+
+    public static final int ARMS_PRICE = 8;
+    public static final int ARMS_RESALE = 5;
+    public static final int GIFT = 15;
+
+    /** Villages trade with their own lord and with anyone they are not at war with. */
+    public boolean canTrade(Settlement s) {
+        return s != null && (s.owner == faction || s.owner == Faction.NEUTRAL)
+                && s.population() > 0 && captain.distanceTo(s.x, s.z) - s.radius < REACH;
+    }
+
+    /**
+     * Buys the best weapon the village has for food. A village with timber
+     * but an empty armoury makes one to order.
+     */
+    public boolean buyArms(Settlement s) {
+        if (!canTrade(s) || food < ARMS_PRICE) {
+            return false;
+        }
+        Settlement.Weapon w = takeBest(s.weapons);
+        if (w == null) {
+            if (s.wood < 3f) {
+                return false;
+            }
+            s.wood -= 3f;
+            w = Settlement.Weapon.SPEAR;
+        }
+        food -= ARMS_PRICE;
+        s.food += ARMS_PRICE;
+        stores[w.ordinal()]++;
+        distributeArms();
+        return true;
+    }
+
+    /** Sells a spare weapon from the pack for food. */
+    public boolean sellArms(Settlement s) {
+        if (!canTrade(s) || s.food < ARMS_RESALE + s.population()) {
+            return false;
+        }
+        for (Settlement.Weapon w : Settlement.Weapon.values()) {
+            if (stores[w.ordinal()] > 0) {
+                stores[w.ordinal()]--;
+                s.weapons[w.ordinal()]++;
+                s.food -= ARMS_RESALE;
+                food += ARMS_RESALE;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Food as a gift. To his own village it buys loyalty; to an unaligned one
+     * it buys goodwill, and enough goodwill brings the village over without a
+     * blow struck.
+     *
+     * @return true when the gift made the village join
+     */
+    public boolean gift(Settlement s) {
+        if (!canTrade(s) || food < GIFT) {
+            return false;
+        }
+        food -= GIFT;
+        s.food += GIFT;
+        if (s.owner == faction) {
+            s.loyalty = Math.min(1f, s.loyalty + 0.10f);
+            return false;
+        }
+        s.persuasion += 0.22f / (1f + s.population() * 0.04f);
+        if (s.persuasion >= 1f) {
+            s.surrender(faction, 0.75f);
+            return true;
+        }
+        return false;
+    }
+
     private static Settlement.Weapon takeBest(int[] store) {
         Settlement.Weapon[] order = {Settlement.Weapon.SWORD, Settlement.Weapon.SPEAR,
             Settlement.Weapon.BOW};
@@ -570,7 +726,7 @@ public final class Warband {
         } else if (order != Order.CAMP) {
             float before = captain.distanceTo(orderX, orderZ);
             if (order == Order.HUNT && quarry != null && before < 3f) {
-                fauna.remove(quarry);
+                fauna.slaughter(quarry);
                 // A carcass feeds a band for days; this is the only food a
                 // captain can gather himself.
                 food += 9f;
@@ -691,10 +847,15 @@ public final class Warband {
                     // Halted, or no trail yet: a loose ring around the
                     // captain, which puts his men between him and whoever
                     // comes at him.
-                    double a = s.rank * 2.399;
-                    float r = 2.6f + (s.rank % 3) * 1.3f;
-                    tx = captain.x + (float) Math.cos(a) * r;
-                    tz = captain.z + (float) Math.sin(a) * r;
+                    boolean fire = isCamped();
+                    float cx = fire ? rallyX : captain.x, cz = fire ? rallyZ : captain.z;
+                    // Round a fire the men sit in one even circle; round a
+                    // halted captain they stand in a looser guard.
+                    int n = Math.max(1, strength());
+                    double a = fire ? Math.PI * 2 * (following - 1) / n : s.rank * 2.399;
+                    float r = fire ? 2.4f + n * 0.12f : 2.6f + (s.rank % 3) * 1.3f;
+                    tx = cx + (float) Math.cos(a) * r;
+                    tz = cz + (float) Math.sin(a) * r;
                 } else {
                     tx = path[back][0];
                     tz = path[back][1];
@@ -707,7 +868,10 @@ public final class Warband {
                 s.setAct(Unit.Act.WALK);
             } else if (s.act != Unit.Act.ATTACK || s.target == null) {
                 s.setAct(Unit.Act.IDLE);
-                if (captain.alive() && !s.deserted) {
+                if (isCamped() && !s.deserted) {
+                    // In camp everyone faces the fire.
+                    s.face(rallyX - s.x, rallyZ - s.z);
+                } else if (captain.alive() && !s.deserted) {
                     // At rest, the men face where their captain faces.
                     s.facing = captain.facing;
                 }
@@ -730,7 +894,8 @@ public final class Warband {
         }
 
         ageDays += 1f;
-        float needed = (1 + strength()) * FOOD_PER_MAN_PER_DAY;
+        boolean camped = isCamped();
+        float needed = (1 + strength()) * FOOD_PER_MAN_PER_DAY * (camped ? 0.75f : 1f);
         starving = food < needed;
 
         if (starving) {
@@ -755,13 +920,13 @@ public final class Warband {
         }
 
         food -= needed;
-        captain.health = Math.min(captain.maxHealth, captain.health + 4);
+        captain.health = Math.min(captain.maxHealth, captain.health + (camped ? 14 : 4));
         for (Soldier s : soldiers) {
             s.ageDays += 1f;
             if (s.deserted) {
                 continue;
             }
-            s.health = Math.min(s.maxHealth, s.health + 3);
+            s.health = Math.min(s.maxHealth, s.health + (camped ? 9 : 3));
             s.loyalty = Math.min(1f, s.loyalty + 0.03f);
         }
     }

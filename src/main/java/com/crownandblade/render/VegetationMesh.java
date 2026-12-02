@@ -1,37 +1,42 @@
 package com.crownandblade.render;
 
 import com.crownandblade.core.GameClock;
+import com.crownandblade.render.bake.Trees;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Vegetation;
 import com.jme3.asset.AssetManager;
-import com.jme3.math.ColorRGBA;
-import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
 
 /**
- * Places the region's plants into one sprite batch.
+ * Trees and shrubs, from the baked atlas, one batch per map chunk.
  *
- * All shape knowledge lives in SpriteFactory - this class only decides where a
- * plant stands, how big it is today and how its colour varies.
+ * Chunked because plants change one at a time - a sapling sprouts, a tree is
+ * felled - and redrawing a sixty-fourth of the forest is cheap where
+ * redrawing all of it was the stutter. A young plant is its grown frame drawn
+ * smaller; per-plant vigour varies the size, so no two stands look stamped.
  */
 public final class VegetationMesh {
 
-    /**
-     * World height of a plant at full growth, per species.
-     */
+    /** World height of a plant at full growth, per species. */
     public static final float CONIFER_HEIGHT = 4.2f;
     public static final float BROADLEAF_HEIGHT = 3.6f;
     public static final float SHRUB_HEIGHT = 1.1f;
 
-    private VegetationMesh() {
+    private final Sprites sprites;
+    private final FrameBatch[] chunks;
+
+    public VegetationMesh(Sprites sprites, AssetManager assets, Node parent) {
+        this.sprites = sprites;
+        this.chunks = new FrameBatch[Vegetation.CHUNKS * Vegetation.CHUNKS];
+        for (int i = 0; i < chunks.length; i++) {
+            chunks[i] = new FrameBatch(sprites, assets, parent, "vegetation-" + i);
+        }
     }
 
-    public static Geometry build(AssetManager assets, BattleMap map,
-            Vegetation vegetation, int chunk, double day,
-            GameClock.Season season) {
-        // Sized for this chunk's share of the population, not the whole map:
-        // over-allocating here was what produced the periodic stall.
-        SpriteBatch batch = new SpriteBatch(vegetation.count() / Vegetation.CHUNKS + 64);
-
+    public void rebuild(int chunk, BattleMap map, Vegetation vegetation, double day,
+                        GameClock.Season season) {
+        FrameBatch batch = chunks[chunk];
+        batch.clear();
         for (Vegetation.Plant p : vegetation.plants()) {
             if (Vegetation.chunkOf(p.x, p.z) != chunk) {
                 continue;
@@ -40,11 +45,20 @@ public final class VegetationMesh {
             if (scale < 0.03f) {
                 continue;
             }
-            Shape shape = SpriteFactory.plant(p.species, season, p.variant);
-            float ground = map.elevation(Math.round(p.x), Math.round(p.z));
-            batch.add(shape, p.x, ground, p.z, heightOf(p.species) * scale, tint(p));
+            Frame f = frame(p, season);
+            float ground = map.elevationAt(p.x, p.z);
+            float shade = 0.86f + (p.vigour - 0.75f) * 0.55f;
+            batch.add(f, p.x, ground, p.z, scale, shade, shade, shade, 1f, lift(p.species) * scale);
         }
-        return batch.build(assets, "vegetation-" + chunk);
+        batch.flush();
+    }
+
+    public Frame frame(Vegetation.Plant p, GameClock.Season season) {
+        return sprites.tree(Trees.Species.valueOf(p.species.name()), season.ordinal(), p.variant);
+    }
+
+    private static float lift(Vegetation.Species species) {
+        return species == Vegetation.Species.SHRUB ? 0.5f : 1.2f;
     }
 
     public static float heightOf(Vegetation.Species species) {
@@ -57,13 +71,5 @@ public final class VegetationMesh {
             default:
                 return SHRUB_HEIGHT;
         }
-    }
-
-    /**
-     * Per-plant brightness variation so a forest is not one flat colour.
-     */
-    private static ColorRGBA tint(Vegetation.Plant p) {
-        float v = 0.86f + (p.vigour - 0.75f) * 0.55f;
-        return new ColorRGBA(v, v, v, 1f);
     }
 }

@@ -16,7 +16,7 @@ import java.util.Random;
 public final class Sfx {
 
     public enum Cue {
-        HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, SHOT, DEATH, HORN, FANFARE, DIRGE, FIRE
+        HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN, FANFARE, DIRGE, FIRE, TRADE
     }
 
     private static final Map<Cue, AudioNode> NODES = new EnumMap<>(Cue.class);
@@ -39,6 +39,11 @@ public final class Sfx {
     }
 
     private Sfx() {
+    }
+
+    /** Master effects volume, for loops that manage their own nodes. */
+    public static float volume() {
+        return muted ? 0f : volume;
     }
 
     public static void setVolume(float value) {
@@ -163,16 +168,42 @@ public final class Sfx {
                 gain = 0.05f;
                 break;
 
-            case CLASH:
-                // Steel on steel: a hard noise tick and a few inharmonic
-                // partials ringing out, which is what a bell-like clang is.
-                samples = Synth.buffer(0.32);
-                Synth.tone(samples, 0, 0.03, 1, 0.6, Synth.Wave.NOISE, 0.0005, 0.006);
-                Synth.tone(samples, 0, 0.30, 2210, 0.30, Synth.Wave.SINE, 0.001, 0.060);
-                Synth.tone(samples, 0, 0.26, 3170, 0.22, Synth.Wave.SINE, 0.001, 0.045);
-                Synth.tone(samples, 0, 0.22, 4730, 0.16, Synth.Wave.SINE, 0.001, 0.030);
-                Synth.tone(samples, 0, 0.12, 640, 0.25, Synth.Wave.TRIANGLE, 0.001, 0.030);
-                gain = 0.30f;
+            case CLASH: {
+                // Steel on steel: a bright scrape, then a ring of inharmonic
+                // partials with a slight detune beat - the shimmer is what
+                // tells a blade from a pot lid.
+                samples = Synth.buffer(0.55);
+                Synth.tone(samples, 0, 0.05, 1, 0.9, Synth.Wave.NOISE, 0.0003, 0.010);
+                double[] partials = {1530, 2420, 3110, 3980, 5260, 6810};
+                double[] amps = {0.55, 0.45, 0.42, 0.30, 0.22, 0.14};
+                for (int i = 0; i < partials.length; i++) {
+                    Synth.tone(samples, 0.002, 0.52, partials[i], amps[i], Synth.Wave.SINE, 0.0005,
+                            0.16 - i * 0.018);
+                    Synth.tone(samples, 0.002, 0.52, partials[i] * 1.004, amps[i] * 0.6, Synth.Wave.SINE,
+                            0.0005, 0.14 - i * 0.016);
+                }
+                Synth.tone(samples, 0, 0.08, 420, 0.35, Synth.Wave.TRIANGLE, 0.001, 0.020);
+                gain = 0.55f;
+                break;
+            }
+
+            case PUNCH:
+                // A dull thud with a slap on top: flesh, not metal.
+                samples = Synth.buffer(0.18);
+                Synth.tone(samples, 0, 0.16, 95, 0.9, Synth.Wave.SINE, 0.001, 0.035);
+                Synth.tone(samples, 0, 0.04, 1, 0.5, Synth.Wave.NOISE, 0.0005, 0.008);
+                Synth.lowPass(samples, 1800);
+                gain = 0.35f;
+                break;
+
+            case TRADE:
+                // Coins: a few small bright clinks.
+                samples = Synth.buffer(0.45);
+                for (int i = 0; i < 4; i++) {
+                    Synth.tone(samples, i * 0.07, 0.2, 3200 + i * 410, 0.4, Synth.Wave.SINE, 0.0005, 0.05);
+                    Synth.tone(samples, i * 0.07, 0.15, 5100 + i * 300, 0.2, Synth.Wave.SINE, 0.0005, 0.03);
+                }
+                gain = 0.35f;
                 break;
 
             case SHOT:

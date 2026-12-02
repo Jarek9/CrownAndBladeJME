@@ -103,9 +103,32 @@ public final class Pathfinder {
         return c < 0 ? 0 : label[c];
     }
 
-    /** The largest land mass, where armies are expected to live. */
+    /** The land mass armies live on: the one with the most villages. */
     public int mainComponent() {
         return mainComponent;
+    }
+
+    /**
+     * Re-chooses the main land mass by where people live. The largest stretch
+     * of land can be an empty moor while every village sits on the second
+     * largest, and an army camped on the moor has nothing to march to.
+     */
+    public void preferPopulated(List<float[]> villages) {
+        int[] counts = new int[label.length + 1];
+        int best = mainComponent, bestCount = 0;
+        for (float[] v : villages) {
+            int c = componentAt(v[0], v[1]);
+            if (c > 0) {
+                counts[c]++;
+                if (counts[c] > bestCount) {
+                    bestCount = counts[c];
+                    best = c;
+                }
+            }
+        }
+        if (bestCount > 0) {
+            mainComponent = best;
+        }
     }
 
     private boolean walkable(int cx, int cz) {
@@ -254,14 +277,25 @@ public final class Pathfinder {
         return -1;
     }
 
-    /** True when a straight walk between two points stays on dry land. */
+    /**
+     * True when a straight walk between two points stays on dry land, with a
+     * little room to either side - a line that grazes a shore is one a walker
+     * nudged half a step off course will not manage.
+     */
     public boolean clear(float ax, float az, float bx, float bz) {
         float dx = bx - ax, dz = bz - az;
         float len = (float) Math.sqrt(dx * dx + dz * dz);
-        int steps = Math.max(1, (int) (len / 1.0f));
+        if (len < 1e-4f) {
+            return true;
+        }
+        float px = -dz / len * 0.9f, pz = dx / len * 0.9f;
+        int steps = Math.max(1, (int) (len / 0.8f));
         for (int i = 1; i <= steps; i++) {
             float t = i / (float) steps;
-            if (!Unit.passable(map, ax + dx * t, az + dz * t, false)) {
+            float x = ax + dx * t, z = az + dz * t;
+            if (!Unit.passable(map, x, z, false)
+                    || !Unit.passable(map, x + px, z + pz, false)
+                    || !Unit.passable(map, x - px, z - pz, false)) {
                 return false;
             }
         }

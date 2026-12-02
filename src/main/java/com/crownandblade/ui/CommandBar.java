@@ -25,6 +25,7 @@ public final class CommandBar {
         RECRUIT("cmd.recruit", "R"),
         FOOD("cmd.food", "G"),
         ARMS("cmd.arms", "E"),
+        TRADE("cmd.trade", "T"),
         PASSIVE("cmd.passive", "1"),
         NEUTRAL("cmd.neutral", "2"),
         AGGRESSIVE("cmd.aggressive", "3"),

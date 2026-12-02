@@ -191,7 +191,7 @@ public abstract class Unit {
         z = nz;
         stride(step);
         if (!map.isWater(Math.round(x), Math.round(z))) {
-            stuck = 0f;
+            stuck = Math.max(0f, stuck - gameDays);
         }
         return step;
     }

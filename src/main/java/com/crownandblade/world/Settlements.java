@@ -371,10 +371,7 @@ public final class Settlements {
         }
         // Kill the animal that was actually stalked, not whichever one happens
         // to be nearby when the work timer runs out.
-        if (v.prey != null && fauna.remove(v.prey)) {
-            if (remnants != null) {
-                remnants.add(Remnants.Kind.BONES, v.prey.x, v.prey.z, day);
-            }
+        if (v.prey != null && fauna.slaughter(v.prey)) {
             v.prey = null;
             return;
         }

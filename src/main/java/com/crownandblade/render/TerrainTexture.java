@@ -1,0 +1,287 @@
+package com.crownandblade.render;
+
+import com.crownandblade.render.bake.View;
+import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.VillageMask;
+import com.crownandblade.world.WorldMap;
+import java.util.stream.IntStream;
+
+/**
+ * Paints the ground of a region into one large texture.
+ *
+ * Vertex colours on a one-unit grid gave every slope the same flat tint and
+ * every border between grass and sand a staircase. Here each texel - four to a
+ * world unit - is coloured from the terrain under a slightly jittered sample
+ * point, so borders meander; then given texture of its own: patchy grass with
+ * flecks of flowers, leaf litter under woods, rippled sand, banded rock on
+ * steep ground, cobbles in the square, ruts in the tracks, furrows in fields;
+ * then lit per texel from the same sun the sprites are baked under, so hills
+ * and figures agree about where the light comes from.
+ *
+ * Alpha carries water: 1 on land, falling toward 0 with depth. The terrain
+ * shader animates the surface wherever alpha is below one.
+ */
+public final class TerrainTexture {
+
+    /** Texels per world unit. */
+    public static final int DENSITY = 4;
+
+    private TerrainTexture() {
+    }
+
+    public static byte[] paint(BattleMap map, VillageMask mask, int size) {
+        byte[] out = new byte[size * size * 4];
+        float span = BattleMap.span();
+        float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
+        float waterLine = map.waterLine();
+        IntStream.range(0, size).parallel().forEach(ty -> {
+            float[] c = new float[3];
+            float[] w = new float[WorldMap.Terrain.values().length];
+            for (int tx = 0; tx < size; tx++) {
+                float x = (tx + 0.5f) / size * span;
+                float z = (ty + 0.5f) / size * span;
+                texel(map, mask, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
+            }
+        });
+        return out;
+    }
+
+    private static void texel(BattleMap map, VillageMask mask, float x, float z, float waterLine,
+                              float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o) {
+        // Jittered lookup: borders between kinds of ground wander instead of
+        // following the vertex grid.
+        float jx = x + (fbm(x * 0.21f, z * 0.21f, 2) - 0.5f) * 2.4f;
+        float jz = z + (fbm(x * 0.21f + 31.7f, z * 0.21f + 7.3f, 2) - 0.5f) * 2.4f;
+        weights(map, jx, jz, w);
+        c[0] = c[1] = c[2] = 0f;
+        for (WorldMap.Terrain t : WorldMap.Terrain.values()) {
+            float k = w[t.ordinal()];
+            if (k > 0f) {
+                c[0] += t.r / 255f * k;
+                c[1] += t.g / 255f * k;
+                c[2] += t.b / 255f * k;
+            }
+        }
+
+        float raw = rawHeight(map, x, z);
+        float depth = (waterLine - raw) * BattleMap.RELIEF;
+        boolean water = depth > 0f;
+        float alpha = 1f;
+
+        float grass = w[WorldMap.Terrain.PLAINS.ordinal()] + w[WorldMap.Terrain.FOREST.ordinal()];
+        float forest = w[WorldMap.Terrain.FOREST.ordinal()];
+        float sand = w[WorldMap.Terrain.SAND.ordinal()];
+        float rocky = w[WorldMap.Terrain.HILLS.ordinal()] * 0.6f + w[WorldMap.Terrain.MOUNTAIN.ordinal()];
+        float snow = w[WorldMap.Terrain.SNOW.ordinal()];
+
+        // Ground normal from the height field.
+        float e = 0.5f;
+        float hl = map.elevationAt(x - e, z), hr = map.elevationAt(x + e, z);
+        float hu = map.elevationAt(x, z - e), hd = map.elevationAt(x, z + e);
+        float nx = hl - hr, ny = 2f * e, nz = hu - hd;
+        float nl = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        nx /= nl;
+        ny /= nl;
+        nz /= nl;
+        float slope = 1f - ny;
+
+        if (!water) {
+            // Large soft patches, then fine grain - the two scales the eye
+            // reads as "a meadow" rather than "a green plane".
+            float patch = fbm(x * 0.045f, z * 0.045f, 3);
+            float grain = noise(x * 1.7f, z * 1.7f);
+            if (grass > 0f) {
+                float k = grass * (1f - forest * 0.3f);
+                float lift = (patch - 0.5f) * 0.30f + (grain - 0.5f) * 0.10f;
+                float dry = Math.max(0f, fbm(x * 0.03f + 91f, z * 0.03f, 2) - 0.55f) * 1.6f;
+                c[0] = mix(c[0], c[0] * (1f + lift) + dry * 0.10f, k);
+                c[1] = mix(c[1], c[1] * (1f + lift * 0.9f) + dry * 0.04f, k);
+                c[2] = mix(c[2], c[2] * (1f + lift * 0.6f) - dry * 0.02f, k);
+                // Flecks: flowers and seed heads in open grass.
+                float fleck = hash(Math.round(x * 3f), Math.round(z * 3f));
+                if (fleck > 0.985f && forest < 0.3f) {
+                    float hue = hash(Math.round(x * 3f) + 7, Math.round(z * 3f));
+                    float[] tint = hue < 0.4f ? new float[]{0.95f, 0.90f, 0.55f}
+                            : hue < 0.7f ? new float[]{0.92f, 0.92f, 0.95f}
+                            : new float[]{0.75f, 0.55f, 0.85f};
+                    c[0] = mix(c[0], tint[0], 0.55f * k);
+                    c[1] = mix(c[1], tint[1], 0.55f * k);
+                    c[2] = mix(c[2], tint[2], 0.55f * k);
+                }
+            }
+            if (forest > 0f) {
+                // Leaf litter: brown mottling on a darker floor.
+                float litter = Math.max(0f, noise(x * 0.9f + 13f, z * 0.9f) - 0.45f) * 1.4f;
+                c[0] = mix(c[0], 0.30f, forest * litter * 0.45f);
+                c[1] = mix(c[1], 0.24f, forest * litter * 0.45f);
+                c[2] = mix(c[2], 0.12f, forest * litter * 0.45f);
+            }
+            if (sand > 0f) {
+                float ripple = (float) Math.sin(x * 2.3f + z * 1.2f + fbm(x * 0.2f, z * 0.2f, 2) * 6f);
+                float k = 1f + ripple * 0.045f + (grain - 0.5f) * 0.08f;
+                c[0] = mix(c[0], c[0] * k, sand);
+                c[1] = mix(c[1], c[1] * k, sand);
+                c[2] = mix(c[2], c[2] * k, sand);
+            }
+            // Bare rock on steep ground whatever grows around it, banded
+            // along the contours like real strata.
+            float rock = Math.max(rocky * 0.55f, smooth(0.30f, 0.58f, slope)) * (1f - sand);
+            if (rock > 0f) {
+                float band = 0.5f + 0.5f * (float) Math.sin(map.elevationAt(x, z) * 2.2f
+                        + fbm(x * 0.15f, z * 0.15f, 2) * 5f);
+                float tone = 0.86f + 0.09f * band + (grain - 0.5f) * 0.14f;
+                c[0] = mix(c[0], 0.55f * tone, rock);
+                c[1] = mix(c[1], 0.52f * tone, rock);
+                c[2] = mix(c[2], 0.47f * tone, rock);
+            }
+            if (snow > 0f) {
+                c[0] = mix(c[0], 0.93f, snow * 0.9f);
+                c[1] = mix(c[1], 0.95f, snow * 0.9f);
+                c[2] = mix(c[2], 0.99f, snow * 0.9f);
+            }
+            // A dark wet band along every shore.
+            float height = map.elevationAt(x, z);
+            if (height < 0.6f) {
+                float wet = 1f - height / 0.6f;
+                c[0] *= 1f - 0.25f * wet;
+                c[1] *= 1f - 0.22f * wet;
+                c[2] *= 1f - 0.18f * wet;
+            }
+            village(mask, x, z, grain, c);
+        } else {
+            // Shallows show sand, depth turns it to dark water.
+            float d = Math.min(1f, depth / 4f);
+            c[0] = mix(0.50f, 0.07f, d);
+            c[1] = mix(0.52f, 0.20f, d);
+            c[2] = mix(0.40f, 0.30f, d);
+            float swirl = (fbm(x * 0.06f, z * 0.06f, 3) - 0.5f) * 0.06f;
+            c[1] += swirl;
+            c[2] += swirl;
+            alpha = 1f - Math.min(1f, 0.25f + depth * 0.3f);
+            nx = 0f;
+            ny = 1f;
+            nz = 0f;
+        }
+
+        float lit = nx * sunX + ny * sunY + nz * sunZ;
+        float light = water ? 0.95f : 0.50f + 0.62f * Math.max(0f, lit);
+        out[o] = to255(c[0] * light);
+        out[o + 1] = to255(c[1] * light);
+        out[o + 2] = to255(c[2] * light);
+        out[o + 3] = to255(alpha);
+    }
+
+    /** Square, tracks and fields, painted into the ground itself. */
+    private static void village(VillageMask mask, float x, float z, float grain, float[] c) {
+        float paved = mask.paving(x, z);
+        float track = mask.track(x, z);
+        float tilled = mask.tilled(x, z);
+        if (tilled > 0f) {
+            float furrow = 0.5f + 0.5f * (float) Math.sin((x + z) * 4.2f);
+            float tone = 0.80f + 0.22f * furrow + (grain - 0.5f) * 0.1f;
+            c[0] = mix(c[0], 0.36f * tone, tilled);
+            c[1] = mix(c[1], 0.26f * tone, tilled);
+            c[2] = mix(c[2], 0.16f * tone, tilled);
+        }
+        if (track > 0f) {
+            float rut = 0.85f + 0.15f * noise(x * 2.5f, z * 2.5f);
+            float k = track * (1f - paved);
+            c[0] = mix(c[0], 0.45f * rut, k);
+            c[1] = mix(c[1], 0.36f * rut, k);
+            c[2] = mix(c[2], 0.24f * rut, k);
+        }
+        if (paved > 0f) {
+            // Cobbles: a cell per stone, mortar where cells meet.
+            float cx = x * 2.2f, cz = z * 2.2f;
+            int ix = (int) Math.floor(cx), iz = (int) Math.floor(cz);
+            float best = 9f, second = 9f;
+            int id = 0;
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    float px = ix + dx + hash(ix + dx, iz + dz);
+                    float pz = iz + dz + hash(ix + dx + 17, iz + dz + 5);
+                    float d = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+                    if (d < best) {
+                        second = best;
+                        best = d;
+                        id = (ix + dx) * 73 + (iz + dz);
+                    } else if (d < second) {
+                        second = d;
+                    }
+                }
+            }
+            boolean mortar = Math.sqrt(second) - Math.sqrt(best) < 0.12f;
+            float tone = mortar ? 0.74f : 0.90f + 0.12f * hash(id, 3);
+            c[0] = mix(c[0], 0.58f * tone, paved);
+            c[1] = mix(c[1], 0.55f * tone, paved);
+            c[2] = mix(c[2], 0.50f * tone, paved);
+        }
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    /** Share of each terrain kind at a point, bilinearly from the vertices. */
+    private static void weights(BattleMap map, float x, float z, float[] w) {
+        int max = BattleMap.VERTS - 1;
+        float cx = Math.max(0f, Math.min(max, x)), cz = Math.max(0f, Math.min(max, z));
+        int x0 = Math.min(max - 1, (int) cx), z0 = Math.min(max - 1, (int) cz);
+        float fx = cx - x0, fz = cz - z0;
+        java.util.Arrays.fill(w, 0f);
+        w[map.terrain(x0, z0).ordinal()] += (1 - fx) * (1 - fz);
+        w[map.terrain(x0 + 1, z0).ordinal()] += fx * (1 - fz);
+        w[map.terrain(x0, z0 + 1).ordinal()] += (1 - fx) * fz;
+        w[map.terrain(x0 + 1, z0 + 1).ordinal()] += fx * fz;
+    }
+
+    private static float rawHeight(BattleMap map, float x, float z) {
+        int max = BattleMap.VERTS - 1;
+        float cx = Math.max(0f, Math.min(max, x)), cz = Math.max(0f, Math.min(max, z));
+        int x0 = Math.min(max - 1, (int) cx), z0 = Math.min(max - 1, (int) cz);
+        float fx = cx - x0, fz = cz - z0;
+        float a = map.height(x0, z0) + (map.height(x0 + 1, z0) - map.height(x0, z0)) * fx;
+        float b = map.height(x0, z0 + 1) + (map.height(x0 + 1, z0 + 1) - map.height(x0, z0 + 1)) * fx;
+        return a + (b - a) * fz;
+    }
+
+    private static float hash(int x, int y) {
+        int h = x * 374761393 + y * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        h ^= h >>> 16;
+        return (h & 0xFFFFFF) / (float) 0xFFFFFF;
+    }
+
+    private static float noise(float x, float z) {
+        int xi = (int) Math.floor(x), zi = (int) Math.floor(z);
+        float fx = x - xi, fz = z - zi;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        float a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+        return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fz;
+    }
+
+    private static float fbm(float x, float z, int octaves) {
+        float sum = 0f, amp = 0.5f, norm = 0f;
+        for (int i = 0; i < octaves; i++) {
+            sum += noise(x, z) * amp;
+            norm += amp;
+            x = x * 2.03f + 17.1f;
+            z = z * 2.03f + 9.7f;
+            amp *= 0.5f;
+        }
+        return sum / norm;
+    }
+
+    private static float mix(float a, float b, float t) {
+        return a + (b - a) * Math.max(0f, Math.min(1f, t));
+    }
+
+    private static float smooth(float e0, float e1, float v) {
+        float t = Math.max(0f, Math.min(1f, (v - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+    }
+
+    private static byte to255(float v) {
+        int i = Math.round(v * 255f);
+        return (byte) (i < 0 ? 0 : (i > 255 ? 255 : i));
+    }
+}

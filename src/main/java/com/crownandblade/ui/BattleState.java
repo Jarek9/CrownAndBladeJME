@@ -6,6 +6,7 @@ import com.crownandblade.core.Campaign;
 import com.crownandblade.core.GameClock;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
+import com.crownandblade.render.ProjectileMesh;
 import com.crownandblade.render.Sprites;
 import com.crownandblade.render.TerrainMesh;
 import com.crownandblade.render.FaunaMesh;
@@ -82,6 +83,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_AGGRESSIVE = "cnb-battle-aggressive";
     private static final String IN_FIND = "cnb-battle-find";
     private static final String IN_CONFIRM = "cnb-battle-confirm";
+    private static final String IN_TRADE = "cnb-battle-trade";
 
     private static final float PAN_SPEED = 420f;
 
@@ -127,12 +129,12 @@ public class BattleState extends BaseAppState {
     private Geometry weatherGeom;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
-    private Geometry villageFields, villageBoats;
+    private Geometry villageFields, villageBoats, arrowGeom;
     private int builtFieldRevision = Integer.MIN_VALUE;
     private Node worldNode;
     private Node ui;
     private Geometry terrain, surround, animals;
-    private Geometry[] plantChunks;
+    private VegetationMesh forest;
     private GameClock.Season builtSeason;
     private HudText header, clockLabel, hint;
     private Minimap minimap;
@@ -160,10 +162,11 @@ public class BattleState extends BaseAppState {
     private Sprites sprites;
     private WorldSprites worldSprites;
     private CommandBar commandBar;
+    private TradePanel trade;
     private MessageLog log;
     private HudText outcome, outcomeHint;
     private boolean finished;
-    private float soundCooldown;
+    private float soundCooldown, clashCooldown, punchCooldown;
     private static final String IN_ORDER = "cnb-battle-order";
 
     private final ActionListener actions = new ActionListener() {
@@ -203,7 +206,18 @@ public class BattleState extends BaseAppState {
             }
             switch (name) {
                 case IN_BACK:
-                    leave();
+                    if (trade.isOpen()) {
+                        trade.close();
+                    } else {
+                        leave();
+                    }
+                    break;
+                case IN_TRADE:
+                    if (trade.isOpen()) {
+                        trade.close();
+                    } else {
+                        command(CommandBar.Command.TRADE);
+                    }
                     break;
                 case IN_PAUSE:
                     clock.togglePause();
@@ -307,9 +321,12 @@ public class BattleState extends BaseAppState {
         surround = TerrainMesh.buildSurround(app.getAssetManager(), world, campaign, region);
         worldNode.attachChild(surround);
 
+        // Normally finished in the background long before this point.
+        sprites = Sprites.get();
+
         vegetation = new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
-        plantChunks = new Geometry[Vegetation.CHUNKS * Vegetation.CHUNKS];
-        for (int i = 0; i < plantChunks.length; i++) {
+        forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
+        for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS; i++) {
             rebuildPlantChunk(i);
         }
         builtSeason = clock.season();
@@ -319,8 +336,6 @@ public class BattleState extends BaseAppState {
 
         rebuildFields();
 
-        // Normally finished in the background long before this point.
-        sprites = Sprites.get();
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
@@ -350,6 +365,7 @@ public class BattleState extends BaseAppState {
 
         log = new MessageLog(ui, width * 0.03f, commandBar.height() + 30f + fontSize * 1.2f, fontSize * 0.78f);
 
+        trade = new TradePanel(ui, width, height, fontSize * 0.8f, text -> log.post(text));
         outcome = new HudText(ui, fontSize * 2.2f, 20f);
         outcomeHint = new HudText(ui, fontSize, 20f);
         refreshClockLabel();
@@ -520,10 +536,11 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_AGGRESSIVE, new KeyTrigger(KeyInput.KEY_3));
         im.addMapping(IN_FIND, new KeyTrigger(KeyInput.KEY_H), new KeyTrigger(KeyInput.KEY_HOME));
         im.addMapping(IN_CONFIRM, new KeyTrigger(KeyInput.KEY_RETURN), new KeyTrigger(KeyInput.KEY_NUMPADENTER));
+        im.addMapping(IN_TRADE, new KeyTrigger(KeyInput.KEY_T));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
-                IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM);
+                IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -536,7 +553,7 @@ public class BattleState extends BaseAppState {
         for (String name : new String[]{IN_BACK, IN_FORWARD, IN_BACKWARD, IN_LEFT,
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
-            IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM}) {
+            IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -584,8 +601,23 @@ public class BattleState extends BaseAppState {
         // Banners, flames and smoke move on real time; they are scenery, not
         // simulation, and should not freeze when the game is paused.
         realTime += tpf;
+        terrain.getMaterial().setFloat("Time", realTime);
         soundCooldown = Math.max(0f, soundCooldown - tpf);
+        clashCooldown = Math.max(0f, clashCooldown - tpf);
+        punchCooldown = Math.max(0f, punchCooldown - tpf);
         handleEvents();
+        for (float[] bones : fauna.drainPicked()) {
+            remnants.add(Remnants.Kind.BONES, bones[0], bones[1], clock.days());
+        }
+        if (arrowGeom != null) {
+            arrowGeom.removeFromParent();
+            arrowGeom = null;
+        }
+        if (!regionState.conflict.arrows().isEmpty()) {
+            arrowGeom = ProjectileMesh.build(getApplication().getAssetManager(), map,
+                    regionState.conflict.arrows());
+            worldNode.attachChild(arrowGeom);
+        }
         log.update(tpf);
         checkOutcome();
 
@@ -642,7 +674,7 @@ public class BattleState extends BaseAppState {
         // At most two chunks a frame: a backlog costs a moment of stale
         // foliage, a burst costs a visible stutter.
         int rebuilt = 0;
-        for (int i = 0; i < plantChunks.length && rebuilt < 2; i++) {
+        for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS && rebuilt < 2; i++) {
             if (vegetation.isDirty(i)) {
                 rebuildPlantChunk(i);
                 rebuilt++;
@@ -659,6 +691,7 @@ public class BattleState extends BaseAppState {
         if (statsTimer >= 0.4f) {
             statsTimer = 0f;
             refreshStats();
+            trade.refresh();
         }
     }
 
@@ -715,7 +748,7 @@ public class BattleState extends BaseAppState {
         boolean ours = here != null && here.owner == band.faction;
         switch (c) {
             case CAMP:
-                band.orderCamp();
+                band.pitchCamp();
                 log.post(I18n.get("msg.camp"));
                 break;
             case RECRUIT: {
@@ -748,6 +781,16 @@ public class BattleState extends BaseAppState {
                         : I18n.get("msg.noarms", here.name));
                 break;
             }
+            case TRADE: {
+                if (here == null) {
+                    log.post(I18n.get("msg.notrade"));
+                } else if (!band.canTrade(here)) {
+                    log.post(I18n.get("trade.war", here.name));
+                } else {
+                    trade.open(band, here);
+                }
+                break;
+            }
             case PASSIVE:
                 band.posture = Warband.Posture.PASSIVE;
                 log.post(I18n.get("msg.posture", I18n.get("posture.passive")));
@@ -776,18 +819,24 @@ public class BattleState extends BaseAppState {
             boolean inView = dx * dx + dz * dz < zoom * zoom * 1.5f;
             switch (e.kind) {
                 case CLASH:
-                    if (inView && soundCooldown <= 0f) {
+                    // Separate beats per sound, so a volley of arrows does not
+                    // drown out the swords.
+                    if (inView && e.armed && clashCooldown <= 0f) {
                         Sfx.play(Sfx.Cue.CLASH);
-                        soundCooldown = 0.07f;
+                        clashCooldown = 0.12f;
+                    } else if (inView && !e.armed && punchCooldown <= 0f) {
+                        Sfx.play(Sfx.Cue.PUNCH);
+                        punchCooldown = 0.10f;
                     }
                     break;
                 case SHOT:
                     if (inView && soundCooldown <= 0f) {
                         Sfx.play(Sfx.Cue.SHOT);
-                        soundCooldown = 0.07f;
+                        soundCooldown = 0.09f;
                     }
                     break;
                 case DEATH:
+                    worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
                     if (inView) {
                         Sfx.play(Sfx.Cue.DEATH);
                     }
@@ -811,6 +860,7 @@ public class BattleState extends BaseAppState {
                     log.post(I18n.get("msg.revolt", e.subject));
                     break;
                 case CAPTAIN_FELL:
+                    worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
                     Sfx.play(Sfx.Cue.HORN);
                     if (e.faction != Faction.PLAYER) {
                         log.post(I18n.get("msg.rivalfell", e.subject));
@@ -865,6 +915,7 @@ public class BattleState extends BaseAppState {
 
     @Override
     protected void cleanup(Application app) {
+        ambience.stop();
         if (terrain != null) {
             terrain.removeFromParent();
             terrain = null;
@@ -874,7 +925,7 @@ public class BattleState extends BaseAppState {
             worldNode = null;
         }
         surround = null;
-        plantChunks = null;
+        forest = null;
         animals = null;
         vegetation = null;
         fauna = null;
@@ -916,12 +967,7 @@ public class BattleState extends BaseAppState {
      * the next second instead of landing in one frame.
      */
     private void rebuildPlantChunk(int chunk) {
-        if (plantChunks[chunk] != null) {
-            plantChunks[chunk].removeFromParent();
-        }
-        plantChunks[chunk] = VegetationMesh.build(getApplication().getAssetManager(),
-                map, vegetation, chunk, clock.days(), clock.season());
-        worldNode.attachChild(plantChunks[chunk]);
+        forest.rebuild(chunk, map, vegetation, clock.days(), clock.season());
         vegetation.clearDirty(chunk);
     }
 

@@ -36,6 +36,11 @@ public final class Region {
 
         Pathfinder paths = new Pathfinder(map);
         this.paths = paths;
+        List<float[]> sites = new ArrayList<>();
+        for (Settlement s : settlements.all()) {
+            sites.add(new float[]{s.x, s.z});
+        }
+        paths.preferPopulated(sites);
         Set<String> used = new HashSet<>();
         for (Settlement s : settlements.all()) {
             String n;
