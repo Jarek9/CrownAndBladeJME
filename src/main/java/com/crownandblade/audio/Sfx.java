@@ -16,7 +16,7 @@ import java.util.Random;
 public final class Sfx {
 
     public enum Cue {
-        HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH
+        HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, SHOT, DEATH, HORN, FANFARE, DIRGE, FIRE
     }
 
     private static final Map<Cue, AudioNode> NODES = new EnumMap<>(Cue.class);
@@ -161,6 +161,83 @@ public final class Sfx {
                 // A short downward glide gives the body of water a size.
                 Synth.sweep(samples, 0.01, 0.22, 420, 190, 0.14, Synth.Wave.SINE);
                 gain = 0.05f;
+                break;
+
+            case CLASH:
+                // Steel on steel: a hard noise tick and a few inharmonic
+                // partials ringing out, which is what a bell-like clang is.
+                samples = Synth.buffer(0.32);
+                Synth.tone(samples, 0, 0.03, 1, 0.6, Synth.Wave.NOISE, 0.0005, 0.006);
+                Synth.tone(samples, 0, 0.30, 2210, 0.30, Synth.Wave.SINE, 0.001, 0.060);
+                Synth.tone(samples, 0, 0.26, 3170, 0.22, Synth.Wave.SINE, 0.001, 0.045);
+                Synth.tone(samples, 0, 0.22, 4730, 0.16, Synth.Wave.SINE, 0.001, 0.030);
+                Synth.tone(samples, 0, 0.12, 640, 0.25, Synth.Wave.TRIANGLE, 0.001, 0.030);
+                gain = 0.30f;
+                break;
+
+            case SHOT:
+                // Bowstring: a low twang falling in pitch, then the hiss of
+                // the arrow leaving.
+                samples = Synth.buffer(0.30);
+                Synth.sweep(samples, 0, 0.12, 190, 120, 0.7, Synth.Wave.TRIANGLE);
+                Synth.tone(samples, 0.02, 0.22, 1, 0.25, Synth.Wave.NOISE, 0.02, 0.06);
+                Synth.lowPass(samples, 3000);
+                gain = 0.30f;
+                break;
+
+            case DEATH:
+                samples = Synth.buffer(0.55);
+                Synth.sweep(samples, 0, 0.50, 240, 120, 0.6, Synth.Wave.SAW);
+                Synth.sweep(samples, 0, 0.50, 480, 230, 0.25, Synth.Wave.TRIANGLE);
+                Synth.lowPass(samples, 1100);
+                gain = 0.28f;
+                break;
+
+            case HORN:
+                // Two long notes a fourth apart, the call that ends a fight.
+                samples = Synth.buffer(1.3);
+                Synth.tone(samples, 0.00, 0.60, 196, 0.6, Synth.Wave.SAW, 0.05, 0.45);
+                Synth.tone(samples, 0.55, 0.75, 262, 0.6, Synth.Wave.SAW, 0.05, 0.55);
+                Synth.lowPass(samples, 900);
+                Synth.fadeEnds(samples, 0.05);
+                gain = 0.45f;
+                break;
+
+            case FANFARE:
+                samples = Synth.buffer(2.2);
+                double[] up = {262, 330, 392, 523};
+                for (int i = 0; i < up.length; i++) {
+                    Synth.tone(samples, i * 0.22, 0.4 + (i == 3 ? 1.2 : 0), up[i], 0.5,
+                            Synth.Wave.SAW, 0.02, i == 3 ? 0.9 : 0.25);
+                    Synth.tone(samples, i * 0.22, 0.4 + (i == 3 ? 1.2 : 0), up[i] * 2, 0.18,
+                            Synth.Wave.SQUARE, 0.02, i == 3 ? 0.7 : 0.2);
+                }
+                Synth.lowPass(samples, 2600);
+                Synth.fadeEnds(samples, 0.05);
+                gain = 0.5f;
+                break;
+
+            case DIRGE:
+                samples = Synth.buffer(2.6);
+                double[] down = {220, 196, 175, 147};
+                for (int i = 0; i < down.length; i++) {
+                    Synth.tone(samples, i * 0.55, 0.9, down[i], 0.5, Synth.Wave.TRIANGLE, 0.08, 0.5);
+                }
+                Synth.lowPass(samples, 1200);
+                Synth.fadeEnds(samples, 0.05);
+                gain = 0.5f;
+                break;
+
+            case FIRE:
+                // Crackle: sparse sharp noise clicks over a low roar.
+                samples = Synth.buffer(0.8);
+                Synth.tone(samples, 0, 0.8, 1, 0.25, Synth.Wave.NOISE, 0.2, 0.5);
+                Synth.lowPass(samples, 500);
+                for (int i = 0; i < 9; i++) {
+                    Synth.tone(samples, 0.05 + i * 0.083, 0.02, 1, 0.5, Synth.Wave.NOISE, 0.0005, 0.004);
+                }
+                Synth.fadeEnds(samples, 0.08);
+                gain = 0.3f;
                 break;
 
             case WING:

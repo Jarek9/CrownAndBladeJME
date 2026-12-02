@@ -6,8 +6,10 @@ import com.crownandblade.core.Campaign;
 import com.crownandblade.core.GameClock;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
+import com.crownandblade.render.Sprites;
 import com.crownandblade.render.TerrainMesh;
 import com.crownandblade.render.FaunaMesh;
+import com.crownandblade.render.WorldSprites;
 import com.crownandblade.render.RemnantMesh;
 import com.crownandblade.render.SettlementMesh;
 import com.crownandblade.render.VegetationMesh;
@@ -17,6 +19,8 @@ import com.crownandblade.world.Fauna;
 import com.crownandblade.world.Vegetation;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Faction;
+import com.crownandblade.world.Conflict;
+import com.crownandblade.world.Region;
 import com.crownandblade.world.Remnants;
 import com.crownandblade.world.Settlement;
 import com.crownandblade.world.Settlements;
@@ -69,6 +73,15 @@ public class BattleState extends BaseAppState {
     private static final String IN_MINIMAP = "cnb-battle-minimap";
     private static final String IN_MUTE = "cnb-battle-mute";
     private static final String IN_FONT = "cnb-battle-font";
+    private static final String IN_CAMP = "cnb-battle-camp";
+    private static final String IN_RECRUIT = "cnb-battle-recruit";
+    private static final String IN_FOOD = "cnb-battle-food";
+    private static final String IN_ARMS = "cnb-battle-arms";
+    private static final String IN_PASSIVE = "cnb-battle-passive";
+    private static final String IN_NEUTRAL = "cnb-battle-neutral";
+    private static final String IN_AGGRESSIVE = "cnb-battle-aggressive";
+    private static final String IN_FIND = "cnb-battle-find";
+    private static final String IN_CONFIRM = "cnb-battle-confirm";
 
     private static final float PAN_SPEED = 420f;
 
@@ -93,7 +106,11 @@ public class BattleState extends BaseAppState {
      */
     private static final float FOCUS_SMOOTHING = 9f;
 
-    private static final float ZOOM_MIN = 6f;
+    /**
+     * Closest zoom. Baked sprites are sharp up to about twice their native
+     * size; nearer than this they would only get blurrier.
+     */
+    private static final float ZOOM_MIN = 14f;
     private static final float ZOOM_MAX = 420f;
 
     private final Campaign campaign;
@@ -110,7 +127,7 @@ public class BattleState extends BaseAppState {
     private Geometry weatherGeom;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
-    private Geometry villageStructures, villageFields, villagePeople;
+    private Geometry villageFields, villageBoats;
     private int builtFieldRevision = Integer.MIN_VALUE;
     private Node worldNode;
     private Node ui;
@@ -127,18 +144,26 @@ public class BattleState extends BaseAppState {
     private final Vector3f focus = new Vector3f();
     private final Vector3f focusTarget = new Vector3f();
     private boolean draggingMinimap;
-    private float zoom = 150f;
-    private float zoomTarget = 150f;
+    private float zoom = 45f;
+    private float zoomTarget = 45f;
     private float width, height, fontSize;
 
     private GameClock.Season shownSeason;
     private String shownClockText = "";
     private long shownClockKey = Long.MIN_VALUE;
 
+    private Region regionState;
     private Warband band;
     private Geometry bandGeom;
     private boolean captainSelected;
-    private float fireFrame;
+    private float realTime;
+    private Sprites sprites;
+    private WorldSprites worldSprites;
+    private CommandBar commandBar;
+    private MessageLog log;
+    private HudText outcome, outcomeHint;
+    private boolean finished;
+    private float soundCooldown;
     private static final String IN_ORDER = "cnb-battle-order";
 
     private final ActionListener actions = new ActionListener() {
@@ -153,9 +178,7 @@ public class BattleState extends BaseAppState {
                 if (draggingMinimap) {
                     focusTarget.set(minimap.worldAt(cursor.x, cursor.y));
                 } else if (pressed && !overMinimap) {
-                    selection = Picker.pick(getApplication().getCamera(), cursor,
-                            map, vegetation, fauna, settlements, band,
-                            clock.days(), clock.season());
+                    selection = pickAt(cursor);
                     // Only the captain takes orders, so only his selection
                     // arms the right button.
                     captainSelected = selection.kind == Picker.Kind.CAPTAIN;
@@ -164,15 +187,13 @@ public class BattleState extends BaseAppState {
                 }
                 return;
             }
-            if (IN_ORDER.equals(name) && pressed && captainSelected) {
+            if (IN_ORDER.equals(name) && pressed && !finished && band.alive()) {
                 Vector2f cursor = getApplication().getInputManager().getCursorPosition();
-                Picker.Pick hit = Picker.pick(getApplication().getCamera(), cursor,
-                        map, vegetation, fauna, settlements, band,
-                        clock.days(), clock.season());
-                if (hit.kind == Picker.Kind.SHEEP) {
-                    band.orderHunt(hit.sheep);
+                if (minimap.contains(cursor.x, cursor.y)) {
+                    Vector3f at = minimap.worldAt(cursor.x, cursor.y);
+                    band.orderMove(at.x, at.z);
                 } else {
-                    band.orderMove(hit.x, hit.z);
+                    order(pickAt(cursor));
                 }
                 Sfx.play(Sfx.Cue.CLICK);
                 return;
@@ -182,8 +203,7 @@ public class BattleState extends BaseAppState {
             }
             switch (name) {
                 case IN_BACK:
-                    getStateManager().getState(ScreenManager.class)
-                            .switchTo(new WorldMapState(campaign));
+                    leave();
                     break;
                 case IN_PAUSE:
                     clock.togglePause();
@@ -202,6 +222,38 @@ public class BattleState extends BaseAppState {
                     header.refreshColour();
                     clockLabel.refreshColour();
                     hint.refreshColour();
+                    log.refreshColour();
+                    outcome.refreshColour();
+                    outcomeHint.refreshColour();
+                    break;
+                case IN_CAMP:
+                    command(CommandBar.Command.CAMP);
+                    break;
+                case IN_RECRUIT:
+                    command(CommandBar.Command.RECRUIT);
+                    break;
+                case IN_FOOD:
+                    command(CommandBar.Command.FOOD);
+                    break;
+                case IN_ARMS:
+                    command(CommandBar.Command.ARMS);
+                    break;
+                case IN_PASSIVE:
+                    command(CommandBar.Command.PASSIVE);
+                    break;
+                case IN_NEUTRAL:
+                    command(CommandBar.Command.NEUTRAL);
+                    break;
+                case IN_AGGRESSIVE:
+                    command(CommandBar.Command.AGGRESSIVE);
+                    break;
+                case IN_FIND:
+                    command(CommandBar.Command.FIND);
+                    break;
+                case IN_CONFIRM:
+                    if (finished) {
+                        leave();
+                    }
                     break;
                 default:
                     break;
@@ -242,9 +294,12 @@ public class BattleState extends BaseAppState {
         worldNode = new Node("battle-world");
         ((SimpleApplication) app).getRootNode().attachChild(worldNode);
 
-        settlements = new Settlements(map, campaign.regionSeed(region), 3);
-
-        band = new Warband(map, settlements, campaign.regionSeed(region), 6);
+        int difficulty = Campaign.column(region) + Campaign.row(region);
+        settlements = new Settlements(map, campaign.regionSeed(region), 4 + Math.min(3, difficulty / 2));
+        remnants = new Remnants();
+        settlements.setRemnants(remnants);
+        regionState = new Region(map, settlements, remnants, campaign.regionSeed(region), difficulty);
+        band = regionState.player;
 
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         worldNode.attachChild(terrain);
@@ -262,16 +317,17 @@ public class BattleState extends BaseAppState {
         fauna = new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
         rebuildAnimals();
 
-        remnants = new Remnants();
-        settlements.setRemnants(remnants);
-        villageStructures = SettlementMesh.buildStructures(app.getAssetManager(), map, settlements);
-        worldNode.attachChild(villageStructures);
         rebuildFields();
+
+        // Normally finished in the background long before this point.
+        sprites = Sprites.get();
+        worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
 
-        float span = BattleMap.span();
-        focus.set(span * 0.5f, 0f, span * 0.5f);
+        // Open on the player's own camp: the first thing to see is what he
+        // commands, not the middle of an empty map.
+        focus.set(band.x(), 0f, band.z());
         focusTarget.set(focus);
         applyCamera();
         applySeasonTint();
@@ -286,15 +342,24 @@ public class BattleState extends BaseAppState {
         clockLabel = new HudText(ui, fontSize * 0.9f, 5f);
         clockLabel.setPosition(width * 0.03f, height * 0.93f);
 
-        hint = new HudText(ui, fontSize * 0.72f, 5f);
+        commandBar = new CommandBar(ui, width, 8f, fontSize * 0.70f, this::command);
+
+        hint = new HudText(ui, fontSize * 0.62f, 5f);
         hint.setText(I18n.get("battle.hint"));
-        hint.setPosition(width * 0.03f, height * 0.055f);
+        hint.setPosition(width * 0.03f, commandBar.height() + 30f);
+
+        log = new MessageLog(ui, width * 0.03f, commandBar.height() + 30f + fontSize * 1.2f, fontSize * 0.78f);
+
+        outcome = new HudText(ui, fontSize * 2.2f, 20f);
+        outcomeHint = new HudText(ui, fontSize, 20f);
         refreshClockLabel();
+        log.post(I18n.get("msg.start", regionState.rivals.isEmpty() ? ""
+                : regionState.rivals.get(0).band().captain.name));
 
         float mapSize = height * 0.24f;
         float margin = height * 0.03f;
         minimap = new Minimap(app.getAssetManager(), map,
-                width - mapSize - margin, margin, mapSize);
+                width - mapSize - margin, margin + commandBar.height() + 8f, mapSize);
         minimap.node().setLocalTranslation(0f, 0f, 10f);
         ui.attachChild(minimap.node());
 
@@ -394,13 +459,19 @@ public class BattleState extends BaseAppState {
         }
         terrain.getMaterial().setColor("Color", tint);
         surround.getMaterial().setColor("Color", tint);
+        if (sprites != null) {
+            sprites.setTint(new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f,
+                    0.5f + tint.b * 0.5f, 1f));
+        }
     }
 
     private void refreshClockLabel() {
         // MessageFormat on every frame is pure garbage generation; the label
         // can only change when one of these four values does.
         long key = (((long) (clock.days() * 4) * 64 + clock.speed()) * 2
-                + (clock.isPaused() ? 1 : 0)) * 512 + fauna.sheepCount() * 512 + settlements.population();
+                + (clock.isPaused() ? 1 : 0)) * 512 + fauna.sheepCount() * 512 + settlements.population()
+                + (long) (regionState.conquest() * 1000) * 31 + band.strength() * 7919L
+                + (long) band.food * 104729L + band.posture.ordinal() * 15485863L;
         if (key == shownClockKey) {
             return;
         }
@@ -409,9 +480,11 @@ public class BattleState extends BaseAppState {
         String text = I18n.get("hud.clock", clock.year(),
                 I18n.get(clock.season().key()), clock.dayOfSeason())
                 + "   " + I18n.get("hud.speed", clock.speed())
-                + "   " + I18n.get("hud.plants", vegetation.count())
-                + "   " + I18n.get("hud.sheep", fauna.sheepCount())
-                + "   " + I18n.get("hud.folk", settlements.population())
+                + "   " + I18n.get("hud.conquest", Math.round(regionState.conquest() * 100f),
+                        Math.round(Region.VICTORY_SHARE * 100f))
+                + "   " + I18n.get("hud.army", band.strength(), Math.round(band.food))
+                + "   " + I18n.get("hud.posture", I18n.get("posture."
+                        + band.posture.name().toLowerCase(java.util.Locale.ROOT)))
                 + (clock.isPaused() ? "   " + I18n.get("hud.paused") : "");
         if (!text.equals(shownClockText)) {
             shownClockText = text;
@@ -438,9 +511,19 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_MUTE, new KeyTrigger(KeyInput.KEY_M));
         im.addMapping(IN_FONT, new KeyTrigger(KeyInput.KEY_F));
         im.addMapping(IN_ORDER, new MouseButtonTrigger(MouseInput.BUTTON_RIGHT));
+        im.addMapping(IN_CAMP, new KeyTrigger(KeyInput.KEY_C));
+        im.addMapping(IN_RECRUIT, new KeyTrigger(KeyInput.KEY_R));
+        im.addMapping(IN_FOOD, new KeyTrigger(KeyInput.KEY_G));
+        im.addMapping(IN_ARMS, new KeyTrigger(KeyInput.KEY_E));
+        im.addMapping(IN_PASSIVE, new KeyTrigger(KeyInput.KEY_1));
+        im.addMapping(IN_NEUTRAL, new KeyTrigger(KeyInput.KEY_2));
+        im.addMapping(IN_AGGRESSIVE, new KeyTrigger(KeyInput.KEY_3));
+        im.addMapping(IN_FIND, new KeyTrigger(KeyInput.KEY_H), new KeyTrigger(KeyInput.KEY_HOME));
+        im.addMapping(IN_CONFIRM, new KeyTrigger(KeyInput.KEY_RETURN), new KeyTrigger(KeyInput.KEY_NUMPADENTER));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
-                IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER);
+                IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
+                IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -452,7 +535,8 @@ public class BattleState extends BaseAppState {
         im.removeListener(analog);
         for (String name : new String[]{IN_BACK, IN_FORWARD, IN_BACKWARD, IN_LEFT,
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
-            IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER}) {
+            IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
+            IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -496,9 +580,14 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.SPLASH);
         }
         settlements.advance(elapsed);
-        band.advance(elapsed, fauna);
-        // The fire flickers on real time; it is scenery, not simulation.
-        fireFrame += tpf * 9f;
+        regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
+        // Banners, flames and smoke move on real time; they are scenery, not
+        // simulation, and should not freeze when the game is paused.
+        realTime += tpf;
+        soundCooldown = Math.max(0f, soundCooldown - tpf);
+        handleEvents();
+        log.update(tpf);
+        checkOutcome();
 
         weather.advance(tpf, focus.x, focus.z);
         if (weatherGeom != null) {
@@ -514,12 +603,14 @@ public class BattleState extends BaseAppState {
         if (faunaTimer >= 1f / 30f) {
             faunaTimer = 0f;
             rebuildAnimals();
-            rebuildPeople();
+            rebuildBoats();
+            worldSprites.update(map, settlements, regionState.bands,
+                    regionState.conflict.corpses(), fauna, realTime);
             if (bandGeom != null) {
                 bandGeom.removeFromParent();
             }
             bandGeom = WarbandMesh.build(getApplication().getAssetManager(), map,
-                    band, captainSelected, fireFrame);
+                    band, captainSelected);
             worldNode.attachChild(bandGeom);
             refreshMinimapMarkers();
             if (SettlementMesh.fieldRevision(settlements) != builtFieldRevision) {
@@ -571,13 +662,205 @@ public class BattleState extends BaseAppState {
         }
     }
 
+    // --------------------------------------------------------------- orders
+
+    private Picker.Pick pickAt(Vector2f cursor) {
+        return Picker.pick(getApplication().getCamera(), cursor, map, vegetation, fauna,
+                settlements, regionState.bands, worldSprites, clock.days(), clock.season(), realTime);
+    }
+
+    /**
+     * Right click means "go and deal with that": an animal is hunted, an
+     * enemy is attacked, a village not yet ours is taken in whatever manner
+     * the posture says, anything else is walked to.
+     */
+    private void order(Picker.Pick hit) {
+        switch (hit.kind) {
+            case SHEEP:
+                band.orderHunt(hit.sheep);
+                log.post(I18n.get("msg.hunt"));
+                return;
+            case CAPTAIN:
+            case SOLDIER:
+                if (hit.band != null && hit.band != band && hit.band.faction != band.faction
+                        && (hit.soldier == null || !hit.soldier.deserted)) {
+                    band.orderAttack(hit.band);
+                    log.post(I18n.get("msg.attackband", hit.band.captain.name));
+                    return;
+                }
+                break;
+            case VILLAGER:
+            case VILLAGE:
+                if (hit.settlement != null && hit.settlement.owner != band.faction
+                        && hit.settlement.population() > 0) {
+                    band.orderAttack(hit.settlement);
+                    log.post(I18n.get(band.posture == Warband.Posture.PASSIVE
+                            ? "msg.persuade" : "msg.attackvillage", hit.settlement.name));
+                    return;
+                }
+                break;
+            default:
+                break;
+        }
+        if (hit.kind != Picker.Kind.NONE) {
+            band.orderMove(hit.x, hit.z);
+        }
+    }
+
+    private void command(CommandBar.Command c) {
+        if (finished || band == null || !band.alive()) {
+            return;
+        }
+        Settlement here = band.villageInReach(settlements);
+        boolean ours = here != null && here.owner == band.faction;
+        switch (c) {
+            case CAMP:
+                band.orderCamp();
+                log.post(I18n.get("msg.camp"));
+                break;
+            case RECRUIT: {
+                if (!ours) {
+                    log.post(I18n.get("msg.noownvillage"));
+                    break;
+                }
+                int n = band.recruit(here, 4);
+                log.post(n > 0 ? I18n.get("msg.recruited", n, here.name)
+                        : I18n.get("msg.norecruits", here.name));
+                break;
+            }
+            case FOOD: {
+                if (!ours) {
+                    log.post(I18n.get("msg.noownvillage"));
+                    break;
+                }
+                float f = band.takeFood(here);
+                log.post(f > 0f ? I18n.get("msg.food", Math.round(f), here.name)
+                        : I18n.get("msg.nofood", here.name));
+                break;
+            }
+            case ARMS: {
+                if (!ours) {
+                    log.post(I18n.get("msg.noownvillage"));
+                    break;
+                }
+                int n = band.takeArms(here);
+                log.post(n > 0 ? I18n.get("msg.arms", n, here.name)
+                        : I18n.get("msg.noarms", here.name));
+                break;
+            }
+            case PASSIVE:
+                band.posture = Warband.Posture.PASSIVE;
+                log.post(I18n.get("msg.posture", I18n.get("posture.passive")));
+                break;
+            case NEUTRAL:
+                band.posture = Warband.Posture.NEUTRAL;
+                log.post(I18n.get("msg.posture", I18n.get("posture.neutral")));
+                break;
+            case AGGRESSIVE:
+                band.posture = Warband.Posture.AGGRESSIVE;
+                log.post(I18n.get("msg.posture", I18n.get("posture.aggressive")));
+                break;
+            case FIND:
+                focusTarget.set(band.x(), 0f, band.z());
+                captainSelected = true;
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Sounds for what the player can see, news for what matters anywhere. */
+    private void handleEvents() {
+        for (Conflict.Event e : regionState.conflict.drainEvents()) {
+            float dx = e.x - focus.x, dz = e.z - focus.z;
+            boolean inView = dx * dx + dz * dz < zoom * zoom * 1.5f;
+            switch (e.kind) {
+                case CLASH:
+                    if (inView && soundCooldown <= 0f) {
+                        Sfx.play(Sfx.Cue.CLASH);
+                        soundCooldown = 0.07f;
+                    }
+                    break;
+                case SHOT:
+                    if (inView && soundCooldown <= 0f) {
+                        Sfx.play(Sfx.Cue.SHOT);
+                        soundCooldown = 0.07f;
+                    }
+                    break;
+                case DEATH:
+                    if (inView) {
+                        Sfx.play(Sfx.Cue.DEATH);
+                    }
+                    break;
+                case BURN:
+                    if (inView) {
+                        Sfx.play(Sfx.Cue.FIRE);
+                    }
+                    break;
+                case SURRENDER:
+                    Sfx.play(Sfx.Cue.HORN);
+                    log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.surrendered" : "msg.lost",
+                            e.subject));
+                    break;
+                case JOINED:
+                    Sfx.play(Sfx.Cue.HORN);
+                    log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.joined" : "msg.lost",
+                            e.subject));
+                    break;
+                case REVOLT:
+                    log.post(I18n.get("msg.revolt", e.subject));
+                    break;
+                case CAPTAIN_FELL:
+                    Sfx.play(Sfx.Cue.HORN);
+                    if (e.faction != Faction.PLAYER) {
+                        log.post(I18n.get("msg.rivalfell", e.subject));
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    /** Ends the battle once it is won or lost. */
+    private void checkOutcome() {
+        if (finished) {
+            return;
+        }
+        boolean won = regionState.won();
+        boolean lost = regionState.lost();
+        if (!won && !lost) {
+            return;
+        }
+        finished = true;
+        if (!clock.isPaused()) {
+            clock.togglePause();
+        }
+        if (won) {
+            campaign.conquer(region);
+            campaign.save(Campaign.slotFile(campaign.slot()));
+            Sfx.play(Sfx.Cue.FANFARE);
+            outcome.setText(I18n.get("battle.victory", Campaign.label(region)));
+        } else {
+            Sfx.play(Sfx.Cue.DIRGE);
+            outcome.setText(I18n.get("battle.defeat"));
+        }
+        outcome.centreOn(width * 0.5f, height * 0.62f);
+        outcomeHint.setText(I18n.get("battle.continue"));
+        outcomeHint.centreOn(width * 0.5f, height * 0.55f);
+    }
+
+    private void leave() {
+        getStateManager().getState(ScreenManager.class).switchTo(new WorldMapState(campaign));
+    }
+
     private void tick() {
         vegetation.simulate(clock.days());
         fauna.simulate(clock.days(), clock.season());
         settlements.simulate(clock.days(), clock.season(), vegetation, fauna);
         remnants.simulate(clock.days());
         weather.simulate(clock.days(), clock.season());
-        band.simulate(clock.days());
+        regionState.simulate(clock.days());
     }
 
     @Override
@@ -597,10 +880,16 @@ public class BattleState extends BaseAppState {
         fauna = null;
         settlements = null;
         band = null;
+        regionState = null;
         bandGeom = null;
-        villageStructures = null;
         villageFields = null;
-        villagePeople = null;
+        villageBoats = null;
+        if (worldSprites != null) {
+            worldSprites.detach();
+            worldSprites = null;
+        }
+        commandBar = null;
+        log = null;
         if (ui != null) {
             ui.removeFromParent();
             ui = null;
@@ -662,6 +951,8 @@ public class BattleState extends BaseAppState {
         }
         boolean gone = (selection.kind == Picker.Kind.SHEEP && selection.sheep != null
                 && !fauna.sheep().contains(selection.sheep))
+                || (selection.kind == Picker.Kind.SOLDIER && selection.band != null
+                && !selection.band.soldiers().contains(selection.soldier))
                 || (selection.kind == Picker.Kind.VILLAGER && selection.villager != null
                 && !selection.settlement.villagers.contains(selection.villager));
         if (gone) {
@@ -764,13 +1055,13 @@ public class BattleState extends BaseAppState {
         builtFieldRevision = SettlementMesh.fieldRevision(settlements);
     }
 
-    private void rebuildPeople() {
-        if (villagePeople != null) {
-            villagePeople.removeFromParent();
+    private void rebuildBoats() {
+        if (villageBoats != null) {
+            villageBoats.removeFromParent();
         }
-        villagePeople = SettlementMesh.buildPeople(
+        villageBoats = SettlementMesh.buildBoats(
                 getApplication().getAssetManager(), map, settlements);
-        worldNode.attachChild(villagePeople);
+        worldNode.attachChild(villageBoats);
     }
 
     /**
@@ -812,16 +1103,21 @@ public class BattleState extends BaseAppState {
                 dots.add(new float[]{v.x, v.z, c.r * 0.8f, c.g * 0.8f, c.b * 0.8f, 1.6f});
             }
         }
-        ColorRGBA own = Faction.PLAYER.colour();
-        for (Warband.Soldier s : band.soldiers()) {
-            if (s.deserted) {
-                dots.add(new float[]{s.x, s.z, 0.55f, 0.55f, 0.55f, 2.0f});
-            } else {
-                dots.add(new float[]{s.x, s.z, own.r, own.g, own.b, 2.2f});
+        for (Warband b : regionState.bands) {
+            ColorRGBA own = b.faction.colour();
+            for (Warband.Soldier s : b.soldiers()) {
+                if (s.deserted) {
+                    dots.add(new float[]{s.x, s.z, 0.55f, 0.55f, 0.55f, 2.0f});
+                } else {
+                    dots.add(new float[]{s.x, s.z, own.r, own.g, own.b, 2.2f});
+                }
+            }
+            if (b.alive()) {
+                boolean mine = b == band;
+                dots.add(new float[]{b.x(), b.z(), mine ? 1.0f : 1.0f, mine ? 0.88f : 0.35f,
+                    mine ? 0.22f : 0.25f, 4.0f});
             }
         }
-        dots.add(new float[]{band.x, band.z, 1.0f, 0.88f, 0.22f, 4.0f});
-
         minimap.updateMarkers(dots);
     }
 }

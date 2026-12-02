@@ -206,8 +206,10 @@ public class TitleState extends BaseAppState {
     }
 
     private void onNewGame() {
-        getStateManager().getState(ScreenManager.class)
-                .switchTo(new WorldMapState(Campaign.fresh()));
+        Campaign c = Campaign.fresh();
+        c.setSlot(Campaign.freeSlot(SLOTS));
+        c.save(Campaign.slotFile(c.slot()));
+        getStateManager().getState(ScreenManager.class).switchTo(new WorldMapState(c));
     }
 
     private void onLoadSlot(int slot) {
@@ -215,12 +217,17 @@ public class TitleState extends BaseAppState {
             setStatus(I18n.get("msg.slotempty", slot));
             return;
         }
-        // Wired up once the game state exists and can be serialized.
-        setStatus(I18n.get("msg.loadmissing"));
+        Campaign c = Campaign.load(saveFile(slot));
+        if (c == null) {
+            setStatus(I18n.get("msg.loadfailed", slot));
+            return;
+        }
+        c.setSlot(slot);
+        getStateManager().getState(ScreenManager.class).switchTo(new WorldMapState(c));
     }
 
     private static File saveFile(int slot) {
-        return new File(Main.dataDir(), "slot" + slot + ".cnb");
+        return Campaign.slotFile(slot);
     }
 
     // -------------------------------------------------------------- helpers

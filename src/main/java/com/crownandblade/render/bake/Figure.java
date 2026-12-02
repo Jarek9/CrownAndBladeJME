@@ -1,0 +1,867 @@
+package com.crownandblade.render.bake;
+
+/**
+ * People: a jointed body, the things they hold, and how they move.
+ *
+ * Every figure is the same skeleton - pelvis, spine, head, two-bone arms and
+ * legs - posed per frame and dressed per body type. Animation is authored the
+ * way an animator blocks it: feet and hands are placed where they should be,
+ * and knees and elbows are solved to reach them. That is what keeps feet
+ * planted during a stride and both hands on a hoe through a swing, which are
+ * exactly the things hand-drawn frames of a procedural doll get wrong.
+ *
+ * Model space: y up, the figure faces +z, its left side is +x. Lengths are for
+ * a 1.75 tall adult and scaled per body.
+ */
+public final class Figure {
+
+    public enum Body {
+        MAN(1.00), WOMAN(0.95), SOLDIER(1.04), CAPTAIN(1.16);
+
+        public final double scale;
+
+        Body(double scale) {
+            this.scale = scale;
+        }
+    }
+
+    public enum Item {
+        NONE, HOE, AXE, BOW, ROD, SPEAR, SWORD
+    }
+
+    public enum Anim {
+        IDLE(4), WALK(8), CARRY(8), WORK(8), ATTACK(8), DEATH(8);
+
+        public final int frames;
+
+        Anim(int frames) {
+            this.frames = frames;
+        }
+    }
+
+    /** Height of the body this rig is written for, in world units. */
+    public static final double HEIGHT = 1.75;
+
+    // ------------------------------------------------------------ palette
+
+    private static final Mat SKIN = Mat.of(0xE2AE86);
+    private static final Mat HAIR_DARK = Mat.of(0x4E3220);
+    private static final Mat HAIR_FAIR = Mat.of(0x9A6A34);
+    private static final Mat SCARF = Mat.of(0xE6DDC4);
+    private static final Mat TROUSERS = Mat.of(0x5E4C38);
+    private static final Mat BOOTS = Mat.of(0x3A2A1E);
+    private static final Mat BELT = Mat.of(0x3B2A1B);
+    private static final Mat WOOD = Mat.of(0x8E6034);
+    private static final Mat WOOD_DARK = Mat.of(0x6A4526);
+    private static final Mat STEEL = Mat.metal(0xB2B8C2);
+    private static final Mat IRON = Mat.metal(0x7C828C);
+    private static final Mat MAIL = Mat.metal(0x8A9098);
+    private static final Mat GOLD = Mat.metal(0xD8B048);
+    private static final Mat LEATHER = Mat.of(0x6E4424);
+    private static final Mat STRING = Mat.of(0xD8CCA8);
+    private static final Mat SACK = Mat.of(0xC9B286);
+    private static final Mat BARK = Mat.of(0x6A4A2E);
+    private static final Mat FISH = Mat.metal(0x8FA8B4);
+    private static final Mat WOOL = Mat.of(0xEDE6D4);
+    private static final Mat APRON = Mat.of(0xE4DAC0);
+    private static final Mat BLOOD = Mat.of(0x6A1410);
+    private static final Mat TUNIC = Mat.team(0.86);
+    private static final Mat TUNIC_DARK = Mat.team(0.62);
+    private static final Mat TABARD = Mat.team(1.0);
+    private static final Mat CLOAK = Mat.team(0.72);
+    private static final Mat PLUME = Mat.team(1.1);
+
+    // ---------------------------------------------------------------- pose
+
+    /** Everything an animation decides; the rig derives the rest. */
+    private static final class Pose {
+        V pelvis = V.of(0, 0.90, 0);
+        double lean = 0.04;
+        double twist = 0;
+        double headPitch = 0;
+        V footL = V.of(0.11, 0.06, 0);
+        V footR = V.of(-0.11, 0.06, 0);
+        V handL = V.of(0.24, 0.74, 0.02);
+        V handR = V.of(-0.24, 0.74, 0.02);
+        /** Held item frame: base point, shaft direction, blade normal. */
+        V itemBase;
+        V itemDir;
+        V itemUp;
+        /** Bow string drawn to the right hand, and an arrow nocked. */
+        boolean drawn;
+        boolean arrow;
+        /** Rotation backwards about the heels, for falling. */
+        double fall;
+        /** Blood pool size, 0..1. */
+        double pool;
+        Load load = Load.NONE;
+    }
+
+    private enum Load {
+        NONE, SACK, LOG, BASKET, CARCASS
+    }
+
+    // ----------------------------------------------------------- transform
+
+    private final Raster r;
+    private final double s;
+    private final V fwd, left;
+    private double fallAngle;
+
+    private Figure(Raster r, Body body, int direction) {
+        this.r = r;
+        this.s = body.scale;
+        this.fwd = View.facing(direction);
+        this.left = V.UP.cross(fwd).norm();
+    }
+
+    /** Local rig point to model space. */
+    private V w(V p) {
+        V q = p;
+        if (fallAngle != 0) {
+            // Pivot just behind the heels, so the body tips back over them.
+            double pz = -0.12;
+            double cy = Math.cos(fallAngle), sy = Math.sin(fallAngle);
+            double y = q.y, z = q.z - pz;
+            q = V.of(q.x, y * cy + z * sy, pz - y * sy + z * cy);
+            q = V.of(q.x, Math.max(q.y, 0.0), q.z);
+        }
+        return left.mul(q.x * s).add(V.UP, q.y * s).add(fwd, q.z * s);
+    }
+
+    /** Local direction to model space (no translation). */
+    private V wd(V d) {
+        V q = d;
+        if (fallAngle != 0) {
+            double cy = Math.cos(fallAngle), sy = Math.sin(fallAngle);
+            q = V.of(q.x, q.y * cy + q.z * sy, -q.y * sy + q.z * cy);
+        }
+        return left.mul(q.x * s).add(V.UP, q.y * s).add(fwd, q.z * s);
+    }
+
+    private void cap(V a, V b, double ra, double rb, Mat m) {
+        r.capsule(w(a), w(b), ra * s, rb * s, m);
+    }
+
+    private void ball(V c, double rad, Mat m) {
+        r.sphere(w(c), rad * s, m);
+    }
+
+    private void ell(V c, V a1, V a2, V a3, Mat m) {
+        r.ellipsoid(w(c), wd(a1), wd(a2), wd(a3), m);
+    }
+
+    private void tri(V a, V b, V c, Mat m) {
+        r.triangle(w(a), w(b), w(c), m);
+    }
+
+    private void box(V c, V ex, V ey, V ez, Mat m) {
+        r.box(w(c), wd(ex), wd(ey), wd(ez), m);
+    }
+
+    // --------------------------------------------------------------- entry
+
+    /**
+     * Renders one frame.
+     *
+     * @param variant small per-sheet variation (hair colour and the like)
+     */
+    public static void draw(Raster r, Body body, Item item, Anim anim, int frame,
+                            int direction, int variant) {
+        Figure f = new Figure(r, body, direction);
+        double t = frame / (double) anim.frames;
+        Pose p = pose(body, item, anim, t);
+        f.fallAngle = -p.fall;
+        f.render(body, item, p, variant);
+    }
+
+    // ---------------------------------------------------------- animation
+
+    private static Pose pose(Body body, Item item, Anim anim, double t) {
+        switch (anim) {
+            case WALK:
+                return walk(item, t, false);
+            case CARRY:
+                return walk(item, t, true);
+            case WORK:
+                return work(item, t);
+            case ATTACK:
+                return attack(item, t);
+            case DEATH:
+                return death(item, t);
+            case IDLE:
+            default:
+                return idle(item, t);
+        }
+    }
+
+    private static Pose idle(Item item, double t) {
+        Pose p = new Pose();
+        double breath = Math.sin(t * Math.PI * 2);
+        p.pelvis = V.of(0, 0.90 - 0.004 * breath, 0);
+        p.lean = 0.03 + 0.01 * breath;
+        p.footL = V.of(0.12, 0.06, 0.03);
+        p.footR = V.of(-0.12, 0.06, -0.02);
+        p.handL = V.of(0.25, 0.75 + 0.008 * breath, 0.04);
+        p.handR = V.of(-0.25, 0.75 + 0.008 * breath, 0.04);
+        restItem(p, item, 0);
+        return p;
+    }
+
+    /** Where each tool sits when it is merely being carried. */
+    private static void restItem(Pose p, Item item, double swing) {
+        switch (item) {
+            case HOE:
+            case AXE:
+            case ROD: {
+                // Over the right shoulder, head behind.
+                p.handR = V.of(-0.19, 1.30, 0.17 + swing * 0.02);
+                V d = V.of(0.03, 0.42, -1).norm();
+                double grip = item == Item.ROD ? 0.25 : 0.18;
+                p.itemBase = p.handR.add(d, -grip);
+                p.itemDir = d;
+                p.itemUp = V.of(0, 1, 0.4).norm();
+                break;
+            }
+            case SPEAR: {
+                p.handR = V.of(-0.24, 0.98, 0.14 + swing * 0.04);
+                V d = V.of(0, 1, 0.12).norm();
+                p.itemBase = p.handR.add(d, -0.85);
+                p.itemDir = d;
+                p.itemUp = V.of(0, 0, 1);
+                break;
+            }
+            case SWORD: {
+                // Point up and forward, at the ready.
+                p.handR = V.of(-0.24, 0.86, 0.20 + swing * 0.03);
+                p.itemBase = p.handR;
+                p.itemDir = V.of(-0.05, 0.75, 0.66).norm();
+                p.itemUp = V.of(1, 0, 0);
+                p.handL = V.of(0.22, 0.98, 0.24);
+                break;
+            }
+            case BOW: {
+                p.handL = V.of(0.25, 0.80 + swing * 0.02, 0.06 - swing * 0.08);
+                p.itemBase = p.handL;
+                p.itemDir = V.of(0, 0, 1);
+                p.itemUp = V.of(0, 1, 0.15).norm();
+                break;
+            }
+            case NONE:
+            default:
+                break;
+        }
+    }
+
+    private static Pose walk(Item item, double t, boolean carry) {
+        Pose p = new Pose();
+        double ph = t * Math.PI * 2;
+        double stride = 0.32;
+        double zl = stride * Math.sin(ph);
+        double zr = -zl;
+        double liftL = 0.11 * Math.pow(Math.max(0, Math.cos(ph)), 1.5);
+        double liftR = 0.11 * Math.pow(Math.max(0, -Math.cos(ph)), 1.5);
+        p.footL = V.of(0.10, 0.06 + liftL, zl);
+        p.footR = V.of(-0.10, 0.06 + liftR, zr);
+        p.pelvis = V.of(0, 0.875 + 0.022 * Math.cos(2 * ph), 0.02);
+        p.lean = carry ? 0.14 : 0.08;
+        p.twist = -0.10 * Math.sin(ph);
+        double armL = -0.20 * Math.sin(ph);
+        p.handL = V.of(0.24, 0.76 + 0.03 * Math.abs(Math.sin(ph)), armL + 0.04);
+        p.handR = V.of(-0.24, 0.76 + 0.03 * Math.abs(Math.sin(ph)), -armL + 0.04);
+        if (carry) {
+            Load load = loadFor(item);
+            p.load = load;
+            if (load == Load.BASKET) {
+                p.handL = V.of(0.15, 0.92, 0.26);
+                p.handR = V.of(-0.15, 0.92, 0.26);
+            } else {
+                p.handR = V.of(-0.16, 1.46, 0.10);
+                p.handL = V.of(0.02, 1.46, 0.16);
+            }
+        } else {
+            restItem(p, item, Math.sin(ph));
+        }
+        return p;
+    }
+
+    private static Load loadFor(Item item) {
+        switch (item) {
+            case AXE:
+                return Load.LOG;
+            case ROD:
+                return Load.BASKET;
+            case BOW:
+                return Load.CARCASS;
+            default:
+                return Load.SACK;
+        }
+    }
+
+    private static Pose work(Item item, double t) {
+        switch (item) {
+            case HOE:
+                return till(t);
+            case AXE:
+                return chop(t);
+            case ROD:
+                return fish(t);
+            case BOW:
+                return shoot(t);
+            default:
+                return attack(item, t);
+        }
+    }
+
+    private static Pose till(double t) {
+        Pose p = new Pose();
+        // Keyframes: butt end and blade, in the body's own frame.
+        double[] keys = {0.0, 0.45, 0.62, 1.0};
+        V[] butt = {V.of(-0.05, 0.92, 0.36), V.of(-0.06, 1.30, 0.18), V.of(-0.05, 0.90, 0.40),
+            V.of(-0.05, 0.92, 0.36)};
+        V[] blade = {V.of(-0.03, 0.03, 1.10), V.of(-0.06, 2.20, -0.25), V.of(-0.03, 0.03, 1.12),
+            V.of(-0.03, 0.03, 1.10)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        V b = butt[k].lerp(butt[k + 1], u);
+        V tip = blade[k].lerp(blade[k + 1], u);
+        // Pull the blade back toward the body in the rest phase: a hoe drags.
+        if (t > 0.62) {
+            double drag = Math.sin((t - 0.62) / 0.38 * Math.PI) * 0.18;
+            tip = tip.add(V.of(0, 0, -drag));
+        }
+        V d = tip.sub(b).norm();
+        p.itemBase = b;
+        p.itemDir = d;
+        p.itemUp = d.cross(V.of(1, 0, 0)).norm();
+        p.handR = b.add(d, 0.10);
+        p.handL = b.add(d, 0.42);
+        double raise = Math.max(0, 1 - Math.abs(t - 0.45) / 0.25);
+        p.lean = 0.30 - 0.22 * raise;
+        p.pelvis = V.of(0, 0.84 + 0.03 * raise, 0);
+        p.footL = V.of(0.13, 0.06, 0.16);
+        p.footR = V.of(-0.13, 0.06, -0.14);
+        return p;
+    }
+
+    private static Pose chop(double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.48, 0.62, 1.0};
+        V[] hands = {V.of(-0.20, 1.40, 0.02), V.of(-0.22, 1.52, -0.06), V.of(0.02, 1.02, 0.36),
+            V.of(-0.20, 1.40, 0.02)};
+        V[] heads = {V.of(-0.42, 1.95, -0.40), V.of(-0.45, 2.05, -0.48), V.of(0.10, 0.98, 0.98),
+            V.of(-0.42, 1.95, -0.40)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        V hand = hands[k].lerp(hands[k + 1], u);
+        V head = heads[k].lerp(heads[k + 1], u);
+        V d = head.sub(hand).norm();
+        p.itemBase = hand.add(d, -0.06);
+        p.itemDir = d;
+        p.itemUp = d.cross(V.of(0, 1, 0)).cross(d).norm();
+        p.handR = hand;
+        p.handL = hand.add(d, 0.14);
+        double strike = Math.max(0, 1 - Math.abs(t - 0.62) / 0.2);
+        p.twist = k == 0 ? 0.35 : (k == 1 ? 0.35 - 0.75 * u : -0.40 + 0.75 * u);
+        p.lean = 0.10 + 0.22 * strike;
+        p.pelvis = V.of(0, 0.86, 0);
+        p.footL = V.of(0.15, 0.06, 0.12);
+        p.footR = V.of(-0.14, 0.06, -0.12);
+        return p;
+    }
+
+    private static Pose fish(double t) {
+        Pose p = new Pose();
+        double bob = Math.sin(t * Math.PI * 2);
+        double jerk = t > 0.75 ? Math.sin((t - 0.75) / 0.25 * Math.PI) : 0;
+        p.pelvis = V.of(0, 0.89, 0);
+        p.lean = 0.06;
+        p.footL = V.of(0.12, 0.06, 0.06);
+        p.footR = V.of(-0.12, 0.06, -0.06);
+        V butt = V.of(-0.10, 0.86, 0.12);
+        V d = V.of(0.02, 0.55 + 0.05 * bob + 0.25 * jerk, 1).norm();
+        p.itemBase = butt;
+        p.itemDir = d;
+        p.itemUp = V.of(0, 1, 0);
+        p.handR = butt.add(d, 0.08);
+        p.handL = butt.add(d, 0.34);
+        return p;
+    }
+
+    private static Pose shoot(double t) {
+        Pose p = new Pose();
+        p.pelvis = V.of(0, 0.89, 0);
+        p.twist = 0.55;
+        p.lean = 0.02;
+        p.footL = V.of(0.10, 0.06, 0.18);
+        p.footR = V.of(-0.12, 0.06, -0.14);
+        V bowHand = V.of(0.06, 1.36, 0.56);
+        p.handL = bowHand;
+        p.itemBase = bowHand;
+        p.itemDir = V.of(0, 0, 1);
+        p.itemUp = V.of(0, 1, 0.06).norm();
+        V nock = V.of(0.02, 1.37, 0.44);
+        V cheek = V.of(-0.06, 1.50, 0.02);
+        V after = V.of(-0.20, 1.45, -0.12);
+        if (t < 0.15) {
+            p.handR = nock;
+            p.arrow = true;
+            p.drawn = true;
+        } else if (t < 0.55) {
+            double u = ease((t - 0.15) / 0.40);
+            p.handR = nock.lerp(cheek, u);
+            p.arrow = true;
+            p.drawn = true;
+        } else if (t < 0.70) {
+            p.handR = cheek;
+            p.arrow = true;
+            p.drawn = true;
+        } else if (t < 0.80) {
+            p.handR = cheek.lerp(after, (t - 0.70) / 0.10);
+        } else {
+            p.handR = after.lerp(nock, ease((t - 0.80) / 0.20));
+        }
+        return p;
+    }
+
+    private static Pose attack(Item item, double t) {
+        switch (item) {
+            case SWORD:
+            case AXE:
+            case HOE:
+                return slash(item, t);
+            case SPEAR:
+            case ROD:
+                return thrust(t);
+            case BOW:
+                return shoot(t);
+            case NONE:
+            default:
+                return punch(t);
+        }
+    }
+
+    private static Pose slash(Item item, double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.38, 0.55, 0.70, 1.0};
+        V[] hand = {V.of(-0.24, 0.92, 0.22), V.of(-0.30, 1.62, -0.06), V.of(-0.02, 1.08, 0.50),
+            V.of(0.12, 0.84, 0.36), V.of(-0.24, 0.92, 0.22)};
+        V[] dir = {V.of(-0.05, 0.75, 0.66), V.of(-0.25, 0.45, -0.86), V.of(0.30, -0.10, 0.95),
+            V.of(0.60, -0.62, 0.48), V.of(-0.05, 0.75, 0.66)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        p.handR = hand[k].lerp(hand[k + 1], u);
+        V d = dir[k].norm().lerp(dir[k + 1].norm(), u).norm();
+        p.itemBase = item == Item.SWORD ? p.handR : p.handR.add(d, -0.1);
+        p.itemDir = d;
+        p.itemUp = d.cross(V.of(0, 1, 0)).norm();
+        if (p.itemUp.len() < 0.5) {
+            p.itemUp = V.of(1, 0, 0);
+        }
+        double[] tw = {0.10, 0.45, -0.20, -0.40, 0.10};
+        p.twist = tw[k] + (tw[k + 1] - tw[k]) * u;
+        double lunge = Math.max(0, 1 - Math.abs(t - 0.6) / 0.25);
+        p.lean = 0.06 + 0.16 * lunge;
+        p.pelvis = V.of(0, 0.88 - 0.04 * lunge, 0.04 * lunge);
+        p.footL = V.of(0.12, 0.06, 0.18);
+        p.footR = V.of(-0.12, 0.06, -0.14);
+        p.handL = V.of(0.22, 1.00, 0.26);
+        return p;
+    }
+
+    private static Pose thrust(double t) {
+        Pose p = new Pose();
+        double pull;
+        if (t < 0.40) {
+            pull = ease(t / 0.40);
+        } else if (t < 0.55) {
+            pull = 1 - 1.8 * ease((t - 0.40) / 0.15);
+        } else {
+            pull = -0.8 + 0.8 * ease((t - 0.55) / 0.45);
+        }
+        double off = -0.16 * pull;
+        V d = V.of(0.02, 0.10 - 0.04 * pull, 1).norm();
+        p.handR = V.of(-0.14, 1.02, -0.04 + off);
+        p.handL = p.handR.add(d, 0.36);
+        p.itemBase = p.handR.add(d, -0.45);
+        p.itemDir = d;
+        p.itemUp = V.of(0, 1, 0);
+        p.twist = 0.25 + 0.12 * pull;
+        double lunge = Math.max(0, -pull);
+        p.lean = 0.08 + 0.12 * lunge;
+        p.pelvis = V.of(0, 0.88 - 0.05 * lunge, 0.05 * lunge);
+        p.footL = V.of(0.11, 0.06, 0.20 + 0.08 * lunge);
+        p.footR = V.of(-0.12, 0.06, -0.16);
+        return p;
+    }
+
+    private static Pose punch(double t) {
+        Pose p = new Pose();
+        double right = t < 0.5 ? Math.sin(t / 0.5 * Math.PI) : 0;
+        double leftP = t >= 0.5 ? Math.sin((t - 0.5) / 0.5 * Math.PI) : 0;
+        p.handR = V.of(-0.12 + 0.06 * right, 1.30 + 0.06 * right, 0.20 + 0.34 * right);
+        p.handL = V.of(0.12 - 0.06 * leftP, 1.30 + 0.06 * leftP, 0.22 + 0.34 * leftP);
+        p.twist = 0.25 * right - 0.25 * leftP;
+        p.lean = 0.12;
+        p.pelvis = V.of(0, 0.86, 0);
+        p.footL = V.of(0.12, 0.06, 0.14);
+        p.footR = V.of(-0.12, 0.06, -0.12);
+        return p;
+    }
+
+    private static Pose death(Item item, double t) {
+        Pose p = new Pose();
+        double fall = ease(Math.min(1, t * 1.5));
+        p.fall = fall * Math.toRadians(86);
+        p.pelvis = V.of(0, 0.88 - 0.10 * fall, 0);
+        p.lean = 0.10 - 0.25 * fall;
+        p.footL = V.of(0.14, 0.06, 0.12 * fall);
+        p.footR = V.of(-0.10, 0.06 + 0.1 * fall, 0.18 * fall);
+        p.handL = V.of(0.30 + 0.2 * fall, 0.90 + 0.45 * fall, 0.10);
+        p.handR = V.of(-0.30 - 0.2 * fall, 0.85 + 0.40 * fall, 0.05);
+        p.headPitch = -0.4 * fall;
+        p.pool = Math.max(0, (t - 0.55) / 0.45);
+        if (item != Item.NONE && item != Item.BOW) {
+            // The weapon falls away rather than staying welded to the hand.
+            p.itemBase = V.of(-0.45, 0.05 + 0.6 * (1 - fall), 0.30);
+            p.itemDir = V.of(0.15, 0.95 * (1 - fall), 1).norm();
+            p.itemUp = V.of(0, 1, 0);
+        } else if (item == Item.BOW) {
+            p.itemBase = p.handL;
+            p.itemDir = V.of(0, 0, 1);
+            p.itemUp = V.of(0, 1, 0);
+        }
+        return p;
+    }
+
+    private static int segment(double[] keys, double t) {
+        for (int i = 0; i < keys.length - 2; i++) {
+            if (t < keys[i + 1]) {
+                return i;
+            }
+        }
+        return keys.length - 2;
+    }
+
+    private static double ease(double u) {
+        u = Math.max(0, Math.min(1, u));
+        return u * u * (3 - 2 * u);
+    }
+
+    // ------------------------------------------------------------- solving
+
+    /**
+     * Two-bone inverse kinematics: elbow or knee for a root, a target and a
+     * bend hint. Out-of-reach targets are met at full stretch.
+     */
+    private static V solve(V root, V target, double l1, double l2, V pole) {
+        V to = target.sub(root);
+        double d = to.len();
+        double max = l1 + l2 - 1e-4;
+        double min = Math.abs(l1 - l2) + 1e-4;
+        d = Math.max(min, Math.min(max, d));
+        V dir = to.norm();
+        double a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+        double h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+        V side = pole.add(dir, -pole.dot(dir));
+        if (side.len() < 1e-6) {
+            side = V.of(0, 0, 1).add(dir, -dir.z);
+        }
+        return root.add(dir, a).add(side.norm(), h);
+    }
+
+    private static V clampReach(V root, V target, double reach) {
+        V to = target.sub(root);
+        double d = to.len();
+        return d <= reach ? target : root.add(to.norm(), reach);
+    }
+
+    /** Rotates a local vector by the torso's lean (pitch) and twist (yaw). */
+    private static V torso(V v, double lean, double twist) {
+        double cl = Math.cos(lean), sl = Math.sin(lean);
+        double y = v.y * cl - v.z * sl;
+        double z = v.y * sl + v.z * cl;
+        double ct = Math.cos(twist), st = Math.sin(twist);
+        return V.of(v.x * ct + z * st, y, -v.x * st + z * ct);
+    }
+
+    // ------------------------------------------------------------ dressing
+
+    private void render(Body body, Item item, Pose p, int variant) {
+        boolean woman = body == Body.WOMAN;
+        boolean armoured = body == Body.SOLDIER || body == Body.CAPTAIN;
+
+        if (p.pool > 0) {
+            boolean shadow = r.castShadow;
+            r.castShadow = false;
+            double fall = fallAngle;
+            fallAngle = 0;
+            double k = 0.14 + 0.22 * p.pool;
+            ell(V.of(0.05, 0.004, 0.95), V.of(k, 0, 0), V.of(0, 0.004, 0), V.of(0, 0, k * 0.75), BLOOD);
+            fallAngle = fall;
+            r.castShadow = shadow;
+        }
+
+        V pelvis = p.pelvis;
+        V hipL = pelvis.add(V.of(0.095, -0.04, 0));
+        V hipR = pelvis.add(V.of(-0.095, -0.04, 0));
+        V chest = pelvis.add(torso(V.of(0, 0.46, 0), p.lean, p.twist));
+        V shoulderL = pelvis.add(torso(V.of(0.185, 0.43, 0), p.lean, p.twist));
+        V shoulderR = pelvis.add(torso(V.of(-0.185, 0.43, 0), p.lean, p.twist));
+        V neck = pelvis.add(torso(V.of(0, 0.52, 0.01), p.lean, p.twist));
+        V head = pelvis.add(torso(V.of(0, 0.665, 0.015), p.lean + p.headPitch, p.twist * 0.5));
+        V up = torso(V.of(0, 1, 0), p.lean, p.twist);
+        V side = torso(V.of(1, 0, 0), p.lean, p.twist);
+        V front = torso(V.of(0, 0, 1), p.lean, p.twist);
+
+        // Legs.
+        double thigh = 0.43, shin = 0.42;
+        V ankleL = clampReach(hipL, p.footL, thigh + shin);
+        V ankleR = clampReach(hipR, p.footR, thigh + shin);
+        V kneeL = solve(hipL, ankleL, thigh, shin, V.of(0.15, 0, 1));
+        V kneeR = solve(hipR, ankleR, thigh, shin, V.of(-0.15, 0, 1));
+        Mat legs = armoured ? TROUSERS.shade(0.8) : TROUSERS;
+        Mat shins = armoured ? BOOTS : TROUSERS.shade(0.92);
+        for (int sideIx = 0; sideIx < 2; sideIx++) {
+            V hip = sideIx == 0 ? hipL : hipR;
+            V knee = sideIx == 0 ? kneeL : kneeR;
+            V ankle = sideIx == 0 ? ankleL : ankleR;
+            if (!woman) {
+                cap(hip, knee, 0.075, 0.062, legs);
+                cap(knee, ankle, 0.060, 0.046, shins);
+            } else {
+                cap(knee, ankle, 0.05, 0.042, SKIN.shade(0.9));
+            }
+            V toe = ankle.add(V.of(0, -0.025, 0.12));
+            cap(ankle.add(V.of(0, -0.01, -0.02)), toe, 0.048, 0.040, BOOTS);
+        }
+
+        // Hips and skirt or dress.
+        if (woman) {
+            V hem = V.of((p.footL.x + p.footR.x) * 0.3, 0.14, (p.footL.z + p.footR.z) * 0.5 + 0.02);
+            r.capsule(w(pelvis.add(V.of(0, 0.10, 0))), w(hem), 0.16 * s, 0.27 * s, TUNIC);
+            cap(pelvis.add(V.of(0, 0.05, 0.10)), hem.add(V.of(0, 0.08, 0.17)), 0.09, 0.13, APRON);
+        } else {
+            ell(pelvis.add(V.of(0, 0.0, 0)), V.of(0.155, 0, 0), V.of(0, 0.11, 0), V.of(0, 0, 0.115),
+                    armoured ? MAIL : TUNIC_DARK);
+            V skirtTop = pelvis.add(up.mul(0.06));
+            V skirtLow = pelvis.add(V.of(0, -0.20, 0.0));
+            cap(skirtTop, skirtLow, 0.165, 0.185, armoured ? TABARD : TUNIC);
+        }
+
+        // Torso.
+        Mat body1 = armoured ? TABARD : TUNIC;
+        V belly = pelvis.add(up.mul(0.20));
+        ell(belly, side.mul(0.165), up.mul(0.17), front.mul(0.12), body1);
+        V ribs = pelvis.add(up.mul(0.36));
+        ell(ribs, side.mul(0.19), up.mul(0.13), front.mul(0.125), armoured ? MAIL : body1);
+        if (armoured) {
+            // Tabard over mail, front and back.
+            ell(pelvis.add(up.mul(0.30)).add(front, 0.035), side.mul(0.15), up.mul(0.22), front.mul(0.10), TABARD);
+        }
+        ell(pelvis.add(up.mul(0.06)), side.mul(0.168), up.mul(0.03), front.mul(0.125), BELT);
+        if (woman) {
+            ell(pelvis.add(up.mul(0.30)).add(front, 0.04), side.mul(0.13), up.mul(0.12), front.mul(0.09), APRON);
+        }
+
+        if (body == Body.CAPTAIN) {
+            // Cloak: a broad fold hanging from the shoulders down the back.
+            V top = neck.add(front.mul(-0.10));
+            V low = V.of(0, 0.40, -0.26);
+            V mid = top.lerp(low, 0.5).add(V.of(0, 0, -0.04));
+            ell(mid, side.mul(0.24), top.sub(low).mul(0.5), front.mul(0.05), CLOAK);
+            ell(top, side.mul(0.22), up.mul(0.05), front.mul(0.10), CLOAK);
+        }
+        if (item == Item.BOW) {
+            // Quiver across the back.
+            V qa = pelvis.add(up.mul(0.15)).add(front, -0.15).add(side, 0.06);
+            V qb = pelvis.add(up.mul(0.52)).add(front, -0.17).add(side, -0.10);
+            cap(qa, qb, 0.045, 0.05, LEATHER);
+            cap(qb, qb.add(up.mul(0.07)).add(side, -0.02), 0.02, 0.02, Mat.of(0xD8D0C0));
+        }
+
+        // Neck and head.
+        cap(neck, head.add(up.mul(-0.07)), 0.045, 0.045, SKIN);
+        ball(head, 0.105, SKIN);
+        headwear(body, head, up, front, side, variant);
+
+        // Arms.
+        double upper = 0.29, fore = 0.27;
+        V handL = clampReach(shoulderL, p.handL, upper + fore);
+        V handR = clampReach(shoulderR, p.handR, upper + fore);
+        V elbowL = solve(shoulderL, handL, upper, fore, V.of(0.5, -0.4, -1));
+        V elbowR = solve(shoulderR, handR, upper, fore, V.of(-0.5, -0.4, -1));
+        Mat sleeve = armoured ? MAIL : body1;
+        Mat forearm = armoured ? MAIL : (woman ? body1 : SKIN);
+        cap(shoulderL, elbowL, 0.058, 0.048, sleeve);
+        cap(elbowL, handL, 0.045, 0.036, forearm);
+        ball(handL, 0.046, armoured ? LEATHER : SKIN);
+        cap(shoulderR, elbowR, 0.058, 0.048, sleeve);
+        cap(elbowR, handR, 0.045, 0.036, forearm);
+        ball(handR, 0.046, armoured ? LEATHER : SKIN);
+        if (armoured) {
+            ball(shoulderL, 0.07, IRON);
+            ball(shoulderR, 0.07, IRON);
+        }
+
+        // Shield on the off arm for a fighter with a one-handed weapon.
+        if (armoured && item == Item.SWORD) {
+            V arm = handL.sub(elbowL).norm();
+            V face = front.mul(0.7).add(side, 0.5).norm();
+            V c = elbowL.lerp(handL, 0.55).add(face, 0.05);
+            V a1 = face.cross(V.UP).norm().mul(0.2);
+            V a2 = face.cross(a1).norm().mul(0.2);
+            ell(c, a1, a2, face.mul(0.035), TABARD);
+            ell(c.add(face, 0.03), a1.mul(0.3), a2.mul(0.3), face.mul(0.02), IRON);
+            ell(c.add(face, -0.004), a1.mul(1.07), a2.mul(1.07), face.mul(0.022), WOOD_DARK);
+        }
+
+        drawItem(item, p, handL, handR);
+        drawLoad(p, up, front, side, head);
+    }
+
+    private void headwear(Body body, V head, V up, V front, V side, int variant) {
+        switch (body) {
+            case WOMAN:
+                // Headscarf with a knot at the nape.
+                ell(head.add(up.mul(0.02)).add(front, -0.012), side.mul(0.118), up.mul(0.105),
+                        front.mul(0.118), SCARF);
+                ball(head.add(front.mul(-0.11)).add(up, -0.05), 0.04, SCARF);
+                break;
+            case SOLDIER:
+                // Kettle hat: dome and a wide brim.
+                ell(head.add(up.mul(0.035)), side.mul(0.118), up.mul(0.10), front.mul(0.118), IRON);
+                ell(head.add(up.mul(0.025)), side.mul(0.17), up.mul(0.014), front.mul(0.17), IRON);
+                break;
+            case CAPTAIN: {
+                ell(head.add(up.mul(0.04)), side.mul(0.118), up.mul(0.10), front.mul(0.118), STEEL);
+                ell(head.add(up.mul(0.0)), side.mul(0.122), up.mul(0.018), front.mul(0.122), GOLD);
+                // Crest plume in the band's colour, the one thing that finds
+                // the commander in a crowd.
+                V base = head.add(up.mul(0.13));
+                cap(base, base.add(up.mul(0.10)).add(front, -0.16), 0.05, 0.035, PLUME);
+                cap(base.add(front, -0.05), base.add(up.mul(0.04)).add(front, -0.26), 0.04, 0.02, PLUME);
+                break;
+            }
+            case MAN:
+            default:
+                ell(head.add(up.mul(0.035)).add(front, -0.022), side.mul(0.112), up.mul(0.085),
+                        front.mul(0.112), variant % 2 == 0 ? HAIR_DARK : HAIR_FAIR);
+                break;
+        }
+    }
+
+    private void drawItem(Item item, Pose p, V handL, V handR) {
+        if (item == Item.NONE || p.itemDir == null) {
+            return;
+        }
+        V b = p.itemBase;
+        V d = p.itemDir;
+        V u = p.itemUp == null ? V.of(0, 1, 0) : p.itemUp;
+        V sd = d.cross(u).norm();
+        u = sd.cross(d).norm();
+        switch (item) {
+            case HOE: {
+                V tip = b.add(d, 1.15);
+                cap(b, tip, 0.021, 0.019, WOOD);
+                box(tip.add(u, -0.07).add(d, 0.0), sd.mul(0.075), u.mul(0.075), d.mul(0.012), IRON);
+                break;
+            }
+            case AXE: {
+                V tip = b.add(d, 0.78);
+                cap(b, tip, 0.022, 0.024, WOOD);
+                V head = tip.add(d, -0.04);
+                box(head.add(u, 0.05), sd.mul(0.013), u.mul(0.075), d.mul(0.05), IRON);
+                tri(head.add(u, 0.12).add(d, 0.06), head.add(u, 0.12).add(d, -0.06),
+                        head.add(u, 0.15), STEEL);
+                break;
+            }
+            case ROD: {
+                V tip = b.add(d, 1.9);
+                cap(b, tip, 0.018, 0.006, WOOD);
+                V water = V.of(tip.x, 0.0, tip.z + 0.25);
+                cap(tip, water, 0.004, 0.004, STRING);
+                break;
+            }
+            case SPEAR: {
+                V tip = b.add(d, 1.95);
+                cap(b, tip, 0.021, 0.019, WOOD);
+                cap(tip, tip.add(d, 0.2), 0.04, 0.003, STEEL);
+                break;
+            }
+            case SWORD: {
+                cap(b.add(d, -0.07), b.add(d, 0.08), 0.022, 0.022, LEATHER);
+                ball(b.add(d, -0.085), 0.03, GOLD);
+                cap(b.add(d, 0.09).add(sd, -0.10), b.add(d, 0.09).add(sd, 0.10), 0.017, 0.017, IRON);
+                V b0 = b.add(d, 0.10);
+                V b1 = b.add(d, 0.74);
+                V w = sd.mul(0.034);
+                tri(b0.add(w), b0.add(w, -1), b1.add(w, -1), STEEL);
+                tri(b0.add(w), b1.add(w, -1), b1.add(w), STEEL);
+                tri(b1.add(w), b1.add(w, -1), b1.add(d, 0.09), STEEL);
+                break;
+            }
+            case BOW: {
+                // A recurve in the plane of up and forward, grip in the hand.
+                V prev = null;
+                for (int i = 0; i <= 10; i++) {
+                    double k = -1 + i / 5.0;
+                    V pt = b.add(u, 0.58 * k).add(d, -0.10 * (1 - k * k) + 0.03 * k * k * k * k);
+                    if (prev != null) {
+                        cap(prev, pt, 0.020 - 0.008 * Math.abs(k), 0.020 - 0.008 * Math.abs(k), WOOD_DARK);
+                    }
+                    prev = pt;
+                }
+                V top = b.add(u, 0.58).add(d, 0.03);
+                V low = b.add(u, -0.58).add(d, 0.03);
+                if (p.drawn) {
+                    cap(top, handR, 0.004, 0.004, STRING);
+                    cap(low, handR, 0.004, 0.004, STRING);
+                } else {
+                    cap(top, low, 0.004, 0.004, STRING);
+                }
+                if (p.arrow) {
+                    V tail = p.drawn ? handR : b.add(d, -0.1);
+                    V aim = b.sub(tail).norm();
+                    cap(tail, b.add(aim, 0.16), 0.010, 0.010, WOOD);
+                    cap(b.add(aim, 0.16), b.add(aim, 0.24), 0.02, 0.002, STEEL);
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    private void drawLoad(Pose p, V up, V front, V side, V head) {
+        switch (p.load) {
+            case SACK: {
+                V c = V.of(-0.13, 1.56, -0.02);
+                ell(c, V.of(0.16, 0, 0), V.of(0, 0.12, 0), V.of(0, 0, 0.19), SACK);
+                ball(c.add(V.of(0.0, 0.10, 0.16)), 0.04, SACK.shade(0.8));
+                break;
+            }
+            case LOG: {
+                V a = V.of(-0.17, 1.52, -0.55);
+                V b = V.of(-0.16, 1.55, 0.42);
+                cap(a, b, 0.075, 0.07, BARK);
+                ball(b.add(V.of(0, 0, 0.03)), 0.06, Mat.of(0xD0A86C));
+                break;
+            }
+            case BASKET: {
+                V c = V.of(0, 0.88, 0.34);
+                ell(c, V.of(0.17, 0, 0), V.of(0, 0.09, 0), V.of(0, 0, 0.13), WOOD);
+                ell(c.add(V.of(0, 0.07, 0)), V.of(0.13, 0, 0), V.of(0, 0.03, 0), V.of(0, 0, 0.09), FISH);
+                break;
+            }
+            case CARCASS: {
+                V c = V.of(0, 1.52, -0.08);
+                ell(c, V.of(0.30, 0, 0), V.of(0, 0.13, 0), V.of(0, 0, 0.14), WOOL);
+                ball(V.of(0.32, 1.46, -0.04), 0.06, Mat.of(0x3A3430));
+                break;
+            }
+            default:
+                break;
+        }
+    }
+}

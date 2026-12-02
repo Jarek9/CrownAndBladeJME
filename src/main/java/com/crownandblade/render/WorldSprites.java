@@ -1,0 +1,242 @@
+package com.crownandblade.render;
+
+import com.crownandblade.render.bake.Animals;
+import com.crownandblade.render.bake.Figure;
+import com.crownandblade.render.bake.Structures;
+import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.Faction;
+import com.crownandblade.world.Fauna;
+import com.crownandblade.world.Settlement;
+import com.crownandblade.world.Settlements;
+import com.crownandblade.world.Unit;
+import com.crownandblade.world.Warband;
+import com.jme3.asset.AssetManager;
+import com.jme3.math.ColorRGBA;
+import com.jme3.scene.Node;
+import java.util.List;
+
+/**
+ * Everything drawn from the baked atlas: people, sheep, houses, wells,
+ * monuments, banners, fire and smoke.
+ *
+ * Rebuilt at the animation rate. Each instance is a frame lookup and four
+ * vertices, so a few hundred figures cost less than the vector sprites they
+ * replace - and they move like people rather than like paper.
+ */
+public final class WorldSprites {
+
+    /** How far each kind of thing is pushed toward the camera; see FrameBatch. */
+    private static final float LIFT_FIGURE = 0.7f;
+    private static final float LIFT_HOUSE = 2.6f;
+    private static final float LIFT_SMALL = 1.0f;
+
+    private static final Figure.Anim[] ANIM = new Figure.Anim[Unit.Act.values().length];
+
+    static {
+        for (Unit.Act a : Unit.Act.values()) {
+            ANIM[a.ordinal()] = Figure.Anim.valueOf(a.name());
+        }
+    }
+
+    private final Sprites sprites;
+    private final FrameBatch batch;
+    private final ColorRGBA work = new ColorRGBA();
+
+    public WorldSprites(Sprites sprites, AssetManager assets, Node parent) {
+        this.sprites = sprites;
+        this.batch = new FrameBatch(sprites, assets, parent, "world-sprites");
+    }
+
+    public void detach() {
+        batch.detach();
+    }
+
+    // -------------------------------------------------------------- lookup
+
+    public static Figure.Item itemOf(Settlement.Weapon w) {
+        if (w == null) {
+            return Figure.Item.NONE;
+        }
+        switch (w) {
+            case BOW:
+                return Figure.Item.BOW;
+            case SPEAR:
+                return Figure.Item.SPEAR;
+            case SWORD:
+            default:
+                return Figure.Item.SWORD;
+        }
+    }
+
+    public static Figure.Item toolOf(Settlement.Job job) {
+        switch (job) {
+            case FARMER:
+                return Figure.Item.HOE;
+            case LUMBERJACK:
+                return Figure.Item.AXE;
+            case HUNTER:
+                return Figure.Item.BOW;
+            case FISHER:
+            default:
+                return Figure.Item.ROD;
+        }
+    }
+
+    /** The frame a unit shows right now. */
+    public Frame frameOf(Unit u) {
+        Figure.Body body;
+        Figure.Item item;
+        if (u instanceof Settlement.Villager) {
+            Settlement.Villager v = (Settlement.Villager) u;
+            body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
+            item = v.militia ? itemOf(v.weapon) : toolOf(v.job);
+        } else if (u instanceof Warband.Captain) {
+            body = Figure.Body.CAPTAIN;
+            item = Figure.Item.SWORD;
+        } else {
+            body = Figure.Body.SOLDIER;
+            item = itemOf(u.weapon);
+        }
+        Sprites.FigureSheet sheet = sprites.figure(body, item);
+        return sheet.frame(ANIM[u.act.ordinal()], u.facing, (int) u.animTime);
+    }
+
+    public Frame houseFrame(Settlement s, Settlement.House h) {
+        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
+        return sprites.house(Structures.Kind.valueOf(h.kind.name()), h.variant, orientation, h.ruined);
+    }
+
+    public Frame frameOf(Fauna.Sheep s, float realTime) {
+        if (s.moving) {
+            return sprites.sheep(Animals.Anim.WALK, s.facing, (int) (s.walk * 13f));
+        }
+        int t = (int) (realTime * 5f + s.variant * 3.7f);
+        // Grazing is mostly a lowered head; the jaw works in short bursts.
+        return sprites.sheep(Animals.Anim.GRAZE, s.facing, (t / 3) % 2 == 0 ? 0 : t);
+    }
+
+    // -------------------------------------------------------------- build
+
+    public void update(BattleMap map, Settlements settlements, List<Warband> bands,
+                       List<Unit> corpses, Fauna fauna, float realTime) {
+        batch.clear();
+
+        for (Settlement s : settlements.all()) {
+            structures(map, s, realTime);
+            ColorRGBA cloth = villagerCloth(s.owner);
+            for (Settlement.Villager v : s.villagers) {
+                if (v.hasBoat && map.isOpenWater(v.x, v.z)) {
+                    // Afloat fishers are drawn with their boat by the vector
+                    // layer; the figure sits in the hull.
+                    figure(v, 0.25f, v.militia ? s.owner.colour() : tint(cloth, v.variant), 1f);
+                    continue;
+                }
+                figure(v, map.elevationAt(v.x, v.z),
+                        v.militia ? s.owner.colour() : tint(cloth, v.variant), 1f);
+            }
+        }
+
+        for (Warband b : bands) {
+            if (b.campfireLit) {
+                batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
+                        map.elevationAt(b.rallyX, b.rallyZ), b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
+            }
+            ColorRGBA colour = b.faction.colour();
+            for (Warband.Soldier s : b.soldiers()) {
+                ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
+                figure(s, map.elevationAt(s.x, s.z), c, 1f);
+            }
+            if (b.captain.alive()) {
+                figure(b.captain, map.elevationAt(b.captain.x, b.captain.z), colour, 1f);
+            }
+        }
+
+        for (Unit c : corpses) {
+            float left = Unit.CORPSE_DAYS - c.deadDays;
+            float alpha = Math.max(0f, Math.min(1f, left));
+            ColorRGBA colour = c.faction().colour();
+            if (c instanceof Settlement.Villager && !((Settlement.Villager) c).militia) {
+                colour = tint(villagerCloth(c.faction()), ((Settlement.Villager) c).variant);
+            }
+            figure(c, map.elevationAt(c.x, c.z), colour, alpha);
+        }
+
+        for (Fauna.Sheep s : fauna.sheep()) {
+            float size = s.adult() ? 1f : 0.68f;
+            batch.add(frameOf(s, realTime), s.x, map.elevationAt(s.x, s.z), s.z, size,
+                    ColorRGBA.White, LIFT_FIGURE * size);
+        }
+
+        batch.flush();
+    }
+
+    private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {
+        batch.add(frameOf(u), u.x, ground, u.z, 1f,
+                colour.r, colour.g, colour.b, alpha, LIFT_FIGURE);
+    }
+
+    private void structures(BattleMap map, Settlement s, float realTime) {
+        Frame centre = s.centre == Settlement.Centre.WELL ? sprites.well() : sprites.monument();
+        batch.add(centre, s.x, map.elevationAt(s.x, s.z), s.z, 1f, ColorRGBA.White, LIFT_SMALL);
+
+        if (s.owner != Faction.NEUTRAL) {
+            float bx = s.x + 3.2f, bz = s.z + 3.2f;
+            batch.add(sprites.banner((int) (realTime * 9f) + s.id * 3), bx, map.elevationAt(bx, bz), bz,
+                    1f, s.owner.colour(), 0.4f);
+        }
+
+        for (Settlement.House h : s.houses) {
+            float ground = map.elevationAt(h.x, h.z);
+            batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, ColorRGBA.White, LIFT_HOUSE);
+            if (h.burning > 0f) {
+                flames(h, ground, realTime);
+            } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE) {
+                smoke(h.x, ground + 3.6f, h.z, realTime + h.variant * 1.7f + s.id, 2, 0.55f);
+            }
+        }
+    }
+
+    private void flames(Settlement.House h, float ground, float realTime) {
+        int seed = (int) (h.x * 13 + h.z * 7);
+        for (int k = 0; k < 4; k++) {
+            float ox = (float) Math.cos(seed + k * 1.9) * 1.1f;
+            float oz = (float) Math.sin(seed + k * 1.9) * 0.9f;
+            float y = ground + 1.4f + (k % 2) * 0.9f;
+            float size = 1.1f + 0.3f * (k % 3);
+            batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
+                    size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
+        }
+        smoke(h.x, ground + 3.8f, h.z, realTime, 4, 1.1f);
+    }
+
+    /** A rising column of puffs, each fading as it climbs. */
+    private void smoke(float x, float y, float z, float realTime, int puffs, float scale) {
+        Frame f = sprites.smoke();
+        for (int k = 0; k < puffs; k++) {
+            float phase = (realTime * 0.28f + k / (float) puffs) % 1f;
+            float drift = phase * 2.2f;
+            float size = scale * (0.6f + phase * 1.6f);
+            float alpha = (1f - phase) * 0.85f;
+            batch.add(f, x + drift, y + phase * 6f * scale, z - drift * 0.3f, size,
+                    1f, 1f, 1f, alpha, LIFT_HOUSE + 1.0f);
+        }
+    }
+
+    // ------------------------------------------------------------- colour
+
+    /**
+     * Villagers wear homespun with a hint of their lord's colour rather than
+     * full livery: a village is a population, not a regiment, and the
+     * soldiers among them should stand out.
+     */
+    private ColorRGBA villagerCloth(Faction owner) {
+        ColorRGBA f = owner.colour();
+        return new ColorRGBA(f.r * 0.45f + 0.30f, f.g * 0.45f + 0.24f, f.b * 0.45f + 0.16f, 1f);
+    }
+
+    private ColorRGBA tint(ColorRGBA base, int variant) {
+        float k = 0.86f + 0.09f * (variant % 4);
+        work.set(Math.min(1f, base.r * k), Math.min(1f, base.g * k), Math.min(1f, base.b * k), 1f);
+        return work;
+    }
+}

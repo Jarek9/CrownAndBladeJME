@@ -1,0 +1,686 @@
+package com.crownandblade.render;
+
+import com.crownandblade.render.bake.Animals;
+import com.crownandblade.render.bake.Figure;
+import com.crownandblade.render.bake.Raster;
+import com.crownandblade.render.bake.Structures;
+import com.crownandblade.Main;
+import com.jme3.asset.AssetManager;
+import com.jme3.material.Material;
+import com.jme3.material.RenderState.BlendMode;
+import com.jme3.material.RenderState.FaceCullMode;
+import com.jme3.math.ColorRGBA;
+import com.jme3.texture.Image;
+import com.jme3.texture.Texture;
+import com.jme3.texture.Texture2D;
+import com.jme3.texture.image.ColorSpace;
+import com.jme3.util.BufferUtils;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.Future;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
+
+/**
+ * Every baked sprite in the game, and the textures they live in.
+ *
+ * Baking takes a few seconds of CPU, so it starts on a background pool as soon
+ * as the game launches and is normally finished long before the player has
+ * picked a region. Only the GPU upload happens on the render thread, the first
+ * time a battle asks for a material.
+ */
+public final class Sprites {
+
+    private static final Logger LOG = Logger.getLogger(Sprites.class.getName());
+
+    /** Atlas pixels per world unit. */
+    public static final double SCALE = 22.0;
+
+    private static final int PAGE = 4096;
+    private static final int PAD = 3;
+
+    private static Future<Sprites> pending;
+    private static Sprites ready;
+
+    /** Starts baking in the background; cheap to call more than once. */
+    public static synchronized void prepareAsync() {
+        if (pending != null || ready != null) {
+            return;
+        }
+        int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+        ForkJoinPool pool = new ForkJoinPool(threads);
+        pending = pool.submit(() -> {
+            long t0 = System.nanoTime();
+            File cache = new File(Main.dataDir(), "sprites.cache");
+            long key = bakeKey();
+            Sprites s = load(cache, key);
+            if (s != null) {
+                LOG.log(Level.INFO, "Loaded {0} sprite frames from cache in {1} ms",
+                        new Object[]{s.frameCount, (System.nanoTime() - t0) / 1_000_000});
+                return s;
+            }
+            s = new Sprites(pool);
+            LOG.log(Level.INFO, "Baked {0} sprite frames on {1} pages in {2} ms",
+                    new Object[]{s.frameCount, s.pages.size(), (System.nanoTime() - t0) / 1_000_000});
+            s.save(cache, key);
+            return s;
+        });
+    }
+
+    /** The baked set, waiting for the bake if it is still running. */
+    public static Sprites get() {
+        synchronized (Sprites.class) {
+            if (ready != null) {
+                return ready;
+            }
+            prepareAsync();
+        }
+        try {
+            Sprites s = pending.get();
+            synchronized (Sprites.class) {
+                ready = s;
+            }
+            return s;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Sprite bake interrupted", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Sprite bake failed", e.getCause());
+        }
+    }
+
+    public static boolean isReady() {
+        synchronized (Sprites.class) {
+            return ready != null || (pending != null && pending.isDone());
+        }
+    }
+
+    // --------------------------------------------------------------- sheets
+
+    /** Animations of one body with one item, by animation, direction, frame. */
+    public static final class FigureSheet {
+
+        private final Frame[][][] frames = new Frame[Figure.Anim.values().length][8][];
+
+        /**
+         * @param time any non-negative counter in frames; wraps per animation,
+         *             except death, which holds on its last frame
+         */
+        public Frame frame(Figure.Anim anim, int direction, int time) {
+            Frame[] set = frames[resolve(anim).ordinal()][direction & 7];
+            if (set == null) {
+                set = frames[Figure.Anim.IDLE.ordinal()][direction & 7];
+            }
+            int i = resolve(anim) == Figure.Anim.DEATH ? Math.min(time, set.length - 1)
+                    : Math.floorMod(time, set.length);
+            return set[i];
+        }
+
+        public boolean has(Figure.Anim anim) {
+            return frames[anim.ordinal()][0] != null;
+        }
+
+        private Figure.Anim resolve(Figure.Anim anim) {
+            if (has(anim)) {
+                return anim;
+            }
+            switch (anim) {
+                case CARRY:
+                    return Figure.Anim.WALK;
+                case ATTACK:
+                    return has(Figure.Anim.WORK) ? Figure.Anim.WORK : Figure.Anim.IDLE;
+                case WORK:
+                    return has(Figure.Anim.ATTACK) ? Figure.Anim.ATTACK : Figure.Anim.IDLE;
+                default:
+                    return Figure.Anim.IDLE;
+            }
+        }
+    }
+
+    private final Map<String, FigureSheet> figures = new HashMap<>();
+    private final Map<String, Frame[]> sheets = new HashMap<>();
+    private final List<int[]> pages = new ArrayList<>();
+    private final List<byte[]> auxPages = new ArrayList<>();
+    private final List<Integer> pageHeights = new ArrayList<>();
+    private int frameCount;
+
+    private Material[] bodyMaterials;
+    private Material[] shadowMaterials;
+
+    public FigureSheet figure(Figure.Body body, Figure.Item item) {
+        FigureSheet s = figures.get(body + ":" + item);
+        if (s == null) {
+            s = figures.get(Figure.Body.MAN + ":" + item);
+        }
+        if (s == null) {
+            s = figures.get(body + ":" + Figure.Item.NONE);
+        }
+        if (s == null) {
+            s = figures.get(Figure.Body.MAN + ":" + Figure.Item.NONE);
+        }
+        return s;
+    }
+
+    public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined) {
+        return sheets.get("house:" + kind + ":" + ruined)[(variant & 3) * 8 + (orientation & 7)];
+    }
+
+    public Frame well() {
+        return sheets.get("well")[0];
+    }
+
+    public Frame monument() {
+        return sheets.get("monument")[0];
+    }
+
+    public Frame banner(int frame) {
+        return sheets.get("banner")[Math.floorMod(frame, Structures.BANNER_FRAMES)];
+    }
+
+    public Frame fire(int frame) {
+        return sheets.get("fire")[Math.floorMod(frame, Structures.FIRE_FRAMES)];
+    }
+
+    public Frame smoke() {
+        return sheets.get("smoke")[0];
+    }
+
+    public Frame sheep(Animals.Anim anim, int direction, int time) {
+        int frames = anim.frames;
+        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
+        return sheets.get("sheep")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
+    }
+
+    // ----------------------------------------------------------------- bake
+
+    private interface Draw {
+        void into(Raster r);
+    }
+
+    private static final class Job {
+        final String key;
+        final int index;
+        final double halfX, maxY, scale;
+        final Draw draw;
+        int w, h;
+        int[] argb;
+        byte[] team, shadow;
+        double originX, originY;
+        int hitX0, hitX1, hitY0, hitY1;
+        Frame frame;
+
+        Job(String key, int index, double halfX, double maxY, double scale, Draw draw) {
+            this.key = key;
+            this.index = index;
+            this.halfX = halfX;
+            this.maxY = maxY;
+            this.scale = scale;
+            this.draw = draw;
+        }
+
+        void bake() {
+            Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
+            draw.into(r);
+            int[] full = new int[r.width * r.height];
+            byte[] t = new byte[full.length];
+            byte[] s = new byte[full.length];
+            r.resolve(full, t, s);
+            // Tight crop: the canvas is generous, the content is not.
+            int x0 = r.width, y0 = r.height, x1 = -1, y1 = -1;
+            int bx0 = r.width, by0 = r.height, bx1 = -1, by1 = -1;
+            for (int y = 0; y < r.height; y++) {
+                for (int x = 0; x < r.width; x++) {
+                    int i = y * r.width + x;
+                    boolean body = (full[i] >>> 24) > 0;
+                    if (body || s[i] != 0) {
+                        x0 = Math.min(x0, x);
+                        y0 = Math.min(y0, y);
+                        x1 = Math.max(x1, x);
+                        y1 = Math.max(y1, y);
+                    }
+                    if ((full[i] >>> 24) >= 128) {
+                        bx0 = Math.min(bx0, x);
+                        by0 = Math.min(by0, y);
+                        bx1 = Math.max(bx1, x);
+                        by1 = Math.max(by1, y);
+                    }
+                }
+            }
+            if (x1 < 0) {
+                x0 = y0 = 0;
+                x1 = y1 = 0;
+            }
+            if (bx1 < 0) {
+                bx0 = x0;
+                by0 = y0;
+                bx1 = x1;
+                by1 = y1;
+            }
+            w = x1 - x0 + 1;
+            h = y1 - y0 + 1;
+            argb = new int[w * h];
+            team = new byte[w * h];
+            shadow = new byte[w * h];
+            for (int y = 0; y < h; y++) {
+                System.arraycopy(full, (y + y0) * r.width + x0, argb, y * w, w);
+                System.arraycopy(t, (y + y0) * r.width + x0, team, y * w, w);
+                System.arraycopy(s, (y + y0) * r.width + x0, shadow, y * w, w);
+            }
+            originX = r.originX - x0;
+            originY = r.originY - y0;
+            hitX0 = bx0 - x0;
+            hitX1 = bx1 - x0 + 1;
+            hitY0 = by0 - y0;
+            hitY1 = by1 - y0 + 1;
+        }
+    }
+
+    private Sprites() {
+    }
+
+    private Sprites(ForkJoinPool pool) throws InterruptedException, ExecutionException {
+        List<Job> jobs = new ArrayList<>();
+        planFigures(jobs);
+        planStructures(jobs);
+        pool.submit(() -> jobs.parallelStream().forEach(Job::bake)).get();
+        pack(jobs);
+        publish(jobs);
+        frameCount = jobs.size();
+    }
+
+    private static final Figure.Anim[] TOOL_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
+        Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH};
+    private static final Figure.Anim[] FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
+        Figure.Anim.ATTACK, Figure.Anim.DEATH};
+
+    private void planFigures(List<Job> jobs) {
+        Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
+            for (Figure.Item item : tools) {
+                planFigure(jobs, body, item, TOOL_ANIMS);
+            }
+        }
+        for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD, Figure.Item.NONE}) {
+            planFigure(jobs, Figure.Body.MAN, item, FIGHT_ANIMS);
+        }
+        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE,
+                new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH});
+        for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW,
+            Figure.Item.SPEAR, Figure.Item.SWORD}) {
+            planFigure(jobs, Figure.Body.SOLDIER, item, FIGHT_ANIMS);
+        }
+        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, FIGHT_ANIMS);
+    }
+
+    private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
+        String key = body + ":" + item;
+        double reach = (item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
+        for (Figure.Anim anim : anims) {
+            for (int dir = 0; dir < 8; dir++) {
+                for (int f = 0; f < anim.frames; f++) {
+                    final int d = dir, fr = f;
+                    int index = (anim.ordinal() * 8 + dir) * 8 + f;
+                    jobs.add(new Job("fig:" + key, index, reach * body.scale, 2.8 * body.scale, SCALE,
+                            r -> Figure.draw(r, body, item, anim, fr, d, d)));
+                }
+            }
+        }
+    }
+
+    private void planStructures(List<Job> jobs) {
+        for (Structures.Kind kind : Structures.Kind.values()) {
+            for (boolean ruined : new boolean[]{false, true}) {
+                for (int v = 0; v < 4; v++) {
+                    for (int o = 0; o < 8; o++) {
+                        final int vv = v, oo = o;
+                        jobs.add(new Job("house:" + kind + ":" + ruined, v * 8 + o, 3.5, 5.0, SCALE,
+                                r -> Structures.house(r, kind, vv, oo, ruined)));
+                    }
+                }
+            }
+        }
+        jobs.add(new Job("well", 0, 1.6, 2.6, SCALE, Structures::well));
+        jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
+        for (int f = 0; f < Structures.BANNER_FRAMES; f++) {
+            final int ff = f;
+            jobs.add(new Job("banner", f, 2.2, 4.0, SCALE, r -> Structures.banner(r, ff)));
+        }
+        for (int f = 0; f < Structures.FIRE_FRAMES; f++) {
+            final int ff = f;
+            jobs.add(new Job("fire", f, 0.8, 1.3, SCALE, r -> Structures.fire(r, ff)));
+        }
+        jobs.add(new Job("smoke", 0, 0.8, 1.0, SCALE, Structures::smoke));
+        for (Animals.Anim anim : Animals.Anim.values()) {
+            for (int dir = 0; dir < 8; dir++) {
+                for (int f = 0; f < anim.frames; f++) {
+                    final int d = dir, fr = f;
+                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, SCALE,
+                            r -> Animals.sheep(r, anim, fr, d)));
+                }
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------- pack
+
+    private void pack(List<Job> jobs) {
+        List<Job> order = new ArrayList<>(jobs);
+        order.sort(Comparator.comparingInt((Job j) -> -j.h).thenComparingInt(j -> -j.w));
+        int page = -1, x = PAGE, y = 0, shelf = 0;
+        int[] colour = null;
+        byte[] aux = null;
+        for (Job j : order) {
+            int w = j.w + PAD * 2, h = j.h + PAD * 2;
+            if (x + w > PAGE) {
+                x = 0;
+                y += shelf;
+                shelf = 0;
+            }
+            if (page < 0 || y + h > PAGE) {
+                if (page >= 0) {
+                    pageHeights.add(Math.min(PAGE, y + shelf));
+                }
+                colour = new int[PAGE * PAGE];
+                aux = new byte[PAGE * PAGE * 2];
+                pages.add(colour);
+                auxPages.add(aux);
+                page++;
+                x = 0;
+                y = 0;
+                shelf = 0;
+            }
+            int ox = x + PAD, oy = y + PAD;
+            for (int row = 0; row < j.h; row++) {
+                System.arraycopy(j.argb, row * j.w, colour, (oy + row) * PAGE + ox, j.w);
+                for (int col = 0; col < j.w; col++) {
+                    int src = row * j.w + col;
+                    int dst = ((oy + row) * PAGE + ox + col) * 2;
+                    aux[dst] = j.team[src];
+                    aux[dst + 1] = j.shadow[src];
+                }
+            }
+            j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0);
+            x += w;
+            shelf = Math.max(shelf, h);
+            // Release the per-frame copies as soon as they are in the page.
+            j.argb = null;
+            j.team = null;
+            j.shadow = null;
+        }
+        pageHeights.add(Math.min(PAGE, y + shelf));
+    }
+
+    /** Converts pixel rectangles to texture coordinates and world extents. */
+    private void publish(List<Job> jobs) {
+        Map<String, Integer> sizes = new HashMap<>();
+        for (Job j : jobs) {
+            sizes.merge(j.key, j.index + 1, Math::max);
+        }
+        for (Job j : jobs) {
+            int pageH = textureHeight(j.frame.page);
+            float px0 = j.frame.u0, py0 = j.frame.v0, px1 = j.frame.u1, py1 = j.frame.v1;
+            // Rows are uploaded top-down, so v runs downward from 1.
+            float u0 = px0 / PAGE, u1 = px1 / PAGE;
+            float v0 = 1f - py1 / pageH, v1 = 1f - py0 / pageH;
+            float s = (float) j.scale;
+            float left = (float) (-j.originX / s), right = (float) ((j.w - j.originX) / s);
+            float top = (float) (j.originY / s), bottom = (float) ((j.originY - j.h) / s);
+            Frame f = new Frame(j.frame.page, u0, v0, u1, v1, left, right, bottom, top,
+                    (float) ((j.hitX0 - j.originX) / s), (float) ((j.hitX1 - j.originX) / s),
+                    (float) ((j.originY - j.hitY1) / s), (float) ((j.originY - j.hitY0) / s));
+            register(j.key, j.index, sizes.get(j.key), f);
+        }
+    }
+
+    private final List<String> keys = new ArrayList<>();
+    private final List<int[]> slots = new ArrayList<>();
+    private final List<Frame> frames = new ArrayList<>();
+
+    private void register(String key, int index, int size, Frame f) {
+        keys.add(key);
+        slots.add(new int[]{index, size});
+        frames.add(f);
+        if (key.startsWith("fig:")) {
+            FigureSheet sheet = figures.computeIfAbsent(key.substring(4), k -> new FigureSheet());
+            int anim = index / 64, dir = (index / 8) % 8, fr = index % 8;
+            Frame[] set = sheet.frames[anim][dir];
+            if (set == null) {
+                set = new Frame[Figure.Anim.values()[anim].frames];
+                sheet.frames[anim][dir] = set;
+            }
+            set[fr] = f;
+        } else {
+            sheets.computeIfAbsent(key, k -> new Frame[size])[index] = f;
+        }
+    }
+
+    // ---------------------------------------------------------------- cache
+
+    private static final int MAGIC = 0x434E4253;
+
+    /**
+     * Identifies one version of everything that decides how sprites look.
+     *
+     * The bytecode of the modelling classes is hashed, so any change to a
+     * figure, a building or the renderer invalidates the cache by itself -
+     * there is no version number to forget to bump.
+     */
+    private static long bakeKey() {
+        long h = 1469598103934665603L;
+        Class<?>[] sources = {Sprites.class, Raster.class, Figure.class, Structures.class,
+            Animals.class, com.crownandblade.render.bake.Mat.class,
+            com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
+        for (Class<?> c : sources) {
+            String res = "/" + c.getName().replace('.', '/') + ".class";
+            try (InputStream in = Sprites.class.getResourceAsStream(res)) {
+                if (in == null) {
+                    continue;
+                }
+                byte[] b = in.readAllBytes();
+                for (byte x : b) {
+                    h = (h ^ (x & 0xFF)) * 1099511628211L;
+                }
+            } catch (IOException e) {
+                return 0L;
+            }
+        }
+        return h ^ Double.doubleToLongBits(SCALE);
+    }
+
+    private void save(File file, long key) {
+        if (key == 0L) {
+            return;
+        }
+        File tmp = new File(file.getPath() + ".tmp");
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(
+                new DeflaterOutputStream(new FileOutputStream(tmp), new Deflater(Deflater.BEST_SPEED), 1 << 16),
+                1 << 16))) {
+            out.writeInt(MAGIC);
+            out.writeLong(key);
+            out.writeInt(pages.size());
+            for (int p = 0; p < pages.size(); p++) {
+                int h = pageHeights.get(p);
+                out.writeInt(h);
+                int[] colour = pages.get(p);
+                for (int i = 0; i < PAGE * h; i++) {
+                    out.writeInt(colour[i]);
+                }
+                out.write(auxPages.get(p), 0, PAGE * h * 2);
+            }
+            out.writeInt(frames.size());
+            for (int i = 0; i < frames.size(); i++) {
+                Frame f = frames.get(i);
+                out.writeUTF(keys.get(i));
+                out.writeInt(slots.get(i)[0]);
+                out.writeInt(slots.get(i)[1]);
+                out.writeInt(f.page);
+                float[] v = {f.u0, f.v0, f.u1, f.v1, f.left, f.right, f.bottom, f.top,
+                    f.hitLeft, f.hitRight, f.hitBottom, f.hitTop};
+                for (float x : v) {
+                    out.writeFloat(x);
+                }
+            }
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Cannot write sprite cache", e);
+            tmp.delete();
+            return;
+        }
+        if (file.exists() && !file.delete()) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(file)) {
+            tmp.delete();
+        }
+    }
+
+    private static Sprites load(File file, long key) {
+        if (key == 0L || !file.isFile()) {
+            return null;
+        }
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(
+                new InflaterInputStream(new FileInputStream(file), new Inflater(), 1 << 16), 1 << 16))) {
+            if (in.readInt() != MAGIC || in.readLong() != key) {
+                return null;
+            }
+            Sprites s = new Sprites();
+            int n = in.readInt();
+            for (int p = 0; p < n; p++) {
+                int h = in.readInt();
+                int[] colour = new int[PAGE * PAGE];
+                for (int i = 0; i < PAGE * h; i++) {
+                    colour[i] = in.readInt();
+                }
+                byte[] aux = new byte[PAGE * PAGE * 2];
+                in.readFully(aux, 0, PAGE * h * 2);
+                s.pages.add(colour);
+                s.auxPages.add(aux);
+                s.pageHeights.add(h);
+            }
+            int count = in.readInt();
+            for (int i = 0; i < count; i++) {
+                String k = in.readUTF();
+                int index = in.readInt();
+                int size = in.readInt();
+                int page = in.readInt();
+                float[] v = new float[12];
+                for (int j = 0; j < 12; j++) {
+                    v[j] = in.readFloat();
+                }
+                s.register(k, index, size, new Frame(page, v[0], v[1], v[2], v[3], v[4], v[5],
+                        v[6], v[7], v[8], v[9], v[10], v[11]));
+            }
+            s.frameCount = count;
+            return s;
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Sprite cache unreadable, baking again", e);
+            return null;
+        }
+    }
+
+    private int textureHeight(int page) {
+        // Rounded up to a multiple of four so every row stays word aligned.
+        return (pageHeights.get(page) + 3) & ~3;
+    }
+
+    // --------------------------------------------------------------- upload
+
+    public int pageCount() {
+        return pages.size();
+    }
+
+    /**
+     * The material for one atlas page, created on first use on the render
+     * thread.
+     */
+    public Material material(AssetManager assets, int page, boolean shadow) {
+        if (bodyMaterials == null) {
+            upload(assets);
+        }
+        return shadow ? shadowMaterials[page] : bodyMaterials[page];
+    }
+
+    /** Season tint applied to every sprite, matching the terrain's. */
+    public void setTint(ColorRGBA tint) {
+        if (bodyMaterials == null) {
+            return;
+        }
+        for (Material m : bodyMaterials) {
+            m.setColor("Tint", tint);
+        }
+    }
+
+    private void upload(AssetManager assets) {
+        int n = pages.size();
+        bodyMaterials = new Material[n];
+        shadowMaterials = new Material[n];
+        for (int p = 0; p < n; p++) {
+            int h = textureHeight(p);
+            int[] colour = pages.get(p);
+            byte[] aux = auxPages.get(p);
+            ByteBuffer cb = BufferUtils.createByteBuffer(PAGE * h * 4);
+            ByteBuffer ab = BufferUtils.createByteBuffer(PAGE * h * 2);
+            // Image rows run bottom-up in GL; write the page flipped so that
+            // v = 1 is the first packed row.
+            for (int row = h - 1; row >= 0; row--) {
+                for (int x = 0; x < PAGE; x++) {
+                    int c = row < pageHeights.get(p) ? colour[row * PAGE + x] : 0;
+                    cb.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+                    int a = (row * PAGE + x) * 2;
+                    ab.put(row < pageHeights.get(p) ? aux[a] : 0).put(row < pageHeights.get(p) ? aux[a + 1] : 0);
+                }
+            }
+            cb.flip();
+            ab.flip();
+            Texture2D ct = texture(new Image(Image.Format.RGBA8, PAGE, h, cb, ColorSpace.Linear));
+            Texture2D at = texture(new Image(Image.Format.Luminance8Alpha8, PAGE, h, ab, ColorSpace.Linear));
+
+            Material body = new Material(assets, "MatDefs/Sprite.j3md");
+            body.setTexture("ColorMap", ct);
+            body.setTexture("AuxMap", at);
+            body.setColor("Tint", ColorRGBA.White);
+            body.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
+            body.getAdditionalRenderState().setBlendMode(BlendMode.Off);
+            bodyMaterials[p] = body;
+
+            Material shade = new Material(assets, "MatDefs/Sprite.j3md");
+            shade.setTexture("ColorMap", ct);
+            shade.setTexture("AuxMap", at);
+            shade.setBoolean("ShadowPass", true);
+            shade.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
+            shade.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+            shade.getAdditionalRenderState().setDepthWrite(false);
+            shadowMaterials[p] = shade;
+        }
+        // The CPU copies are no longer needed once the images own the data.
+        pages.replaceAll(a -> new int[0]);
+        auxPages.replaceAll(a -> new byte[0]);
+    }
+
+    private static Texture2D texture(Image image) {
+        Texture2D t = new Texture2D(image);
+        t.setMinFilter(Texture.MinFilter.Trilinear);
+        t.setMagFilter(Texture.MagFilter.Bilinear);
+        t.setWrap(Texture.WrapMode.EdgeClamp);
+        return t;
+    }
+}

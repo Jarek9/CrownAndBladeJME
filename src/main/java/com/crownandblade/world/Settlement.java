@@ -24,13 +24,6 @@ public final class Settlement {
         FARMER, LUMBERJACK, HUNTER, FISHER
     }
 
-    /**
-     * What a villager's body is doing, which is not the same as their trade.
-     */
-    public enum Pose {
-        WALK, CARRY, TILL, CHOP, HUNT, FISH
-    }
-
     public enum Centre {
         WELL, MONUMENT
     }
@@ -66,6 +59,9 @@ public final class Settlement {
         public float angle;
         public HouseKind kind;
         public byte variant;
+        /** Game days of fire left; zero when not burning. */
+        public float burning;
+        public boolean ruined;
     }
 
     /**
@@ -81,9 +77,9 @@ public final class Settlement {
         public byte variant;
     }
 
-    public static final class Villager {
+    public static final class Villager extends Unit {
 
-        public float x, z;
+        public final Settlement home;
         public float targetX, targetZ;
         public Job job;
         public boolean carrying;
@@ -91,10 +87,13 @@ public final class Settlement {
         public float workLeft;
         public float ageDays;
         public byte variant;
-        public int frame;
-        public float strideCarry;
-        public float workPhase;
         public float load;
+
+        /** Women do not take up arms; they run for the houses. */
+        public boolean female;
+
+        /** Under arms while the village is attacked. */
+        public boolean militia;
 
         /**
          * What this worker went out for - kept so it can be tracked or
@@ -109,53 +108,21 @@ public final class Settlement {
         public boolean hasBoat;
         public int fieldIndex = -1;
 
-        /**
-         * Condition, 0 to 100. Idle for now, but villagers will defend their
-         * homes, and a starved village fielding full-strength defenders would
-         * make sieges pointless.
-         */
-        public int health = 100;
         public static final int MAX_HEALTH = 100;
 
-        /**
-         * What this person is carrying as kit, as opposed to as cargo.
-         *
-         * Null means unarmed. A villager who takes up arms to defend the
-         * village borrows from the settlement store and returns it afterwards,
-         * so this has to be a field rather than something derived from trade -
-         * a fisher with a spear is still a fisher.
-         */
-        public Weapon weapon;
+        Villager(Settlement home) {
+            this.home = home;
+        }
+
+        @Override
+        public Faction faction() {
+            return home.owner;
+        }
 
         public boolean hasKit() {
             return hasBoat || weapon != null;
         }
         public float claimX = Float.NaN, claimZ = Float.NaN;
-
-        /**
-         * Trade decides the tool, this decides the motion. A woodcutter walking
-         * home is not chopping, and drawing him mid-swing on the road is the
-         * thing that makes procedural crowds look broken.
-         */
-        public Pose pose() {
-            if (carrying) {
-                return Pose.CARRY;
-            }
-            if (!working) {
-                return Pose.WALK;
-            }
-            switch (job) {
-                case FARMER:
-                    return Pose.TILL;
-                case LUMBERJACK:
-                    return Pose.CHOP;
-                case HUNTER:
-                    return Pose.HUNT;
-                case FISHER:
-                default:
-                    return Pose.FISH;
-            }
-        }
     }
 
     public final int id;
@@ -187,6 +154,24 @@ public final class Settlement {
 
     public float wood;
     public int boats;
+
+    /** Villagers who died since the last collection, for the corpse list. */
+    public final List<Villager> fallen = new ArrayList<>();
+
+    /** Band currently assaulting this village, or null. */
+    public Warband attacker;
+
+    /** Game days the alarm keeps ringing after the last sign of attack. */
+    public float alarm;
+
+    /** Peaceful submission progress under a passive siege, 0..1. */
+    public float persuasion;
+
+    /** False for a village on an islet no army can walk to. */
+    public boolean reachable = true;
+
+    /** Name shown in panels and messages. */
+    public String name = "";
     public final int[] weapons = new int[Weapon.values().length];
 
     /**
@@ -259,7 +244,13 @@ public final class Settlement {
     public static final int VARIANTS = 4;
 
     public int population() {
-        return villagers.size();
+        int n = 0;
+        for (Villager v : villagers) {
+            if (v.alive()) {
+                n++;
+            }
+        }
+        return n;
     }
 
     public boolean hasShore() {
@@ -267,7 +258,8 @@ public final class Settlement {
     }
 
     void add(Random rng, float ageDays) {
-        Villager v = new Villager();
+        Villager v = new Villager(this);
+        v.female = rng.nextFloat() < 0.42f;
         v.job = pickJob(rng);
         v.x = x + (rng.nextFloat() - 0.5f) * radius;
         v.z = z + (rng.nextFloat() - 0.5f) * radius;
@@ -327,7 +319,9 @@ public final class Settlement {
                 v.health = Math.max(5, v.health - 6);
             }
             if (!villagers.isEmpty() && rng.nextFloat() < 0.25f) {
-                villagers.remove(villagers.size() - 1);
+                Villager dead = villagers.remove(villagers.size() - 1);
+                dead.wound(dead.health + 1);
+                fallen.add(dead);
             }
         }
 
@@ -349,8 +343,9 @@ public final class Settlement {
             revolt();
         }
 
+        capacity = standingHouses() * 3;
         if (!starving && population() < capacity
-                && food > population() * BIRTH_THRESHOLD && rng.nextFloat() < 0.05f) {
+                && food > population() * BIRTH_THRESHOLD && rng.nextFloat() < 0.12f) {
             add(rng, 0f);
             food -= 1.5f;
         }
@@ -389,8 +384,51 @@ public final class Settlement {
      * one that was already hostile simply stops answering to anybody.
      */
     private void revolt() {
-        owner = owner == Faction.PLAYER ? Faction.ENEMY : Faction.NEUTRAL;
+        owner = Faction.NEUTRAL;
         loyalty = 0.40f;
+        revolted = true;
+    }
+
+    /** Set when the village threw off its lord; cleared by whoever reports it. */
+    public boolean revolted;
+
+    /** Houses still standing; burnt ones shelter nobody. */
+    public int standingHouses() {
+        int n = 0;
+        for (House h : houses) {
+            if (!h.ruined) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Game days since the village last changed hands. */
+    public float sinceYield = 99f;
+
+    /** Takes the village for a new lord. */
+    public void surrender(Faction to, float newLoyalty) {
+        sinceYield = 0f;
+        owner = to;
+        loyalty = newLoyalty;
+        attacker = null;
+        alarm = 0f;
+        persuasion = 0f;
+        for (Villager v : villagers) {
+            v.militia = false;
+            v.target = null;
+        }
+    }
+
+    /** Living villagers who would fight. */
+    public int fighters() {
+        int n = 0;
+        for (Villager v : villagers) {
+            if (v.alive() && !v.female) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static boolean usable(BattleMap map, float x, float z) {
@@ -424,6 +462,10 @@ public final class Settlement {
         int start = Math.max(3, houses.size() * 2);
         for (int i = 0; i < start; i++) {
             add(rng, rng.nextFloat() * 900f);
+            // Founding households in pairs: a random draw can leave a village
+            // with one man in it, which then falls to the first band to look
+            // at it.
+            villagers.get(villagers.size() - 1).female = i % 5 == 1 || i % 5 == 3;
         }
     }
 

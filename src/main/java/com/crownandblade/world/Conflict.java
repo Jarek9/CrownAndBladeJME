@@ -1,0 +1,524 @@
+package com.crownandblade.world;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Fighting: who strikes whom, villages that resist or yield, fire and the dead.
+ *
+ * Every fighter runs the same small loop - keep a target while it is valid,
+ * find the nearest hostile when it is not, close to weapon range, strike on a
+ * beat. Hostility is the interesting part, because it is where the posture
+ * lives: a passive band never strikes first, a neutral one fights only those
+ * who take up arms against it, an aggressive one kills whoever is in the
+ * village it was sent against and puts the houses to the torch.
+ *
+ * A village under assault calls its men to arms from its own store of weapons
+ * and sends everyone else to the square. When no man is left standing, it
+ * yields to the attacker. A passive band never fights for a village at all:
+ * it camps beside it, and the village comes over in its own time - faster when
+ * it owes nobody loyalty and when the band at its gate is large.
+ */
+public final class Conflict {
+
+    public enum EventKind {
+        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT
+    }
+
+    public static final class Event {
+
+        public final EventKind kind;
+        public final float x, z;
+        public final Faction faction;
+        public final String subject;
+
+        Event(EventKind kind, float x, float z, Faction faction, String subject) {
+            this.kind = kind;
+            this.x = x;
+            this.z = z;
+            this.faction = faction;
+            this.subject = subject;
+        }
+    }
+
+    private static final float SOLDIER_RUN = 34f;
+    private static final float MILITIA_RUN = 26f;
+    private static final float SIEGE_REACH = 36f;
+
+    private final BattleMap map;
+    private final Settlements settlements;
+    private final List<Warband> bands;
+    private final Remnants remnants;
+    private final Random rng;
+
+    private final List<Unit> corpses = new ArrayList<>();
+    private final List<Event> events = new ArrayList<>();
+    private final List<Unit> fighters = new ArrayList<>();
+
+    public Conflict(BattleMap map, Settlements settlements, List<Warband> bands,
+                    Remnants remnants, long seed) {
+        this.map = map;
+        this.settlements = settlements;
+        this.bands = bands;
+        this.remnants = remnants;
+        this.rng = new Random(seed ^ 0x2545F491L);
+    }
+
+    public List<Unit> corpses() {
+        return corpses;
+    }
+
+    public List<Event> drainEvents() {
+        if (events.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Event> out = new ArrayList<>(events);
+        events.clear();
+        return out;
+    }
+
+    // ------------------------------------------------------------- advance
+
+    public void advance(float gameDays, double day) {
+        if (gameDays <= 0f) {
+            return;
+        }
+        sieges(gameDays);
+
+        fighters.clear();
+        for (Warband b : bands) {
+            if (b.captain.alive()) {
+                fighters.add(b.captain);
+            }
+            for (Warband.Soldier s : b.soldiers()) {
+                if (s.alive() && !s.deserted) {
+                    fighters.add(s);
+                }
+            }
+        }
+        for (Settlement s : settlements.all()) {
+            for (Settlement.Villager v : s.villagers) {
+                if (v.militia && v.alive()) {
+                    fighters.add(v);
+                }
+            }
+        }
+        for (int i = 0; i < fighters.size(); i++) {
+            think(fighters.get(i), gameDays);
+        }
+        collect(day);
+        rot(gameDays, day);
+    }
+
+    // -------------------------------------------------------------- sieges
+
+    private void sieges(float gameDays) {
+        for (Settlement s : settlements.all()) {
+            s.alarm = Math.max(0f, s.alarm - gameDays);
+            s.sinceYield += gameDays;
+            for (Warband b : bands) {
+                if (!b.alive() || b.targetVillage() != s) {
+                    continue;
+                }
+                if (b.captain.distanceTo(s.x, s.z) < s.radius + SIEGE_REACH) {
+                    s.attacker = b;
+                    s.alarm = 0.6f;
+                }
+            }
+            if (s.alarm <= 0f || s.attacker == null || !s.attacker.alive()) {
+                if (s.attacker != null || s.alarm <= 0f) {
+                    standDown(s);
+                }
+                continue;
+            }
+            Warband b = s.attacker;
+            if (b.posture == Warband.Posture.PASSIVE) {
+                persuade(s, b, gameDays);
+                continue;
+            }
+            mobilise(s);
+            if (b.posture == Warband.Posture.AGGRESSIVE) {
+                arson(s, b, gameDays);
+            }
+            if (s.fighters() == 0 && s.sinceYield > 2f) {
+                yieldTo(s, b, b.posture == Warband.Posture.AGGRESSIVE ? 0.22f : 0.48f,
+                        EventKind.SURRENDER);
+            }
+        }
+    }
+
+    private void standDown(Settlement s) {
+        s.attacker = null;
+        s.persuasion = Math.max(0f, s.persuasion - 0.02f);
+        for (Settlement.Villager v : s.villagers) {
+            if (v.militia) {
+                v.militia = false;
+                v.target = null;
+                v.hasWorkSite = false;
+                v.working = false;
+                v.carrying = false;
+                v.targetX = s.x;
+                v.targetZ = s.z;
+            }
+        }
+    }
+
+    private void mobilise(Settlement s) {
+        for (Settlement.Villager v : s.villagers) {
+            if (v.female || v.militia || !v.alive()) {
+                continue;
+            }
+            v.militia = true;
+            v.working = false;
+            v.carrying = false;
+            if (v.prey != null) {
+                v.prey.claimed = false;
+                v.prey.hunted = false;
+                v.prey = null;
+            }
+            if (v.weapon == null) {
+                // The village armoury is emptied into the hands that need it.
+                Settlement.Weapon[] best = {Settlement.Weapon.SWORD, Settlement.Weapon.SPEAR,
+                    Settlement.Weapon.BOW};
+                for (Settlement.Weapon w : best) {
+                    if (s.weapons[w.ordinal()] > 0) {
+                        s.weapons[w.ordinal()]--;
+                        v.weapon = w;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private void persuade(Settlement s, Warband b, float gameDays) {
+        float rate = (0.22f + 0.05f * b.strength()) / (1f + s.population() * 0.12f);
+        rate *= s.owner == Faction.NEUTRAL ? 1.6f : 1.0f;
+        rate *= Math.max(0.15f, 1.25f - s.loyalty);
+        s.persuasion += rate * gameDays;
+        if (s.persuasion >= 1f && s.sinceYield > 2f) {
+            yieldTo(s, b, 0.72f, EventKind.JOINED);
+        }
+    }
+
+    private void arson(Settlement s, Warband b, float gameDays) {
+        for (Settlement.House h : s.houses) {
+            if (h.ruined || h.burning > 0f) {
+                continue;
+            }
+            boolean near = false;
+            for (Warband.Soldier sol : b.soldiers()) {
+                if (!sol.deserted && sol.distanceTo(h.x, h.z) < 8f) {
+                    near = true;
+                    break;
+                }
+            }
+            if (near && rng.nextFloat() < 0.5f * gameDays) {
+                h.burning = 2.5f + rng.nextFloat() * 1.5f;
+                events.add(new Event(EventKind.BURN, h.x, h.z, s.owner, s.name));
+            }
+        }
+    }
+
+    private void yieldTo(Settlement s, Warband b, float loyalty, EventKind kind) {
+        s.surrender(b.faction, loyalty);
+        events.add(new Event(kind, s.x, s.z, b.faction, s.name));
+    }
+
+    // ------------------------------------------------------------ fighting
+
+    private void think(Unit u, float gameDays) {
+        if (!u.alive()) {
+            return;
+        }
+        if (u.target != null && (!u.target.alive() || !hostile(u, u.target)
+                || u.distanceTo(u.target) > leash(u))) {
+            u.target = null;
+        }
+        if (u.target == null) {
+            u.target = acquire(u);
+        }
+        if (u.target == null) {
+            if (u instanceof Settlement.Villager) {
+                guard((Settlement.Villager) u, gameDays);
+            } else if (u.act == Unit.Act.ATTACK) {
+                u.setAct(Unit.Act.IDLE);
+            }
+            return;
+        }
+        Unit t = u.target;
+        float d = u.distanceTo(t);
+        float reach = u.range();
+        if (d > reach) {
+            float speed = u instanceof Settlement.Villager ? MILITIA_RUN : SOLDIER_RUN;
+            float moved = u.walkToward(map, t.x, t.z, speed, gameDays, reach * 0.85f, false);
+            u.setAct(moved > 0f ? Unit.Act.WALK : Unit.Act.IDLE);
+            if (moved <= 0f) {
+                // Cannot close - water between them. Let it go.
+                u.target = null;
+            }
+            u.attackTimer = Math.min(u.attackTimer, u.interval() * 0.5f);
+            return;
+        }
+        u.face(t.x - u.x, t.z - u.z);
+        if (u.act != Unit.Act.ATTACK) {
+            u.setAct(Unit.Act.ATTACK);
+        } else {
+            u.tick(gameDays);
+        }
+        u.attackTimer -= gameDays;
+        if (u.attackTimer > 0f) {
+            return;
+        }
+        u.attackTimer = u.interval() * (0.85f + 0.3f * rng.nextFloat());
+        u.animTime = 0f;
+        boolean bow = u.weapon == Settlement.Weapon.BOW;
+        float chance = bow ? 0.62f : 0.72f;
+        events.add(new Event(bow ? EventKind.SHOT : EventKind.CLASH, u.x, u.z, u.faction(), null));
+        if (rng.nextFloat() >= chance) {
+            return;
+        }
+        int dmg = Math.round(u.damage() * (0.8f + 0.4f * rng.nextFloat()));
+        boolean killed = t.wound(dmg);
+        if (killed) {
+            events.add(new Event(t instanceof Warband.Captain ? EventKind.CAPTAIN_FELL : EventKind.DEATH,
+                    t.x, t.z, t.faction(), t instanceof Warband.Captain ? ((Warband.Captain) t).name : null));
+            u.target = null;
+        } else if (t.target == null && canFight(t)) {
+            // Struck, and able to answer: the victim turns on the attacker.
+            t.target = u;
+        }
+        if (t instanceof Settlement.Villager) {
+            Settlement home = ((Settlement.Villager) t).home;
+            home.alarm = Math.max(home.alarm, 0.4f);
+            if (home.attacker == null) {
+                home.attacker = bandOf(u);
+            }
+        }
+    }
+
+    private boolean canFight(Unit t) {
+        if (t instanceof Settlement.Villager) {
+            return ((Settlement.Villager) t).militia;
+        }
+        if (t instanceof Warband.Soldier) {
+            return !((Warband.Soldier) t).deserted;
+        }
+        return true;
+    }
+
+    /** Militia with nobody to fight hold the square. */
+    private void guard(Settlement.Villager v, float gameDays) {
+        Settlement s = v.home;
+        double a = (v.variant * 1.7 + v.ageDays * 0.013);
+        float gx = s.x + (float) Math.cos(a) * (s.radius * 0.55f);
+        float gz = s.z + (float) Math.sin(a) * (s.radius * 0.55f);
+        float moved = v.walkToward(map, gx, gz, MILITIA_RUN * 0.6f, gameDays, 1.0f, false);
+        if (moved > 0f) {
+            v.setAct(Unit.Act.WALK);
+        } else {
+            v.setAct(Unit.Act.IDLE);
+            v.tick(gameDays);
+        }
+    }
+
+    private float leash(Unit u) {
+        if (u instanceof Settlement.Villager) {
+            return 60f;
+        }
+        return u.weapon == Settlement.Weapon.BOW ? 32f : 26f;
+    }
+
+    private Unit acquire(Unit u) {
+        float radius;
+        if (u instanceof Warband.Captain) {
+            Warband b = ((Warband.Captain) u).band;
+            radius = b.order() == Warband.Order.ATTACK_BAND ? 12f : 6f;
+        } else if (u instanceof Settlement.Villager) {
+            radius = 34f;
+        } else {
+            radius = u.weapon == Settlement.Weapon.BOW ? 20f : 15f;
+            // Close to what they were sent against, the men run ahead of
+            // their captain to it instead of waiting in column behind him.
+            Warband b = bandOf(u);
+            if (b != null && b.alive()) {
+                Settlement v = b.targetVillage();
+                Warband e = b.enemy();
+                if (v != null && b.captain.distanceTo(v.x, v.z) < v.radius + 45f) {
+                    radius = 42f;
+                } else if (e != null && e.alive() && b.captain.distanceTo(e.captain) < 55f) {
+                    radius = 40f;
+                }
+            }
+        }
+        // Bodyguard first: whoever is striking at the captain is the one his
+        // men go for, before any closer but less pressing enemy.
+        Warband own = bandOf(u);
+        if (own != null && !(u instanceof Warband.Captain) && own.captain.alive()
+                && u.distanceTo(own.captain) < 30f) {
+            Unit threat = null;
+            float threatD = Float.MAX_VALUE;
+            for (Unit c : fighters) {
+                if (c.target == own.captain && c.alive() && c.faction() != u.faction()) {
+                    float d = u.distanceTo(c);
+                    if (d < threatD) {
+                        threatD = d;
+                        threat = c;
+                    }
+                }
+            }
+            if (threat != null) {
+                return threat;
+            }
+        }
+        Unit best = null;
+        float bestD = radius * radius;
+        for (Unit c : fighters) {
+            if (c == u || !c.alive()) {
+                continue;
+            }
+            float dx = c.x - u.x, dz = c.z - u.z;
+            float d = dx * dx + dz * dz;
+            if (c instanceof Warband.Captain && !(u instanceof Warband.Captain)) {
+                // A mounted lord in mail is nobody's first choice of
+                // opponent while his men are still on their feet.
+                d *= 6f;
+            }
+            if (d < bestD && hostile(u, c)) {
+                bestD = d;
+                best = c;
+            }
+        }
+        if (best == null && !(u instanceof Settlement.Villager)) {
+            // An aggressive band also cuts down the unarmed in the village it
+            // was sent against; nobody else does.
+            Warband b = bandOf(u);
+            if (b != null && b.posture == Warband.Posture.AGGRESSIVE && b.targetVillage() != null) {
+                for (Settlement.Villager v : b.targetVillage().villagers) {
+                    float dx = v.x - u.x, dz = v.z - u.z;
+                    float d = dx * dx + dz * dz;
+                    if (v.alive() && d < bestD) {
+                        bestD = d;
+                        best = v;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static Warband bandOf(Unit u) {
+        if (u instanceof Warband.Soldier) {
+            return ((Warband.Soldier) u).band;
+        }
+        if (u instanceof Warband.Captain) {
+            return ((Warband.Captain) u).band;
+        }
+        return null;
+    }
+
+    /** Whether a would strike b, given who they are and what they were told. */
+    private static boolean hostile(Unit a, Unit b) {
+        if (!b.alive() || a.faction() == b.faction()) {
+            return false;
+        }
+        if (b instanceof Warband.Soldier && ((Warband.Soldier) b).deserted) {
+            return false;
+        }
+        Warband ab = bandOf(a);
+        Warband bb = bandOf(b);
+        if (ab != null) {
+            if (bb != null) {
+                if (ab.posture != Warband.Posture.PASSIVE) {
+                    return true;
+                }
+                // Passive is not defenceless: a band struck anywhere
+                // answers as one.
+                return ab.enemy() == bb || (b.target != null && bandOf(b.target) == ab);
+            }
+            if (b instanceof Settlement.Villager) {
+                Settlement.Villager v = (Settlement.Villager) b;
+                if (v.target != null && bandOf(v.target) == ab) {
+                    return true;
+                }
+                if (ab.targetVillage() != v.home && v.home.attacker != ab) {
+                    return false;
+                }
+                switch (ab.posture) {
+                    case AGGRESSIVE:
+                        return true;
+                    case NEUTRAL:
+                        return v.militia;
+                    case PASSIVE:
+                    default:
+                        return false;
+                }
+            }
+            return false;
+        }
+        if (a instanceof Settlement.Villager) {
+            Settlement.Villager v = (Settlement.Villager) a;
+            if (bb == null) {
+                return false;
+            }
+            return v.home.attacker == bb || b.target == a;
+        }
+        return false;
+    }
+
+    // -------------------------------------------------------------- the dead
+
+    private void collect(double day) {
+        for (Warband b : bands) {
+            b.collectDead();
+            corpses.addAll(b.fallen);
+            b.fallen.clear();
+            if (!b.captain.alive() && !b.captainBuried) {
+                b.captainBuried = true;
+                corpses.add(b.captain);
+                b.disband();
+            }
+        }
+        for (Settlement s : settlements.all()) {
+            for (int i = s.villagers.size() - 1; i >= 0; i--) {
+                Settlement.Villager v = s.villagers.get(i);
+                if (!v.alive()) {
+                    s.villagers.remove(i);
+                    if (v.prey != null) {
+                        v.prey.claimed = false;
+                        v.prey.hunted = false;
+                    }
+                    corpses.add(v);
+                }
+            }
+            corpses.addAll(s.fallen);
+            s.fallen.clear();
+        }
+    }
+
+    private void rot(float gameDays, double day) {
+        for (int i = corpses.size() - 1; i >= 0; i--) {
+            Unit c = corpses.get(i);
+            c.deadDays += gameDays;
+            c.tick(gameDays);
+            if (c.deadDays > Unit.CORPSE_DAYS) {
+                corpses.remove(i);
+                if (remnants != null) {
+                    remnants.add(Remnants.Kind.BONES, c.x, c.z, day);
+                }
+            }
+        }
+    }
+
+    /** Reports villages that threw off their lord since the last call. */
+    public void collectRevolts() {
+        for (Settlement s : settlements.all()) {
+            if (s.revolted) {
+                s.revolted = false;
+                events.add(new Event(EventKind.REVOLT, s.x, s.z, s.owner, s.name));
+            }
+        }
+    }
+}

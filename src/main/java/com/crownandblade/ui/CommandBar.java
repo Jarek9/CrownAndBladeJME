@@ -1,0 +1,69 @@
+package com.crownandblade.ui;
+
+import com.crownandblade.audio.Sfx;
+import com.crownandblade.core.I18n;
+import com.jme3.math.Vector3f;
+import com.jme3.scene.Node;
+import com.simsilica.lemur.Axis;
+import com.simsilica.lemur.Button;
+import com.simsilica.lemur.Container;
+import com.simsilica.lemur.Insets3f;
+import com.simsilica.lemur.component.SpringGridLayout;
+import java.util.function.Consumer;
+
+/**
+ * The captain's orders, as a row of buttons along the bottom of the screen.
+ *
+ * Every button has a key, and the key is printed on it: the mouse is for
+ * pointing at the map, and a player who has to look down at a bar to issue a
+ * routine order has stopped looking at the battle.
+ */
+public final class CommandBar {
+
+    public enum Command {
+        CAMP("cmd.camp", "C"),
+        RECRUIT("cmd.recruit", "R"),
+        FOOD("cmd.food", "G"),
+        ARMS("cmd.arms", "E"),
+        PASSIVE("cmd.passive", "1"),
+        NEUTRAL("cmd.neutral", "2"),
+        AGGRESSIVE("cmd.aggressive", "3"),
+        FIND("cmd.find", "H");
+
+        final String key;
+        final String hotkey;
+
+        Command(String key, String hotkey) {
+            this.key = key;
+            this.hotkey = hotkey;
+        }
+    }
+
+    private final Container bar;
+
+    public CommandBar(Node parent, float screenWidth, float y, float fontSize, Consumer<Command> action) {
+        bar = new Container(new SpringGridLayout(Axis.X, Axis.Y));
+        bar.setInsets(new Insets3f(4f, 4f, 4f, 4f));
+        for (Command c : Command.values()) {
+            Button b = bar.addChild(new Button(I18n.get(c.key) + " [" + c.hotkey + "]"));
+            b.setFontSize(fontSize);
+            b.setInsets(new Insets3f(6f, 12f, 6f, 12f));
+            UiStyle.decorate(b);
+            b.addClickCommands(src -> {
+                Sfx.play(Sfx.Cue.CLICK);
+                action.accept(c);
+            });
+        }
+        Vector3f size = bar.getPreferredSize();
+        bar.setLocalTranslation((screenWidth - size.x) * 0.5f, y + size.y, 8f);
+        parent.attachChild(bar);
+    }
+
+    public float height() {
+        return bar.getPreferredSize().y;
+    }
+
+    public void detach() {
+        bar.removeFromParent();
+    }
+}

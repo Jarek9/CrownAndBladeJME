@@ -1,0 +1,23 @@
+MaterialDef CnbSprite {
+
+    MaterialParameters {
+        Texture2D ColorMap
+        Texture2D AuxMap
+        Color Tint
+        Boolean ShadowPass
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Sprite.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Sprite.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+
+        Defines {
+            SHADOW_PASS : ShadowPass
+            HAS_TINT : Tint
+        }
+    }
+}

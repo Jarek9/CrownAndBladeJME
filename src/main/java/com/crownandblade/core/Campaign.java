@@ -35,6 +35,32 @@ public class Campaign {
     private final boolean[] unlocked = new boolean[REGIONS];
     private final boolean[] conquered = new boolean[REGIONS];
 
+    /** Save slot this campaign is kept in, 1-based. */
+    private int slot = 1;
+
+    public int slot() {
+        return slot;
+    }
+
+    public void setSlot(int slot) {
+        this.slot = slot;
+    }
+
+    /** The file behind a save slot. */
+    public static File slotFile(int slot) {
+        return new File(com.crownandblade.Main.dataDir(), "slot" + slot + ".cnb");
+    }
+
+    /** First empty slot, or the first one when all are taken. */
+    public static int freeSlot(int slots) {
+        for (int i = 1; i <= slots; i++) {
+            if (!slotFile(i).exists()) {
+                return i;
+            }
+        }
+        return 1;
+    }
+
     public Campaign(long worldSeed) {
         this.worldSeed = worldSeed;
         unlocked[START_REGION] = true;

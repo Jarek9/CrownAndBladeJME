@@ -27,17 +27,11 @@ public final class FaunaMesh {
     }
 
     public static Geometry build(AssetManager assets, BattleMap map, Fauna fauna) {
-        int expected = fauna.sheepCount() * 200 + fauna.flocks().size() * 9 * 90;
+        int expected = 400 + fauna.flocks().size() * 9 * 90;
         SpriteBatch batch = new SpriteBatch(expected);
 
-        for (Fauna.Sheep s : fauna.sheep()) {
-            Shape shape = SpriteFactory.sheep(s.adult(), s.variant, s.frame);
-            float size = s.adult() ? SHEEP_HEIGHT : LAMB_HEIGHT;
-            float ground = map.elevationAt(s.x, s.z) + clearance(map, s.x, s.z, size);
-            batch.add(shape, s.x, ground, s.z, size,
-                    PLAIN, facesLeft(s.targetX - s.x, s.targetZ - s.z));
-        }
-
+        // Sheep come from the baked atlas (WorldSprites); this mesh keeps the
+        // small vector creatures that are never close enough to need more.
         for (Fauna.Jumper j : fauna.jumpers()) {
             Shape shape = SpriteFactory.fish(fauna.jumpFrame(j));
             // Water is pinned flat at zero, so the arc rises from there.

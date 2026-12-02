@@ -1,0 +1,286 @@
+package com.crownandblade.world;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.PriorityQueue;
+
+/**
+ * Routes around water for anyone travelling further than a stone's throw.
+ *
+ * A coarse grid - four world units a cell - is enough: armies are not
+ * threading corridors, they are going round lakes and along coasts. A* finds
+ * the cell path, then the path is pulled taut by skipping every waypoint the
+ * walker can see past, so a march across open country is still one straight
+ * line and only bends where the land does.
+ *
+ * When the goal cannot be reached at all - an island, the far shore of the
+ * sea - the route ends at the closest reachable cell instead of failing, so an
+ * order always produces the most sensible walk there is.
+ */
+public final class Pathfinder {
+
+    public static final int CELL = 4;
+
+    private final BattleMap map;
+    private final int size;
+    private final boolean[] open;
+
+    // Scratch, reused between searches.
+    private final float[] cost;
+    private final int[] from;
+    private final int[] stamp;
+    private int search;
+
+    public Pathfinder(BattleMap map) {
+        this.map = map;
+        this.size = (BattleMap.VERTS - 1) / CELL;
+        this.open = new boolean[size * size];
+        for (int cz = 0; cz < size; cz++) {
+            for (int cx = 0; cx < size; cx++) {
+                open[cz * size + cx] = walkable(cx, cz);
+            }
+        }
+        cost = new float[size * size];
+        from = new int[size * size];
+        stamp = new int[size * size];
+        label = new int[size * size];
+        labelComponents();
+    }
+
+    // ---------------------------------------------------------- components
+
+    /** Connected land masses: 0 for water, otherwise a component number. */
+    private final int[] label;
+    private int mainComponent;
+
+    private void labelComponents() {
+        int next = 0;
+        int bestSize = 0;
+        int[] queue = new int[size * size];
+        for (int i = 0; i < label.length; i++) {
+            if (!open[i] || label[i] != 0) {
+                continue;
+            }
+            next++;
+            int head = 0, tail = 0;
+            queue[tail++] = i;
+            label[i] = next;
+            while (head < tail) {
+                int c = queue[head++];
+                int cx = c % size, cz = c / size;
+                for (int d = 0; d < 8; d++) {
+                    int nx = cx + DX[d], nz = cz + DZ[d];
+                    if (nx < 0 || nz < 0 || nx >= size || nz >= size) {
+                        continue;
+                    }
+                    int n = nz * size + nx;
+                    if (!open[n] || label[n] != 0) {
+                        continue;
+                    }
+                    if (d >= 4 && (!open[cz * size + nx] || !open[nz * size + cx])) {
+                        continue;
+                    }
+                    label[n] = next;
+                    queue[tail++] = n;
+                }
+            }
+            if (tail > bestSize) {
+                bestSize = tail;
+                mainComponent = next;
+            }
+        }
+    }
+
+    /** True when the cell under a point is itself walkable land. */
+    public boolean openAt(float x, float z) {
+        return open[cellOf(z) * size + cellOf(x)];
+    }
+
+    /** The land mass a point belongs to, or 0 when it is water. */
+    public int componentAt(float x, float z) {
+        int c = nearestOpen(cellOf(x), cellOf(z));
+        return c < 0 ? 0 : label[c];
+    }
+
+    /** The largest land mass, where armies are expected to live. */
+    public int mainComponent() {
+        return mainComponent;
+    }
+
+    private boolean walkable(int cx, int cz) {
+        int x0 = cx * CELL, z0 = cz * CELL;
+        int dry = 0;
+        for (int k = 0; k < 5; k++) {
+            int x = x0 + (k == 0 ? CELL / 2 : (k & 1) * (CELL - 1));
+            int z = z0 + (k == 0 ? CELL / 2 : ((k >> 1) & 1) * (CELL - 1));
+            if (x < 1 || z < 1 || x >= BattleMap.VERTS - 2 || z >= BattleMap.VERTS - 2) {
+                return false;
+            }
+            if (!map.isWater(x, z)) {
+                dry++;
+            }
+        }
+        return dry >= 4;
+    }
+
+    /**
+     * Waypoints from a start to a goal, the goal itself last. Empty when the
+     * start is the best one can do.
+     */
+    public List<float[]> route(float sx, float sz, float gx, float gz) {
+        List<float[]> out = new ArrayList<>();
+        if (clear(sx, sz, gx, gz)) {
+            out.add(new float[]{gx, gz});
+            return out;
+        }
+        int start = nearestOpen(cellOf(sx), cellOf(sz));
+        int goal = cellOf(gx) + cellOf(gz) * size;
+        if (start < 0) {
+            out.add(new float[]{gx, gz});
+            return out;
+        }
+        search++;
+        PriorityQueue<long[]> queue = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
+        cost[start] = 0f;
+        from[start] = -1;
+        stamp[start] = search;
+        int gcx = goal % size, gcz = goal / size;
+        queue.add(new long[]{key(heuristic(start, gcx, gcz)), start});
+        int best = start;
+        float bestH = heuristic(start, gcx, gcz);
+        int expanded = 0;
+        while (!queue.isEmpty() && expanded < 40000) {
+            long[] head = queue.poll();
+            int c = (int) head[1];
+            expanded++;
+            if (c == goal) {
+                best = c;
+                break;
+            }
+            float h = heuristic(c, gcx, gcz);
+            if (h < bestH) {
+                bestH = h;
+                best = c;
+            }
+            int cx = c % size, cz = c / size;
+            for (int d = 0; d < 8; d++) {
+                int nx = cx + DX[d], nz = cz + DZ[d];
+                if (nx < 0 || nz < 0 || nx >= size || nz >= size) {
+                    continue;
+                }
+                int n = nz * size + nx;
+                if (!open[n]) {
+                    continue;
+                }
+                if (d >= 4 && (!open[cz * size + nx] || !open[nz * size + cx])) {
+                    // No cutting corners across a shoreline.
+                    continue;
+                }
+                float nc = cost[c] + (d >= 4 ? 1.4142f : 1f);
+                if (stamp[n] == search && nc >= cost[n]) {
+                    continue;
+                }
+                stamp[n] = search;
+                cost[n] = nc;
+                from[n] = c;
+                queue.add(new long[]{key(nc + heuristic(n, gcx, gcz)), n});
+            }
+        }
+        List<float[]> cells = new ArrayList<>();
+        for (int c = best; c >= 0; c = from[c]) {
+            cells.add(0, centre(c));
+            if (stamp[c] != search) {
+                break;
+            }
+        }
+        if (best == goal) {
+            cells.set(cells.size() - 1, new float[]{gx, gz});
+        }
+        // Pull the path taut.
+        float px = sx, pz = sz;
+        int i = 0;
+        while (i < cells.size()) {
+            int far = i;
+            for (int j = cells.size() - 1; j > i; j--) {
+                if (clear(px, pz, cells.get(j)[0], cells.get(j)[1])) {
+                    far = j;
+                    break;
+                }
+            }
+            float[] w = cells.get(far);
+            out.add(w);
+            px = w[0];
+            pz = w[1];
+            i = far + 1;
+        }
+        return out;
+    }
+
+    private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
+    private static final int[] DZ = {0, 0, 1, -1, 1, -1, 1, -1};
+
+    private float heuristic(int c, int gcx, int gcz) {
+        float dx = Math.abs(c % size - gcx), dz = Math.abs(c / size - gcz);
+        return Math.max(dx, dz) + 0.4142f * Math.min(dx, dz);
+    }
+
+    private static long key(float f) {
+        return (long) (f * 1024f);
+    }
+
+    private int cellOf(float v) {
+        return Math.max(0, Math.min(size - 1, (int) (v / CELL)));
+    }
+
+    private float[] centre(int c) {
+        return new float[]{(c % size) * CELL + CELL * 0.5f, (c / size) * CELL + CELL * 0.5f};
+    }
+
+    private int nearestOpen(int cx, int cz) {
+        for (int r = 0; r < 12; r++) {
+            for (int dz = -r; dz <= r; dz++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
+                        continue;
+                    }
+                    int x = cx + dx, z = cz + dz;
+                    if (x >= 0 && z >= 0 && x < size && z < size && open[z * size + x]) {
+                        return z * size + x;
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** True when a straight walk between two points stays on dry land. */
+    public boolean clear(float ax, float az, float bx, float bz) {
+        float dx = bx - ax, dz = bz - az;
+        float len = (float) Math.sqrt(dx * dx + dz * dz);
+        int steps = Math.max(1, (int) (len / 1.0f));
+        for (int i = 1; i <= steps; i++) {
+            float t = i / (float) steps;
+            if (!Unit.passable(map, ax + dx * t, az + dz * t, false)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** For tests and the curious: how much of the region can be walked. */
+    public float openShare() {
+        int n = 0;
+        for (boolean b : open) {
+            if (b) {
+                n++;
+            }
+        }
+        return n / (float) open.length;
+    }
+
+    @Override
+    public String toString() {
+        return "Pathfinder[" + size + "x" + size + ", open " + Arrays.hashCode(open) + "]";
+    }
+}

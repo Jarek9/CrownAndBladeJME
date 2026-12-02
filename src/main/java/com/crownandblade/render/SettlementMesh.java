@@ -8,48 +8,20 @@ import com.jme3.math.ColorRGBA;
 import com.jme3.scene.Geometry;
 
 /**
- * Draws villages, split by how often each part changes.
+ * Draws the vector parts of villages: crops and boats.
  *
- * Houses and the square never move, so they are built once. Fields change only
- * when a crop grows a stage or a farmer clears one, which is a handful of times
- * a day. Villagers move continuously and go with the animals' rebuild rate.
- * Three meshes rather than one, because merging them would force the expensive
- * part to rebuild at the rate of the cheap part.
+ * Houses, wells and people come from the baked atlas (WorldSprites). Fields
+ * change only when a crop grows a stage or a farmer clears one, so they keep
+ * their own rarely rebuilt mesh.
  */
 public final class SettlementMesh {
 
-    private static final float HOUSE_HEIGHT = 5.2f;
-    private static final float CENTRE_HEIGHT = 4.4f;
     private static final float FIELD_HEIGHT = 1.6f;
     private static final float VILLAGER_HEIGHT = 1.9f;
-    private static final float BANNER_HEIGHT = 6.0f;
 
     private static final ColorRGBA PLAIN = new ColorRGBA(1f, 1f, 1f, 1f);
 
     private SettlementMesh() {
-    }
-
-    /**
-     * Houses and the monument or well; built once per region.
-     */
-    public static Geometry buildStructures(AssetManager assets, BattleMap map,
-            Settlements settlements) {
-        SpriteBatch batch = new SpriteBatch(4096);
-        for (Settlement s : settlements.all()) {
-            Shape centre = SpriteFactory.centre(s.centre);
-            place(batch, map, centre, s.x, s.z, CENTRE_HEIGHT);
-
-            // Banner beside the square, not on it: on it would sit inside the
-            // well and fight it for depth.
-            place(batch, map, SpriteFactory.banner(s.owner),
-                    s.x + 3.2f, s.z + 3.2f, BANNER_HEIGHT);
-
-            for (Settlement.House h : s.houses) {
-                place(batch, map, SpriteFactory.house(h.kind, h.variant),
-                        h.x, h.z, HOUSE_HEIGHT);
-            }
-        }
-        return batch.build(assets, "village-structures");
     }
 
     /**
@@ -83,30 +55,23 @@ public final class SettlementMesh {
     }
 
     /**
-     * People; rebuilt with the animals.
+     * Boats under fishers working open water; the fishers themselves are
+     * drawn from the baked atlas, sitting in the hull.
      */
-    public static Geometry buildPeople(AssetManager assets, BattleMap map,
+    public static Geometry buildBoats(AssetManager assets, BattleMap map,
             Settlements settlements) {
-        SpriteBatch batch = new SpriteBatch(settlements.population() * 220 + 64);
+        SpriteBatch batch = new SpriteBatch(512);
         for (Settlement s : settlements.all()) {
             for (Settlement.Villager v : s.villagers) {
-                Shape shape = SpriteFactory.villager(v.job, s.owner, v.pose(),
-                        v.variant, v.frame);
-                boolean afloat = v.hasBoat && map.isOpenWater(v.x, v.z);
-                float ground = afloat ? 0f
-                        : map.elevationAt(v.x, v.z)
-                        + FaunaMesh.clearance(map, v.x, v.z, VILLAGER_HEIGHT);
-                if (afloat) {
+                if (v.hasBoat && map.isOpenWater(v.x, v.z)) {
                     // Water is pinned flat at zero, so the hull sits there too.
                     batch.add(SpriteFactory.boat(true), v.x, 0f, v.z,
                             VILLAGER_HEIGHT * 1.5f, PLAIN,
                             facesLeft(v.targetX - v.x, v.targetZ - v.z));
                 }
-                batch.add(shape, v.x, ground, v.z, VILLAGER_HEIGHT, PLAIN,
-                        facesLeft(v.targetX - v.x, v.targetZ - v.z));
             }
         }
-        return batch.build(assets, "village-people");
+        return batch.build(assets, "village-boats");
     }
 
     /**

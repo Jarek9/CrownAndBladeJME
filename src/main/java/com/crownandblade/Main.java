@@ -4,6 +4,7 @@ import com.crownandblade.audio.Sfx;
 import com.crownandblade.core.Config;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
+import com.crownandblade.render.Sprites;
 import com.crownandblade.ui.Cursors;
 import com.crownandblade.ui.TitleState;
 import com.crownandblade.ui.UiStyle;
@@ -77,6 +78,10 @@ public class Main extends SimpleApplication {
         UiStyle.install(GuiGlobals.getInstance());
         inputManager.setCursorVisible(true);
         inputManager.setMouseCursor(Cursors.sword());
+
+        // Baking the sprite atlas takes a few seconds of CPU; doing it while
+        // the player reads the title screen means battles open at once.
+        Sprites.prepareAsync();
 
         screens = new ScreenManager();
         stateManager.attach(screens);

@@ -2,7 +2,8 @@ package com.crownandblade.ui;
 
 import com.crownandblade.core.GameClock;
 import com.crownandblade.core.I18n;
-import com.crownandblade.render.FaunaMesh;
+import com.crownandblade.render.Frame;
+import com.crownandblade.render.WorldSprites;
 import com.crownandblade.render.Shape;
 import com.crownandblade.render.SpriteFactory;
 import com.crownandblade.render.VegetationMesh;
@@ -17,6 +18,7 @@ import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector2f;
 import com.jme3.math.Vector3f;
 import com.jme3.renderer.Camera;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -71,28 +73,14 @@ public final class Picker {
 
     public static Pick pick(Camera cam, Vector2f cursor, BattleMap map,
             Vegetation vegetation, Fauna fauna, Settlements settlements,
-            Warband band, double day, GameClock.Season season) {
+            List<Warband> bands, WorldSprites sprites, double day, GameClock.Season season,
+            float realTime) {
         Pick best = new Pick();
         float bestDepth = Float.MAX_VALUE;
 
-        // Sprites are drawn along this axis, so it also spans their screen box.
+        // Plants are vector billboards spanned by the camera's right vector
+        // and world up.
         Vector3f right = cam.getLeft().clone().negateLocal().normalizeLocal();
-
-        for (Fauna.Sheep s : fauna.sheep()) {
-            float size = s.adult() ? FaunaMesh.SHEEP_HEIGHT : FaunaMesh.LAMB_HEIGHT;
-            Shape shape = SpriteFactory.sheep(s.adult(), s.variant, s.frame);
-            float base = map.elevationAt(s.x, s.z) + FaunaMesh.clearance(map, s.x, s.z, size);
-            float depth = boxDepth(cam, cursor, right, s.x, base, s.z,
-                    shape.top * size, shape.halfWidth * size);
-            if (depth < bestDepth) {
-                bestDepth = depth;
-                best.kind = Kind.SHEEP;
-                best.sheep = s;
-                best.plant = null;
-                best.x = s.x;
-                best.z = s.z;
-            }
-        }
 
         for (Vegetation.Plant p : vegetation.plants()) {
             float size = plantHeight(p) * Math.max(0.1f, vegetation.scaleOf(p, day));
@@ -102,75 +90,90 @@ public final class Picker {
                     shape.top * size, shape.halfWidth * size);
             if (depth < bestDepth) {
                 bestDepth = depth;
+                best = new Pick();
                 best.kind = Kind.PLANT;
                 best.plant = p;
-                best.sheep = null;
                 best.x = p.x;
                 best.z = p.z;
             }
         }
 
-        if (band != null) {
-            for (Warband.Soldier s : band.soldiers()) {
-                Shape shape = SpriteFactory.soldier(s.weapon, s.frame);
-                float size = 2.1f;
-                float base = map.elevationAt(s.x, s.z)
-                        + FaunaMesh.clearance(map, s.x, s.z, size);
-                float depth = boxDepth(cam, cursor, right, s.x, base, s.z,
-                        shape.top * size, shape.halfWidth * size);
+        // Houses select their village: the most useful panel should not be
+        // the hardest one to open.
+        for (Settlement s : settlements.all()) {
+            for (Settlement.House h : s.houses) {
+                float depth = frameDepth(cam, cursor, h.x, map.elevationAt(h.x, h.z), h.z,
+                        sprites.houseFrame(s, h), 1f);
                 if (depth < bestDepth) {
                     bestDepth = depth;
-                    best.kind = Kind.SOLDIER;
-                    best.soldier = s;
-                    best.sheep = null;
-                    best.plant = null;
-                    best.villager = null;
+                    best = new Pick();
+                    best.kind = Kind.VILLAGE;
+                    best.settlement = s;
                     best.x = s.x;
                     best.z = s.z;
                 }
             }
-            Shape capShape = SpriteFactory.captain(band.frame());
-            float capSize = 2.6f;
-            float capBase = map.elevationAt(band.x, band.z)
-                    + FaunaMesh.clearance(map, band.x, band.z, capSize);
-            float capDepth = boxDepth(cam, cursor, right, band.x, capBase, band.z,
-                    capShape.top * capSize, capShape.halfWidth * capSize);
-            // The captain wins ties with his own men: he is the one the player
-            // is ever trying to click on.
-            if (capDepth < bestDepth + 1f) {
-                bestDepth = capDepth;
-                best.kind = Kind.CAPTAIN;
-                // Without this the panel has a captain to describe and no
-                // captain to read it from.
-                best.band = band;
-                best.soldier = null;
-                best.sheep = null;
-                best.plant = null;
-                best.villager = null;
-                best.x = band.x;
-                best.z = band.z;
+        }
+
+        for (Fauna.Sheep s : fauna.sheep()) {
+            float size = s.adult() ? 1f : 0.68f;
+            float depth = frameDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
+                    sprites.frameOf(s, realTime), size);
+            if (depth < bestDepth) {
+                bestDepth = depth;
+                best = new Pick();
+                best.kind = Kind.SHEEP;
+                best.sheep = s;
+                best.x = s.x;
+                best.z = s.z;
             }
         }
 
         for (Settlement s : settlements.all()) {
             for (Settlement.Villager v : s.villagers) {
-                Shape shape = SpriteFactory.villager(v.job, s.owner, v.pose(),
-                        v.variant, v.frame);
-                float size = 1.9f;
-                float base = map.elevationAt(v.x, v.z)
-                        + FaunaMesh.clearance(map, v.x, v.z, size);
-                float depth = boxDepth(cam, cursor, right, v.x, base, v.z,
-                        shape.top * size, shape.halfWidth * size);
+                float depth = frameDepth(cam, cursor, v.x, map.elevationAt(v.x, v.z), v.z,
+                        sprites.frameOf(v), 1f);
                 if (depth < bestDepth) {
                     bestDepth = depth;
+                    best = new Pick();
                     best.kind = Kind.VILLAGER;
                     best.villager = v;
                     best.settlement = s;
-                    best.sheep = null;
-                    best.plant = null;
                     best.x = v.x;
                     best.z = v.z;
                 }
+            }
+        }
+
+        for (Warband band : bands) {
+            for (Warband.Soldier s : band.soldiers()) {
+                float depth = frameDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
+                        sprites.frameOf(s), 1f);
+                if (depth < bestDepth) {
+                    bestDepth = depth;
+                    best = new Pick();
+                    best.kind = Kind.SOLDIER;
+                    best.soldier = s;
+                    best.band = band;
+                    best.x = s.x;
+                    best.z = s.z;
+                }
+            }
+            if (!band.alive()) {
+                continue;
+            }
+            Warband.Captain c = band.captain;
+            float depth = frameDepth(cam, cursor, c.x, map.elevationAt(c.x, c.z), c.z,
+                    sprites.frameOf(c), 1f);
+            // A captain wins ties with his own men: he is the one the player
+            // is ever trying to click on.
+            if (depth < bestDepth + 1f) {
+                bestDepth = depth;
+                best = new Pick();
+                best.kind = Kind.CAPTAIN;
+                best.band = band;
+                best.x = c.x;
+                best.z = c.z;
             }
         }
 
@@ -194,6 +197,29 @@ public final class Picker {
             }
         }
         return hit;
+    }
+
+    /**
+     * Screen-space box test for a baked frame. Its quad faces the camera, so
+     * its box on screen is the frame's body extent scaled by the pixels one
+     * world unit covers along the screen axes.
+     */
+    private static float frameDepth(Camera cam, Vector2f cursor, float x, float y, float z,
+            Frame f, float size) {
+        if (f == null) {
+            return Float.MAX_VALUE;
+        }
+        Vector3f a = cam.getScreenCoordinates(new Vector3f(x, y, z));
+        Vector3f r = cam.getScreenCoordinates(new Vector3f(x + 0.70710678f, y, z - 0.70710678f));
+        float ppu = Math.abs(r.x - a.x);
+        float x0 = a.x + f.hitLeft * size * ppu - PAD;
+        float x1 = a.x + f.hitRight * size * ppu + PAD;
+        float y0 = a.y + f.hitBottom * size * ppu - PAD;
+        float y1 = a.y + f.hitTop * size * ppu + PAD;
+        if (cursor.x < x0 || cursor.x > x1 || cursor.y < y0 || cursor.y > y1) {
+            return Float.MAX_VALUE;
+        }
+        return a.z;
     }
 
     /**
@@ -288,6 +314,9 @@ public final class Picker {
         if (pick.settlement != null) {
             info.accent = pick.settlement.owner.colour();
         }
+        if (pick.band != null) {
+            info.accent = pick.band.faction.colour();
+        }
         info.title = titleOf(pick);
         info.rows = describe(pick, map, vegetation, fauna, day);
         return info;
@@ -301,8 +330,12 @@ public final class Picker {
                 return I18n.get("plant."
                         + pick.plant.species.name().toLowerCase(Locale.ROOT));
             case VILLAGER:
+                if (pick.villager.militia) {
+                    return I18n.get("stats.militia");
+                }
                 return I18n.get("job."
-                        + pick.villager.job.name().toLowerCase(Locale.ROOT));
+                        + pick.villager.job.name().toLowerCase(Locale.ROOT)
+                        + (pick.villager.female ? ".f" : ""));
             case VILLAGE:
                 return I18n.get("stats.village");
             case CAPTAIN:
@@ -342,10 +375,14 @@ public final class Picker {
         if (band == null) {
             return I18n.get("stats.none");
         }
-        return I18n.get("stats.health", band.health, Warband.MAX_HEALTH) + "\n"
-                + I18n.get("stats.age", (int) (band.ageDays / 160)) + "\n"
+        Warband.Captain c = band.captain;
+        return (c.name.isEmpty() ? "" : c.name + "\n")
+                + I18n.get("stats.owner", I18n.get(band.faction.key())) + "\n"
+                + I18n.get("stats.health", c.health, c.maxHealth) + "\n"
                 + I18n.get("stats.army", band.strength()) + "\n"
                 + I18n.get("stats.food", Math.round(band.food)) + "\n"
+                + I18n.get("stats.posture", I18n.get("posture."
+                        + band.posture.name().toLowerCase(Locale.ROOT))) + "\n"
                 + I18n.get("stats.equipment", band.storedArms() == 0
                         ? I18n.get("equip.none")
                         : I18n.get("stats.weapons", band.storedArms()))
@@ -353,13 +390,14 @@ public final class Picker {
     }
 
     private static String describeSoldier(Warband.Soldier s) {
-        return I18n.get("stats.health", s.health, Warband.MAX_HEALTH) + "\n"
+        return I18n.get("stats.owner", I18n.get(s.faction().key())) + "\n"
+                + I18n.get("stats.health", s.health, s.maxHealth) + "\n"
                 + I18n.get("stats.age", (int) (s.ageDays / 160)) + "\n"
                 + I18n.get("stats.loyalty", Math.round(s.loyalty * 100f)) + "\n"
                 + I18n.get("stats.equipment", s.weapon == null
                         ? I18n.get("equip.none")
                         : I18n.get("weapon." + s.weapon.name().toLowerCase(Locale.ROOT)))
-                + (s.deserted ? "\n" + I18n.get("stats.starving") : "");
+                + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
     }
 
     private static String describeSheep(Fauna.Sheep s, Fauna fauna) {
@@ -409,7 +447,13 @@ public final class Picker {
     }
 
     private static String describeVillage(Settlement s) {
-        return I18n.get("stats.village") + "\n"
+        String state = "";
+        if (s.alarm > 0f && s.attacker != null) {
+            state = "\n" + (s.attacker.posture == Warband.Posture.PASSIVE
+                    ? I18n.get("stats.persuaded", Math.round(Math.min(1f, s.persuasion) * 100f))
+                    : I18n.get("stats.underattack"));
+        }
+        return s.name + "\n"
                 + I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
                 + I18n.get("stats.loyalty", percent(s.loyalty)) + "\n"
                 + I18n.get("stats.population", s.population(), s.capacity) + "\n"
@@ -417,7 +461,7 @@ public final class Picker {
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
                 + I18n.get("stats.boats", s.boats) + "\n"
                 + I18n.get("stats.weapons", arms(s)) + "\n"
-                + I18n.get("stats.trades", trades(s));
+                + I18n.get("stats.trades", trades(s)) + state;
     }
 
     /**

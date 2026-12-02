@@ -51,6 +51,11 @@ public final class Fauna {
         public int frame;
         public float strideCarry;
 
+        /** Distance walked, for the leg cycle; and where it last headed. */
+        public float walk;
+        public boolean moving;
+        public int facing;
+
         /**
          * Frozen while a hunter closes in, as in the 3D build.
          */
@@ -228,6 +233,7 @@ public final class Fauna {
         wingPhase += gameDays * 60f;
 
         for (Sheep s : sheep) {
+            s.moving = false;
             if (s.hunted) {
                 // A quarry that keeps grazing away from its killer is why the
                 // hunter used to mime a kill and come home with nothing.
@@ -251,8 +257,11 @@ public final class Fauna {
                 s.targetZ = s.z;
                 continue;
             }
+            s.facing = Unit.direction(nx - s.x, nz - s.z);
             s.x = nx;
             s.z = nz;
+            s.moving = true;
+            s.walk += step;
 
             // Leg animation is driven by distance covered, not by time, so a
             // grazing sheep stands still instead of marching on the spot.

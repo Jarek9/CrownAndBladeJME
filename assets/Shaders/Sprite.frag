@@ -1,0 +1,39 @@
+#import "Common/ShaderLib/GLSLCompat.glsllib"
+
+// Baked sprite: colour map with coverage alpha, and an aux map holding the
+// faction-colour weight (luminance) and the ground shadow (alpha). The
+// faction colour arrives per instance in the vertex colour; its alpha fades
+// the whole figure, for corpses and the dying.
+
+uniform sampler2D m_ColorMap;
+uniform sampler2D m_AuxMap;
+#ifdef HAS_TINT
+uniform vec4 m_Tint;
+#endif
+
+varying vec2 texCoord;
+varying vec4 teamColour;
+
+void main() {
+    vec4 aux = texture2D(m_AuxMap, texCoord);
+#ifdef SHADOW_PASS
+    float s = aux.a * teamColour.a;
+    if (s < 0.01) {
+        discard;
+    }
+    gl_FragColor = vec4(0.0, 0.0, 0.0, s);
+#else
+    vec4 c = texture2D(m_ColorMap, texCoord);
+    // Cut-out rather than blended, so sprites need no sorting against the
+    // rest of the scene. Fading is a screen-door dither for the same reason.
+    float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+    if (c.a < 0.5 || teamColour.a < dither) {
+        discard;
+    }
+    vec3 rgb = c.rgb + aux.r * teamColour.rgb;
+#ifdef HAS_TINT
+    rgb *= m_Tint.rgb;
+#endif
+    gl_FragColor = vec4(rgb, 1.0);
+#endif
+}

@@ -7,69 +7,131 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The player's captain and the men who follow him.
+ * A captain and the men who follow him - the player's, or a rival's.
  *
- * Only the captain takes orders. Soldiers have no destination of their own -
- * they walk the ground he already covered, which is what produces a column
- * rather than a swarm and costs nothing in pathfinding. The trail is a short
- * queue of the captain's own recent positions; each man walks the one that is
- * his rank's distance back.
+ * Only the captain takes orders. Soldiers have no destination of their own
+ * while marching - they walk the ground he already covered, which is what
+ * produces a column rather than a swarm and costs nothing in pathfinding. The
+ * trail is a short queue of the captain's recent positions; each man walks the
+ * one that is his rank's distance back. When fighting starts, every man picks
+ * his own opponent and the column dissolves into a melee; when it ends, they
+ * fall back in.
  *
- * Supplies sit with the captain alone. That is the Powermonger arrangement and
- * it is what makes distance dangerous: an army far from anything it can eat is
- * an army about to stop being an army.
+ * Supplies sit with the captain alone. That is the Powermonger arrangement
+ * and it is what makes distance dangerous: an army far from anything it can
+ * eat is an army about to stop being an army.
  */
 public final class Warband {
 
-    /**
-     * World units a marching man covers in one game day.
-     */
-    private static final float MARCH_SPEED = 26f;
+    /** World units a marching man covers in one game day. */
+    public static final float MARCH_SPEED = 26f;
 
-    /**
-     * Spacing between men in the column, in world units.
-     */
-    private static final float FILE_SPACING = 2.6f;
-
-    /**
-     * Trail samples kept; enough for the longest column plus slack.
-     */
-    private static final int TRAIL = 220;
+    private static final float FILE_SPACING = 2.4f;
+    private static final float TRAIL_STEP = 0.6f;
+    private static final int TRAIL = 260;
 
     private static final float FOOD_PER_MAN_PER_DAY = 0.16f;
     private static final float START_FOOD = 40f;
 
-    public enum Order {
-        CAMP, MOVE, HUNT
-    }
-
-    public static final class Soldier {
-
-        public float x, z;
-        public int health = 100;
-        public float ageDays;
-        public float loyalty = 1f;
-        public Settlement.Weapon weapon;
-        public boolean deserted;
-        public int frame;
-        public float strideCarry;
-        public int rank;
-    }
+    /** How close to a village the captain must stand to deal with it. */
+    public static final float REACH = 30f;
 
     public static final int MAX_HEALTH = 100;
+    public static final int CAPTAIN_HEALTH = 320;
 
+    public enum Order {
+        CAMP, MOVE, HUNT, ATTACK_BAND, ATTACK_VILLAGE
+    }
+
+    /**
+     * How the band treats the people it meets - Powermonger's three moods.
+     * Passive persuades and never strikes first; neutral fights those who
+     * resist; aggressive kills everyone in its way and burns what they built.
+     */
+    public enum Posture {
+        PASSIVE, NEUTRAL, AGGRESSIVE
+    }
+
+    public static final class Soldier extends Unit {
+
+        public final Warband band;
+        public float ageDays;
+        public float loyalty = 1f;
+        public boolean deserted;
+        public int rank;
+
+        Soldier(Warband band) {
+            this.band = band;
+        }
+
+        @Override
+        public Faction faction() {
+            return deserted ? Faction.NEUTRAL : band.faction;
+        }
+
+        /** Drilled men hit harder than farmers with the same tool. */
+        @Override
+        public int damage() {
+            return Math.round(super.damage() * 1.3f);
+        }
+
+        /** A padded jack turns some of what a pitchfork does. */
+        @Override
+        public float armour() {
+            return 0.25f;
+        }
+    }
+
+    public static final class Captain extends Unit {
+
+        public final Warband band;
+        public String name = "";
+
+        Captain(Warband band) {
+            this.band = band;
+        }
+
+        @Override
+        public Faction faction() {
+            return band.faction;
+        }
+
+        @Override
+        public int damage() {
+            return 26;
+        }
+
+        @Override
+        public float interval() {
+            return 0.09f;
+        }
+
+        @Override
+        public float armour() {
+            return 0.4f;
+        }
+    }
+
+    public final Faction faction;
+    public final Captain captain;
     public final float rallyX, rallyZ;
 
-    public float x, z;
-    public int health = MAX_HEALTH;
     public float ageDays = 30f * 160f;
     public float food = START_FOOD;
     public boolean starving;
+    public Posture posture = Posture.NEUTRAL;
 
-    /**
-     * Burns until the captain first breaks camp, then never again.
-     */
+    /** Burns until the captain first breaks camp, then never again. */
     public boolean campfireLit = true;
+
+    /** Arms the captain holds but has not yet handed to anyone. */
+    public final int[] stores = new int[Settlement.Weapon.values().length];
+
+    /** Set once the fallen captain's body has gone to the corpse list. */
+    public boolean captainBuried;
+
+    /** Men who died since the last collection, for the corpse list. */
+    public final List<Unit> fallen = new ArrayList<>();
 
     private final List<Soldier> soldiers = new ArrayList<>();
     private final Deque<float[]> trail = new ArrayDeque<>();
@@ -79,34 +141,155 @@ public final class Warband {
     private Order order = Order.CAMP;
     private float orderX, orderZ;
     private Fauna.Sheep quarry;
-    private int frame;
-    private float strideCarry;
+    private Warband enemy;
+    private Settlement village;
     private double lastPassDay = -1;
 
-    public Warband(BattleMap map, Settlements settlements, long seed, int soldierCount) {
+    /** True while the captain covered ground in the last advance. */
+    private boolean marching;
+
+    private Pathfinder paths;
+    private List<float[]> route = new ArrayList<>();
+    private int routeIndex;
+    private float routedX = Float.NaN, routedZ;
+    private float routeAge;
+
+    /** Lets the captain plan marches around water instead of into it. */
+    public void setPathfinder(Pathfinder paths) {
+        this.paths = paths;
+    }
+
+    private void forgetRoute() {
+        routedX = Float.NaN;
+        route.clear();
+    }
+
+    /**
+     * Next point to walk to on the way to the order's target.
+     *
+     * The route is planned once and re-planned only when the target has moved
+     * a few strides or the march has stalled, so a chase costs a search every
+     * so often rather than every frame.
+     */
+    private float[] waypoint(float gameDays) {
+        routeAge += gameDays;
+        boolean moving = order == Order.ATTACK_BAND || order == Order.HUNT;
+        boolean stale = Float.isNaN(routedX) || route.isEmpty()
+                || Math.abs(routedX - orderX) + Math.abs(routedZ - orderZ) > 6f
+                || (moving && routeAge > 0.8f);
+        if (stale) {
+            route = paths == null ? new ArrayList<>(List.of(new float[]{orderX, orderZ}))
+                    : paths.route(captain.x, captain.z, orderX, orderZ);
+            routeIndex = 0;
+            routedX = orderX;
+            routedZ = orderZ;
+            routeAge = 0f;
+        }
+        if (route.isEmpty()) {
+            return null;
+        }
+        while (routeIndex < route.size() - 1) {
+            float[] w = route.get(routeIndex);
+            if (captain.distanceTo(w[0], w[1]) > 2f) {
+                break;
+            }
+            routeIndex++;
+        }
+        return route.get(routeIndex);
+    }
+
+    public Warband(BattleMap map, Faction faction, float campX, float campZ, long seed,
+                   int soldierCount) {
         this.map = map;
+        this.faction = faction;
         this.rng = new Random(seed ^ 0x6A09E667L);
-
-        float[] spot = findCamp(settlements);
-        this.rallyX = spot[0];
-        this.rallyZ = spot[1];
-        this.x = rallyX;
-        this.z = rallyZ;
-
+        this.rallyX = campX;
+        this.rallyZ = campZ;
+        this.captain = new Captain(this);
+        captain.x = campX;
+        captain.z = campZ;
+        captain.health = CAPTAIN_HEALTH;
+        captain.maxHealth = CAPTAIN_HEALTH;
+        captain.weapon = Settlement.Weapon.SWORD;
+        captain.facing = rng.nextInt(8);
         for (int i = 0; i < soldierCount; i++) {
-            // A ring around the fire, which is also the order they will fall
-            // into once he marches: rank decides place in the column.
-            double a = Math.PI * 2 * i / soldierCount;
-            Soldier s = new Soldier();
-            s.rank = i;
-            s.x = x + (float) Math.cos(a) * 4.5f;
-            s.z = z + (float) Math.sin(a) * 4.5f;
-            s.ageDays = (18 + rng.nextInt(20)) * 160f;
-            // Unarmed. Arms come from what the captain takes and hands out,
-            // which is the point of taking villages in the first place.
-            soldiers.add(s);
+            addSoldier(campX, campZ, null, (18 + rng.nextInt(20)) * 160f);
         }
     }
+
+    private Soldier addSoldier(float x, float z, Settlement.Weapon weapon, float ageDays) {
+        Soldier s = new Soldier(this);
+        s.rank = soldiers.size();
+        double a = Math.PI * 2 * rng.nextFloat();
+        float r = 3.5f + rng.nextFloat() * 2.5f;
+        s.x = x + (float) Math.cos(a) * r;
+        s.z = z + (float) Math.sin(a) * r;
+        if (!Unit.passable(map, s.x, s.z, false)) {
+            s.x = x;
+            s.z = z;
+        }
+        s.ageDays = ageDays;
+        s.weapon = weapon;
+        s.facing = Unit.direction(x - s.x, z - s.z);
+        soldiers.add(s);
+        return s;
+    }
+
+    /**
+     * A camp well clear of every village, for the player's arrival.
+     *
+     * Spawning next to a settlement would hand the player a first conquest
+     * before he has understood he commands anything.
+     */
+    public static float[] findCamp(BattleMap map, Settlements settlements, Random rng,
+                                   float minDistance, float nearX, float nearZ,
+                                   Pathfinder paths) {
+        float bestX = BattleMap.span() * 0.5f;
+        float bestZ = BattleMap.span() * 0.5f;
+        float bestScore = -Float.MAX_VALUE;
+        for (int i = 0; i < 3000; i++) {
+            float px = 30f + rng.nextFloat() * (BattleMap.span() - 60f);
+            float pz = 30f + rng.nextFloat() * (BattleMap.span() - 60f);
+            if (!Unit.passable(map, px, pz, false)) {
+                continue;
+            }
+            // Never on an islet: a band that cannot walk anywhere is a band
+            // that cannot play.
+            if (paths != null && (!paths.openAt(px, pz)
+                    || paths.componentAt(px, pz) != paths.mainComponent())) {
+                continue;
+            }
+            float nearest = Float.MAX_VALUE;
+            for (Settlement s : settlements.all()) {
+                float dx = s.x - px;
+                float dz = s.z - pz;
+                nearest = Math.min(nearest, dx * dx + dz * dz);
+            }
+            if (nearest < minDistance * minDistance) {
+                continue;
+            }
+            float flat = 0f;
+            for (int k = 0; k < 6; k++) {
+                double a = Math.PI * 2 * k / 6;
+                flat += Math.abs(map.elevationAt(px + (float) Math.cos(a) * 6f,
+                        pz + (float) Math.sin(a) * 6f) - map.elevationAt(px, pz));
+            }
+            float score = 1f / (1f + flat);
+            if (!Float.isNaN(nearX)) {
+                // Prefer ground near the requested spot.
+                float d = (float) Math.sqrt((px - nearX) * (px - nearX) + (pz - nearZ) * (pz - nearZ));
+                score -= d / 400f;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                bestX = px;
+                bestZ = pz;
+            }
+        }
+        return new float[]{bestX, bestZ};
+    }
+
+    // ------------------------------------------------------------- reading
 
     public List<Soldier> soldiers() {
         return soldiers;
@@ -116,13 +299,27 @@ public final class Warband {
         return order;
     }
 
-    public int frame() {
-        return frame;
+    public Warband enemy() {
+        return order == Order.ATTACK_BAND ? enemy : null;
     }
 
-    /**
-     * Men still following; deserters are counted out.
-     */
+    public Settlement targetVillage() {
+        return order == Order.ATTACK_VILLAGE ? village : null;
+    }
+
+    public float x() {
+        return captain.x;
+    }
+
+    public float z() {
+        return captain.z;
+    }
+
+    public boolean alive() {
+        return captain.alive();
+    }
+
+    /** Men still following; deserters are counted out. */
     public int strength() {
         int n = 0;
         for (Soldier s : soldiers) {
@@ -133,13 +330,50 @@ public final class Warband {
         return n;
     }
 
+    /** Fighting weight, for the rivals' judgement: armed men count more. */
+    public float might() {
+        float m = captain.alive() ? 3f : 0f;
+        for (Soldier s : soldiers) {
+            if (!s.deserted) {
+                m += s.weapon == null ? 1f : 1.6f;
+            }
+        }
+        return m;
+    }
+
+    public int storedArms() {
+        int total = 0;
+        for (int n : stores) {
+            total += n;
+        }
+        return total;
+    }
+
+    public boolean isMarching() {
+        return marching;
+    }
+
     // --------------------------------------------------------------- orders
+
     public void orderMove(float tx, float tz) {
+        forgetRoute();
         order = Order.MOVE;
         orderX = tx;
         orderZ = tz;
         quarry = null;
+        enemy = null;
+        village = null;
         campfireLit = false;
+    }
+
+    public void orderCamp() {
+        forgetRoute();
+        order = Order.CAMP;
+        orderX = captain.x;
+        orderZ = captain.z;
+        quarry = null;
+        enemy = null;
+        village = null;
     }
 
     /**
@@ -147,129 +381,344 @@ public final class Warband {
      * trees or fish, which is the whole reason he needs villages.
      */
     public void orderHunt(Fauna.Sheep sheep) {
+        forgetRoute();
         order = Order.HUNT;
         quarry = sheep;
+        enemy = null;
+        village = null;
         campfireLit = false;
     }
 
-    // -------------------------------------------------------------- movement
-    public void advance(float gameDays, Fauna fauna) {
-        if (gameDays <= 0f) {
+    public void orderAttack(Warband other) {
+        if (other == null || other == this) {
             return;
         }
-        if (order == Order.HUNT && quarry != null) {
-            if (!fauna.sheep().contains(quarry)) {
-                quarry = null;
-                order = Order.MOVE;
-            } else {
-                quarry.hunted = distanceTo(quarry.x, quarry.z) < 14f;
-                orderX = quarry.x;
-                orderZ = quarry.z;
+        forgetRoute();
+        order = Order.ATTACK_BAND;
+        enemy = other;
+        village = null;
+        quarry = null;
+        campfireLit = false;
+    }
+
+    public void orderAttack(Settlement target) {
+        forgetRoute();
+        order = Order.ATTACK_VILLAGE;
+        village = target;
+        enemy = null;
+        quarry = null;
+        campfireLit = false;
+        orderX = target.x;
+        orderZ = target.z;
+    }
+
+    // ------------------------------------------------------------ dealings
+
+    /** The nearest village within reach of the captain, or null. */
+    public Settlement villageInReach(Settlements settlements) {
+        Settlement best = null;
+        float bestD = REACH;
+        for (Settlement s : settlements.all()) {
+            float d = captain.distanceTo(s.x, s.z) - s.radius;
+            if (d < bestD) {
+                bestD = d;
+                best = s;
             }
         }
+        return best;
+    }
 
-        if (order != Order.CAMP) {
-            float dx = orderX - x;
-            float dz = orderZ - z;
-            float dist = (float) Math.sqrt(dx * dx + dz * dz);
+    /**
+     * Takes able men from one of the band's own villages as soldiers.
+     *
+     * They bring their kit, and the village's store fills the empty hands.
+     * Every man taken is one less worker and the village feels it.
+     *
+     * @return men recruited
+     */
+    public int recruit(Settlement s, int wanted) {
+        if (s == null || s.owner != faction) {
+            return 0;
+        }
+        int taken = 0;
+        // Leave enough people to keep the place alive.
+        int keep = Math.max(2, s.population() / 3);
+        for (int i = s.villagers.size() - 1; i >= 0 && taken < wanted; i--) {
+            if (s.population() <= keep) {
+                break;
+            }
+            Settlement.Villager v = s.villagers.get(i);
+            if (v.female || v.militia || !v.alive()) {
+                continue;
+            }
+            s.villagers.remove(i);
+            if (v.prey != null) {
+                v.prey.claimed = false;
+                v.prey.hunted = false;
+            }
+            Settlement.Weapon w = v.weapon;
+            if (w == null) {
+                w = takeBest(s.weapons);
+            }
+            Soldier sol = addSoldier(v.x, v.z, w, v.ageDays);
+            sol.x = v.x;
+            sol.z = v.z;
+            sol.health = Math.max(40, v.health);
+            taken++;
+        }
+        if (taken > 0) {
+            s.loyalty = Math.max(0f, s.loyalty - 0.04f * taken);
+        }
+        return taken;
+    }
 
-            if (order == Order.HUNT && quarry != null && dist < 3f) {
+    /**
+     * Food from a village store into the captain's pack. A village's own
+     * need is respected: the band takes the surplus, not the seed corn.
+     */
+    public float takeFood(Settlement s) {
+        if (s == null || s.owner != faction) {
+            return 0f;
+        }
+        float reserve = s.population() * 1.2f;
+        float amount = Math.max(0f, Math.min(60f, s.food - reserve));
+        if (amount <= 0f) {
+            return 0f;
+        }
+        s.food -= amount;
+        food += amount;
+        s.loyalty = Math.max(0f, s.loyalty - amount * 0.002f);
+        return amount;
+    }
+
+    /** All arms in a village's store, handed out where hands are empty. */
+    public int takeArms(Settlement s) {
+        if (s == null || s.owner != faction) {
+            return 0;
+        }
+        int n = 0;
+        for (int i = 0; i < stores.length; i++) {
+            stores[i] += s.weapons[i];
+            n += s.weapons[i];
+            s.weapons[i] = 0;
+        }
+        distributeArms();
+        return n;
+    }
+
+    private static Settlement.Weapon takeBest(int[] store) {
+        Settlement.Weapon[] order = {Settlement.Weapon.SWORD, Settlement.Weapon.SPEAR,
+            Settlement.Weapon.BOW};
+        for (Settlement.Weapon w : order) {
+            if (store[w.ordinal()] > 0) {
+                store[w.ordinal()]--;
+                return w;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Hands out what he is carrying, best weapon first.
+     *
+     * Surplus stays with him rather than being discarded: five bows among three
+     * men means three armed men and two bows still in the pack, ready for the
+     * next recruits.
+     */
+    public void distributeArms() {
+        for (Soldier s : soldiers) {
+            if (s.deserted || s.weapon != null) {
+                continue;
+            }
+            s.weapon = takeBest(stores);
+            if (s.weapon == null) {
+                break;
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- movement
+
+    public void advance(float gameDays, Fauna fauna, float speedFactor) {
+        marching = false;
+        if (gameDays <= 0f || !captain.alive()) {
+            followTrail(gameDays);
+            return;
+        }
+        resolveOrderTarget(fauna);
+
+        float stopAt;
+        switch (order) {
+            case ATTACK_VILLAGE:
+                // The captain directs from the edge; his men do the fighting.
+                stopAt = village == null ? 1.2f : village.radius + 14f;
+                break;
+            case ATTACK_BAND:
+                stopAt = 12f;
+                break;
+            case HUNT:
+                stopAt = 0f;
+                break;
+            default:
+                stopAt = 1.2f;
+                break;
+        }
+
+        if (captain.target != null) {
+            // Fighting: the battle moves him, not his orders.
+            marching = false;
+        } else if (order != Order.CAMP) {
+            float before = captain.distanceTo(orderX, orderZ);
+            if (order == Order.HUNT && quarry != null && before < 3f) {
                 fauna.remove(quarry);
                 // A carcass feeds a band for days; this is the only food a
                 // captain can gather himself.
                 food += 9f;
                 quarry = null;
                 order = Order.MOVE;
-            } else if (dist > 1.2f) {
-                float step = Math.min(dist, MARCH_SPEED * gameDays);
-                float nx = x + dx / dist * step;
-                float nz = z + dz / dist * step;
-                if (passable(nx, nz)) {
-                    x = nx;
-                    z = nz;
-                    strideCarry += step;
-                    if (strideCarry >= 1.5f) {
-                        strideCarry = 0f;
-                        frame = (frame + 1) & 3;
-                    }
+                orderX = captain.x;
+                orderZ = captain.z;
+            } else if (before > stopAt) {
+                float[] w = waypoint(gameDays);
+                float moved = 0f;
+                if (w != null) {
+                    boolean last = routeIndex >= route.size() - 1;
+                    // A wounded captain spurs his horse: retreat has to be
+                    // possible, or every lost skirmish ends the campaign.
+                    float spur = captain.health < captain.maxHealth * 0.6f ? 1.5f : 1f;
+                    moved = captain.walkToward(map, w[0], w[1], MARCH_SPEED * speedFactor * spur,
+                            gameDays, last ? stopAt : 0f, false);
+                }
+                if (moved > 0f) {
+                    marching = true;
+                    captain.setAct(Unit.Act.WALK);
                     pushTrail();
+                } else if (w == null || routeIndex >= route.size() - 1) {
+                    if (order == Order.MOVE) {
+                        // As close as the land allows: stop rather than walk
+                        // on the spot.
+                        orderCamp();
+                    }
                 } else {
-                    order = Order.MOVE;
-                    orderX = x;
-                    orderZ = z;
+                    forgetRoute();
                 }
             }
         }
-        followTrail(gameDays);
+        if (!marching && captain.target == null && captain.act != Unit.Act.ATTACK) {
+            captain.setAct(Unit.Act.IDLE);
+            captain.tick(gameDays);
+        }
+        followTrail(gameDays * speedFactor);
     }
 
-    /**
-     * Records where the captain has been, at a fixed spacing.
-     */
+    private void resolveOrderTarget(Fauna fauna) {
+        switch (order) {
+            case HUNT:
+                if (quarry == null || !fauna.sheep().contains(quarry)) {
+                    quarry = null;
+                    orderCamp();
+                } else {
+                    quarry.hunted = captain.distanceTo(quarry.x, quarry.z) < 14f;
+                    orderX = quarry.x;
+                    orderZ = quarry.z;
+                }
+                break;
+            case ATTACK_BAND:
+                if (enemy == null || (!enemy.captain.alive() && enemy.strength() == 0)) {
+                    orderCamp();
+                } else if (enemy.captain.alive()) {
+                    orderX = enemy.captain.x;
+                    orderZ = enemy.captain.z;
+                } else {
+                    for (Soldier s : enemy.soldiers) {
+                        if (!s.deserted) {
+                            orderX = s.x;
+                            orderZ = s.z;
+                            break;
+                        }
+                    }
+                }
+                break;
+            case ATTACK_VILLAGE:
+                if (village == null || village.owner == faction || village.population() == 0) {
+                    orderCamp();
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Records where the captain has been, at a fixed spacing. */
     private void pushTrail() {
         float[] last = trail.peekFirst();
         if (last != null) {
-            float dx = last[0] - x;
-            float dz = last[1] - z;
-            if (dx * dx + dz * dz < 0.6f * 0.6f) {
+            float dx = last[0] - captain.x;
+            float dz = last[1] - captain.z;
+            if (dx * dx + dz * dz < TRAIL_STEP * TRAIL_STEP) {
                 return;
             }
         }
-        trail.addFirst(new float[]{x, z});
+        trail.addFirst(new float[]{captain.x, captain.z});
         while (trail.size() > TRAIL) {
             trail.removeLast();
         }
     }
 
+    /** Game days the captain has stood still; at rest the men ring him. */
+    private float restDays;
+
     private void followTrail(float gameDays) {
+        if (gameDays <= 0f) {
+            return;
+        }
+        restDays = marching ? 0f : restDays + gameDays;
+        boolean ring = restDays > 0.15f;
         float[][] path = trail.toArray(new float[0][]);
         int following = 0;
-
         for (Soldier s : soldiers) {
-            if (s.deserted) {
-                walkTo(s, rallyX, rallyZ, gameDays);
+            if (s.target != null) {
                 continue;
             }
-            following++;
-            // Distance back along the trail, in samples. Rank keeps the file
-            // stable so men do not swap places every time the captain turns.
-            int back = (int) ((following * FILE_SPACING) / 0.6f);
-            if (path.length == 0 || back >= path.length) {
-                walkTo(s, x, z, gameDays);
+            float tx, tz;
+            if (s.deserted) {
+                tx = rallyX;
+                tz = rallyZ;
             } else {
-                walkTo(s, path[back][0], path[back][1], gameDays);
+                following++;
+                int back = (int) ((following * FILE_SPACING) / TRAIL_STEP);
+                if (ring || path.length == 0 || back >= path.length || !captain.alive()) {
+                    // Halted, or no trail yet: a loose ring around the
+                    // captain, which puts his men between him and whoever
+                    // comes at him.
+                    double a = s.rank * 2.399;
+                    float r = 2.6f + (s.rank % 3) * 1.3f;
+                    tx = captain.x + (float) Math.cos(a) * r;
+                    tz = captain.z + (float) Math.sin(a) * r;
+                } else {
+                    tx = path[back][0];
+                    tz = path[back][1];
+                }
             }
-        }
-    }
-
-    private void walkTo(Soldier s, float tx, float tz, float gameDays) {
-        float dx = tx - s.x;
-        float dz = tz - s.z;
-        float dist = (float) Math.sqrt(dx * dx + dz * dz);
-        if (dist < 0.8f) {
-            return;
-        }
-        // A shade faster than the captain, so a column closes up rather than
-        // stringing out further with every step he takes.
-        float step = Math.min(dist, MARCH_SPEED * 1.12f * gameDays);
-        float nx = s.x + dx / dist * step;
-        float nz = s.z + dz / dist * step;
-        if (!passable(nx, nz)) {
-            return;
-        }
-        s.x = nx;
-        s.z = nz;
-        s.strideCarry += step;
-        if (s.strideCarry >= 1.5f) {
-            s.strideCarry = 0f;
-            s.frame = (s.frame + 1) & 3;
+            // A shade faster than the captain, so a column closes up rather
+            // than stringing out further with every step he takes.
+            float moved = s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, false);
+            if (moved > 0f) {
+                s.setAct(Unit.Act.WALK);
+            } else if (s.act != Unit.Act.ATTACK || s.target == null) {
+                s.setAct(Unit.Act.IDLE);
+                if (captain.alive() && !s.deserted) {
+                    // At rest, the men face where their captain faces.
+                    s.facing = captain.facing;
+                }
+                s.tick(gameDays);
+            }
         }
     }
 
     // ------------------------------------------------------------ simulation
-    /**
-     * Rations, mood and desertion; once per game day.
-     */
+
+    /** Rations, mood and desertion; once per game day. */
     public void simulate(double day) {
         if (lastPassDay >= 0 && day - lastPassDay < 1.0) {
             return;
@@ -286,7 +735,7 @@ public final class Warband {
 
         if (starving) {
             food = 0f;
-            health = Math.max(10, health - 2);
+            captain.health = Math.max(10, captain.health - 2);
             for (Soldier s : soldiers) {
                 if (s.deserted) {
                     continue;
@@ -299,116 +748,43 @@ public final class Warband {
                 if (s.loyalty <= 0f) {
                     s.loyalty = 0f;
                     s.deserted = true;
+                    s.target = null;
                 }
             }
             return;
         }
 
         food -= needed;
-        health = Math.min(MAX_HEALTH, health + 1);
+        captain.health = Math.min(captain.maxHealth, captain.health + 4);
         for (Soldier s : soldiers) {
             s.ageDays += 1f;
             if (s.deserted) {
                 continue;
             }
-            s.health = Math.min(MAX_HEALTH, s.health + 2);
+            s.health = Math.min(s.maxHealth, s.health + 3);
             s.loyalty = Math.min(1f, s.loyalty + 0.03f);
         }
     }
 
-    // --------------------------------------------------------------- helpers
-    private float distanceTo(float tx, float tz) {
-        float dx = tx - x;
-        float dz = tz - z;
-        return (float) Math.sqrt(dx * dx + dz * dz);
-    }
-
-    private boolean passable(float px, float pz) {
-        int max = BattleMap.VERTS - 1;
-        int ix = Math.round(px);
-        int iz = Math.round(pz);
-        if (ix < 1 || iz < 1 || ix > max - 1 || iz > max - 1) {
-            return false;
-        }
-        return !map.isWater(ix, iz);
-    }
-
-    /**
-     * A camp well clear of every village.
-     *
-     * Spawning next to a settlement would hand the player a first conquest
-     * before he has understood he commands anything.
-     */
-    private float[] findCamp(Settlements settlements) {
-        float bestX = BattleMap.span() * 0.5f;
-        float bestZ = BattleMap.span() * 0.5f;
-        float bestScore = -1f;
-
-        for (int i = 0; i < 3000; i++) {
-            float px = 30f + rng.nextFloat() * (BattleMap.span() - 60f);
-            float pz = 30f + rng.nextFloat() * (BattleMap.span() - 60f);
-            if (!passable(px, pz)) {
-                continue;
-            }
-            float nearest = Float.MAX_VALUE;
-            for (Settlement s : settlements.all()) {
-                float dx = s.x - px;
-                float dz = s.z - pz;
-                nearest = Math.min(nearest, dx * dx + dz * dz);
-            }
-            if (nearest < 140f * 140f) {
-                continue;
-            }
-            float flat = 0f;
-            for (int k = 0; k < 6; k++) {
-                double a = Math.PI * 2 * k / 6;
-                flat += Math.abs(map.elevationAt(px + (float) Math.cos(a) * 6f,
-                        pz + (float) Math.sin(a) * 6f) - map.elevationAt(px, pz));
-            }
-            float score = 1f / (1f + flat);
-            if (score > bestScore) {
-                bestScore = score;
-                bestX = px;
-                bestZ = pz;
-            }
-        }
-        return new float[]{bestX, bestZ};
-    }
-
-    /**
-     * Arms the captain holds but has not yet handed to anyone.
-     */
-    public final int[] stores = new int[Settlement.Weapon.values().length];
-
-    public int storedArms() {
-        int total = 0;
-        for (int n : stores) {
-            total += n;
-        }
-        return total;
-    }
-
-    /**
-     * Hands out what he is carrying, best weapon first.
-     *
-     * Surplus stays with him rather than being discarded: five bows among three
-     * men means three armed men and two bows still in the pack, ready for the
-     * next recruits.
-     */
-    public void distributeArms() {
-        Settlement.Weapon[] order = {Settlement.Weapon.SWORD,
-            Settlement.Weapon.SPEAR, Settlement.Weapon.BOW};
+    /** Leaderless men scatter: a band is its captain. */
+    public void disband() {
         for (Soldier s : soldiers) {
-            if (s.deserted || s.weapon != null) {
-                continue;
+            s.deserted = true;
+            s.target = null;
+        }
+    }
+
+    /** Removes the dead from the ranks and hands them to the corpse list. */
+    void collectDead() {
+        for (int i = soldiers.size() - 1; i >= 0; i--) {
+            Soldier s = soldiers.get(i);
+            if (!s.alive()) {
+                soldiers.remove(i);
+                fallen.add(s);
             }
-            for (Settlement.Weapon w : order) {
-                if (stores[w.ordinal()] > 0) {
-                    stores[w.ordinal()]--;
-                    s.weapon = w;
-                    break;
-                }
-            }
+        }
+        for (int i = 0; i < soldiers.size(); i++) {
+            soldiers.get(i).rank = i;
         }
     }
 }

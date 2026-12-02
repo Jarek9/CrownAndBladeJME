@@ -200,7 +200,32 @@ public final class Settlements {
             return;
         }
         for (Settlement s : settlements) {
+            boolean alarmed = s.alarm > 0f;
+            int huddle = 0;
             for (Settlement.Villager v : s.villagers) {
+                if (v.militia) {
+                    // Under arms: the fighting moves them, not the work cycle.
+                    continue;
+                }
+                if (alarmed) {
+                    // Everyone who is not fighting runs for the square and
+                    // keeps close there, which is also what makes a village
+                    // under attack read as one at a glance.
+                    v.working = false;
+                    double a = huddle++ * 2.399;
+                    float r = 1.5f + (huddle % 3) * 1.1f;
+                    float hx = s.x + (float) Math.cos(a) * r;
+                    float hz = s.z + (float) Math.sin(a) * r;
+                    float moved = v.walkToward(map, hx, hz, WALK_SPEED * 1.7f, gameDays, 0.6f, v.hasBoat);
+                    if (moved > 0f) {
+                        v.setAct(Unit.Act.WALK);
+                    } else {
+                        v.setAct(Unit.Act.IDLE);
+                        v.face(s.x - v.x, s.z - v.z);
+                        v.tick(gameDays);
+                    }
+                    continue;
+                }
                 // A sheep walks away while the hunter walks toward it. Tracking
                 // only once a day sends him to where it stood, which is what
                 // made hunters mime a kill in an empty meadow.
@@ -210,37 +235,30 @@ public final class Settlements {
                 }
                 if (v.working) {
                     v.workLeft -= gameDays;
-                    // Work has its own beat. Tying every frame to distance
-                    // covered was right for walking and left a working figure
-                    // frozen on frame zero, since work covers no ground.
-                    v.workPhase += gameDays * 26f;
-                    v.frame = ((int) v.workPhase) & 3;
+                    // Work has its own beat, independent of ground covered.
+                    v.setAct(Unit.Act.WORK);
+                    if (v.prey != null) {
+                        v.face(v.prey.x - v.x, v.prey.z - v.z);
+                    }
+                    v.tick(gameDays);
                     continue;
                 }
                 float dx = v.targetX - v.x;
                 float dz = v.targetZ - v.z;
                 float dist = (float) Math.sqrt(dx * dx + dz * dz);
                 if (dist < 1.2f) {
+                    v.setAct(Unit.Act.IDLE);
+                    v.tick(gameDays);
                     continue;
                 }
-                float step = Math.min(dist, WALK_SPEED * gameDays);
-                float nx = v.x + dx / dist * step;
-                float nz = v.z + dz / dist * step;
-                boolean blocked = !onMap(nx, nz)
-                        || (map.isWater(clamp(nx), clamp(nz)) && !v.hasBoat);
-                if (blocked) {
+                float moved = v.walkToward(map, v.targetX, v.targetZ, WALK_SPEED, gameDays, 0f, v.hasBoat);
+                if (moved <= 0f) {
                     v.targetX = v.x;
                     v.targetZ = v.z;
+                    v.setAct(Unit.Act.IDLE);
                     continue;
                 }
-                v.x = nx;
-                v.z = nz;
-
-                v.strideCarry += step;
-                if (v.strideCarry >= 1.4f) {
-                    v.strideCarry = 0f;
-                    v.frame = (v.frame + 1) & 3;
-                }
+                v.setAct(v.carrying ? Unit.Act.CARRY : Unit.Act.WALK);
             }
         }
     }
@@ -266,10 +284,14 @@ public final class Settlements {
                     f.growth = Math.min(1f, f.growth + 0.045f);
                 }
             }
+            boolean alarmed = s.alarm > 0f;
             for (Settlement.Villager v : s.villagers) {
                 v.ageDays += 1f;
-                step(s, v, vegetation, fauna, day);
+                if (!alarmed && !v.militia) {
+                    step(s, v, vegetation, fauna, day);
+                }
             }
+            burn(s);
             s.consume(rng, seasonConsumption());
         }
     }
@@ -534,6 +556,22 @@ public final class Settlements {
             case WINTER:
             default:
                 return 0f;
+        }
+    }
+
+    /**
+     * Fires burn down over a few days; a burnt house shelters nobody, so a
+     * razed village shrinks as well as changing hands.
+     */
+    private void burn(Settlement s) {
+        for (Settlement.House h : s.houses) {
+            if (h.burning > 0f) {
+                h.burning -= 1f;
+                if (h.burning <= 0f) {
+                    h.burning = 0f;
+                    h.ruined = true;
+                }
+            }
         }
     }
 
