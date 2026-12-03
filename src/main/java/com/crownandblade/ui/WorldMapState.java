@@ -1,6 +1,7 @@
 package com.crownandblade.ui;
 
 import com.crownandblade.audio.Sfx;
+import com.crownandblade.audio.Soundtrack;
 import com.crownandblade.core.Campaign;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
@@ -81,6 +82,7 @@ public class WorldMapState extends BaseAppState {
 
     @Override
     protected void initialize(Application app) {
+        Soundtrack.play(Soundtrack.Mood.MAP);
         width = app.getCamera().getWidth();
         height = app.getCamera().getHeight();
         fontSize = Math.max(16f, height * 0.026f);

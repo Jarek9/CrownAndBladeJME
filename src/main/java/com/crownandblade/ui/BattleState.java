@@ -2,6 +2,7 @@ package com.crownandblade.ui;
 
 import com.crownandblade.audio.Ambience;
 import com.crownandblade.audio.Sfx;
+import com.crownandblade.audio.Soundtrack;
 import com.crownandblade.core.Campaign;
 import com.crownandblade.core.GameClock;
 import com.crownandblade.core.I18n;
@@ -335,6 +336,7 @@ public class BattleState extends BaseAppState {
         width = app.getCamera().getWidth();
         height = app.getCamera().getHeight();
         fontSize = Math.max(16f, height * 0.026f);
+        Soundtrack.play(Soundtrack.Mood.BATTLE);
 
         WorldMap world = new WorldMap(campaign.worldSeed());
         map = new BattleMap(world, campaign, region);
@@ -654,7 +656,7 @@ public class BattleState extends BaseAppState {
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
         if (fauna.consumeSplash()) {
-            Sfx.play(Sfx.Cue.SPLASH);
+            Sfx.play(Sfx.Cue.SPLASH, 0.5f + 0.5f * (1f - zoom / ZOOM_MAX));
         }
         settlements.advance(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
@@ -746,6 +748,15 @@ public class BattleState extends BaseAppState {
         refreshClockLabel();
         minimap.updateView(getApplication().getCamera());
 
+        // The mix follows the camera: how close it is, and what is in earshot.
+        heat = Math.max(0f, heat - tpf * 0.07f);
+        Soundtrack.setIntensity(heat);
+        float close = 1f - (float) (Math.log(zoom / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN));
+        ambience.setCloseness(close);
+        ambience.setBattle(heat);
+        boolean alive = band != null && band.captain.alive();
+        ambience.setCamp(alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f);
+        ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f);
         ambience.update(tpf, fauna, clock.season(), weather);
 
         statsTimer += tpf;
@@ -787,13 +798,14 @@ public class BattleState extends BaseAppState {
                 break;
             case VILLAGER:
             case VILLAGE:
-                if (hit.settlement != null && hit.settlement.owner != band.faction
-                        && hit.settlement.population() > 0) {
-                    if (hit.settlement.owner == Faction.ENEMY) {
+                if (hit.settlement != null && hit.settlement.owner != band.faction) {
+                    boolean empty = hit.settlement.population() == 0;
+                    if (hit.settlement.owner == Faction.ENEMY && !empty) {
                         breakTruce();
                     }
                     band.orderAttack(hit.settlement);
-                    log.post(I18n.get(band.posture == Warband.Posture.PASSIVE
+                    log.post(I18n.get(empty ? "msg.claimempty"
+                            : band.posture == Warband.Posture.PASSIVE
                             ? "msg.persuade" : "msg.attackvillage", hit.settlement.name));
                     return;
                 }
@@ -898,6 +910,8 @@ public class BattleState extends BaseAppState {
                     log.post(I18n.get("msg.pigeonwait"));
                 } else {
                     log.post(I18n.get("msg.pigeonsent", rival.captain.name));
+                    Sfx.play(Sfx.Cue.WING);
+                    Sfx.play(Sfx.Cue.COO, 0.7f);
                 }
                 break;
             }
@@ -1001,47 +1015,71 @@ public class BattleState extends BaseAppState {
         }
     }
 
-    /** Sounds for what the player can see, news for what matters anywhere. */
+    /** Fighting heard recently, 0..1; drives the war music and the din. */
+    private float heat;
+
+    /**
+     * How loud something at a point should be, 0..1. Earshot scales with
+     * the view: zoomed out the whole region is audible but faint, zoomed in
+     * only what is on screen, at full strength.
+     */
+    private float earshot(float x, float z) {
+        float dx = x - focus.x, dz = z - focus.z;
+        float d = (float) Math.sqrt(dx * dx + dz * dz);
+        float reach = zoom * 1.4f;
+        if (d >= reach) {
+            return 0f;
+        }
+        float near = 1f - d / reach;
+        // Further out, everything is quieter: the camera is up in the sky.
+        float height = 0.45f + 0.55f * (float) Math.min(1.0, 60.0 / zoom);
+        return near * near * height;
+    }
+
+    /** Sounds for what the player can hear, news for what matters anywhere. */
     private void handleEvents() {
         for (Conflict.Event e : regionState.conflict.drainEvents()) {
-            float dx = e.x - focus.x, dz = e.z - focus.z;
-            boolean inView = dx * dx + dz * dz < zoom * zoom * 1.5f;
+            float ear = earshot(e.x, e.z);
             switch (e.kind) {
                 case CLASH:
+                    heat = Math.min(1f, heat + 0.05f * Math.max(0.3f, ear));
                     // Separate beats per sound, so a volley of arrows does not
                     // drown out the swords.
-                    if (inView && e.armed && clashCooldown <= 0f) {
-                        Sfx.play(Sfx.Cue.CLASH);
-                        clashCooldown = 0.12f;
-                    } else if (inView && !e.armed && punchCooldown <= 0f) {
-                        Sfx.play(Sfx.Cue.PUNCH);
+                    if (e.armed && clashCooldown <= 0f && ear > 0f) {
+                        Sfx.play(Sfx.Cue.CLASH, ear);
+                        clashCooldown = 0.09f;
+                    } else if (!e.armed && punchCooldown <= 0f && ear > 0f) {
+                        Sfx.play(Sfx.Cue.PUNCH, ear);
                         punchCooldown = 0.10f;
                     }
                     break;
                 case SHOT:
-                    if (inView && soundCooldown <= 0f) {
-                        Sfx.play(Sfx.Cue.SHOT);
-                        soundCooldown = 0.09f;
+                    heat = Math.min(1f, heat + 0.02f * Math.max(0.3f, ear));
+                    if (soundCooldown <= 0f && ear > 0f) {
+                        Sfx.play(Sfx.Cue.SHOT, ear);
+                        soundCooldown = 0.08f;
                     }
                     break;
                 case DEATH:
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
-                    if (inView) {
-                        Sfx.play(Sfx.Cue.DEATH);
-                    }
+                    Sfx.play(Sfx.Cue.DEATH, ear);
                     break;
                 case BURN:
-                    if (inView) {
-                        Sfx.play(Sfx.Cue.FIRE);
-                    }
+                    Sfx.play(Sfx.Cue.FIRE, ear);
                     break;
                 case SURRENDER:
                     Sfx.play(Sfx.Cue.HORN);
+                    if (e.faction == Faction.PLAYER) {
+                        Sfx.play(Sfx.Cue.CHEER, 0.6f);
+                    }
                     log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.surrendered" : "msg.lost",
                             e.subject));
                     break;
                 case JOINED:
                     Sfx.play(Sfx.Cue.HORN);
+                    if (e.faction == Faction.PLAYER) {
+                        Sfx.play(Sfx.Cue.CHEER, 0.8f);
+                    }
                     log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.joined" : "msg.lost",
                             e.subject));
                     break;
@@ -1329,10 +1367,9 @@ public class BattleState extends BaseAppState {
      */
     private void playNearbyWork() {
         for (float[] at : settlements.drainChopEvents()) {
-            float dx = at[0] - focus.x;
-            float dz = at[1] - focus.z;
-            if (dx * dx + dz * dz < zoom * zoom) {
-                Sfx.play(Sfx.Cue.CHOP);
+            float ear = earshot(at[0], at[1]);
+            if (ear > 0.05f) {
+                Sfx.play(Sfx.Cue.CHOP, ear);
                 return;
             }
         }

@@ -8,37 +8,36 @@ import java.util.Random;
 /**
  * One-shot cues, synthesised once and reused.
  *
- * Every cue is built on first use and kept, because building is far more
- * expensive than playing and these fire often. Playing the same node twice in
- * quick succession restarts it rather than overlapping, which for short clicks
- * is what you want anyway - overlapping clicks turn into mush.
+ * Each cue is built in several takes, and every play picks one at random and
+ * nudges its pitch. Hearing the identical sample twenty times in a fight is
+ * what makes game audio sound cheap - a machine gun of one sword - and a
+ * handful of takes with a little drift is enough to stop the ear noticing.
+ *
+ * Callers pass how loud a cue should be where the listener is; distance and
+ * view are theirs to judge, this class only plays.
  */
 public final class Sfx {
 
     public enum Cue {
-        HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN, FANFARE, DIRGE, FIRE, TRADE
+        HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
+        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD
     }
 
-    private static final Map<Cue, AudioNode> NODES = new EnumMap<>(Cue.class);
+    private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
+    private static final Random RNG = new Random();
     private static float volume = 0.7f;
     private static boolean muted;
+
+    private Sfx() {
+    }
 
     public static boolean isMuted() {
         return muted;
     }
 
-    /**
-     * Mute rides on the volume path rather than skipping playback, so looping
-     * beds go silent instead of continuing inaudibly and coming back mid-bar.
-     */
+    /** Mute covers music and the ambient beds too; they read this flag. */
     public static void setMuted(boolean value) {
         muted = value;
-        for (AudioNode node : NODES.values()) {
-            node.setVolume(muted ? 0f : volume);
-        }
-    }
-
-    private Sfx() {
     }
 
     /** Master effects volume, for loops that manage their own nodes. */
@@ -46,245 +45,455 @@ public final class Sfx {
         return muted ? 0f : volume;
     }
 
+    public static float rawVolume() {
+        return volume;
+    }
+
     public static void setVolume(float value) {
         volume = Math.max(0f, Math.min(1f, value));
-        for (AudioNode node : NODES.values()) {
-            node.setVolume(volume * gainOf(node));
-        }
     }
 
     public static void play(Cue cue) {
-        if (muted) {
+        play(cue, 1f);
+    }
+
+    /** Plays one take of a cue at a share of its full level. */
+    public static void play(Cue cue, float gain) {
+        if (muted || gain <= 0.01f || volume <= 0f) {
             return;
         }
-        AudioNode node = NODES.computeIfAbsent(cue, Sfx::build);
+        AudioNode[] takes = takesOf(cue);
+        AudioNode node = takes[RNG.nextInt(takes.length)];
+        float drift = drift(cue);
+        node.setPitch(1f + (RNG.nextFloat() * 2f - 1f) * drift);
+        node.setVolume(volume * gain(cue) * Math.min(1f, gain));
         node.playInstance();
     }
 
+    private static AudioNode[] takesOf(Cue cue) {
+        AudioNode[] takes;
+        synchronized (NODES) {
+            takes = NODES.get(cue);
+        }
+        if (takes == null) {
+            takes = build(cue);
+            synchronized (NODES) {
+                AudioNode[] had = NODES.putIfAbsent(cue, takes);
+                if (had != null) {
+                    takes = had;
+                }
+            }
+        }
+        return takes;
+    }
+
+    /**
+     * Builds every cue on a background thread at start-up, so the first
+     * sword stroke of the game does not stutter while it is synthesised.
+     */
+    public static void warm() {
+        Thread t = new Thread(() -> {
+            for (Cue c : Cue.values()) {
+                takesOf(c);
+            }
+        }, "sfx");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     public static void dispose() {
-        NODES.clear();
+        synchronized (NODES) {
+            NODES.clear();
+        }
     }
 
-    private static float gainOf(AudioNode node) {
-        return 1f;
+    /** How far each play may wander from the take's pitch. */
+    private static float drift(Cue cue) {
+        switch (cue) {
+            case CLASH:
+            case CHOP:
+            case PUNCH:
+            case THUD:
+                return 0.08f;
+            case SHOT:
+            case DEATH:
+            case BLEAT:
+            case CHIRP:
+                return 0.06f;
+            case HOVER:
+            case CLICK:
+                return 0.03f;
+            default:
+                return 0f;
+        }
     }
 
-    private static AudioNode build(Cue cue) {
-        float[] samples;
-        float gain;
+    private static int takes(Cue cue) {
+        switch (cue) {
+            case CLASH:
+            case DEATH:
+            case CHIRP:
+            case SHOT:
+            case CHOP:
+            case PUNCH:
+                return 4;
+            case FIRE:
+            case WING:
+            case THUD:
+            case BLEAT:
+                return 2;
+            default:
+                return 1;
+        }
+    }
 
+    private static AudioNode[] build(Cue cue) {
+        int n = takes(cue);
+        AudioNode[] out = new AudioNode[n];
+        for (int i = 0; i < n; i++) {
+            float[] samples = render(cue, i, new Random(cue.ordinal() * 977L + i * 131L));
+            Synth.normalize(samples, 0.9f);
+            // Every take ends in silence, whatever its recipe left ringing.
+            int tail = Math.min(samples.length / 3, (int) (0.04 * Synth.RATE));
+            for (int k = 0; k < tail; k++) {
+                samples[samples.length - 1 - k] *= k / (float) tail;
+            }
+            out[i] = Synth.node(samples, false);
+        }
+        return out;
+    }
+
+    private static float gain(Cue cue) {
         switch (cue) {
             case HOVER:
-                samples = Synth.buffer(0.06);
-                Synth.tone(samples, 0, 0.06, 1180, 0.5, Synth.Wave.SINE, 0.002, 0.014);
-                gain = 0.25f;
-                break;
-
+                return 0.16f;
             case CLICK:
-                // Two partials a fifth apart: a single sine reads as a beep,
-                // the interval reads as a wooden click.
-                samples = Synth.buffer(0.12);
-                Synth.tone(samples, 0, 0.12, 720, 0.6, Synth.Wave.TRIANGLE, 0.002, 0.030);
-                Synth.tone(samples, 0, 0.09, 1080, 0.3, Synth.Wave.SINE, 0.002, 0.022);
-                gain = 0.45f;
-                break;
-
+                return 0.40f;
             case TILE:
-                samples = Synth.buffer(0.16);
-                Synth.tone(samples, 0, 0.16, 320, 0.7, Synth.Wave.SQUARE, 0.003, 0.040);
-                Synth.lowPass(samples, 1600);
-                gain = 0.40f;
-                break;
-
+                return 0.45f;
             case BLEAT:
-                samples = Synth.buffer(0.32);
-
-                // szorstki start – imitacja noise przez bardzo wysokie formanty
-                Synth.voiced(samples, 0.00, 0.04, 520,
-                        new double[]{1.0, 0.20, 0.10, 0.05},
-                        12.0, 0.015,
-                        0.01, 22.0,
-                        0.01, 0.85,
-                        0.02, 0.10);
-
-                // "Beeee" – wysoka część, mała owieczka
-                Synth.voiced(samples, 0.03, 0.10, 470,
-                        new double[]{1.0, 0.55, 0.30, 0.15},
-                        7.0, 0.030,
-                        0.02, 12.0,
-                        0.01, 0.75,
-                        0.03, 0.20);
-
-                // "eee-eh" – łamiący się formant
-                Synth.voiced(samples, 0.10, 0.12, 330,
-                        new double[]{1.0, 0.60, 0.30, 0.12},
-                        8.0, 0.040,
-                        0.05, 15.0,
-                        0.02, 0.65,
-                        0.10, 0.05);
-
-                // drżące zakończenie – imitacja vibrato przez szybkie formanty
-                Synth.voiced(samples, 0.18, 0.08, 360,
-                        new double[]{1.0, 0.45, 0.22},
-                        11.0, 0.020,
-                        0.04, 18.0,
-                        0.02, 0.55,
-                        0.06, 0.10);
-
-                gain = 0.60f;
-                break;
-
+                return 0.45f;
             case CHIRP:
-                samples = Synth.buffer(0.20);
-                Synth.sweep(samples, 0.00, 0.07, 2400, 3500, 0.40, Synth.Wave.SINE);
-                Synth.sweep(samples, 0.09, 0.06, 3100, 2500, 0.30, Synth.Wave.SINE);
-                gain = 0.28f;
-                break;
-
+                return 0.22f;
+            case WING:
+                return 0.20f;
             case CHOP:
-                // Sharp crack then a woody thump: one alone reads as a click.
-                samples = Synth.buffer(0.34);
-                Synth.tone(samples, 0, 0.08, 1900, 0.5, Synth.Wave.NOISE, 0.001, 0.012);
-                Synth.tone(samples, 0.01, 0.30, 155, 0.7, Synth.Wave.TRIANGLE, 0.003, 0.070);
-                Synth.tone(samples, 0.01, 0.22, 232, 0.4, Synth.Wave.SINE, 0.003, 0.055);
-                gain = 0.42f;
-                break;
-
+                return 0.38f;
             case SPLASH:
-                // A splash is a soft slap that opens into fizz, not a crack.
-                // The slow attack is what stops it sounding like an air rifle.
-                samples = Synth.buffer(0.75);
-                Synth.tone(samples, 0, 0.16, 1, 0.55, Synth.Wave.NOISE, 0.030, 0.060);
-                Synth.lowPass(samples, 900);
+                return 0.10f;
+            case CLASH:
+                return 0.42f;
+            case PUNCH:
+                return 0.32f;
+            case SHOT:
+                return 0.30f;
+            case DEATH:
+                return 0.30f;
+            case HORN:
+                return 0.50f;
+            case FANFARE:
+            case DIRGE:
+                return 0.60f;
+            case FIRE:
+                return 0.30f;
+            case TRADE:
+                return 0.35f;
+            case CHEER:
+                return 0.40f;
+            case COO:
+                return 0.25f;
+            case THUD:
+            default:
+                return 0.35f;
+        }
+    }
 
-                float[] fizz = Synth.buffer(0.75);
-                Synth.tone(fizz, 0.05, 0.62, 1, 0.42, Synth.Wave.NOISE, 0.070, 0.150);
-                Synth.lowPass(fizz, 5200);
-                for (int i = 0; i < samples.length; i++) {
-                    samples[i] += fizz[i] * 0.55f;
-                }
-                // A short downward glide gives the body of water a size.
-                Synth.sweep(samples, 0.01, 0.22, 420, 190, 0.14, Synth.Wave.SINE);
-                gain = 0.05f;
-                break;
+    // ------------------------------------------------------------- recipes
 
-            case CLASH: {
-                // Steel on steel: a bright scrape, then a ring of inharmonic
-                // partials with a slight detune beat - the shimmer is what
-                // tells a blade from a pot lid.
-                samples = Synth.buffer(0.55);
-                Synth.tone(samples, 0, 0.05, 1, 0.9, Synth.Wave.NOISE, 0.0003, 0.010);
-                double[] partials = {1530, 2420, 3110, 3980, 5260, 6810};
-                double[] amps = {0.55, 0.45, 0.42, 0.30, 0.22, 0.14};
-                for (int i = 0; i < partials.length; i++) {
-                    Synth.tone(samples, 0.002, 0.52, partials[i], amps[i], Synth.Wave.SINE, 0.0005,
-                            0.16 - i * 0.018);
-                    Synth.tone(samples, 0.002, 0.52, partials[i] * 1.004, amps[i] * 0.6, Synth.Wave.SINE,
-                            0.0005, 0.14 - i * 0.016);
-                }
-                Synth.tone(samples, 0, 0.08, 420, 0.35, Synth.Wave.TRIANGLE, 0.001, 0.020);
-                gain = 0.55f;
-                break;
+    private static float[] render(Cue cue, int take, Random r) {
+        float[] s;
+        switch (cue) {
+            case HOVER:
+                // A soft wooden tick: a tiny plucked note, damped at once.
+                s = Synth.buffer(0.09);
+                Synth.pluck(s, 0, 0.09, 1320, 0.6, 0.5, 0.97, 1);
+                Synth.lowPass(s, 5000);
+                return s;
+
+            case CLICK: {
+                // Knuckle on oak: a resonant knock and a short body thump.
+                s = Synth.buffer(0.22);
+                Synth.tone(s, 0, 0.03, 1, 0.9, Synth.Wave.NOISE, 0.0003, 0.004);
+                Synth.bandPass(s, 1500, 4);
+                Synth.pluck(s, 0, 0.2, 210, 0.7, 0.35, 0.985, 2);
+                Synth.pluck(s, 0, 0.15, 630, 0.25, 0.4, 0.98, 3);
+                Synth.reverb(s, 0.2, 0.6, 0.12, false);
+                return s;
             }
 
-            case PUNCH:
-                // A dull thud with a slap on top: flesh, not metal.
-                samples = Synth.buffer(0.18);
-                Synth.tone(samples, 0, 0.16, 95, 0.9, Synth.Wave.SINE, 0.001, 0.035);
-                Synth.tone(samples, 0, 0.04, 1, 0.5, Synth.Wave.NOISE, 0.0005, 0.008);
-                Synth.lowPass(samples, 1800);
-                gain = 0.35f;
-                break;
+            case TILE: {
+                // Choosing a land on the map: a drum and a harp note.
+                s = Synth.buffer(1.4);
+                Synth.drum(s, 0, 88, 0.8, 0.18, 0.4, 5);
+                Synth.pluck(s, 0.02, 1.3, 293.66, 0.45, 0.7, 0.9993, 6);
+                Synth.pluck(s, 0.09, 1.2, 440, 0.35, 0.7, 0.9993, 7);
+                Synth.reverb(s, 0.6, 0.5, 0.3, false);
+                return s;
+            }
 
-            case TRADE:
-                // Coins: a few small bright clinks.
-                samples = Synth.buffer(0.45);
-                for (int i = 0; i < 4; i++) {
-                    Synth.tone(samples, i * 0.07, 0.2, 3200 + i * 410, 0.4, Synth.Wave.SINE, 0.0005, 0.05);
-                    Synth.tone(samples, i * 0.07, 0.15, 5100 + i * 300, 0.2, Synth.Wave.SINE, 0.0005, 0.03);
+            case BLEAT: {
+                s = Synth.buffer(0.45);
+                double f = take == 0 ? 1.0 : 0.86;
+                Synth.voiced(s, 0.00, 0.05, 520 * f, new double[]{1.0, 0.20, 0.10, 0.05},
+                        12.0, 0.015, 0.01, 22.0, 0.01, 0.85, 0.02, 0.10);
+                Synth.voiced(s, 0.03, 0.12, 470 * f, new double[]{1.0, 0.55, 0.30, 0.15},
+                        7.0, 0.030, 0.02, 12.0, 0.01, 0.75, 0.03, 0.20);
+                Synth.voiced(s, 0.12, 0.16, 330 * f, new double[]{1.0, 0.60, 0.30, 0.12},
+                        8.0, 0.045, 0.05, 15.0, 0.02, 0.65, 0.10, 0.06);
+                Synth.voiced(s, 0.24, 0.12, 360 * f, new double[]{1.0, 0.45, 0.22},
+                        11.0, 0.030, 0.04, 18.0, 0.02, 0.55, 0.06, 0.10);
+                Synth.bandPass(s, 1100, 0.7);
+                Synth.reverb(s, 0.5, 0.6, 0.18, false);
+                return s;
+            }
+
+            case CHIRP: {
+                // Four birds, not one: a trill, a two-note call, a warble
+                // and a falling whistle.
+                s = Synth.buffer(0.9);
+                switch (take) {
+                    case 0:
+                        for (int i = 0; i < 7; i++) {
+                            Synth.sweep(s, i * 0.055, 0.045, 3600, 4300, 0.35, Synth.Wave.SINE);
+                        }
+                        break;
+                    case 1:
+                        Synth.sweep(s, 0.0, 0.12, 2600, 2900, 0.4, Synth.Wave.SINE);
+                        Synth.sweep(s, 0.18, 0.16, 3300, 2400, 0.35, Synth.Wave.SINE);
+                        break;
+                    case 2:
+                        for (int i = 0; i < 4; i++) {
+                            Synth.sweep(s, i * 0.11, 0.09, 2400 + i * 300, 3400 - i * 200, 0.32,
+                                    Synth.Wave.SINE);
+                        }
+                        break;
+                    default:
+                        Synth.sweep(s, 0.0, 0.35, 4200, 2500, 0.35, Synth.Wave.SINE);
+                        Synth.sweep(s, 0.42, 0.10, 3000, 3500, 0.25, Synth.Wave.SINE);
+                        break;
                 }
-                gain = 0.35f;
-                break;
+                Synth.reverb(s, 0.7, 0.3, 0.25, false);
+                return s;
+            }
 
-            case SHOT:
-                // Bowstring: a low twang falling in pitch, then the hiss of
-                // the arrow leaving.
-                samples = Synth.buffer(0.30);
-                Synth.sweep(samples, 0, 0.12, 190, 120, 0.7, Synth.Wave.TRIANGLE);
-                Synth.tone(samples, 0.02, 0.22, 1, 0.25, Synth.Wave.NOISE, 0.02, 0.06);
-                Synth.lowPass(samples, 3000);
-                gain = 0.30f;
-                break;
+            case WING: {
+                s = Synth.buffer(0.45);
+                int flaps = 3 + take * 2;
+                for (int i = 0; i < flaps; i++) {
+                    Synth.tone(s, i * 0.065, 0.06, 140 + i, 0.5, Synth.Wave.NOISE, 0.006, 0.02);
+                }
+                Synth.bandPass(s, 700, 0.8);
+                return s;
+            }
 
-            case DEATH:
-                samples = Synth.buffer(0.55);
-                Synth.sweep(samples, 0, 0.50, 240, 120, 0.6, Synth.Wave.SAW);
-                Synth.sweep(samples, 0, 0.50, 480, 230, 0.25, Synth.Wave.TRIANGLE);
-                Synth.lowPass(samples, 1100);
-                gain = 0.28f;
-                break;
+            case CHOP: {
+                // Axe into wood: a crack, then the trunk's hollow ring.
+                s = Synth.buffer(0.6);
+                Synth.tone(s, 0, 0.05, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.008);
+                Synth.highPass(s, 900);
+                double f = 140 + take * 18;
+                Synth.pluck(s, 0.002, 0.5, f, 0.9, 0.35, 0.988, 10 + take);
+                Synth.pluck(s, 0.002, 0.3, f * 2.7, 0.35, 0.5, 0.982, 20 + take);
+                Synth.reverb(s, 0.55, 0.5, 0.25, false);
+                return s;
+            }
 
-            case HORN:
-                // Two long notes a fourth apart, the call that ends a fight.
-                samples = Synth.buffer(1.3);
-                Synth.tone(samples, 0.00, 0.60, 196, 0.6, Synth.Wave.SAW, 0.05, 0.45);
-                Synth.tone(samples, 0.55, 0.75, 262, 0.6, Synth.Wave.SAW, 0.05, 0.55);
-                Synth.lowPass(samples, 900);
-                Synth.fadeEnds(samples, 0.05);
-                gain = 0.45f;
-                break;
+            case SPLASH: {
+                s = Synth.buffer(0.9);
+                Synth.tone(s, 0, 0.16, 1, 0.55, Synth.Wave.NOISE, 0.030, 0.060);
+                Synth.lowPass(s, 900);
+                float[] fizz = Synth.buffer(0.9);
+                Synth.tone(fizz, 0.05, 0.7, 1, 0.42, Synth.Wave.NOISE, 0.070, 0.150);
+                Synth.bandPass(fizz, 3500, 0.6);
+                Synth.mix(s, fizz, 0, 0.8);
+                Synth.sweep(s, 0.01, 0.22, 420, 190, 0.14, Synth.Wave.SINE);
+                Synth.reverb(s, 0.5, 0.5, 0.2, false);
+                return s;
+            }
 
-            case FANFARE:
-                samples = Synth.buffer(2.2);
-                double[] up = {262, 330, 392, 523};
+            case CLASH: {
+                // Blade on blade. The partials are those of a free bar
+                // (1 : 2.76 : 5.40 : 8.93), not a harmonic series - that ratio
+                // is the difference between steel and a bell. Each take is a
+                // different pair of blades.
+                s = Synth.buffer(0.9);
+                float[] scrape = Synth.buffer(0.9);
+                Synth.tone(scrape, 0, 0.08, 1, 1.0, Synth.Wave.NOISE, 0.0003, 0.018);
+                Synth.highPass(scrape, 2500);
+                Synth.mix(s, scrape, 0, 0.7);
+                double[] ratios = {1, 2.76, 5.40, 8.93};
+                double[] amps = {0.6, 0.45, 0.30, 0.18};
+                for (int blade = 0; blade < 2; blade++) {
+                    double base = 520 + r.nextDouble() * 380 + blade * 170;
+                    for (int i = 0; i < ratios.length; i++) {
+                        double f = base * ratios[i];
+                        if (f > Synth.RATE * 0.45) {
+                            continue;
+                        }
+                        double decay = (0.22 - i * 0.04) * (blade == 0 ? 1 : 0.7);
+                        Synth.tone(s, 0.001, 0.85, f, amps[i] * (blade == 0 ? 1 : 0.6),
+                                Synth.Wave.SINE, 0.0004, decay);
+                        Synth.tone(s, 0.001, 0.85, f * 1.003, amps[i] * 0.4, Synth.Wave.SINE,
+                                0.0004, decay * 0.9);
+                    }
+                }
+                // The thump of the parry behind the ring.
+                Synth.drum(s, 0, 160, 0.35, 0.03, 0.5, 40 + take);
+                Synth.reverb(s, 0.45, 0.4, 0.22, false);
+                return s;
+            }
+
+            case PUNCH: {
+                s = Synth.buffer(0.3);
+                Synth.drum(s, 0, 85 + take * 12, 0.9, 0.05, 0.9, 50 + take);
+                Synth.lowPass(s, 2200);
+                Synth.reverb(s, 0.3, 0.6, 0.12, false);
+                return s;
+            }
+
+            case THUD: {
+                // A body or a bundle hitting the ground.
+                s = Synth.buffer(0.45);
+                Synth.drum(s, 0, 60 + take * 10, 0.9, 0.09, 1.0, 60 + take);
+                Synth.lowPass(s, 1200);
+                Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                return s;
+            }
+
+            case SHOT: {
+                // Bowstring: a low twang, then the arrow's hiss leaving.
+                s = Synth.buffer(0.55);
+                Synth.pluck(s, 0, 0.3, 98 + take * 9, 0.9, 0.55, 0.975, 70 + take);
+                float[] hiss = Synth.buffer(0.55);
+                Synth.tone(hiss, 0.02, 0.4, 1, 0.5, Synth.Wave.NOISE, 0.03, 0.08);
+                Synth.bandPass(hiss, 2200 + take * 300, 1.4);
+                Synth.mix(s, hiss, 0, 0.8);
+                Synth.reverb(s, 0.4, 0.5, 0.15, false);
+                return s;
+            }
+
+            case DEATH: {
+                // A man's cry falling away, then the body going down. The
+                // voice is a harmonic stack with a breath of air; the pitch
+                // drop is the cry.
+                s = Synth.buffer(1.1);
+                double f = 150 + take * 22 + r.nextDouble() * 10;
+                Synth.voiced(s, 0, 0.55, f, new double[]{1.0, 0.75, 0.55, 0.40, 0.25, 0.15},
+                        6.0, 0.03, 0.35, 5.0, 0.08, 0.55, 0.25, 0.7);
+                Synth.bandPass(s, 750 + take * 60, 0.9);
+                Synth.drum(s, 0.42 + take * 0.03, 58, 0.8, 0.08, 1.0, 80 + take);
+                Synth.reverb(s, 0.45, 0.5, 0.2, false);
+                return s;
+            }
+
+            case HORN: {
+                s = Synth.buffer(2.4);
+                Synth.brass(s, 0.0, 0.65, 196, 0.6, 0.12, 0.2);
+                Synth.brass(s, 0.6, 1.1, 261.6, 0.6, 0.12, 0.5);
+                Synth.brass(s, 0.6, 1.1, 130.8, 0.3, 0.15, 0.5);
+                Synth.reverb(s, 0.8, 0.4, 0.35, false);
+                return s;
+            }
+
+            case FANFARE: {
+                // Horns up the triad and hold the octave, drums rolling under.
+                s = Synth.buffer(3.6);
+                double[] up = {261.6, 329.6, 392.0, 523.3};
                 for (int i = 0; i < up.length; i++) {
-                    Synth.tone(samples, i * 0.22, 0.4 + (i == 3 ? 1.2 : 0), up[i], 0.5,
-                            Synth.Wave.SAW, 0.02, i == 3 ? 0.9 : 0.25);
-                    Synth.tone(samples, i * 0.22, 0.4 + (i == 3 ? 1.2 : 0), up[i] * 2, 0.18,
-                            Synth.Wave.SQUARE, 0.02, i == 3 ? 0.7 : 0.2);
+                    double len = i == 3 ? 1.9 : 0.34;
+                    Synth.brass(s, i * 0.24, len, up[i], 0.5, 0.05, i == 3 ? 0.8 : 0.1);
+                    Synth.brass(s, i * 0.24, len, up[i] / 2, 0.25, 0.06, i == 3 ? 0.8 : 0.1);
                 }
-                Synth.lowPass(samples, 2600);
-                Synth.fadeEnds(samples, 0.05);
-                gain = 0.5f;
-                break;
+                Synth.brass(s, 0.72, 1.9, 392.0, 0.3, 0.1, 0.8);
+                for (int i = 0; i < 10; i++) {
+                    Synth.drum(s, 0.72 + i * 0.06, 150, 0.25 + i * 0.03, 0.05, 0.8, 90 + i);
+                }
+                Synth.drum(s, 1.35, 65, 0.9, 0.3, 0.4, 99);
+                Synth.reverb(s, 0.85, 0.4, 0.35, false);
+                return s;
+            }
 
-            case DIRGE:
-                samples = Synth.buffer(2.6);
-                double[] down = {220, 196, 175, 147};
+            case DIRGE: {
+                // A low horn falling through the minor, a muffled drum.
+                s = Synth.buffer(4.2);
+                double[] down = {220, 196, 174.6, 146.8};
                 for (int i = 0; i < down.length; i++) {
-                    Synth.tone(samples, i * 0.55, 0.9, down[i], 0.5, Synth.Wave.TRIANGLE, 0.08, 0.5);
+                    Synth.brass(s, i * 0.7, i == 3 ? 1.6 : 0.8, down[i], 0.45, 0.2, 0.4);
+                    Synth.brass(s, i * 0.7, i == 3 ? 1.6 : 0.8, down[i] / 2, 0.3, 0.25, 0.4);
+                    Synth.drum(s, i * 0.7, 55, 0.6, 0.25, 0.2, 100 + i);
                 }
-                Synth.lowPass(samples, 1200);
-                Synth.fadeEnds(samples, 0.05);
-                gain = 0.5f;
-                break;
+                Synth.lowPass(s, 1800);
+                Synth.reverb(s, 0.9, 0.5, 0.4, false);
+                return s;
+            }
 
-            case FIRE:
-                // Crackle: sparse sharp noise clicks over a low roar.
-                samples = Synth.buffer(0.8);
-                Synth.tone(samples, 0, 0.8, 1, 0.25, Synth.Wave.NOISE, 0.2, 0.5);
-                Synth.lowPass(samples, 500);
-                for (int i = 0; i < 9; i++) {
-                    Synth.tone(samples, 0.05 + i * 0.083, 0.02, 1, 0.5, Synth.Wave.NOISE, 0.0005, 0.004);
+            case FIRE: {
+                // Roar under a crackle of sharp snaps.
+                s = Synth.buffer(1.2);
+                Synth.tone(s, 0, 1.2, 1, 0.3, Synth.Wave.NOISE, 0.25, 0.6);
+                Synth.lowPass(s, 450);
+                float[] snaps = Synth.buffer(1.2);
+                for (int i = 0; i < 14; i++) {
+                    Synth.tone(snaps, r.nextDouble() * 1.1, 0.02, 1, 0.3 + r.nextDouble() * 0.5,
+                            Synth.Wave.NOISE, 0.0003, 0.003);
                 }
-                Synth.fadeEnds(samples, 0.08);
-                gain = 0.3f;
-                break;
+                Synth.highPass(snaps, 1800);
+                Synth.mix(s, snaps, 0, 1);
+                Synth.fadeEnds(s, 0.1);
+                return s;
+            }
 
-            case WING:
-            default:
-                samples = Synth.buffer(0.30);
-                for (int i = 0; i < 4; i++) {
-                    Synth.tone(samples, i * 0.07, 0.06, 140, 0.5, Synth.Wave.NOISE, 0.004, 0.020);
+            case TRADE: {
+                // Coins: small inharmonic clinks dropped into a purse.
+                s = Synth.buffer(0.8);
+                for (int i = 0; i < 5; i++) {
+                    double at = i * 0.06 + r.nextDouble() * 0.02;
+                    double f = 2900 + r.nextDouble() * 1400;
+                    Synth.tone(s, at, 0.25, f, 0.4, Synth.Wave.SINE, 0.0004, 0.06);
+                    Synth.tone(s, at, 0.2, f * 2.41, 0.18, Synth.Wave.SINE, 0.0004, 0.04);
                 }
-                Synth.lowPass(samples, 900);
-                gain = 0.22f;
-                break;
+                Synth.reverb(s, 0.3, 0.5, 0.15, false);
+                return s;
+            }
+
+            case CHEER: {
+                // A village welcoming its new lord: a crowd of voices on an
+                // open "ah", each starting a moment apart.
+                s = Synth.buffer(2.2);
+                for (int v = 0; v < 14; v++) {
+                    double f = 140 + r.nextDouble() * 160;
+                    double at = r.nextDouble() * 0.25;
+                    Synth.voiced(s, at, 1.0 + r.nextDouble() * 0.6, f,
+                            new double[]{1.0, 0.8, 0.7, 0.5, 0.35, 0.2},
+                            5 + r.nextDouble() * 3, 0.03, -0.08, 4, 0.15, 0.5, 0.3, 0.25);
+                }
+                Synth.bandPass(s, 850, 0.6);
+                Synth.reverb(s, 0.7, 0.5, 0.3, false);
+                return s;
+            }
+
+            case COO:
+            default: {
+                // Pigeon: two soft hollow coos.
+                s = Synth.buffer(0.9);
+                Synth.voiced(s, 0.0, 0.3, 320, new double[]{1.0, 0.15}, 18, 0.03, 0.05, 6,
+                        0.2, 0.4, 0.15, 0.6);
+                Synth.voiced(s, 0.38, 0.4, 300, new double[]{1.0, 0.15}, 18, 0.03, 0.08, 6,
+                        0.2, 0.5, 0.15, 0.6);
+                Synth.lowPass(s, 1400);
+                return s;
+            }
         }
-
-        Synth.normalize(samples, 0.9f);
-        AudioNode node = Synth.node(samples, false);
-        node.setVolume(volume * gain);
-        return node;
     }
 }

@@ -278,7 +278,10 @@ public final class Settlements {
             return;
         }
 
+        vegetationRef = vegetation;
+        faunaRef = fauna;
         for (Settlement s : settlements) {
+            migrate(s);
             if (season != GameClock.Season.WINTER) {
                 for (Settlement.Field f : s.fields) {
                     f.growth = Math.min(1f, f.growth + 0.045f);
@@ -322,6 +325,9 @@ public final class Settlements {
 
         if (!v.hasWorkSite) {
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
+            if (v.hasWorkSite) {
+                v.idleDays = 0;
+            }
             return;
         }
 
@@ -335,6 +341,9 @@ public final class Settlements {
             v.carrying = false;
             v.load = 0f;
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
+            if (v.hasWorkSite) {
+                v.idleDays = 0;
+            }
             return;
         }
         v.working = true;
@@ -614,5 +623,72 @@ public final class Settlements {
         v.targetX = s.x;
         v.targetZ = s.z;
         v.load = 0f;
+        // Not stuck for ever on the square: after a couple of empty days he
+        // takes up whatever trade still has work, and on the way home he
+        // steps aside so the square does not turn into a crowd.
+        if (++v.idleDays >= 2) {
+            float[] tree = vegetationRef == null ? null
+                    : vegetationRef.claimTreeNear(v.x, v.z, WORK_RANGE);
+            boolean trees = tree != null;
+            if (trees) {
+                vegetationRef.release(tree[0], tree[1]);
+            }
+            boolean game = faunaRef != null && !faunaRef.sheep().isEmpty();
+            s.retrain(v, trees, game, rng);
+        }
+        double a = rng.nextFloat() * Math.PI * 2;
+        float r = 2.5f + rng.nextFloat() * Math.max(1f, s.radius - 4f);
+        float tx = s.x + (float) Math.cos(a) * r, tz = s.z + (float) Math.sin(a) * r;
+        if (onMap(tx, tz) && !map.isWater(clamp(tx), clamp(tz))) {
+            v.targetX = tx;
+            v.targetZ = tz;
+        }
+    }
+
+    private Vegetation vegetationRef;
+    private Fauna faunaRef;
+
+    /**
+     * People move from a full village to a neighbour with empty houses, the
+     * same lord's or nobody's - which is how a village emptied by war fills
+     * again instead of standing as a ghost town for the rest of the game.
+     */
+    private void migrate(Settlement from) {
+        if (from.hasRoom() || from.alarm > 0f || from.population() < 4
+                || from.food < from.population() * 1.2f) {
+            return;
+        }
+        Settlement best = null;
+        float bestD = 160f;
+        for (Settlement to : settlements) {
+            if (to == from || !to.hasRoom() || to.alarm > 0f || !to.reachable) {
+                continue;
+            }
+            boolean welcome = to.owner == from.owner
+                    || (to.population() == 0 && to.owner == Faction.NEUTRAL);
+            float d = (float) Math.hypot(to.x - from.x, to.z - from.z);
+            if (welcome && d < bestD) {
+                bestD = d;
+                best = to;
+            }
+        }
+        if (best == null || rng.nextFloat() > 0.35f) {
+            return;
+        }
+        for (Settlement.Villager v : from.villagers) {
+            if (v.alive() && !v.militia && !v.working && !v.carrying && v.weapon == null
+                    && v.prey == null && Float.isNaN(v.claimX)) {
+                v.deadDays = Float.MAX_VALUE; // leaves without a corpse
+                from.villagers.remove(v);
+                if (best.population() == 0 && best.owner == Faction.NEUTRAL) {
+                    best.owner = from.owner;
+                }
+                best.adopt(v.x, v.z, null, v.health, v.ageDays, rng);
+                Settlement.Villager moved = best.villagers.get(best.villagers.size() - 1);
+                moved.female = v.female;
+                moved.variant = v.variant;
+                return;
+            }
+        }
     }
 }

@@ -7,86 +7,134 @@ import com.jme3.audio.AudioNode;
 import java.util.Random;
 
 /**
- * Occasional sounds from the living region.
+ * The sound of the place itself.
  *
- * Cues are scheduled from what is actually alive rather than played on a fixed
- * timer: a region grazed bare goes quiet, and winter with no birdsong is a
- * thing the player can hear before reading it off the clock. The intervals are
- * in real seconds, not game days - at speed forty a per-day schedule would turn
- * a pastoral scene into machine-gun fire.
+ * Two kinds of thing. Beds are loops that are always running and only ever
+ * fade: the breeze over the grass, rain, a blizzard, the din of a battle, a
+ * camp fire, the tramp of the column. One-shots are the living region
+ * scheduled from what is actually alive - sheep, birds in season - in real
+ * seconds, so speed forty does not turn a pastoral scene into gunfire.
+ *
+ * What the camera sees decides the mix: zoomed out over the region the wind
+ * rises and the small sounds fall away; zoomed in on a village its sheep and
+ * its fire come forward.
  */
 public final class Ambience {
 
     private final Random rng = new Random();
 
-    private float bleatTimer;
-    private float birdTimer;
-    private float wingTimer;
+    private float bleatTimer = 4f;
+    private float birdTimer = 2f;
+    private float wingTimer = 9f;
 
-    private AudioNode rainLoop;
-    private AudioNode windLoop;
-    private float rainTarget, windTarget;
-    private float rainLevel, windLevel;
+    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH }
+
+    private final AudioNode[] beds = new AudioNode[Bed.values().length];
+    private final float[] targets = new float[Bed.values().length];
+    private final float[] levels = new float[Bed.values().length];
     private float gustTime;
 
+    private float closeness = 0.5f, battle, camp, march;
+
+    /** 0 zoomed right out .. 1 zoomed right in. */
+    public void setCloseness(float value) {
+        closeness = clamp(value);
+    }
+
+    /** How much fighting is in earshot, 0..1. */
+    public void setBattle(float value) {
+        battle = clamp(value);
+    }
+
+    /** A camp fire in view, 0..1 by how close. */
+    public void setCamp(float value) {
+        camp = clamp(value);
+    }
+
+    /** The player's column on the move in view, 0..1. */
+    public void setMarch(float value) {
+        march = clamp(value);
+    }
+
     /**
-     * Silences and releases the weather loops. Must be called when leaving a
-     * battle: a looping node outlives the scene that started it, which is
-     * why the rain kept falling over the main menu.
+     * Silences and releases every bed. Must be called when leaving a battle:
+     * a looping node outlives the scene that started it.
      */
     public void stop() {
-        if (rainLoop != null) {
-            rainLoop.stop();
-            windLoop.stop();
-            rainLoop = null;
-            windLoop = null;
+        for (int i = 0; i < beds.length; i++) {
+            if (beds[i] != null) {
+                beds[i].stop();
+                beds[i] = null;
+            }
+            levels[i] = 0f;
         }
-        rainLevel = 0f;
-        windLevel = 0f;
     }
 
     public void update(float tpf, Fauna fauna, GameClock.Season season, Weather weather) {
-        updateWeatherLoops(weather);
+        boolean rain = weather != null && weather.kind() == Weather.Kind.RAIN;
+        boolean snow = weather != null && weather.kind() == Weather.Kind.SNOW;
+        float storm = weather == null ? 0f : weather.intensity();
+        float far = 1f - closeness;
 
-        // The spell itself already fades, but the level has to fade too and
-        // more slowly, or the last drops stop mid-hiss. Weather trails off.
-        float step = Math.min(1f, tpf * 0.35f);
-        rainLevel += (rainTarget - rainLevel) * step;
-        windLevel += (windTarget - windLevel) * step;
-        if (rainLoop != null) {
-            // Gusts: two slow, unrelated swells, so neither loop ever settles
-            // into the flat drone that made the weather tiring to listen to.
-            gustTime += tpf;
-            float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
-                    + 0.10f * (float) Math.sin(gustTime * 1.13 + 1.7);
-            float master = Sfx.volume();
-            rainLoop.setVolume(rainLevel * master * (0.85f + 0.15f * gust));
-            windLoop.setVolume(windLevel * master * gust);
-            windLoop.setPitch(0.85f + 0.25f * gust);
+        targets[Bed.BREEZE.ordinal()] = 0.035f + 0.05f * far + (season == GameClock.Season.WINTER ? 0.02f : 0f);
+        targets[Bed.RAIN.ordinal()] = rain ? storm * (0.05f + 0.03f * closeness) : 0f;
+        targets[Bed.STORM.ordinal()] = snow ? storm * 0.08f : 0f;
+        targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
+        targets[Bed.CAMP.ordinal()] = camp * 0.14f;
+        targets[Bed.MARCH.ordinal()] = march * (0.03f + 0.07f * closeness);
+
+        gustTime += tpf;
+        float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
+                + 0.10f * (float) Math.sin(gustTime * 1.13 + 1.7);
+        float master = Sfx.volume();
+        for (Bed b : Bed.values()) {
+            int i = b.ordinal();
+            // Weather and battle swell and ebb slowly; the march stops with
+            // the men.
+            float rate = b == Bed.MARCH ? 2.5f : (b == Bed.BATTLE ? 0.8f : 0.35f);
+            levels[i] += (targets[i] - levels[i]) * Math.min(1f, tpf * rate);
+            if (levels[i] > 0.002f && beds[i] == null) {
+                float[] data = ready(b);
+                if (data == null) {
+                    continue;
+                }
+                beds[i] = Synth.node(data, true);
+                beds[i].setVolume(0f);
+                beds[i].play();
+            }
+            if (beds[i] != null) {
+                float shape = (b == Bed.BREEZE || b == Bed.STORM) ? gust
+                        : (b == Bed.RAIN ? 0.85f + 0.15f * gust : 1f);
+                beds[i].setVolume(levels[i] * master * shape);
+                if (b == Bed.BREEZE || b == Bed.STORM) {
+                    beds[i].setPitch(0.88f + 0.22f * gust);
+                }
+            }
         }
+
         if (fauna == null) {
             return;
         }
+        // Small sounds belong to the close view.
+        float near = 0.25f + 0.75f * closeness;
 
         bleatTimer -= tpf;
         if (bleatTimer <= 0f) {
             int sheep = fauna.sheepCount();
             if (sheep > 0) {
-                Sfx.play(Sfx.Cue.BLEAT);
+                Sfx.play(Sfx.Cue.BLEAT, near);
             }
-            // Averages ten seconds: the interval is base plus a random base,
-            // so base is two thirds of the target, and the flock size only
-            // shortens it once the herd is genuinely large.
             float base = sheep > 0 ? Math.max(16.7f, 160f / sheep) : 30f;
             bleatTimer = base + rng.nextFloat() * base;
         }
 
         birdTimer -= tpf;
         if (birdTimer <= 0f) {
-            // Songbirds fall silent from autumn on, not only in deep winter.
-            if (season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER) {
-                Sfx.play(Sfx.Cue.CHIRP);
-                birdTimer = 3.5f + rng.nextFloat() * 6f;
+            boolean song = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
+            if (song && !rain && !snow) {
+                Sfx.play(Sfx.Cue.CHIRP, near);
+                // Birds answer each other: sometimes a second call follows.
+                birdTimer = rng.nextFloat() < 0.35f ? 0.6f + rng.nextFloat() : 3.5f + rng.nextFloat() * 6f;
             } else {
                 birdTimer = 14f + rng.nextFloat() * 10f;
             }
@@ -94,73 +142,194 @@ public final class Ambience {
 
         wingTimer -= tpf;
         if (wingTimer <= 0f) {
-            Sfx.play(Sfx.Cue.WING);
+            Sfx.play(Sfx.Cue.WING, near);
             wingTimer = 11f + rng.nextFloat() * 14f;
         }
     }
 
-    /**
-     * Rain hisses, a blizzard howls. Both are continuous noise loops faded by
-     * intensity rather than one-shot cues, because weather does not happen at
-     * moments - it is either going on or it is not.
-     */
-    private void updateWeatherLoops(Weather weather) {
-        if (weather == null) {
-            return;
-        }
-        if (rainLoop == null) {
-            rainLoop = Synth.node(rainSamples(), true);
-            windLoop = Synth.node(windSamples(), true);
-            rainLoop.setVolume(0f);
-            windLoop.setVolume(0f);
-            rainLoop.play();
-            windLoop.play();
-        }
-        boolean rain = weather.kind() == Weather.Kind.RAIN;
-        boolean snow = weather.kind() == Weather.Kind.SNOW;
-        boolean on = !Sfx.isMuted();
-        rainTarget = (on && rain) ? weather.intensity() * 0.07f : 0f;
-        windTarget = (on && snow) ? weather.intensity() * 0.09f : 0f;
+    private static float clamp(float v) {
+        return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
+    // --------------------------------------------------------------- beds
+
+    private static final float[][] CACHE = new float[Bed.values().length][];
+    private static volatile boolean started;
+
     /**
-     * Rain: a soft, band-limited hiss under a patter of separate drops. The
-     * patter is what the ear follows; without it rain is just static.
+     * Renders every bed on a background thread. Called at start-up so the
+     * first battle does not stall while its din is synthesised.
      */
-    private static float[] rainSamples() {
-        java.util.Random r = new java.util.Random(17);
+    public static void prepare() {
+        if (started) {
+            return;
+        }
+        started = true;
+        Thread t = new Thread(() -> {
+            for (Bed b : Bed.values()) {
+                float[] data = samples(b);
+                synchronized (CACHE) {
+                    CACHE[b.ordinal()] = data;
+                }
+            }
+        }, "ambience");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    private static float[] ready(Bed b) {
+        prepare();
+        synchronized (CACHE) {
+            return CACHE[b.ordinal()];
+        }
+    }
+
+    private static float[] samples(Bed bed) {
+        switch (bed) {
+            case BREEZE:
+                return breeze();
+            case RAIN:
+                return rain();
+            case STORM:
+                return storm();
+            case BATTLE:
+                return battle();
+            case CAMP:
+                return camp();
+            case MARCH:
+            default:
+                return march();
+        }
+    }
+
+    /** Air moving over grass and through leaves: soft, wandering colour. */
+    private static float[] breeze() {
+        Random r = new Random(3);
+        float[] out = Synth.buffer(14.0);
+        Synth.tone(out, 0, 14.0, 1, 1.0, Synth.Wave.NOISE, 0.001, 140.0);
+        float[] leaves = out.clone();
+        Synth.lowPass(out, 500);
+        Synth.bandPass(leaves, 3800, 0.5);
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double rustle = Math.max(0, Math.sin(t * 0.9 + 1) * Math.sin(t * 0.37));
+            double env = 0.6 + 0.4 * Math.sin(t * 0.45) * Math.sin(t * 0.17 + 0.5);
+            out[i] = (float) ((out[i] * 1.4 + leaves[i] * rustle * 0.35) * env);
+        }
+        Synth.fadeEnds(out, 0.5);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** Rain: a soft hiss under separate drops; the drops are what the ear follows. */
+    private static float[] rain() {
+        Random r = new Random(17);
         float[] hiss = Synth.buffer(9.0);
         Synth.tone(hiss, 0, 9.0, 1, 1.0, Synth.Wave.NOISE, 0.001, 90.0);
-        Synth.lowPass(hiss, 3200);
-        float[] rumble = hiss.clone();
-        Synth.lowPass(rumble, 350);
-        for (int i = 0; i < hiss.length; i++) {
-            hiss[i] = (hiss[i] - rumble[i]) * 0.55f;
-        }
-        for (int i = 0; i < 420; i++) {
+        Synth.bandPass(hiss, 2400, 0.45);
+        for (int i = 0; i < 520; i++) {
             double at = r.nextDouble() * 8.9;
-            double f = 1800 + r.nextDouble() * 2600;
-            Synth.tone(hiss, at, 0.03, f, 0.10 + r.nextDouble() * 0.12, Synth.Wave.SINE, 0.0005, 0.006);
+            double f = 1500 + r.nextDouble() * 3000;
+            Synth.tone(hiss, at, 0.03, f, 0.08 + r.nextDouble() * 0.12, Synth.Wave.SINE, 0.0005, 0.005);
         }
         Synth.fadeEnds(hiss, 0.25);
         Synth.normalize(hiss, 0.6f);
         return hiss;
     }
 
-    /** Wind: low noise whose colour wanders, never a steady roar. */
-    private static float[] windSamples() {
+    /** Blizzard: low wind whose colour wanders, never a steady roar. */
+    private static float[] storm() {
         float[] out = Synth.buffer(12.0);
         Synth.tone(out, 0, 12.0, 1, 1.0, Synth.Wave.NOISE, 0.001, 120.0);
         float[] dark = out.clone();
+        float[] howl = out.clone();
         Synth.lowPass(dark, 260);
         Synth.lowPass(out, 900);
+        Synth.bandPass(howl, 520, 6);
         for (int i = 0; i < out.length; i++) {
             double t = i / (double) Synth.RATE;
             double mix = 0.5 + 0.5 * Math.sin(t * 0.52) * Math.sin(t * 0.19 + 0.8);
             double env = 0.45 + 0.35 * Math.sin(t * 0.31 + 0.4) + 0.20 * Math.sin(t * 0.83);
-            out[i] = (float) ((out[i] * mix + dark[i] * (1 - mix) * 1.6) * env);
+            double whistle = Math.max(0, Math.sin(t * 0.27 + 2)) * 0.6;
+            out[i] = (float) ((out[i] * mix + dark[i] * (1 - mix) * 1.6 + howl[i] * whistle) * env);
         }
         Synth.fadeEnds(out, 0.4);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /**
+     * A melee heard from a little way off: shouting voices, a scatter of
+     * steel, feet on the ground. Single clashes in view come on top of it.
+     */
+    private static float[] battle() {
+        Random r = new Random(29);
+        double len = 10.0;
+        float[] out = Synth.buffer(len);
+        for (int v = 0; v < 26; v++) {
+            double f = 110 + r.nextDouble() * 140;
+            double at = r.nextDouble() * (len - 1.2);
+            Synth.voiced(out, at, 0.4 + r.nextDouble() * 0.8, f,
+                    new double[]{1.0, 0.8, 0.6, 0.45, 0.3, 0.2}, 6, 0.04,
+                    r.nextDouble() * 0.2 - 0.1, 4, 0.2, 0.4, 0.35, 0.18);
+        }
+        Synth.bandPass(out, 700, 0.6);
+        for (int k = 0; k < 40; k++) {
+            double at = r.nextDouble() * (len - 0.4);
+            double f = 900 + r.nextDouble() * 900;
+            Synth.tone(out, at, 0.35, f, 0.06, Synth.Wave.SINE, 0.0004, 0.08);
+            Synth.tone(out, at, 0.35, f * 2.76, 0.04, Synth.Wave.SINE, 0.0004, 0.05);
+        }
+        float[] feet = Synth.buffer(len);
+        Synth.tone(feet, 0, len, 1, 0.5, Synth.Wave.NOISE, 0.001, 100);
+        Synth.lowPass(feet, 300);
+        Synth.mix(out, feet, 0, 0.8);
+        Synth.reverb(out, 0.7, 0.5, 0.35, true);
+        Synth.fadeEnds(out, 0.3);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** A camp fire: low roar, pops and the hiss of sap. */
+    private static float[] camp() {
+        Random r = new Random(41);
+        float[] out = Synth.buffer(8.0);
+        Synth.tone(out, 0, 8.0, 1, 0.35, Synth.Wave.NOISE, 0.001, 80);
+        Synth.lowPass(out, 380);
+        float[] pops = Synth.buffer(8.0);
+        for (int i = 0; i < 90; i++) {
+            Synth.tone(pops, r.nextDouble() * 7.9, 0.015, 1, 0.2 + r.nextDouble() * 0.6,
+                    Synth.Wave.NOISE, 0.0002, 0.002 + r.nextDouble() * 0.004);
+        }
+        Synth.highPass(pops, 1500);
+        Synth.mix(out, pops, 0, 0.9);
+        Synth.fadeEnds(out, 0.2);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /**
+     * The column on the move: feet in a loose rhythm and the jingle of kit.
+     * Loose matters - a perfect beat sounds like a metronome, not men.
+     */
+    private static float[] march() {
+        Random r = new Random(53);
+        double len = 6.0;
+        float[] out = Synth.buffer(len);
+        double step = 0.30;
+        for (double t = 0; t < len - 0.2; t += step) {
+            for (int m = 0; m < 3; m++) {
+                double at = t + r.nextDouble() * 0.09;
+                Synth.drum(out, at, 70 + r.nextDouble() * 30, 0.4, 0.035, 1.2, r.nextLong());
+            }
+            if (r.nextFloat() < 0.5f) {
+                double f = 4200 + r.nextDouble() * 1800;
+                Synth.tone(out, t + 0.05, 0.12, f, 0.05, Synth.Wave.SINE, 0.0004, 0.03);
+            }
+        }
+        Synth.lowPass(out, 2600);
+        Synth.fadeEnds(out, 0.1);
         Synth.normalize(out, 0.6f);
         return out;
     }

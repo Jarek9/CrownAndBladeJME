@@ -1,6 +1,8 @@
 package com.crownandblade;
 
+import com.crownandblade.audio.Ambience;
 import com.crownandblade.audio.Sfx;
+import com.crownandblade.audio.Soundtrack;
 import com.crownandblade.core.Config;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
@@ -68,6 +70,11 @@ public class Main extends SimpleApplication {
         Config.load();
         I18n.init(Config.get(Config.KEY_LANGUAGE, null));
         Sfx.setVolume(Float.parseFloat(Config.get(Config.KEY_VOLUME, "0.7")));
+        // Score, effects and ambient beds are all synthesised; start that
+        // work now so it is done before anybody needs to hear it.
+        stateManager.attach(new Soundtrack());
+        Sfx.warm();
+        Ambience.prepare();
         // SimpleApplication binds Escape to quit. The game needs Escape for
         // "back", so the built-in mapping goes before anything else claims it.
         if (inputManager.hasMapping(INPUT_MAPPING_EXIT)) {

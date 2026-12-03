@@ -892,7 +892,8 @@ public final class Warband {
         switch (order) {
             case ATTACK_VILLAGE:
                 // The captain directs from the edge; his men do the fighting.
-                stopAt = village == null ? 1.2f : village.radius + 14f;
+                stopAt = village == null ? 1.2f
+                        : (village.population() == 0 ? 1.5f : village.radius + 14f);
                 break;
             case ATTACK_BAND:
                 stopAt = 12f;
@@ -987,7 +988,9 @@ public final class Warband {
                 }
                 break;
             case ATTACK_VILLAGE:
-                if (village == null || village.owner == faction || village.population() == 0) {
+                // An empty village is still worth taking: walk in and it is
+                // yours, and settlers will follow.
+                if (village == null || village.owner == faction) {
                     orderCamp();
                 }
                 break;
@@ -1030,7 +1033,9 @@ public final class Warband {
         Settlement best = null;
         float bestD = Float.MAX_VALUE;
         for (Settlement v : settlements.all()) {
-            if (!v.reachable || v.population() == 0) {
+            // Only where there is a roof for him: a village does not swell
+            // past its houses because an army fell apart next to it.
+            if (!v.reachable || !v.hasRoom() || v.alarm > 0f) {
                 continue;
             }
             float d = s.distanceTo(v.x, v.z);
@@ -1059,12 +1064,18 @@ public final class Warband {
             if (s.deserted) {
                 // A deserter does not loiter: he walks to the nearest village
                 // that will have him and settles there.
-                if (s.refuge == null || s.refuge.population() == 0) {
+                if (s.refuge == null || !s.refuge.hasRoom()) {
                     s.refuge = refugeFor(s);
                 }
                 if (s.refuge == null) {
-                    tx = rallyX;
-                    tz = rallyZ;
+                    // Nowhere will have him: he walks out of the region.
+                    float[] edge = nearestEdge(s.x, s.z);
+                    tx = edge[0];
+                    tz = edge[1];
+                    if (s.distanceTo(tx, tz) < 3f) {
+                        gone.add(s);
+                        continue;
+                    }
                 } else {
                     tx = s.refuge.x;
                     tz = s.refuge.z;
@@ -1174,11 +1185,33 @@ public final class Warband {
 
     private void settleDeserters() {
         for (Soldier s : settled) {
-            if (soldiers.remove(s)) {
-                s.refuge.adopt(s.x, s.z, s.weapon, s.health, s.ageDays, rng);
+            if (s.refuge != null && s.refuge.adopt(s.x, s.z, s.weapon, s.health, s.ageDays, rng)) {
+                soldiers.remove(s);
+            } else {
+                s.refuge = null;
             }
         }
         settled.clear();
+        soldiers.removeAll(gone);
+        gone.clear();
+    }
+
+    private final List<Soldier> gone = new ArrayList<>();
+
+    /** Closest point on the playable border, a little inside it. */
+    private static float[] nearestEdge(float x, float z) {
+        float max = BattleMap.VERTS - 3f;
+        float[][] c = {{2f, z}, {max, z}, {x, 2f}, {x, max}};
+        float[] best = c[0];
+        float bestD = Float.MAX_VALUE;
+        for (float[] p : c) {
+            float d = Math.abs(p[0] - x) + Math.abs(p[1] - z);
+            if (d < bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        return best;
     }
 
     /** Leaderless men scatter: a band is its captain. */

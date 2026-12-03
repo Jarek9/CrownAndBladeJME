@@ -14,13 +14,16 @@ import java.nio.ByteBuffer;
  * That keeps the download small, lets a sound be reseeded rather than
  * re-recorded, and means no licensing question about any of it.
  *
- * Everything is mono at a modest rate. These are short cues and a background
- * loop heard behind a game, not material anyone will listen to closely, and
- * halving the rate halves the memory a minute-long loop occupies.
+ * Everything is mono at 32 kHz: high enough for the shimmer of steel and the
+ * air in a flute, low enough that a minute of music is a couple of megabytes.
+ *
+ * Beyond plain oscillators there are the three things that make synthesis
+ * stop sounding like a test signal: plucked strings (Karplus-Strong), proper
+ * resonant filters, and a room (a Freeverb-style reverb) for it all to sound in.
  */
 public final class Synth {
 
-    public static final int RATE = 22050;
+    public static final int RATE = 32000;
 
     public enum Wave { SINE, TRIANGLE, SAW, SQUARE, NOISE }
 
@@ -261,6 +264,256 @@ public final class Synth {
             double air = (((noise >>> 40) / (double) (1 << 23)) - 1.0) * breath;
 
             out[index] += (float) ((tone + air * envelope) * envelope * amplitude);
+        }
+    }
+
+    // ------------------------------------------------------------ strings
+
+    /**
+     * A plucked string: Karplus-Strong with fractional tuning.
+     *
+     * A burst of filtered noise circulates in a delay line one period long,
+     * softened a little on every pass. That loss is exactly what a real
+     * string does - the highs die first - which is why this reads as a lute
+     * or a harp where a decaying triangle wave reads as a chip tune.
+     *
+     * @param brightness 0..1, how much treble the pick puts into the string
+     * @param sustain    0..1, how long it rings (0.990 dull .. 0.9995 harp)
+     */
+    public static void pluck(float[] out, double at, double seconds, double frequency,
+                             double amplitude, double brightness, double sustain, long seed) {
+        double period = RATE / frequency - 0.5;
+        int n = Math.max(2, (int) Math.floor(period));
+        double frac = period - n;
+        double c = (1 - frac) / (1 + frac);
+        double[] line = new double[n];
+        long st = seed * 0x9E3779B97F4A7C15L + Double.doubleToLongBits(frequency);
+        double lp = 0;
+        double a = 0.15 + 0.85 * brightness;
+        for (int i = 0; i < n; i++) {
+            st = st * 6364136223846793005L + 1442695040888963407L;
+            double r = ((st >>> 40) / (double) (1 << 23)) - 1.0;
+            lp += a * (r - lp);
+            line[i] = lp;
+        }
+        // Remove the burst's offset or the string thumps.
+        double mean = 0;
+        for (double v : line) {
+            mean += v;
+        }
+        mean /= n;
+        for (int i = 0; i < n; i++) {
+            line[i] -= mean;
+        }
+        int start = (int) (at * RATE);
+        int length = (int) (seconds * RATE);
+        int pos = 0;
+        double prev = 0, apX = 0, apY = 0;
+        int fade = Math.min(length / 4, (int) (0.03 * RATE));
+        for (int i = 0; i < length; i++) {
+            double cur = line[pos];
+            double avg = 0.5 * (cur + prev) * sustain;
+            prev = cur;
+            double y = c * avg + apX - c * apY;
+            apX = avg;
+            apY = y;
+            line[pos] = y;
+            pos = pos + 1 == n ? 0 : pos + 1;
+            int index = start + i;
+            if (index < 0 || index >= out.length) {
+                continue;
+            }
+            double env = i < 24 ? i / 24.0 : 1.0;
+            if (i > length - fade) {
+                env *= (length - i) / (double) fade;
+            }
+            out[index] += (float) (cur * env * amplitude);
+        }
+    }
+
+    /**
+     * Brass: harmonics that brighten as the note swells, with a slight
+     * vibrato. Horns are slow to speak, which is half of what makes them
+     * sound like horns.
+     */
+    public static void brass(float[] out, double at, double seconds, double frequency,
+                             double amplitude, double attack, double release) {
+        int start = (int) (at * RATE);
+        int length = (int) (seconds * RATE);
+        double phase = 0;
+        for (int i = 0; i < length; i++) {
+            int index = start + i;
+            if (index < 0 || index >= out.length) {
+                continue;
+            }
+            double t = i / (double) RATE;
+            double env = t < attack ? Math.pow(t / attack, 1.5)
+                    : (t > seconds - release ? Math.max(0, (seconds - t) / release) : 1.0);
+            double vib = 1.0 + 0.004 * Math.sin(t * Math.PI * 2 * 5.2) * Math.min(1, t / 0.4);
+            phase += frequency * vib / RATE;
+            phase -= Math.floor(phase);
+            // Brightness follows loudness: soft horn notes are nearly pure.
+            double bright = 0.25 + 0.75 * env;
+            double v = 0;
+            double norm = 0;
+            for (int h = 1; h <= 9; h++) {
+                double w = Math.pow(bright, h - 1) / h;
+                v += w * Math.sin(phase * Math.PI * 2 * h);
+                norm += w;
+            }
+            out[index] += (float) (v / norm * env * amplitude);
+        }
+    }
+
+    /** A frame drum or tabor: a pitched skin that drops as it settles. */
+    public static void drum(float[] out, double at, double frequency, double amplitude,
+                            double decay, double slap, long seed) {
+        int start = (int) (at * RATE);
+        int length = (int) (decay * 6 * RATE);
+        double phase = 0;
+        long st = seed ^ 0x5DEECE66DL;
+        double lp = 0;
+        for (int i = 0; i < length; i++) {
+            int index = start + i;
+            if (index < 0 || index >= out.length) {
+                continue;
+            }
+            double t = i / (double) RATE;
+            double f = frequency * (1 + 0.6 * Math.exp(-t * 40));
+            phase += f / RATE;
+            phase -= Math.floor(phase);
+            double body = Math.sin(phase * Math.PI * 2) * Math.exp(-t / decay);
+            st = st * 6364136223846793005L + 1442695040888963407L;
+            double r = ((st >>> 40) / (double) (1 << 23)) - 1.0;
+            lp += 0.35 * (r - lp);
+            double skin = lp * Math.exp(-t / 0.012) * slap;
+            double env = i < 16 ? i / 16.0 : 1.0;
+            out[index] += (float) ((body + skin) * env * amplitude);
+        }
+    }
+
+    // ------------------------------------------------------------ filters
+
+    /** Resonant band pass (RBJ biquad), in place. */
+    public static void bandPass(float[] out, double centreHz, double q) {
+        biquad(out, centreHz, q, 0);
+    }
+
+    /** Resonant high pass (RBJ biquad), in place. */
+    public static void highPass(float[] out, double cutoffHz) {
+        biquad(out, cutoffHz, 0.707, 1);
+    }
+
+    private static void biquad(float[] out, double f0, double q, int kind) {
+        double w = 2 * Math.PI * f0 / RATE;
+        double alpha = Math.sin(w) / (2 * q);
+        double cw = Math.cos(w);
+        double b0, b1, b2;
+        if (kind == 0) {
+            b0 = alpha;
+            b1 = 0;
+            b2 = -alpha;
+        } else {
+            b0 = (1 + cw) / 2;
+            b1 = -(1 + cw);
+            b2 = (1 + cw) / 2;
+        }
+        double a0 = 1 + alpha, a1 = -2 * cw, a2 = 1 - alpha;
+        b0 /= a0;
+        b1 /= a0;
+        b2 /= a0;
+        a1 /= a0;
+        a2 /= a0;
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (int i = 0; i < out.length; i++) {
+            double x = out[i];
+            double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            out[i] = (float) y;
+        }
+    }
+
+    /** Adds src into dst at a time offset. */
+    public static void mix(float[] dst, float[] src, double at, double gain) {
+        int start = (int) (at * RATE);
+        for (int i = 0; i < src.length; i++) {
+            int index = start + i;
+            if (index >= 0 && index < dst.length) {
+                dst[index] += (float) (src[i] * gain);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- reverb
+
+    private static final int[] COMBS = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
+    private static final int[] ALLPASSES = {556, 441, 341, 225};
+
+    /**
+     * A room for the sound to live in (Freeverb, mono).
+     *
+     * Dry synthesis is what gives it away: every real sound arrives with its
+     * echoes from the walls or the hills. A little of this turns a beep into
+     * something heard in a place.
+     *
+     * @param room 0..1 size of the space
+     * @param damp 0..1 how quickly the echoes lose their treble
+     * @param wet  share of reverb in the result
+     * @param loop true for a looping bed: the tail wraps round to the start,
+     *             so the seam does not cut the echoes off
+     */
+    public static void reverb(float[] out, double room, double damp, double wet, boolean loop) {
+        double scale = RATE / 44100.0;
+        double feedback = 0.70 + room * 0.28;
+        double d = damp * 0.4;
+        int nc = COMBS.length, na = ALLPASSES.length;
+        double[][] comb = new double[nc][];
+        double[] combLp = new double[nc];
+        int[] cp = new int[nc];
+        for (int i = 0; i < nc; i++) {
+            comb[i] = new double[Math.max(1, (int) (COMBS[i] * scale))];
+        }
+        double[][] ap = new double[na][];
+        int[] apos = new int[na];
+        for (int i = 0; i < na; i++) {
+            ap[i] = new double[Math.max(1, (int) (ALLPASSES[i] * scale))];
+        }
+        float[] dry = out.clone();
+        int passes = loop ? 2 : 1;
+        for (int pass = 0; pass < passes; pass++) {
+            boolean write = pass == passes - 1;
+            for (int s = 0; s < dry.length; s++) {
+                double input = dry[s] * 0.015;
+                double acc = 0;
+                for (int i = 0; i < nc; i++) {
+                    double[] buf = comb[i];
+                    double o = buf[cp[i]];
+                    combLp[i] = o * (1 - d) + combLp[i] * d;
+                    buf[cp[i]] = input + combLp[i] * feedback;
+                    cp[i] = cp[i] + 1 == buf.length ? 0 : cp[i] + 1;
+                    acc += o;
+                }
+                for (int i = 0; i < na; i++) {
+                    double[] buf = ap[i];
+                    double b = buf[apos[i]];
+                    buf[apos[i]] = acc + b * 0.5;
+                    acc = b - acc;
+                    apos[i] = apos[i] + 1 == buf.length ? 0 : apos[i] + 1;
+                }
+                if (write) {
+                    out[s] = (float) (dry[s] * (1 - wet * 0.5) + acc * wet * 3.0);
+                }
+            }
+        }
+    }
+
+    /** Soft saturation: glues a mix and keeps peaks from clipping hard. */
+    public static void saturate(float[] out, float drive) {
+        for (int i = 0; i < out.length; i++) {
+            out[i] = (float) Math.tanh(out[i] * drive) / (float) Math.tanh(drive);
         }
     }
 }

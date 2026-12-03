@@ -155,7 +155,8 @@ public final class Conflict {
             s.alarm = Math.max(0f, s.alarm - gameDays);
             s.sinceYield += gameDays;
             for (Warband b : bands) {
-                if (!b.alive() || b.targetVillage() != s || truceCovers(b.faction, s.owner)) {
+                if (!b.alive() || b.targetVillage() != s
+                        || (truceCovers(b.faction, s.owner) && s.population() > 0)) {
                     continue;
                 }
                 if (b.captain.distanceTo(s.x, s.z) < s.radius + SIEGE_REACH) {
@@ -170,6 +171,13 @@ public final class Conflict {
                 continue;
             }
             Warband b = s.attacker;
+            // Nobody home: the captain walks in and plants his banner.
+            if (s.population() == 0) {
+                if (s.sinceYield > 0.5f && b.captain.distanceTo(s.x, s.z) < s.radius + 2f) {
+                    yieldTo(s, b, 0.6f, EventKind.JOINED);
+                }
+                continue;
+            }
             if (b.posture == Warband.Posture.PASSIVE) {
                 persuade(s, b, gameDays);
                 continue;

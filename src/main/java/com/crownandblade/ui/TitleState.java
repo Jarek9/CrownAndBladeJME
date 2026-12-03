@@ -1,7 +1,7 @@
 package com.crownandblade.ui;
 
 import com.crownandblade.Main;
-import com.crownandblade.audio.Music;
+import com.crownandblade.audio.Soundtrack;
 import com.crownandblade.audio.Sfx;
 import com.crownandblade.core.Campaign;
 import com.jme3.audio.AudioNode;
@@ -55,7 +55,6 @@ public class TitleState extends BaseAppState {
     private Node ui;
     private Container panel;
     private Label status;
-    private AudioNode theme;
     private java.util.List<String> licensePages;
     private int licensePage;
     private float width, height, fontSize;
@@ -93,8 +92,7 @@ public class TitleState extends BaseAppState {
 
         // Composed on first entry to the title screen, which costs a fraction
         // of a second once rather than lengthening application startup.
-        theme = Music.compose(bannerSeed);
-        theme.play();
+        Soundtrack.play(Soundtrack.Mood.TITLE);
     }
 
     // ---------------------------------------------------------------- menus
@@ -102,10 +100,38 @@ public class TitleState extends BaseAppState {
         Container c = newPanel();
         addButton(c, I18n.get("btn.newgame"), src -> onNewGame());
         addButton(c, I18n.get("btn.loadgame"), src -> showLoadMenu());
+        addButton(c, I18n.get("btn.sound"), src -> showSoundMenu());
         addButton(c, I18n.get("btn.closegame"), src -> getApplication().stop());
         addButton(c, I18n.get("btn.licenses"), src -> showLicenses());
         place(c);
         setStatus("");
+    }
+
+    /** Effects and music volume, each stepped by a fifth and wrapping. */
+    private void showSoundMenu() {
+        Container c = newPanel();
+        int fx = Math.round(Sfx.rawVolume() * 100f);
+        int mu = Math.round(Soundtrack.volume() * 100f);
+        addButton(c, I18n.get("btn.sfxvolume", fx), src -> {
+            Sfx.setVolume(step(Sfx.rawVolume()));
+            Config.set(Config.KEY_VOLUME, Float.toString(Sfx.rawVolume()));
+            Config.save();
+            Sfx.play(Sfx.Cue.CHOP);
+            showSoundMenu();
+        });
+        addButton(c, I18n.get("btn.musicvolume", mu), src -> {
+            Soundtrack.setVolume(step(Soundtrack.volume()));
+            Config.save();
+            showSoundMenu();
+        });
+        addButton(c, I18n.get("btn.back"), src -> showMainMenu());
+        place(c);
+        setStatus("");
+    }
+
+    private static float step(float v) {
+        float next = Math.round(v * 5f + 1f) / 5f;
+        return next > 1.001f ? 0f : next;
     }
 
     private void showLoadMenu() {
@@ -268,10 +294,6 @@ public class TitleState extends BaseAppState {
 
     @Override
     protected void cleanup(Application app) {
-        if (theme != null) {
-            theme.stop();
-            theme = null;
-        }
         if (ui != null) {
             ui.removeFromParent();
             ui = null;

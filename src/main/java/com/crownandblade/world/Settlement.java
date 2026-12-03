@@ -107,6 +107,8 @@ public final class Settlement {
         public boolean hasWorkSite;
         public boolean hasBoat;
         public int fieldIndex = -1;
+        /** Days in a row this worker found nothing to do. */
+        public int idleDays;
 
         public static final int MAX_HEALTH = 100;
 
@@ -275,7 +277,10 @@ public final class Settlement {
      * goes into the village's hands, which is one more reason desertion
      * costs a captain twice.
      */
-    public void adopt(float px, float pz, Weapon weapon, int health, float age, Random rng) {
+    public boolean adopt(float px, float pz, Weapon weapon, int health, float age, Random rng) {
+        if (!hasRoom()) {
+            return false;
+        }
         Villager v = new Villager(this);
         v.female = false;
         v.job = pickJob(rng);
@@ -288,6 +293,51 @@ public final class Settlement {
         v.weapon = weapon;
         v.variant = (byte) rng.nextInt(VARIANTS);
         villagers.add(v);
+        return true;
+    }
+
+    /** True while a standing house has a bed free. */
+    public boolean hasRoom() {
+        return population() < standingHouses() * 3;
+    }
+
+    /**
+     * Finds a trade with work actually to be had for someone who stood idle,
+     * so nobody waits on the square for trees or sheep that are gone.
+     *
+     * @param idle what the old trade could not find
+     */
+    void retrain(Villager v, boolean trees, boolean game, Random rng) {
+        int farmers = 0, fishers = 0;
+        for (Villager o : villagers) {
+            if (o == v || !o.alive()) {
+                continue;
+            }
+            if (o.job == Job.FARMER) {
+                farmers++;
+            } else if (o.job == Job.FISHER) {
+                fishers++;
+            }
+        }
+        Job next;
+        if (farmers < fields.size()) {
+            next = Job.FARMER;
+        } else if (hasShore() && fishers < Math.max(2, shores.size())) {
+            next = Job.FISHER;
+        } else if (game && v.job != Job.HUNTER) {
+            next = Job.HUNTER;
+        } else if (trees && v.job != Job.LUMBERJACK && wood < 12f) {
+            next = Job.LUMBERJACK;
+        } else if (!fields.isEmpty()) {
+            // A second pair of hands on a plot: slower than a field of his
+            // own, but bread rather than nothing.
+            next = Job.FARMER;
+        } else {
+            next = hasShore() ? Job.FISHER : v.job;
+        }
+        v.job = next;
+        v.fieldIndex = -1;
+        v.idleDays = 0;
     }
 
     /**
@@ -364,7 +414,8 @@ public final class Settlement {
         }
 
         capacity = standingHouses() * 3;
-        if (!starving && population() < capacity
+        // Nobody is born in an empty village; it fills by people moving in.
+        if (!starving && alarm <= 0f && population() >= 2 && population() < capacity
                 && food > population() * BIRTH_THRESHOLD && rng.nextFloat() < 0.12f) {
             add(rng, 0f);
             food -= 1.5f;
