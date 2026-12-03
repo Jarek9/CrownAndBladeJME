@@ -41,13 +41,15 @@ public final class CommandBar {
         TRADE("cmd.trade", "T", 0),
         PIGEON("cmd.pigeon", "O", 0),
         FIND("cmd.find", "H", 0),
+        HOLD("cmd.hold", "K", 0),
         PASSIVE("cmd.passive", "1", 1),
         NEUTRAL("cmd.neutral", "2", 1),
         AGGRESSIVE("cmd.aggressive", "3", 1),
         PROMOTE("cmd.promote", "P", 1),
         MERGE("cmd.merge", "J", 1),
         NEXT("cmd.next", "Tab", 1),
-        NEWS("cmd.news", "L", 1);
+        NEWS("cmd.news", "L", 1),
+        RETREAT("cmd.retreat", "B", 1);
 
         final String key;
         final String hotkey;
@@ -94,7 +96,7 @@ public final class CommandBar {
         this.parent = parent;
         this.assets = assets;
         this.pad = Math.round(fontSize * 0.5f);
-        float buttonFont = fontSize * 0.78f;
+        float buttonFont = fontSize * 0.72f;
         float capFont = fontSize * 0.55f;
         float buttonH = Math.round(buttonFont * 2.0f);
         float gap = Math.round(fontSize * 0.25f);
@@ -124,7 +126,7 @@ public final class CommandBar {
         // ---- orders -----------------------------------------------------
         float left = cardW + pad * 2;
         float right = screenWidth - reserveRight - pad;
-        int perRow = 7;
+        int perRow = 8;
         float buttonW = Math.round((right - left - gap * (perRow - 1)) / perRow);
         tip = label("", tipFont, DIM);
         tip.setLocalTranslation(left, height - pad + 2f, 1f);

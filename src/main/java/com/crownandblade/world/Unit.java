@@ -39,6 +39,13 @@ public abstract class Unit implements java.io.Serializable {
     public Unit target;
     public float attackTimer;
 
+    /**
+     * Fighting spirit, 0..1. It sinks with wounds, losses and being
+     * outnumbered, rises with the captain close by and with experience;
+     * below a fifth, a man runs.
+     */
+    public float morale = 1f;
+
     /** Game days left running from a fight after losing heart. */
     public float fleeDays;
 

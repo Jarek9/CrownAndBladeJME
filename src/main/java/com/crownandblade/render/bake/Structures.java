@@ -418,6 +418,51 @@ public final class Structures {
         s.roofGable(0.95, 0.75, 1.72, 0.55, thatch(0xB8924E, 0), true);
     }
 
+    /**
+     * An iron mine in the hillside: a mound of grey rock, a timbered adit
+     * going into it, and a spoil heap of rust-red ore beside the mouth.
+     */
+    public static void mine(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.55;
+        // Raw rock, mottled and lichened - not the dressed stone of a wall.
+        Mat rock = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double n = Math.sin(x * 13 + Math.sin(z * 11) * 2) * Math.sin(y * 17 + Math.sin(x * 9) * 2);
+            double f = Math.sin(x * 47 + z * 31) * Math.sin(y * 53 - x * 19);
+            double k = 0.82 + 0.12 * n + 0.06 * f;
+            double moss = Math.max(0, ny - 0.6) * (0.5 + 0.5 * n);
+            out[0] = (0.50 - moss * 0.12) * k;
+            out[1] = (0.48 + moss * 0.05) * k;
+            out[2] = (0.45 - moss * 0.12) * k;
+        });
+        // The outcrop: a few great boulders shouldered together.
+        double[][] stones = {{0, 0.55, -0.35, 1.05}, {-0.9, 0.38, -0.1, 0.72}, {0.95, 0.4, -0.2, 0.75},
+            {0.35, 0.95, -0.7, 0.8}, {-0.45, 0.85, -0.75, 0.7}};
+        for (double[] b : stones) {
+            r.ellipsoid(s.w(b[0], b[1], b[2]), s.wd(b[3], 0, 0), s.wd(0, b[3] * 0.72, 0),
+                    s.wd(0, 0, b[3] * 0.9), rock);
+        }
+        // The adit: a dark mouth under a timber frame.
+        s.quad(V.of(-0.36, 0.0, 0.62), V.of(0.36, 0.0, 0.62), V.of(0.36, 0.78, 0.55), V.of(-0.36, 0.78, 0.55), DARK);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(s.w(e * 0.42, 0.0, 0.66), s.w(e * 0.42, 0.88, 0.62), 0.065, BEAM);
+        }
+        r.capsule(s.w(-0.55, 0.88, 0.63), s.w(0.55, 0.88, 0.63), 0.07, BEAM);
+        // Spoil heap of ore, and a pick left against it.
+        Mat ore = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double k = 0.75 + 0.35 * Math.sin(x * 41 + Math.sin(z * 37) * 3) * Math.sin(y * 33);
+            out[0] = 0.52 * k;
+            out[1] = 0.26 * k;
+            out[2] = 0.16 * k;
+        });
+        for (int i = 0; i < 6; i++) {
+            double a = i * 1.1;
+            r.sphere(s.w(1.05 + Math.cos(a) * 0.25, 0.12 + (i % 3) * 0.05, 0.75 + Math.sin(a) * 0.2), 0.16, ore);
+        }
+        r.capsule(s.w(0.75, 0.05, 0.95), s.w(0.95, 0.65, 0.85), 0.03, POLE);
+        r.capsule(s.w(0.82, 0.62, 0.86), s.w(1.08, 0.66, 0.86), 0.025, Mat.metal(0x7C828C));
+    }
+
     public static void monument(Raster r) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;

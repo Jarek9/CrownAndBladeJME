@@ -206,6 +206,89 @@ public final class Settlements implements java.io.Serializable {
         this.rng = new Random(seed ^ 0x1D8E4C21L);
         place(count);
         mask = new VillageMask(map, settlements);
+        placeDeposits(seed);
+    }
+
+    // ------------------------------------------------------------ iron ore
+
+    /** Iron ore showing in the hills, as {x, z}: a mine for any village close by. */
+    private List<float[]> deposits;
+    /** A village within this of a deposit digs it. */
+    public static final float MINE_REACH = 48f;
+
+    public List<float[]> deposits() {
+        if (deposits == null) {
+            placeDeposits(settlements.size() * 977L);
+        }
+        return deposits;
+    }
+
+    /**
+     * Outcrops in the hills beside about a third of the villages - ore is
+     * where the ground rises, and a mine with no village near it is worth
+     * nothing to anybody. Never two close together.
+     */
+    private void placeDeposits(long seed) {
+        Random r = new Random(seed ^ 0x0BE5L);
+        deposits = new ArrayList<>();
+        List<Settlement> order = new ArrayList<>(settlements);
+        java.util.Collections.shuffle(order, r);
+        int want = Math.max(1, (settlements.size() + 1) / 3);
+        for (Settlement v : order) {
+            if (deposits.size() >= want) {
+                break;
+            }
+            float bx = Float.NaN, bz = Float.NaN, bh = -Float.MAX_VALUE;
+            for (int k = 0; k < 60; k++) {
+                double a = r.nextDouble() * Math.PI * 2;
+                float d = v.radius + 12f + r.nextFloat() * 22f;
+                float x = v.x + (float) Math.cos(a) * d, z = v.z + (float) Math.sin(a) * d;
+                if (x < 10 || z < 10 || x > BattleMap.VERTS - 10 || z > BattleMap.VERTS - 10
+                        || map.isWater(Math.round(x), Math.round(z))) {
+                    continue;
+                }
+                boolean clear = true;
+                for (Settlement o : settlements) {
+                    if (Math.hypot(o.x - x, o.z - z) < o.radius + 6f) {
+                        clear = false;
+                    }
+                }
+                for (float[] dep : deposits) {
+                    if (Math.hypot(dep[0] - x, dep[1] - z) < 90f) {
+                        clear = false;
+                    }
+                }
+                float h = map.elevationAt(x, z);
+                if (clear && h > bh) {
+                    bh = h;
+                    bx = x;
+                    bz = z;
+                }
+            }
+            if (!Float.isNaN(bx)) {
+                deposits.add(new float[]{bx, bz});
+            }
+        }
+        for (Settlement v : settlements) {
+            v.mine = false;
+            for (float[] d : deposits) {
+                if (Math.hypot(d[0] - v.x, d[1] - v.z) < MINE_REACH) {
+                    v.mine = true;
+                }
+            }
+        }
+    }
+
+    private List<Settlement> forged = new ArrayList<>();
+
+    /** Villages whose workshop made something since the last call. */
+    public List<Settlement> drainForged() {
+        if (forged == null || forged.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Settlement> out = new ArrayList<>(forged);
+        forged.clear();
+        return out;
     }
 
     public VillageMask mask() {
@@ -352,11 +435,47 @@ public final class Settlements implements java.io.Serializable {
     }
 
     // ------------------------------------------------------------ movement
+    // ----------------------------------------------------- level of detail
+
+    private transient float focusX, focusZ, focusReach;
+    private transient boolean focusSet;
+    private transient int lodTick;
+    private transient float[] lodCarry;
+
+    /**
+     * Where the camera looks. Villagers in villages well out of view walk
+     * in coarser steps - a third as often, three times as far - which no
+     * eye can see and which keeps a big region cheap. Unset, everything
+     * runs at full detail.
+     */
+    public void setFocus(float x, float z, float reach) {
+        focusSet = true;
+        focusX = x;
+        focusZ = z;
+        focusReach = reach;
+    }
+
     public void advance(float gameDays) {
         if (gameDays <= 0f) {
             return;
         }
-        for (Settlement s : settlements) {
+        lodTick++;
+        if (lodCarry == null || lodCarry.length < settlements.size()) {
+            lodCarry = new float[settlements.size() + 8];
+        }
+        float fullDays = gameDays;
+        for (int si = 0; si < settlements.size(); si++) {
+            Settlement s = settlements.get(si);
+            gameDays = fullDays;
+            if (focusSet && s.alarm <= 0f
+                    && Math.abs(s.x - focusX) + Math.abs(s.z - focusZ) > focusReach * 1.4f + 80f) {
+                lodCarry[si] += fullDays;
+                if ((lodTick + si) % 3 != 0) {
+                    continue;
+                }
+                gameDays = lodCarry[si];
+            }
+            lodCarry[si] = 0f;
             boolean alarmed = s.alarm > 0f;
             int huddle = 0;
             for (Settlement.Villager v : s.villagers) {
@@ -471,6 +590,12 @@ public final class Settlements implements java.io.Serializable {
             }
             burn(s);
             s.consume(rng, seasonConsumption());
+            if (s.madeToday) {
+                if (forged == null) {
+                    forged = new ArrayList<>();
+                }
+                forged.add(s);
+            }
             boolean wasRuined = false;
             for (Settlement.House h : s.houses) {
                 wasRuined |= h.ruined;

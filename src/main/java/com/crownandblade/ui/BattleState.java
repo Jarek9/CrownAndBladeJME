@@ -91,6 +91,8 @@ public class BattleState extends BaseAppState {
     private static final String IN_MERGE = "cnb-battle-merge";
     private static final String IN_NEXT = "cnb-battle-next";
     private static final String IN_NEWS = "cnb-battle-news";
+    private static final String IN_HOLD = "cnb-battle-hold";
+    private static final String IN_RETREAT = "cnb-battle-retreat";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
     private static final String IN_YES = "cnb-battle-yes";
     private static final String IN_MENU = "cnb-battle-menu";
@@ -295,6 +297,12 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_NEWS:
                     command(CommandBar.Command.NEWS);
+                    break;
+                case IN_HOLD:
+                    command(CommandBar.Command.HOLD);
+                    break;
+                case IN_RETREAT:
+                    command(CommandBar.Command.RETREAT);
                     break;
                 case IN_NEXT:
                     command(CommandBar.Command.NEXT);
@@ -674,7 +682,8 @@ public class BattleState extends BaseAppState {
                 + System.identityHashCode(commanded()) * 31L
                 + (long) regionState.diplomacy.truceLeft() * 999983L
                 + (regionState.diplomacy.coalition() ? 104723L : 0L)
-                + commanded().captain.health * 1000003L + (commanded().cold ? 7919L : 0L);
+                + commanded().captain.health * 1000003L + Math.round(commanded().morale() * 20f) * 7907L
+                + (commanded().holding ? 15731L : 0L) + (commanded().cold ? 7919L : 0L);
         if (key == shownClockKey) {
             return;
         }
@@ -700,7 +709,9 @@ public class BattleState extends BaseAppState {
                 + "\n" + I18n.get("stats.posture", I18n.get("posture."
                         + b.posture.name().toLowerCase(java.util.Locale.ROOT)))
                 + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "")
-                + (b.cold ? "\n" + I18n.get("hud.cold") : "");
+                + (b.cold ? "\n" + I18n.get("hud.cold") : "")
+                + "\n" + I18n.get("hud.morale", Math.round(b.morale() * 100f))
+                + (b.holding ? "  " + I18n.get("hud.holding") : "");
         commandBar.showBand(who, b.faction.colour(), b.captain.health / (float) b.captain.maxHealth, body);
         commandBar.showPosture(b.posture.ordinal());
     }
@@ -737,6 +748,8 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_MERGE, new KeyTrigger(KeyInput.KEY_J));
         im.addMapping(IN_NEXT, new KeyTrigger(KeyInput.KEY_TAB));
         im.addMapping(IN_NEWS, new KeyTrigger(KeyInput.KEY_L));
+        im.addMapping(IN_HOLD, new KeyTrigger(KeyInput.KEY_K));
+        im.addMapping(IN_RETREAT, new KeyTrigger(KeyInput.KEY_B));
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
         im.addMapping(IN_MENU, new KeyTrigger(KeyInput.KEY_F1));
@@ -746,7 +759,7 @@ public class BattleState extends BaseAppState {
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -760,7 +773,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -836,6 +849,8 @@ public class BattleState extends BaseAppState {
         for (float[] at : fauna.drainSplashes()) {
             Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]), panOf(at[0], at[1]));
         }
+        settlements.setFocus(focus.x, focus.z, zoom * 1.4f);
+        fauna.setFocus(focus.x, focus.z, zoom * 1.4f);
         settlements.advance(elapsed);
         flyCouriers(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
@@ -875,6 +890,12 @@ public class BattleState extends BaseAppState {
             }
         }
         diplomacyNews();
+        for (Settlement s : settlements.drainForged()) {
+            float ear = earshot(s.x, s.z);
+            if (ear > 0.05f) {
+                Sfx.play(Sfx.Cue.HAMMER, ear * 0.7f, panOf(s.x, s.z));
+            }
+        }
         for (float[] stump : vegetation.drainFallen()) {
             // Some fallen trees leave a stump; most rot into the leaf litter.
             if (((int) (stump[0] * 7f + stump[1] * 13f) & 3) == 0) {
@@ -1077,6 +1098,8 @@ public class BattleState extends BaseAppState {
         Warband to = commanded();
         switch (c) {
             case CAMP:
+            case HOLD:
+            case RETREAT:
             case RECRUIT:
             case FOOD:
             case ARMS:
@@ -1173,6 +1196,19 @@ public class BattleState extends BaseAppState {
             case NEXT:
                 cycleCommand();
                 break;
+            case HOLD:
+                band.orderHold();
+                log.post(I18n.get("msg.hold"));
+                break;
+            case RETREAT: {
+                // Back to the nearest of his own villages that is not itself
+                // under attack; with none, away from the nearest enemy.
+                float[] to = fallBackPoint(band);
+                band.retreatTo(to[0], to[1]);
+                markers.mark(to[0], to[1], band.faction.colour());
+                log.post(I18n.get("msg.retreat"), to[0], to[1]);
+                break;
+            }
             case NEWS: {
                 // Powermonger's "where was that?": the camera goes to the
                 // latest news that had a place, then the one before, and so on.
@@ -1283,6 +1319,39 @@ public class BattleState extends BaseAppState {
             all.add(c.bird);
         }
         return all;
+    }
+
+    private float[] fallBackPoint(Warband b) {
+        Settlement home = null;
+        float best = Float.MAX_VALUE;
+        for (Settlement s : settlements.all()) {
+            if (s.owner == b.faction && s.attacker == null && s.population() > 0) {
+                float d = b.captain.distanceTo(s.x, s.z);
+                if (d < best) {
+                    best = d;
+                    home = s;
+                }
+            }
+        }
+        if (home != null) {
+            return new float[]{home.x, home.z};
+        }
+        Warband foe = null;
+        float fd = Float.MAX_VALUE;
+        for (Warband o : regionState.bands) {
+            if (o.alive() && o.faction != b.faction && o.faction != Faction.NEUTRAL) {
+                float d = b.captain.distanceTo(o.captain);
+                if (d < fd) {
+                    fd = d;
+                    foe = o;
+                }
+            }
+        }
+        float dx = foe == null ? 1f : b.x() - foe.x(), dz = foe == null ? 0f : b.z() - foe.z();
+        float len = (float) Math.max(1e-3, Math.hypot(dx, dz));
+        float tx = Math.max(10f, Math.min(BattleMap.VERTS - 10f, b.x() + dx / len * 60f));
+        float tz = Math.max(10f, Math.min(BattleMap.VERTS - 10f, b.z() + dz / len * 60f));
+        return new float[]{tx, tz};
     }
 
     /** The band under command; falls back to the lord when it is gone. */
@@ -1496,6 +1565,13 @@ public class BattleState extends BaseAppState {
                                 ? I18n.get("msg.lootfood", Math.round(e.amount))
                                 : I18n.get("msg.looted", what), e.x, e.z);
                         Sfx.play(e.subject.equals("FOOD") ? Sfx.Cue.TRADE : Sfx.Cue.CLICK, ear);
+                    }
+                    break;
+                case ROUT:
+                    if (e.faction == band.faction) {
+                        Sfx.play(Sfx.Cue.HORN, 0.6f);
+                        log.post(e.subject == null || e.subject.isEmpty() ? I18n.get("msg.routmine")
+                                : I18n.get("msg.rout", e.subject), e.x, e.z);
                     }
                     break;
                 case CAPTAIN_FELL:

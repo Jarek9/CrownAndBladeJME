@@ -188,6 +188,9 @@ public final class WorldSprites {
                        List<Unit> corpses, Fauna fauna, float realTime) {
         batch.clear();
 
+        for (float[] d : settlements.deposits()) {
+            batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, ColorRGBA.White, LIFT_HOUSE);
+        }
         for (Settlement s : settlements.all()) {
             fields(map, s);
             structures(map, s, realTime);

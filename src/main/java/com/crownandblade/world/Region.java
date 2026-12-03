@@ -133,6 +133,7 @@ public final class Region implements java.io.Serializable {
      * - and so are not saved; set again on creation and after loading.
      */
     public void rewire() {
+        settlements.deposits();
         settlements.setPathfinder(paths);
         java.util.function.BiPredicate<Faction, Faction> peace = diplomacy::atPeace;
         for (Warband b : bands) {

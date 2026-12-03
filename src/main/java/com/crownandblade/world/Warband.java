@@ -77,10 +77,18 @@ public final class Warband implements java.io.Serializable {
             return deserted ? Faction.NEUTRAL : band.faction;
         }
 
-        /** Drilled men hit harder than farmers with the same tool. */
+        /** Enemies this man has brought down. */
+        public int kills;
+
+        /** 0 a recruit, 1 blooded (two kills), 2 a veteran (six). */
+        public int veterancy() {
+            return kills >= 6 ? 2 : (kills >= 2 ? 1 : 0);
+        }
+
+        /** Drilled men hit harder than farmers with the same tool; old hands harder still. */
         @Override
         public int damage() {
-            return Math.round(super.damage() * 1.3f);
+            return Math.round(super.damage() * 1.3f * (1f + 0.12f * veterancy()));
         }
 
         /** A padded jack turns some of what a pitchfork does. */
@@ -559,8 +567,104 @@ public final class Warband implements java.io.Serializable {
     /** True while the band is pulling out of a fight. */
     public boolean retreating;
 
+    /**
+     * Holding its ground: the men keep close round the captain and strike
+     * only what comes to them, instead of running out after every enemy.
+     */
+    public boolean holding;
+
+    /** Recent losses weighing on the men; fades over a couple of days. */
+    public float shaken;
+    /** The player has been told this band is breaking; reset as it steadies. */
+    public boolean routTold;
+
+    // ------------------------------------------------------------ scouting
+
+    /** Villages a rider of this band has seen with his own eyes, by id. */
+    private java.util.HashSet<Integer> scouted;
+    private Settlement scoutTarget;
+    private Soldier scout;
+    private float scoutDays;
+
+    public boolean isScouted(Settlement s) {
+        return scouted != null && scouted.contains(s.id);
+    }
+
+    /** Where the band's scout is riding, or null. */
+    public Settlement scoutTarget() {
+        return scoutTarget;
+    }
+
+    /** True for the man riding ahead: he looks, he does not fight. */
+    public boolean isScout(Unit u) {
+        return u != null && u == scout;
+    }
+
+    /** Sends one man ahead to look at a village; the rest stay where they are. */
+    public void sendScout(Settlement target) {
+        Soldier best = null;
+        for (Soldier s : soldiers) {
+            if (s.deserted || !s.alive()) {
+                continue;
+            }
+            // The lightest-armed man goes: an archer or a bare-handed one.
+            if (best == null || s.weapon == Settlement.Weapon.BOW || (s.weapon == null && best.weapon != Settlement.Weapon.BOW)) {
+                best = s;
+            }
+        }
+        if (best == null) {
+            markScouted(target);
+            return;
+        }
+        scout = best;
+        scoutTarget = target;
+        scoutDays = 0f;
+        best.target = null;
+    }
+
+    private void markScouted(Settlement s) {
+        if (scouted == null) {
+            scouted = new java.util.HashSet<>();
+        }
+        scouted.add(s.id);
+    }
+
+    private void tendScout(float gameDays) {
+        if (scoutTarget == null) {
+            return;
+        }
+        scoutDays += gameDays;
+        boolean lost = scout == null || !scout.alive() || scout.deserted || !soldiers.contains(scout);
+        if (lost || scoutDays > 6f
+                || scout.distanceTo(scoutTarget.x, scoutTarget.z) < scoutTarget.radius + 6f) {
+            markScouted(scoutTarget);
+            scoutTarget = null;
+            scout = null;
+        }
+    }
+
+    /** Halts where it stands and holds: no camp, no chasing. */
+    public void orderHold() {
+        orderMove(captain.x, captain.z);
+        holding = true;
+    }
+
+    /** Average spirit of the men still following, 0..1. */
+    public float morale() {
+        int n = 0;
+        float sum = 0f;
+        for (Soldier s : soldiers) {
+            if (!s.deserted && s.alive()) {
+                sum += s.morale;
+                n++;
+            }
+        }
+        return n == 0 ? 1f : sum / n;
+    }
+
     public void orderMove(float tx, float tz) {
         retreating = false;
+        holding = false;
         forgetRoute();
         order = Order.MOVE;
         orderX = tx;
@@ -640,6 +744,7 @@ public final class Warband implements java.io.Serializable {
 
     public void orderCamp() {
         retreating = false;
+        holding = false;
         forgetRoute();
         order = Order.CAMP;
         orderX = captain.x;
@@ -660,6 +765,7 @@ public final class Warband implements java.io.Serializable {
 
     public void orderHunt(Fauna.Sheep sheep) {
         retreating = false;
+        holding = false;
         forgetRoute();
         order = Order.HUNT;
         quarry = sheep;
@@ -670,6 +776,7 @@ public final class Warband implements java.io.Serializable {
 
     public void orderAttack(Warband other) {
         retreating = false;
+        holding = false;
         if (other == null || other == this) {
             return;
         }
@@ -683,6 +790,7 @@ public final class Warband implements java.io.Serializable {
 
     public void orderAttack(Settlement target) {
         retreating = false;
+        holding = false;
         forgetRoute();
         order = Order.ATTACK_VILLAGE;
         village = target;
@@ -982,6 +1090,11 @@ public final class Warband implements java.io.Serializable {
 
     public void advance(float gameDays, Fauna fauna, float speedFactor) {
         marching = false;
+        tendScout(gameDays);
+        shaken = Math.max(0f, shaken - gameDays * 0.35f);
+        if (shaken < 0.05f) {
+            routTold = false;
+        }
         if (gameDays <= 0f || !captain.alive()) {
             followTrail(gameDays);
             return;
@@ -1203,6 +1316,16 @@ public final class Warband implements java.io.Serializable {
                 continue;
             }
             float tx, tz;
+            if (s == scout && scoutTarget != null) {
+                // The scout rides out alone, round the water like anyone.
+                float moved = s.walkRouted(map, paths, scoutTarget.x, scoutTarget.z, MARCH_SPEED * 1.4f,
+                        gameDays, scoutTarget.radius + 4f, false);
+                s.setAct(moved > 0f ? Unit.Act.WALK : Unit.Act.IDLE);
+                if (moved <= 0f) {
+                    s.tick(gameDays);
+                }
+                continue;
+            }
             if (s.deserted) {
                 // A deserter does not loiter: he walks to the nearest village
                 // that will have him and settles there.

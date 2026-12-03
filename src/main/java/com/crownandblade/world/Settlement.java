@@ -518,21 +518,52 @@ public final class Settlement implements java.io.Serializable {
         }
     }
 
+    /** Iron ore in the hills close by: the village digs it and its smith forges swords. */
+    public boolean mine;
+    /** Iron in store, in bars; a sword takes two. */
+    public float iron;
+    /** The last thing the workshop made, for the village's description. */
+    public Weapon lastMade;
+    /** Set when something was made today, for the sound of the hammer. */
+    public boolean madeToday;
+
     /**
-     * Timber becomes arms slowly, and only up to one per head - a village of
-     * eight cannot stockpile forty swords, which is what would let a single
-     * captured hamlet outfit an army.
+     * The workshop, as in Powermonger: the village turns what it has into
+     * what an army needs. Timber makes bows and spears; a sword wants iron,
+     * and iron comes only from a village with a mine in its hills - which is
+     * what makes such a village worth more than its head count. Arms are
+     * kept to about one per two people, so a single captured hamlet cannot
+     * outfit a whole army.
      */
     private void forge(Random rng) {
-        // About one weapon per two people: enough to arm the men, not a
-        // stockpile that soaks up every log in the village.
-        if (wood < 3f || armsCount() >= Math.max(2, population() / 2 + 1)) {
+        madeToday = false;
+        int pop = population();
+        if (mine && pop >= 3 && alarm <= 0f) {
+            // Miners at the face: more hands, more ore.
+            iron = Math.min(30f, iron + 0.15f + 0.025f * Math.min(pop, 20));
+        }
+        if (armsCount() >= Math.max(2, pop / 2 + 1)) {
             return;
         }
-        wood -= 3f;
-        float roll = rng.nextFloat();
-        Weapon made = roll < 0.55f ? Weapon.BOW : (roll < 0.88f ? Weapon.SPEAR : Weapon.SWORD);
-        weapons[made.ordinal()]++;
+        Weapon made = null;
+        int swords = weapons[Weapon.SWORD.ordinal()], spears = weapons[Weapon.SPEAR.ordinal()];
+        int bows = weapons[Weapon.BOW.ordinal()];
+        if (iron >= 2f && wood >= 1f && swords <= spears + bows) {
+            iron -= 2f;
+            wood -= 1f;
+            made = Weapon.SWORD;
+        } else if (bows <= spears && wood >= 3f) {
+            wood -= 3f;
+            made = Weapon.BOW;
+        } else if (wood >= 2f) {
+            wood -= 2f;
+            made = Weapon.SPEAR;
+        }
+        if (made != null) {
+            weapons[made.ordinal()]++;
+            lastMade = made;
+            madeToday = true;
+        }
     }
 
     public int armsCount() {

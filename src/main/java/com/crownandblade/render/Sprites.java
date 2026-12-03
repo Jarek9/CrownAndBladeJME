@@ -220,6 +220,10 @@ public final class Sprites {
         return cache[kind.ordinal()][state][(variant & 3) * 8 + (orientation & 7)];
     }
 
+    public Frame mine() {
+        return sheets.get("mine")[0];
+    }
+
     public Frame well() {
         return sheets.get("well")[0];
     }
@@ -474,6 +478,7 @@ public final class Sprites {
             }
         }
         jobs.add(new Job("well", 0, 1.6, 2.6, SCALE, Structures::well));
+        jobs.add(new Job("mine", 0, 2.4, 2.6, SCALE, Structures::mine));
         jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
         for (int f = 0; f < Structures.BANNER_FRAMES; f++) {
             final int ff = f;

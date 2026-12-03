@@ -150,6 +150,14 @@ public final class Rival implements java.io.Serializable {
             }
         }
 
+        // Too weak to meet him head on, he does not leave the village to its
+        // fate either: he waits off to one side of it, out of the way of the
+        // approach, and falls on the attacker's flank once the man is busy
+        // at the palisade.
+        if (ambush(mine)) {
+            return;
+        }
+
         // Fight what comes close, run from what is plainly stronger. Early on
         // a rival minds his own expansion: a warlord who hunts the newcomer
         // down on the first morning leaves the player nothing to learn on.
@@ -167,6 +175,12 @@ public final class Rival implements java.io.Serializable {
                     return;
                 }
             }
+        }
+
+        // A friend marching on an enemy army: he joins in from the other side,
+        // so the enemy is caught between the two.
+        if (pincer(mine)) {
+            return;
         }
 
         // A friend fighting nearby is helped before anything else is done:
@@ -289,6 +303,11 @@ public final class Rival implements java.io.Serializable {
                 continue;
             }
             float worth = 1f + s.population() * 0.04f + Math.min(1f, s.food / 80f) * 0.3f;
+            // A well-stocked village of the player's with his army far away
+            // is a blow at his larder: take it, and his men go hungry.
+            if (s.owner == Faction.PLAYER && s.food > 40f && nearestArmyOf(Faction.PLAYER, s.x, s.z) > 110f) {
+                worth *= 1.5f;
+            }
             float risk = (1f + defenders / (float) (band.strength() + 1)) * (1f + s.palisade * 0.5f);
             // Allies pile on: a village of the player's already under an
             // ally's attack is the one to hit, so the alliance's strength
@@ -317,6 +336,15 @@ public final class Rival implements java.io.Serializable {
         if (prey != null && band.strength() >= 4) {
             campSite = null;
             if (band.targetVillage() != prey) {
+                // A lord's village is scouted first: one rider goes ahead to
+                // see what waits there, and the army follows only once he is
+                // back - or once he has been gone too long to be coming back.
+                if (prey.owner.isLord() && !band.isScouted(prey)) {
+                    if (band.scoutTarget() != prey) {
+                        band.sendScout(prey);
+                    }
+                    return;
+                }
                 band.posture = prey.owner.isLord()
                         ? Warband.Posture.AGGRESSIVE : Warband.Posture.NEUTRAL;
                 band.orderAttack(prey);
@@ -571,6 +599,91 @@ public final class Rival implements java.io.Serializable {
     }
 
     /** A friendly band in a fight close enough to reach; null if none. */
+    /** Where this rival lies in wait for an attacker, or null. */
+    private float[] ambushAt;
+
+    private boolean ambush(float mine) {
+        for (Settlement s : settlements.all()) {
+            if (s.owner != band.faction) {
+                continue;
+            }
+            Warband foe = null;
+            for (Warband b : bands) {
+                if (b.alive() && b.faction != band.faction && b.faction.isLord()
+                        && !diplomacy.atPeace(band.faction, b.faction)
+                        && (b.targetVillage() == s || s.attacker == b)
+                        && b.captain.distanceTo(s.x, s.z) < 90f) {
+                    foe = b;
+                }
+            }
+            if (foe == null || mine < foe.might() * 0.35f || mine >= foe.might() * 0.8f
+                    || band.captain.distanceTo(s.x, s.z) > 130f) {
+                continue;
+            }
+            // Off to the side of the line the enemy comes in on.
+            float ax = s.x - foe.x(), az = s.z - foe.z();
+            float len = (float) Math.max(1e-3, Math.hypot(ax, az));
+            float side = (band.rank() & 1) == 0 ? 1f : -1f;
+            float px = s.x + (-az / len) * side * (s.radius + 14f);
+            float pz = s.z + (ax / len) * side * (s.radius + 14f);
+            if (ambushAt == null || Math.hypot(ambushAt[0] - px, ambushAt[1] - pz) > 10f) {
+                ambushAt = new float[]{px, pz};
+                campSite = null;
+                band.orderMove(px, pz);
+                return true;
+            }
+            boolean busy = s.attacker == foe || foe.captain.distanceTo(s.x, s.z) < s.radius + 6f;
+            if (busy || foe.captain.distanceTo(band.captain) < 16f) {
+                ambushAt = null;
+                attack(foe);
+            } else if (band.captain.distanceTo(px, pz) < 5f && !band.holding) {
+                // In position: hold still, no fire to give him away.
+                band.orderHold();
+            }
+            return true;
+        }
+        ambushAt = null;
+        return false;
+    }
+
+    /**
+     * Another band of his side is marching on an enemy army: he closes from
+     * the far side of the enemy, then strikes, so the two arrive together
+     * from two directions.
+     */
+    private boolean pincer(float mine) {
+        if (band.condition() < 0.5f) {
+            return false;
+        }
+        for (Warband f : bands) {
+            if (f == band || f.faction != band.faction || !f.alive()) {
+                continue;
+            }
+            Warband foe = f.enemy();
+            if (foe == null || !foe.alive() || diplomacy.atPeace(band.faction, foe.faction)
+                    || band.captain.distanceTo(foe.captain) > 170f) {
+                continue;
+            }
+            if (foe.captain.distanceTo(f.captain) < 25f || band.captain.distanceTo(foe.captain) < 25f) {
+                // The fight is joined: straight in.
+                attack(foe);
+                return true;
+            }
+            // Round to the side of the enemy away from the friend.
+            float dx = foe.x() - f.x(), dz = foe.z() - f.z();
+            float len = (float) Math.max(1e-3, Math.hypot(dx, dz));
+            float px = foe.x() + dx / len * 22f, pz = foe.z() + dz / len * 22f;
+            campSite = null;
+            if (band.captain.distanceTo(px, pz) > 8f) {
+                band.orderMove(px, pz);
+            } else {
+                attack(foe);
+            }
+            return true;
+        }
+        return false;
+    }
+
     private Warband allyInTrouble() {
         Warband best = null;
         float bestD = 130f;

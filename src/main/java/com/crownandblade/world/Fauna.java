@@ -101,6 +101,8 @@ public final class Fauna implements java.io.Serializable {
 
         /** A grey wolf: a hunter, not game. */
         public boolean wolf;
+        /** Game days owed to an animal far from view, walked in one step. */
+        transient float lodCarry;
         /** Game days spent on the current chase. */
         public float chaseDays;
         /** Age in days at this she-wolf's last litter. */
@@ -360,8 +362,21 @@ public final class Fauna implements java.io.Serializable {
             }
         }
 
+        lodTick++;
+        float fullDays = gameDays;
+        boolean lod = focusSet;
         for (int i = 0; i < sheep.size(); i++) {
             Sheep s = sheep.get(i);
+            gameDays = fullDays;
+            if (lod && Math.abs(s.x - focusX) + Math.abs(s.z - focusZ) > focusReach) {
+                // Far out of view: a coarser step a third as often.
+                s.lodCarry += fullDays;
+                if ((lodTick + i) % 3 != 0) {
+                    continue;
+                }
+                gameDays = s.lodCarry;
+            }
+            s.lodCarry = 0f;
             s.moving = false;
             if (s.wolf) {
                 hunt(s, gameDays);
@@ -804,6 +819,17 @@ public final class Fauna implements java.io.Serializable {
      * and bolder; in spring a fed pack breeds.
      */
     private transient Pathfinder paths;
+    private transient float focusX, focusZ, focusReach;
+    private transient boolean focusSet;
+    private transient int lodTick;
+
+    /** Where the camera looks; animals far from it move in coarser steps. */
+    public void setFocus(float x, float z, float reach) {
+        focusSet = true;
+        focusX = x;
+        focusZ = z;
+        focusReach = reach * 1.4f + 80f;
+    }
 
     /** Lets the pack judge which quarry it can actually reach over land. */
     public void setPathfinder(Pathfinder paths) {

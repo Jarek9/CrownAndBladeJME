@@ -381,6 +381,8 @@ public final class Picker {
                 + I18n.get("stats.equipment", s.weapon == null
                         ? I18n.get("equip.none")
                         : I18n.get("loot." + s.weapon.name().toLowerCase(Locale.ROOT)))
+                + (s.deserted ? "" : "\n" + I18n.get("stats.morale", Math.round(s.morale * 100f))
+                        + (s.veterancy() > 0 ? ", " + I18n.get("stats.vet" + s.veterancy(), s.kills) : ""))
                 + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
     }
 
@@ -451,7 +453,10 @@ public final class Picker {
                 + (s.palisade > 0f ? I18n.get("stats.palisade", percent(s.palisade)) + "\n" : "")
                 + (s.request != null ? I18n.get("stats.request", I18n.get("request."
                         + s.request.name().toLowerCase(Locale.ROOT))) + "\n" : "")
+                + (s.mine || s.iron > 0.5f ? I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron)) + "\n" : "")
                 + I18n.get("stats.weapons", arms(s)) + "\n"
+                + (s.lastMade != null ? I18n.get("stats.workshop", I18n.get("loot."
+                        + s.lastMade.name().toLowerCase(Locale.ROOT))) + "\n" : "")
                 + I18n.get("stats.trades", trades(s)) + state;
     }
 

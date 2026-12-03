@@ -26,7 +26,7 @@ public final class Conflict implements java.io.Serializable {
 
 
     public enum EventKind {
-        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED
+        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED, ROUT
     }
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
@@ -151,6 +151,7 @@ public final class Conflict implements java.io.Serializable {
                 }
             }
         }
+        buildGrid();
         for (int i = 0; i < fighters.size(); i++) {
             think(fighters.get(i), gameDays);
         }
@@ -364,11 +365,23 @@ public final class Conflict implements java.io.Serializable {
         if (!u.alive()) {
             return;
         }
-        // Morale: a man badly hurt breaks off and runs - soldiers back to
-        // their captain, villagers to the square. Captains never break; the
-        // player decides when his commander retreats.
+        // Morale: a man badly hurt, or whose heart has gone out of the
+        // fight, breaks off and runs - soldiers back to their captain,
+        // villagers to the square. Captains never break; the player decides
+        // when his commander retreats.
+        if (u instanceof Warband.Soldier) {
+            spirit((Warband.Soldier) u, gameDays);
+        }
+        boolean broken = u instanceof Warband.Soldier && u.target != null && u.morale < 0.22f;
+        if (broken && u.fleeDays <= 0f) {
+            Warband b = ((Warband.Soldier) u).band;
+            if (!b.routTold) {
+                b.routTold = true;
+                events.add(new Event(EventKind.ROUT, u.x, u.z, b.faction, b.captain.name));
+            }
+        }
         if (!(u instanceof Warband.Captain) && u.fleeDays <= 0f && u.target != null
-                && u.health < u.maxHealth * 0.25f) {
+                && (u.health < u.maxHealth * 0.25f || broken)) {
             u.fleeDays = 1.2f;
             u.target = null;
             if (u instanceof Settlement.Villager) {
@@ -387,6 +400,14 @@ public final class Conflict implements java.io.Serializable {
                 || u.distanceTo(u.target) > leash(u))) {
             u.target = null;
         }
+        // A held line does not chase: a man drawn out of it falls back in.
+        if (u.target != null && u instanceof Warband.Soldier) {
+            Warband hb = ((Warband.Soldier) u).band;
+            if (hb.holding && hb.captain.alive() && u.distanceTo(hb.captain) > 10f
+                    && u.weapon != Settlement.Weapon.BOW) {
+                u.target = null;
+            }
+        }
         // Militia defend their village; they do not ride a lord down across
         // the countryside once he has turned away from it.
         if (u.target != null && u instanceof Settlement.Villager) {
@@ -395,7 +416,7 @@ public final class Conflict implements java.io.Serializable {
                 u.target = null;
             }
         }
-        if (u.target == null) {
+        if (u.target == null && !(u instanceof Warband.Soldier && ((Warband.Soldier) u).band.isScout(u))) {
             u.target = acquire(u);
         }
         if (u.target == null) {
@@ -468,6 +489,14 @@ public final class Conflict implements java.io.Serializable {
         }
         boolean killed = t.wound(dmg);
         if (killed) {
+            // A fallen comrade weighs on the rest; a fallen captain most.
+            Warband lost = bandOf(t);
+            if (lost != null) {
+                lost.shaken += t instanceof Warband.Captain ? 0.5f : 1f / (lost.strength() + 2f);
+            }
+            if (u instanceof Warband.Soldier) {
+                ((Warband.Soldier) u).kills++;
+            }
             events.add(new Event(t instanceof Warband.Captain ? EventKind.CAPTAIN_FELL : EventKind.DEATH,
                     t.x, t.z, t.faction(), t instanceof Warband.Captain ? ((Warband.Captain) t).name : null));
             if (u.target == t) {
@@ -511,6 +540,110 @@ public final class Conflict implements java.io.Serializable {
         }
     }
 
+    // ------------------------------------------------------- spatial grid
+
+    /**
+     * Fighters bucketed into square cells, rebuilt every tick. Looking for
+     * the nearest enemy used to mean checking every fighter on the map for
+     * every idle fighter - a cost that grew with the square of the armies.
+     * Now each looks only in the cells within its reach.
+     */
+    private static final int CELL = 16;
+    private static final int CELLS = (BattleMap.VERTS + CELL - 1) / CELL;
+    private transient int[] cellHead;
+    private transient int[] cellNext = new int[0];
+
+    private void buildGrid() {
+        if (cellHead == null) {
+            cellHead = new int[CELLS * CELLS];
+        }
+        if (cellNext == null || cellNext.length < fighters.size()) {
+            cellNext = new int[Math.max(64, fighters.size() * 2)];
+        }
+        java.util.Arrays.fill(cellHead, -1);
+        for (int i = 0; i < fighters.size(); i++) {
+            Unit u = fighters.get(i);
+            int c = cellOf(u.x, u.z);
+            cellNext[i] = cellHead[c];
+            cellHead[c] = i;
+        }
+    }
+
+    private static int cellOf(float x, float z) {
+        int cx = Math.max(0, Math.min(CELLS - 1, (int) (x / CELL)));
+        int cz = Math.max(0, Math.min(CELLS - 1, (int) (z / CELL)));
+        return cz * CELLS + cx;
+    }
+
+    /** Fighters within a square around a point, into the scratch list. */
+    private List<Unit> near(float x, float z, float radius) {
+        if (nearScratch == null) {
+            nearScratch = new ArrayList<>();
+        }
+        nearScratch.clear();
+        if (cellHead == null) {
+            nearScratch.addAll(fighters);
+            return nearScratch;
+        }
+        int x0 = Math.max(0, (int) ((x - radius) / CELL)), x1 = Math.min(CELLS - 1, (int) ((x + radius) / CELL));
+        int z0 = Math.max(0, (int) ((z - radius) / CELL)), z1 = Math.min(CELLS - 1, (int) ((z + radius) / CELL));
+        for (int cz = z0; cz <= z1; cz++) {
+            for (int cx = x0; cx <= x1; cx++) {
+                for (int i = cellHead[cz * CELLS + cx]; i >= 0; i = cellNext[i]) {
+                    nearScratch.add(fighters.get(i));
+                }
+            }
+        }
+        return nearScratch;
+    }
+
+    private transient List<Unit> nearScratch;
+
+    /**
+     * Moves a soldier's spirit toward what his situation warrants. The
+     * captain at hand, experience and a full belly hold men together;
+     * wounds, fresh losses and being outnumbered where they stand break
+     * them. Changes take a little time, so a band wavers before it runs.
+     */
+    private void spirit(Warband.Soldier s, float gameDays) {
+        Warband b = s.band;
+        float want = 0.78f;
+        if (b.captain.alive() && s.distanceTo(b.captain) < 25f) {
+            want += 0.15f;
+        }
+        want += 0.08f * s.veterancy();
+        want -= Math.min(0.6f, b.shaken * 0.7f);
+        if (b.starving) {
+            want -= 0.2f;
+        }
+        if (b.cold) {
+            want -= 0.08f;
+        }
+        if (b.holding) {
+            // Shoulder to shoulder: men in a held line steady each other.
+            want += 0.08f;
+        }
+        want -= 0.3f * (1f - s.health / (float) s.maxHealth);
+        if (s.target != null) {
+            int foes = 0, friends = 1;
+            for (Unit c : near(s.x, s.z, 12f)) {
+                if (c == s || !c.alive() || Math.abs(c.x - s.x) > 12f || Math.abs(c.z - s.z) > 12f) {
+                    continue;
+                }
+                if (c.faction() == s.faction()) {
+                    friends++;
+                } else if (hostile(s, c)) {
+                    foes++;
+                }
+            }
+            if (foes > friends) {
+                want -= Math.min(0.3f, (foes / (float) friends - 1f) * 0.15f);
+            }
+        }
+        want = Math.max(0f, Math.min(1f, want));
+        s.morale += (want - s.morale) * Math.min(1f, gameDays * 3f);
+    }
+
     private float leash(Unit u) {
         if (u instanceof Settlement.Villager) {
             return 60f;
@@ -528,7 +661,9 @@ public final class Conflict implements java.io.Serializable {
             if (b.retreating) {
                 return null;
             }
-            if (u.health < u.maxHealth * 0.6f) {
+            if (b.holding) {
+                radius = 4f;
+            } else if (u.health < u.maxHealth * 0.6f) {
                 // Past the first serious wounds he stops seeking blows and
                 // only answers whoever is on him: men are replaced, a lord
                 // is not.
@@ -549,7 +684,10 @@ public final class Conflict implements java.io.Serializable {
             if (b != null && b.alive()) {
                 Settlement v = b.targetVillage();
                 Warband e = b.enemy();
-                if (v != null && b.captain.distanceTo(v.x, v.z) < v.radius + 45f) {
+                if (b.holding) {
+                    // A held line waits for the enemy to come to it.
+                    radius = u.weapon == Settlement.Weapon.BOW ? 20f : 7f;
+                } else if (v != null && b.captain.distanceTo(v.x, v.z) < v.radius + 45f) {
                     radius = 42f;
                 } else if (e != null && e.alive() && b.captain.distanceTo(e.captain) < 55f) {
                     radius = 40f;
@@ -563,7 +701,7 @@ public final class Conflict implements java.io.Serializable {
                 && u.distanceTo(own.captain) < 30f) {
             Unit threat = null;
             float threatD = Float.MAX_VALUE;
-            for (Unit c : fighters) {
+            for (Unit c : near(own.captain.x, own.captain.z, 40f)) {
                 if (c.target == own.captain && c.alive() && c.faction() != u.faction()) {
                     float d = u.distanceTo(c);
                     if (d < threatD) {
@@ -578,7 +716,7 @@ public final class Conflict implements java.io.Serializable {
         }
         Unit best = null;
         float bestD = radius * radius;
-        for (Unit c : fighters) {
+        for (Unit c : near(u.x, u.z, radius)) {
             if (c == u || !c.alive()) {
                 continue;
             }
