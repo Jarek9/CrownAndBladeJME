@@ -190,6 +190,18 @@ public class BattleState extends BaseAppState {
             if ((IN_MINIMAP.equals(name) || IN_ORDER.equals(name)) && pressed && overInterface()) {
                 return;
             }
+            // A click on a news line with a place goes there.
+            if ((IN_MINIMAP.equals(name) || IN_ORDER.equals(name)) && pressed) {
+                Vector2f c = getApplication().getInputManager().getCursorPosition();
+                float[] at = log.placeAt(c.x, c.y);
+                if (at != null) {
+                    if (IN_MINIMAP.equals(name)) {
+                        focusTarget.set(at[0], 0f, at[1]);
+                        Sfx.play(Sfx.Cue.CLICK);
+                    }
+                    return;
+                }
+            }
             if (IN_MINIMAP.equals(name)) {
                 // Only a press that starts over the minimap begins a drag, so
                 // releasing the button elsewhere never yanks the view.
@@ -481,6 +493,7 @@ public class BattleState extends BaseAppState {
         minimap = new Minimap(app.getAssetManager(), map,
                 width - mapSize - margin, margin, mapSize);
         minimap.node().setLocalTranslation(0f, 0f, 10f);
+        log.setOnPlaced(at -> minimap.ping(at[0], at[1], UiStyle.TEXT_HOT));
         ui.attachChild(minimap.node());
 
         stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
@@ -780,6 +793,8 @@ public class BattleState extends BaseAppState {
             worldNode.attachChild(arrowGeom);
         }
         log.update(tpf);
+        Vector2f mouse = getApplication().getInputManager().getCursorPosition();
+        log.hover(mouse.x, mouse.y);
         checkOutcome();
 
         weather.advance(tpf, focus.x, focus.z);
@@ -853,6 +868,7 @@ public class BattleState extends BaseAppState {
         applySeasonTint();
         refreshClockLabel();
         minimap.updateView(getApplication().getCamera());
+        minimap.updatePings(tpf);
 
         // The mix follows the camera: how close it is, and what is in earshot.
         heat = Math.max(0f, heat - tpf * 0.07f);
@@ -991,7 +1007,7 @@ public class BattleState extends BaseAppState {
                     log.post(I18n.get("msg.nopromote", Warband.MIN_TO_SPLIT, Region.MAX_LIEUTENANTS));
                 } else {
                     Sfx.play(Sfx.Cue.HORN);
-                    log.post(I18n.get("msg.promoted", d.captain.name, d.strength()));
+                    log.post(I18n.get("msg.promoted", d.captain.name, d.strength()), d.x(), d.z());
                     commanded = d;
                     captainSelected = true;
                 }
@@ -1096,12 +1112,27 @@ public class BattleState extends BaseAppState {
     }
 
     private void diplomacyNews() {
+        for (com.crownandblade.world.Petitions.News n : regionState.petitions.drainNews()) {
+            Settlement v = n.petition.village;
+            String what = I18n.get("request." + n.petition.kind.name().toLowerCase(java.util.Locale.ROOT));
+            if (n.opened) {
+                Sfx.play(Sfx.Cue.HORN, 0.5f);
+                log.post(I18n.get("msg.petition", v.name, what,
+                        Math.round(com.crownandblade.world.Petitions.PATIENCE)), v.x, v.z);
+            } else if (n.granted) {
+                Sfx.play(Sfx.Cue.CHEER, 0.6f);
+                log.post(I18n.get("msg.petitiondone", v.name), v.x, v.z);
+            } else {
+                log.post(I18n.get("msg.petitionfailed", v.name), v.x, v.z);
+            }
+        }
         for (Warband gang : regionState.drainGangs()) {
-            log.post(I18n.get("msg.bandits", gang.captain.name));
+            log.post(I18n.get("msg.bandits", gang.captain.name), gang.x(), gang.z());
         }
         for (Warband lord : regionState.drainRisen()) {
             Sfx.play(Sfx.Cue.HORN, earshot(lord.x(), lord.z()));
-            log.post(I18n.get("msg.newlord", lord.captain.name, I18n.get(lord.faction.key())));
+            log.post(I18n.get("msg.newlord", lord.captain.name, I18n.get(lord.faction.key())),
+                    lord.x(), lord.z());
         }
         for (com.crownandblade.world.Diplomacy.Accord a : regionState.diplomacy.drainAccords()) {
             log.post(I18n.get(a.peace ? "msg.rivalpeace" : "msg.rivalwar",
@@ -1119,7 +1150,9 @@ public class BattleState extends BaseAppState {
                 case OFFERED: {
                     Warband from = regionState.diplomacy.pendingOffer();
                     Sfx.play(Sfx.Cue.HORN);
-                    log.post(I18n.get("msg.peaceoffer", from == null ? "" : from.captain.name));
+                    if (from != null) {
+                        log.post(I18n.get("msg.peaceoffer", from.captain.name), from.x(), from.z());
+                    }
                     break;
                 }
                 case LAPSED:
@@ -1198,7 +1231,7 @@ public class BattleState extends BaseAppState {
                         Sfx.play(Sfx.Cue.CHEER, 0.6f);
                     }
                     log.post(e.faction == Faction.PLAYER ? I18n.get("msg.surrendered", e.subject)
-                            : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())));
+                            : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())), e.x, e.z);
                     break;
                 case JOINED:
                     Sfx.play(Sfx.Cue.HORN);
@@ -1206,19 +1239,19 @@ public class BattleState extends BaseAppState {
                         Sfx.play(Sfx.Cue.CHEER, 0.8f);
                     }
                     log.post(e.faction == Faction.PLAYER ? I18n.get("msg.joined", e.subject)
-                            : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())));
+                            : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())), e.x, e.z);
                     break;
                 case REVOLT:
-                    log.post(I18n.get("msg.revolt", e.subject));
+                    log.post(I18n.get("msg.revolt", e.subject), e.x, e.z);
                     break;
                 case RAIDED:
                     Sfx.play(Sfx.Cue.HORN, ear);
                     log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.raidedours" : "msg.raided",
-                            e.subject, Math.round(e.amount)));
+                            e.subject, Math.round(e.amount)), e.x, e.z);
                     break;
                 case ROBBED:
                     if (e.faction == Faction.PLAYER) {
-                        log.post(I18n.get("msg.robbed", e.subject));
+                        log.post(I18n.get("msg.robbed", e.subject), e.x, e.z);
                     }
                     break;
                 case LOOTED:
@@ -1226,7 +1259,7 @@ public class BattleState extends BaseAppState {
                         String what = I18n.get("loot." + e.subject.toLowerCase(java.util.Locale.ROOT));
                         log.post(e.subject.equals("FOOD")
                                 ? I18n.get("msg.lootfood", Math.round(e.amount))
-                                : I18n.get("msg.looted", what));
+                                : I18n.get("msg.looted", what), e.x, e.z);
                         Sfx.play(e.subject.equals("FOOD") ? Sfx.Cue.TRADE : Sfx.Cue.CLICK, ear);
                     }
                     break;
@@ -1234,7 +1267,7 @@ public class BattleState extends BaseAppState {
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
                     Sfx.play(Sfx.Cue.HORN);
                     if (e.faction != Faction.PLAYER) {
-                        log.post(I18n.get("msg.rivalfell", e.subject));
+                        log.post(I18n.get("msg.rivalfell", e.subject), e.x, e.z);
                     }
                     break;
                 default:
@@ -1253,14 +1286,14 @@ public class BattleState extends BaseAppState {
             return;
         }
         if (band.starving && !warnedStarving) {
-            log.post(I18n.get("msg.starving"));
+            log.post(I18n.get("msg.starving"), band.x(), band.z());
         }
         warnedStarving = band.starving;
         Warband.Captain c = band.captain;
         if (c.health < c.maxHealth * 0.4f && !warnedWounded) {
             warnedWounded = true;
             Sfx.play(Sfx.Cue.HORN);
-            log.post(I18n.get("msg.wounded"));
+            log.post(I18n.get("msg.wounded"), band.x(), band.z());
         } else if (c.health > c.maxHealth * 0.7f) {
             warnedWounded = false;
         }
@@ -1578,7 +1611,12 @@ public class BattleState extends BaseAppState {
         wolfNewsCooldown = Math.max(0f, wolfNewsCooldown - tpf);
         int count = fauna.wolfCount();
         if (count > 0 && knownWolves == 0) {
-            log.post(I18n.get("msg.wolvesarrive"));
+            for (Fauna.Sheep w : fauna.sheep()) {
+                if (w.wolf) {
+                    log.post(I18n.get("msg.wolvesarrive"), w.x, w.z);
+                    break;
+                }
+            }
         }
         knownWolves = count;
         for (float[] k : fauna.drainWolfKills()) {
@@ -1587,7 +1625,7 @@ public class BattleState extends BaseAppState {
             }
             for (Settlement s : settlements.all()) {
                 if (s.owner == Faction.PLAYER && Math.hypot(s.x - k[0], s.z - k[1]) < 70) {
-                    log.post(I18n.get("msg.wolves", s.name));
+                    log.post(I18n.get("msg.wolves", s.name), k[0], k[1]);
                     wolfNewsCooldown = 90f;
                     break;
                 }
@@ -1631,7 +1669,7 @@ public class BattleState extends BaseAppState {
             boolean ours = t.from.owner == Faction.PLAYER || t.to.owner == Faction.PLAYER;
             if (ours && tradeNewsCooldown <= 0f) {
                 log.post(I18n.get("msg.caravan", t.from.name, t.to.name, Math.round(t.food),
-                        Math.round(t.wood)));
+                        Math.round(t.wood)), t.to.x, t.to.z);
                 tradeNewsCooldown = 45f;
             }
         }
@@ -1643,7 +1681,7 @@ public class BattleState extends BaseAppState {
             if (s.palisadeDone) {
                 s.palisadeDone = false;
                 if (s.owner == Faction.PLAYER) {
-                    log.post(I18n.get("msg.palisade", s.name));
+                    log.post(I18n.get("msg.palisade", s.name), s.x, s.z);
                 }
             }
         }
@@ -1654,7 +1692,8 @@ public class BattleState extends BaseAppState {
         for (Settlements.Build b : settlements.drainBuilds()) {
             Sfx.play(Sfx.Cue.HAMMER, earshot(b.house.x, b.house.z));
             if (b.village.owner == Faction.PLAYER) {
-                log.post(I18n.get(b.fresh ? "msg.built" : "msg.rebuilt", b.village.name));
+                log.post(I18n.get(b.fresh ? "msg.built" : "msg.rebuilt", b.village.name),
+                        b.house.x, b.house.z);
             }
         }
     }

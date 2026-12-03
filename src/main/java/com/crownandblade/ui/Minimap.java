@@ -261,6 +261,84 @@ public final class Minimap {
         node.attachChild(markers);
     }
 
+    // ---------------------------------------------------------------- pings
+
+    /** Seconds a ping pulses for. */
+    private static final float PING_SECONDS = 3f;
+    private static final int RING = 20;
+
+    private final java.util.List<float[]> pings = new java.util.ArrayList<>();
+    private Geometry pingGeom;
+
+    /**
+     * Marks where news has just happened: rings spread out from the spot
+     * and fade, so an event off the edge of the view is seen to happen.
+     */
+    public void ping(float worldX, float worldZ, ColorRGBA colour) {
+        pings.add(new float[]{worldX, worldZ, 0f, colour.r, colour.g, colour.b});
+        while (pings.size() > 8) {
+            pings.remove(0);
+        }
+    }
+
+    /** Advances and redraws the pings; cheap enough to run every frame. */
+    public void updatePings(float tpf) {
+        if (pingGeom != null) {
+            pingGeom.removeFromParent();
+            pingGeom = null;
+        }
+        for (int i = pings.size() - 1; i >= 0; i--) {
+            pings.get(i)[2] += tpf;
+            if (pings.get(i)[2] > PING_SECONDS) {
+                pings.remove(i);
+            }
+        }
+        if (pings.isEmpty()) {
+            return;
+        }
+        float span = BattleMap.span();
+        // Two rings per ping, half a pulse apart.
+        int rings = pings.size() * 2;
+        float[] pos = new float[rings * RING * 2 * 3];
+        float[] col = new float[rings * RING * 2 * 4];
+        int v = 0;
+        for (float[] p : pings) {
+            float cx = x + clamp01(p[0] / span) * size;
+            float cy = y + (1f - clamp01(p[1] / span)) * size;
+            for (int k = 0; k < 2; k++) {
+                float t = ((p[2] + k * 0.5f) % 1f);
+                float radius = 2f + t * size * 0.09f;
+                float alpha = (1f - t) * Math.min(1f, (PING_SECONDS - p[2]) / 0.8f);
+                for (int s = 0; s < RING; s++) {
+                    for (int e = 0; e < 2; e++) {
+                        double a = Math.PI * 2 * (s + e) / RING;
+                        pos[v * 3] = cx + (float) Math.cos(a) * radius;
+                        pos[v * 3 + 1] = cy + (float) Math.sin(a) * radius;
+                        pos[v * 3 + 2] = 0f;
+                        col[v * 4] = p[3];
+                        col[v * 4 + 1] = p[4];
+                        col[v * 4 + 2] = p[5];
+                        col[v * 4 + 3] = alpha;
+                        v++;
+                    }
+                }
+            }
+        }
+        Mesh mesh = new Mesh();
+        mesh.setMode(Mesh.Mode.Lines);
+        mesh.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(pos));
+        mesh.setBuffer(VertexBuffer.Type.Color, 4, BufferUtils.createFloatBuffer(col));
+        mesh.updateBound();
+        Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+        mat.setBoolean("VertexColor", true);
+        mat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        mat.getAdditionalRenderState().setLineWidth(2f);
+        pingGeom = new Geometry("minimap-pings", mesh);
+        pingGeom.setMaterial(mat);
+        pingGeom.setLocalTranslation(0f, 0f, 4f);
+        node.attachChild(pingGeom);
+    }
+
     private static void addVertex(float[] pos, float[] col, int i,
                                   float px, float py, float[] dot) {
         pos[i * 3] = px;

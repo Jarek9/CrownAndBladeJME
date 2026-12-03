@@ -591,6 +591,9 @@ public final class Settlement implements java.io.Serializable {
     /** Timber one boat takes. */
     public static final float HULL_WOOD = 6f;
 
+    /** What the village has asked its lord for, or null. */
+    public Petitions.Kind request;
+
     /** Extra hulls the village's lord has asked it to build for his army. */
     public int boatOrders;
 

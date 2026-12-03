@@ -141,6 +141,7 @@ public final class Region implements java.io.Serializable {
     // ------------------------------------------------------------- outlaws
 
     public final List<Bandits> outlaws = new ArrayList<>();
+    public final Petitions petitions = new Petitions();
     private transient Fauna fauna;
     private float banditTimer = 12f;
 
@@ -393,6 +394,7 @@ public final class Region implements java.io.Serializable {
             diplomacy.rivalsTalk(talk);
             successions(day);
             outlaws(day);
+            petitions.daily(settlements, bands, fauna);
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {

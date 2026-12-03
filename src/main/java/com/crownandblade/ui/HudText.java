@@ -65,6 +65,11 @@ public final class HudText {
         text.setLocalTranslation(x, y, z + 0.1f);
     }
 
+    /** A colour of its own, for a line that stands out from the rest. */
+    public void setColour(ColorRGBA colour) {
+        text.setColor(colour);
+    }
+
     /** Re-reads the player's chosen colour; the shadow never changes. */
     public void refreshColour() {
         text.setColor(UiStyle.hud());
