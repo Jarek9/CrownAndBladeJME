@@ -152,6 +152,27 @@ public final class WorldSprites {
         this.snow = snow;
     }
 
+    /** 0 calm .. 1 a gale; bends the chimney smoke over. */
+    private float wind = 0.2f;
+    /** How much the hearths are burning: thick in winter, a wisp in summer. */
+    private float hearth = 0.6f;
+
+    public void setAir(float wind, float hearth) {
+        this.wind = wind;
+        this.hearth = hearth;
+        if (smoke != null) {
+            smoke.setWind(wind);
+        }
+    }
+
+    /** Soft smoke drawn as blended puffs; null draws none. */
+    private Smoke smoke;
+
+    public void setSmoke(Smoke smoke) {
+        this.smoke = smoke;
+        smoke.setWind(wind);
+    }
+
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         return sprites.house(KINDS[h.kind.ordinal()], h.variant, orientation, h.ruined,
@@ -193,6 +214,9 @@ public final class WorldSprites {
     public void update(BattleMap map, Settlements settlements, List<Warband> bands,
                        List<Unit> corpses, Fauna fauna, float realTime) {
         batch.clear();
+        if (smoke != null) {
+            smoke.begin();
+        }
 
         for (float[] d : settlements.deposits()) {
             batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, ColorRGBA.White, LIFT_HOUSE);
@@ -222,8 +246,13 @@ public final class WorldSprites {
 
         for (Warband b : bands) {
             if (b.campfireLit) {
+                float gy = map.elevationAt(b.rallyX, b.rallyZ);
                 batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
-                        map.elevationAt(b.rallyX, b.rallyZ), b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
+                        gy, b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
+                if (smoke != null) {
+                    smoke.column(b.rallyX, gy + 1.2f, b.rallyZ, realTime, (b.rallyX * 0.05f) % 1f,
+                            4, 0.35f, 0.30f, 0.80f);
+                }
             }
             ColorRGBA colour = b.faction.colour();
             boolean sailing = b.canSail();
@@ -303,6 +332,9 @@ public final class WorldSprites {
         }
 
         batch.flush();
+        if (smoke != null) {
+            smoke.end();
+        }
     }
 
     /** Crops in rows across each plot, at the stage the field has reached. */
@@ -400,8 +432,15 @@ public final class WorldSprites {
             batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, ColorRGBA.White, LIFT_HOUSE);
             if (h.burning > 0f) {
                 flames(h, ground, realTime);
-            } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE) {
-                smoke(h.x, ground + 3.6f, h.z, realTime + h.variant * 1.7f + s.id, 2, 0.55f);
+            } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE && smoke != null) {
+                // Hearth smoke from the chimney itself: a thin wisp on a
+                // summer noon, a thick column over every roof in winter,
+                // laid flat in a gale.
+                float[] vent = chimney(s, h);
+                smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], realTime,
+                        (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
+                        hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
+                        0.38f + 0.37f * hearth, 0.84f);
             }
         }
     }
@@ -416,20 +455,26 @@ public final class WorldSprites {
             batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
                     size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
         }
-        smoke(h.x, ground + 3.8f, h.z, realTime, 4, 1.1f);
+        if (smoke != null) {
+            // A burning roof throws up a thick, dark column.
+            smoke.column(h.x, ground + 3.2f, h.z, realTime * 1.6f, (h.x * 0.07f) % 1f, 7, 1.1f, 0.55f, 0.30f);
+        }
     }
 
-    /** A rising column of puffs, each fading as it climbs. */
-    private void smoke(float x, float y, float z, float realTime, int puffs, float scale) {
-        Frame f = sprites.smoke();
-        for (int k = 0; k < puffs; k++) {
-            float phase = (realTime * 0.28f + k / (float) puffs) % 1f;
-            float drift = phase * 2.2f;
-            float size = scale * (0.6f + phase * 1.6f);
-            float alpha = (1f - phase) * 0.85f;
-            batch.add(f, x + drift, y + phase * 6f * scale, z - drift * 0.3f, size,
-                    1f, 1f, 1f, alpha, LIFT_HOUSE + 1.0f);
-        }
+    /**
+     * Where a cottage's chimney top is, from the house's centre: the baked
+     * model puts it 0.75 to one side (by variant) and 0.25 back, turned to
+     * the way the house faces.
+     */
+    private static float[] chimney(Settlement s, Settlement.House h) {
+        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
+        double a = orientation * Math.PI / 4.0;
+        // View.facing: the diagonal toward the viewer, turned by a.
+        double fx = Math.cos(a) * 0.70710678 + Math.sin(a) * 0.70710678;
+        double fz = Math.cos(a) * 0.70710678 - Math.sin(a) * 0.70710678;
+        double lx = fz, lz = -fx;
+        double cx = (h.variant & 3) % 2 == 0 ? 0.75 : -0.75;
+        return new float[]{(float) (lx * cx - fx * 0.25), 3.55f, (float) (lz * cx - fz * 0.25)};
     }
 
     // ------------------------------------------------------------- colour

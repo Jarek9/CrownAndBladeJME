@@ -914,7 +914,9 @@ public final class Conflict implements java.io.Serializable {
             }
             Warband taker = null;
             for (Warband b : bands) {
-                if (!b.alive() || l.kind == Remnants.Loot.Kind.WOOD) {
+                // A band with its hands and packs full leaves the rest for
+                // the villages to gather.
+                if (!b.alive() || l.kind == Remnants.Loot.Kind.WOOD || !b.wants(l)) {
                     continue;
                 }
                 if (b.captain.target == null && b.captain.distanceTo(l.x, l.z) < 1.8f) {

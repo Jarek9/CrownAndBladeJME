@@ -385,6 +385,8 @@ public final class Warband implements java.io.Serializable {
         d.food = 0f;
         d.dissolved = true;
         renumber();
+        distributeArms();
+        shedSurplus(null);
     }
 
     /** Moves a man from another band into this one, keeping who he is. */
@@ -940,28 +942,98 @@ public final class Warband implements java.io.Serializable {
         return true;
     }
 
+    /**
+     * Spare arms the packs hold beyond what the men carry: enough to arm
+     * the next few recruits, not an armoury. An army is men with weapons in
+     * their hands, not mules under a hundred and eighty swords.
+     */
+    public int spareLimit() {
+        return 2 + strength() / 3;
+    }
+
+    /** Whether picking this up is worth stopping for. */
+    public boolean wants(Remnants.Loot l) {
+        if (l.weapon() == null) {
+            return l.kind == Remnants.Loot.Kind.FOOD;
+        }
+        return unarmed() > 0 || storedArms() < spareLimit();
+    }
+
     /** Picked up from the ground: arms go to the men, food to the packs. */
     public void take(Remnants.Loot l) {
         Settlement.Weapon w = l.weapon();
         if (w != null) {
             stores[w.ordinal()]++;
             distributeArms();
+            shedSurplus(null);
         } else if (l.kind == Remnants.Loot.Kind.FOOD) {
             food += l.amount;
         }
     }
 
+    /**
+     * Arms from one of his own villages: bare hands are filled first, then
+     * the packs up to their spare allowance. Whatever he carried beyond that
+     * is left in the store, where the village's militia can use it.
+     *
+     * @return weapons taken, net of any left behind
+     */
     public int takeArms(Settlement s) {
         if (s == null || s.owner != faction) {
             return 0;
         }
-        int n = 0;
-        for (int i = 0; i < stores.length; i++) {
-            stores[i] += s.weapons[i];
-            n += s.weapons[i];
-            s.weapons[i] = 0;
+        int before = storedArms() + armedMen();
+        // The men first: an unarmed man is worth more than a spare blade.
+        for (Soldier sol : soldiers) {
+            if (sol.deserted || sol.weapon != null) {
+                continue;
+            }
+            Settlement.Weapon w = takeBest(s.weapons);
+            if (w == null) {
+                break;
+            }
+            sol.weapon = w;
         }
         distributeArms();
+        while (storedArms() < spareLimit()) {
+            Settlement.Weapon w = takeBest(s.weapons);
+            if (w == null) {
+                break;
+            }
+            stores[w.ordinal()]++;
+        }
+        shedSurplus(s);
+        return Math.max(0, storedArms() + armedMen() - before);
+    }
+
+    /**
+     * Drops whatever the packs hold over the allowance - into a village's
+     * store when there is one at hand, otherwise on the road. Worst first,
+     * so the good blades are the ones kept.
+     */
+    private void shedSurplus(Settlement into) {
+        Settlement.Weapon[] worstFirst = {Settlement.Weapon.BOW, Settlement.Weapon.SPEAR,
+            Settlement.Weapon.SWORD};
+        int over = storedArms() - spareLimit();
+        for (Settlement.Weapon w : worstFirst) {
+            while (over > 0 && stores[w.ordinal()] > 0) {
+                stores[w.ordinal()]--;
+                if (into != null) {
+                    into.weapons[w.ordinal()]++;
+                }
+                over--;
+            }
+        }
+    }
+
+    /** Men in the ranks with a weapon in hand. */
+    private int armedMen() {
+        int n = 0;
+        for (Soldier sol : soldiers) {
+            if (!sol.deserted && sol.alive() && sol.weapon != null) {
+                n++;
+            }
+        }
         return n;
     }
 

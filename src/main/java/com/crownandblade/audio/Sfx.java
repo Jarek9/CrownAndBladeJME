@@ -424,14 +424,20 @@ public final class Sfx {
             }
 
             case CHOP: {
-                // Axe into wood: a crack, then the trunk's hollow ring.
-                s = Synth.buffer(0.6);
-                Synth.tone(s, 0, 0.05, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.008);
+                // Axe into wood: a crack, then the trunk's dull, short knock.
+                // Wood does not ring on: the old plucked recipe sustained
+                // like a string, and from across the map it was a guitar.
+                s = Synth.buffer(0.35);
+                Synth.tone(s, 0, 0.05, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.006);
                 Synth.highPass(s, 900);
                 double f = 140 + take * 18;
-                Synth.pluck(s, 0.002, 0.5, f, 0.9, 0.35, 0.988, 10 + take);
-                Synth.pluck(s, 0.002, 0.3, f * 2.7, 0.35, 0.5, 0.982, 20 + take);
-                Synth.reverb(s, 0.55, 0.5, 0.25, false);
+                knock(s, 0.002, f, 0.9, 0.035);
+                knock(s, 0.002, f * 2.3, 0.35, 0.018);
+                float[] body = Synth.buffer(0.35);
+                Synth.tone(body, 0.002, 0.12, 1, 0.5, Synth.Wave.NOISE, 0.001, 0.03);
+                Synth.bandPass(body, f * 1.6, 1.5);
+                Synth.mix(s, body, 0, 0.6);
+                Synth.reverb(s, 0.5, 0.6, 0.2, false);
                 return s;
             }
 
@@ -453,34 +459,25 @@ public final class Sfx {
             }
 
             case CLASH: {
-                // Blade on blade. The partials are those of a free bar
-                // (1 : 2.76 : 5.40 : 8.93), not a harmonic series - that ratio
-                // is the difference between steel and a bell. Each take is a
-                // different pair of blades.
-                s = Synth.buffer(0.9);
-                float[] scrape = Synth.buffer(0.9);
-                Synth.tone(scrape, 0, 0.08, 1, 1.0, Synth.Wave.NOISE, 0.0003, 0.018);
-                Synth.highPass(scrape, 2500);
-                Synth.mix(s, scrape, 0, 0.7);
-                double[] ratios = {1, 2.76, 5.40, 8.93};
-                double[] amps = {0.6, 0.45, 0.30, 0.18};
-                for (int blade = 0; blade < 2; blade++) {
-                    double base = 520 + r.nextDouble() * 380 + blade * 170;
-                    for (int i = 0; i < ratios.length; i++) {
-                        double f = base * ratios[i];
-                        if (f > Synth.RATE * 0.45) {
-                            continue;
-                        }
-                        double decay = (0.22 - i * 0.04) * (blade == 0 ? 1 : 0.7);
-                        Synth.tone(s, 0.001, 0.85, f, amps[i] * (blade == 0 ? 1 : 0.6),
-                                Synth.Wave.SINE, 0.0004, decay);
-                        Synth.tone(s, 0.001, 0.85, f * 1.003, amps[i] * 0.4, Synth.Wave.SINE,
-                                0.0004, decay * 0.9);
-                    }
+                // Steel on steel: a hard, bright crack and a short, noisy
+                // shimmer that dies at once - a parry, not a bell. The
+                // shimmer is noise through narrow resonances at inharmonic
+                // pitches, not pure sine partials: sines with long tails were
+                // what made a melee sound like strings being picked.
+                s = Synth.buffer(0.45);
+                Synth.tone(s, 0, 0.03, 1, 1.0, Synth.Wave.NOISE, 0.0002, 0.006);
+                Synth.highPass(s, 1800);
+                float[] shimmer = Synth.buffer(0.45);
+                for (int k = 0; k < 5; k++) {
+                    float[] band = Synth.buffer(0.45);
+                    Synth.tone(band, 0.001, 0.3, 1, 1.0, Synth.Wave.NOISE, 0.0003, 0.05 + r.nextDouble() * 0.04);
+                    Synth.bandPass(band, 2300 + r.nextDouble() * 4200, 22);
+                    Synth.mix(shimmer, band, 0, 0.9 - k * 0.12);
                 }
-                // The thump of the parry behind the ring.
-                Synth.drum(s, 0, 160, 0.35, 0.03, 0.5, 40 + take);
-                Synth.reverb(s, 0.45, 0.4, 0.22, false);
+                Synth.mix(s, shimmer, 0, 1.6);
+                // The jar of the blow in the arm: a dull thump under it.
+                Synth.drum(s, 0, 150 + take * 12, 0.45, 0.025, 0.6, 40 + take);
+                Synth.reverb(s, 0.35, 0.5, 0.15, false);
                 return s;
             }
 
@@ -502,14 +499,19 @@ public final class Sfx {
             }
 
             case SHOT: {
-                // Bowstring: a low twang, then the arrow's hiss leaving.
-                s = Synth.buffer(0.55);
-                Synth.pluck(s, 0, 0.3, 98 + take * 9, 0.9, 0.55, 0.975, 70 + take);
-                float[] hiss = Synth.buffer(0.55);
-                Synth.tone(hiss, 0.02, 0.4, 1, 0.5, Synth.Wave.NOISE, 0.03, 0.08);
+                // An arrow loosed: the string's dull snap against the bow -
+                // a thump, not a note - and the shaft hissing away.
+                s = Synth.buffer(0.45);
+                Synth.drum(s, 0, 120 + take * 10, 0.7, 0.018, 0.9, 70 + take);
+                float[] snap = Synth.buffer(0.45);
+                Synth.tone(snap, 0, 0.02, 1, 0.6, Synth.Wave.NOISE, 0.0002, 0.004);
+                Synth.bandPass(snap, 1400, 1.2);
+                Synth.mix(s, snap, 0, 0.8);
+                float[] hiss = Synth.buffer(0.45);
+                Synth.tone(hiss, 0.015, 0.35, 1, 0.5, Synth.Wave.NOISE, 0.02, 0.07);
                 Synth.bandPass(hiss, 2200 + take * 300, 1.4);
                 Synth.mix(s, hiss, 0, 0.8);
-                Synth.reverb(s, 0.4, 0.5, 0.15, false);
+                Synth.reverb(s, 0.35, 0.5, 0.12, false);
                 return s;
             }
 
@@ -654,17 +656,17 @@ public final class Sfx {
             }
 
             case HAMMER: {
-                // Raising a roof: mallet on timber, a few blows, the beam
-                // ringing hollow under each one.
-                s = Synth.buffer(1.3);
+                // Raising a roof: mallet on timber, a few blows, each a
+                // short wooden knock.
+                s = Synth.buffer(1.2);
                 double[] at = {0.0, 0.32, 0.62, 0.95};
                 for (int i = 0; i < at.length; i++) {
-                    float[] knock = Synth.buffer(0.05);
-                    Synth.tone(knock, 0, 0.03, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.004);
-                    Synth.bandPass(knock, 2200, 2);
-                    Synth.mix(s, knock, at[i], 1.0);
-                    Synth.pluck(s, at[i], 0.3, 190 + i * 6, 0.8, 0.3, 0.985, 200 + i);
-                    Synth.pluck(s, at[i], 0.2, 520, 0.3, 0.4, 0.98, 210 + i);
+                    float[] hit = Synth.buffer(0.05);
+                    Synth.tone(hit, 0, 0.03, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.004);
+                    Synth.bandPass(hit, 2200, 2);
+                    Synth.mix(s, hit, at[i], 1.0);
+                    knock(s, at[i], 190 + i * 6, 0.8, 0.04);
+                    knock(s, at[i], 520, 0.3, 0.015);
                 }
                 Synth.reverb(s, 0.5, 0.5, 0.2, false);
                 return s;

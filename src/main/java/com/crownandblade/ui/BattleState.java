@@ -493,6 +493,9 @@ public class BattleState extends BaseAppState {
 
 
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
+        com.crownandblade.render.Smoke smoke = new com.crownandblade.render.Smoke(app.getAssetManager());
+        worldNode.attachChild(smoke.geometry());
+        worldSprites.setSmoke(smoke);
         Sfx.setListener(app.getListener());
         birds = new com.crownandblade.render.Birds(sprites, app.getAssetManager(), map, campaign.regionSeed(region));
         worldNode.attachChild(birds.node());
@@ -901,6 +904,7 @@ public class BattleState extends BaseAppState {
         float snow = snowCover();
         terrain.getMaterial().setFloat("Snow", snow);
         worldSprites.setSnow(snow);
+        worldSprites.setAir(airWind(), hearthFires());
         soundCooldown = Math.max(0f, soundCooldown - tpf);
         clashCooldown = Math.max(0f, clashCooldown - tpf);
         punchCooldown = Math.max(0f, punchCooldown - tpf);
@@ -1182,9 +1186,14 @@ public class BattleState extends BaseAppState {
                     log.post(I18n.get("msg.noownvillage"));
                     break;
                 }
+                int inStore = 0;
+                for (int k : here.weapons) {
+                    inStore += k;
+                }
                 int n = band.takeArms(here);
                 int hulls = band.takeBoats(here);
                 log.post(n > 0 ? I18n.get("msg.arms", n, here.name)
+                        : inStore > 0 ? I18n.get("msg.armsfull", here.name)
                         : I18n.get("msg.noarms", here.name));
                 if (hulls > 0) {
                     log.post(I18n.get("msg.boats", hulls, band.boats, band.boatsNeeded()));
@@ -2057,6 +2066,26 @@ public class BattleState extends BaseAppState {
                         Math.round(t.wood)), t.to.x, t.to.z);
                 tradeNewsCooldown = 45f;
             }
+        }
+    }
+
+    /** Wind for the chimney smoke: brisk under rain or snow, light otherwise. */
+    private float airWind() {
+        float base = clock.season() == GameClock.Season.AUTUMN ? 0.3f : 0.15f;
+        return weather.isFalling() ? Math.min(1f, base + 0.25f + 0.45f * weather.intensity()) : base;
+    }
+
+    /** How hard the hearths burn: for warmth in the cold months, for the pot in summer. */
+    private float hearthFires() {
+        switch (clock.season()) {
+            case WINTER:
+                return 1f;
+            case AUTUMN:
+                return 0.7f;
+            case SPRING:
+                return 0.55f;
+            default:
+                return 0.35f;
         }
     }
 

@@ -369,7 +369,7 @@ public final class Picker {
                         + band.posture.name().toLowerCase(Locale.ROOT))) + "\n"
                 + I18n.get("stats.equipment", band.storedArms() == 0
                         ? I18n.get("equip.none")
-                        : I18n.get("stats.weapons", band.storedArms()))
+                        : I18n.get("stats.weapons", band.storedArms() + "/" + band.spareLimit()))
                 + (band.starving ? "\n" + I18n.get("stats.starving") : "");
     }
 
