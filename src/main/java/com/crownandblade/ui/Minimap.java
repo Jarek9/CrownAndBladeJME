@@ -267,8 +267,59 @@ public final class Minimap {
     private static final float PING_SECONDS = 3f;
     private static final int RING = 20;
 
+    // ---------------------------------------------------------- order line
+
+    private Geometry orderLine;
+    private final FloatBuffer orderBuffer = BufferUtils.createFloatBuffer(12);
+
+    /**
+     * The thin red line of Powermonger's map: from the selected captain to
+     * the point under the cursor, showing where an order would send him.
+     */
+    public void showOrderLine(float fromX, float fromZ, float toX, float toZ) {
+        if (orderLine == null) {
+            Mesh mesh = new Mesh();
+            mesh.setBuffer(VertexBuffer.Type.Position, 3, orderBuffer);
+            mesh.setBuffer(VertexBuffer.Type.Index, 3, BufferUtils.createIntBuffer(new int[]{0, 1, 2, 0, 2, 3}));
+            mesh.setDynamic();
+            Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+            mat.setColor("Color", new ColorRGBA(0.95f, 0.12f, 0.08f, 0.95f));
+            mat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+            mat.getAdditionalRenderState().setFaceCullMode(com.jme3.material.RenderState.FaceCullMode.Off);
+            orderLine = new Geometry("minimap-order", mesh);
+            orderLine.setMaterial(mat);
+            orderLine.setLocalTranslation(0f, 0f, 5f);
+        }
+        float span = BattleMap.span();
+        float ax = x + clamp01(fromX / span) * size, ay = y + (1f - clamp01(fromZ / span)) * size;
+        float bx = x + clamp01(toX / span) * size, by = y + (1f - clamp01(toZ / span)) * size;
+        float dx = bx - ax, dy = by - ay;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        // A quad one pixel and a bit wide: line widths are not portable.
+        float nx = len < 1e-3f ? 0f : -dy / len * 0.7f, ny = len < 1e-3f ? 0.7f : dx / len * 0.7f;
+        orderBuffer.clear();
+        orderBuffer.put(ax + nx).put(ay + ny).put(0f);
+        orderBuffer.put(bx + nx).put(by + ny).put(0f);
+        orderBuffer.put(bx - nx).put(by - ny).put(0f);
+        orderBuffer.put(ax - nx).put(ay - ny).put(0f);
+        orderBuffer.flip();
+        orderLine.getMesh().getBuffer(VertexBuffer.Type.Position).updateData(orderBuffer);
+        orderLine.getMesh().updateBound();
+        orderLine.updateModelBound();
+        if (orderLine.getParent() == null) {
+            node.attachChild(orderLine);
+        }
+    }
+
+    public void hideOrderLine() {
+        if (orderLine != null && orderLine.getParent() != null) {
+            orderLine.removeFromParent();
+        }
+    }
+
     private final java.util.List<float[]> pings = new java.util.ArrayList<>();
     private Geometry pingGeom;
+    private Material pingMat;
 
     /**
      * Marks where news has just happened: rings spread out from the spot
@@ -329,12 +380,14 @@ public final class Minimap {
         mesh.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(pos));
         mesh.setBuffer(VertexBuffer.Type.Color, 4, BufferUtils.createFloatBuffer(col));
         mesh.updateBound();
-        Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-        mat.setBoolean("VertexColor", true);
-        mat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
-        mat.getAdditionalRenderState().setLineWidth(2f);
+        if (pingMat == null) {
+            // One material for every frame's rings, not a new one per frame.
+            pingMat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+            pingMat.setBoolean("VertexColor", true);
+            pingMat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        }
         pingGeom = new Geometry("minimap-pings", mesh);
-        pingGeom.setMaterial(mat);
+        pingGeom.setMaterial(pingMat);
         pingGeom.setLocalTranslation(0f, 0f, 4f);
         node.attachChild(pingGeom);
     }

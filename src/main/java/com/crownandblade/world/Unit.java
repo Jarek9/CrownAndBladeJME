@@ -46,6 +46,9 @@ public abstract class Unit implements java.io.Serializable {
     private byte slide;
     private static final double[] TURNS = {Math.PI / 4, Math.PI / 2, Math.PI * 3 / 4};
 
+    /** Swinging at an animal, not a man: the fighting code leaves the swing alone. */
+    public boolean hunting;
+
     /** Game days spent pressed against water; long enough, and they wade. */
     public float stuck;
 

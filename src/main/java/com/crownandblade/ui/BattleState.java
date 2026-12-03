@@ -842,6 +842,14 @@ public class BattleState extends BaseAppState {
         clashCooldown = Math.max(0f, clashCooldown - tpf);
         punchCooldown = Math.max(0f, punchCooldown - tpf);
         handleEvents();
+        for (Warband b : regionState.bands) {
+            if (b.takeStruck()) {
+                float ear = earshot(b.captain.x, b.captain.z);
+                if (ear > 0.03f) {
+                    Sfx.play(Sfx.Cue.THUD, ear * 0.8f, panOf(b.captain.x, b.captain.z));
+                }
+            }
+        }
         diplomacyNews();
         for (float[] bones : fauna.drainPicked()) {
             remnants.add(Remnants.Kind.BONES, bones[0], bones[1], clock.days());
@@ -858,6 +866,14 @@ public class BattleState extends BaseAppState {
         log.update(tpf);
         Vector2f mouse = getApplication().getInputManager().getCursorPosition();
         log.hover(mouse.x, mouse.y);
+        if (captainSelected && !finished && commanded().alive() && minimap.contains(mouse.x, mouse.y)
+                && !menu.isOpen()) {
+            Vector3f to = minimap.worldAt(mouse.x, mouse.y);
+            Warband.Captain c = commanded().captain;
+            minimap.showOrderLine(c.x, c.z, to.x, to.z);
+        } else {
+            minimap.hideOrderLine();
+        }
         checkOutcome();
 
         weather.advance(tpf, focus.x, focus.z);

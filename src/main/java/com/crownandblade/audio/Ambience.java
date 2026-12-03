@@ -317,58 +317,89 @@ public final class Ambience {
     }
 
     /**
-     * Cicadas: a few loud singers close by and a chorus further off.
+     * Cicadas: three singers, each a high tone cut by a soft pulse and
+     * chirping in bursts with pauses between - together, a natural chorus.
      *
-     * Each insect is a train of tiny clicks - its tymbals buckling - a couple
-     * of hundred a second, every click a short ring at the insect's own high
-     * pitch. The ear hears the train as a buzz with a grain to it, which is
-     * exactly what a cicada is and what no filtered noise sounds like. Each
-     * singer swells and stops in phrases of its own, so the chorus surges
-     * and thins rather than droning. Every rate and phrase completes a whole
-     * number of cycles in the loop, so it repeats without a seam.
+     * Rendered a little longer than the loop and the tail crossfaded into
+     * the head, so the bursts, which follow no fixed period, still loop
+     * without a seam.
      */
     private static float[] cicadas() {
         Random r = new Random(61);
-        double len = 16.0;
-        float[] out = Synth.buffer(len);
-        int n = out.length;
-        int singers = 6;
-        for (int c = 0; c < singers; c++) {
-            boolean near = c < 3;
-            double fc = 4300 + r.nextDouble() * 2600;
-            double pulses = Math.round((320 + r.nextDouble() * 160) * len) / len;
-            int phrases = 2 + r.nextInt(4);
-            double phase = r.nextDouble() * Math.PI * 2;
-            double ring = 1.0 / (0.0011 + r.nextDouble() * 0.0012);
-            double gain = near ? 0.55 + r.nextDouble() * 0.3 : 0.18 + r.nextDouble() * 0.1;
-            double period = 1.0 / pulses;
-            for (int i = 0; i < n; i++) {
-                double t = i / (double) Synth.RATE;
-                // Phrase: a swell to a held buzz that breaks off, then rest.
-                double ph = Math.sin(t * Math.PI * 2 * phrases / len + phase);
-                double phrase = ph <= 0 ? 0 : Math.pow(ph, 0.6);
-                if (phrase <= 0) {
-                    continue;
-                }
-                double since = t % period;
-                double click = Math.exp(-since * ring) * Math.sin(since * fc * Math.PI * 2);
-                out[i] += (float) (click * phrase * gain);
-            }
-        }
-        // The distant chorus: countless insects blurred into a shimmer.
-        float[] haze = Synth.buffer(len);
-        Synth.tone(haze, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
-        Synth.bandPass(haze, 5200, 2.5);
-        for (int i = 0; i < n; i++) {
+        double len = 18.0, fade = 1.5;
+        int n = (int) (len * Synth.RATE), extra = (int) (fade * Synth.RATE);
+        float[] raw = new float[n + extra];
+        Cicada[] chorus = {new Cicada(r), new Cicada(r), new Cicada(r)};
+        for (int i = 0; i < raw.length; i++) {
             double t = i / (double) Synth.RATE;
-            double am = 0.6 + 0.4 * Math.sin(t * Math.PI * 2 * 190 / 1.0);
-            double swell = 0.6 + 0.4 * Math.sin(t * Math.PI * 2 * 3 / len + 0.7);
-            out[i] += (float) (haze[i] * am * swell * 0.25);
+            double v = 0;
+            for (Cicada c : chorus) {
+                v += c.next(t);
+            }
+            raw[i] = (float) v;
         }
-        Synth.highPass(out, 2500);
-        Synth.reverb(out, 0.6, 0.6, 0.2, true);
+        float[] out = new float[n];
+        System.arraycopy(raw, 0, out, 0, n);
+        for (int i = 0; i < extra; i++) {
+            double w = i / (double) extra;
+            out[i] = (float) (raw[n + i] * (1 - w) + raw[i] * w);
+        }
         Synth.normalize(out, 0.55f);
         return out;
+    }
+
+    private static final double CICADA_GAIN = 0.35;
+
+    /**
+     * A single cicada: a high tone (3.8-4.7 kHz) cut by a soft pulse of
+     * about 16-26 Hz, chirping in bursts with pauses.
+     */
+    private static final class Cicada {
+        private final Random rng;
+        private double freq;
+        private double pulseRate;
+        private boolean chirping;
+        private double timer;
+        private double env;
+        private double phase;
+        private double pulsePhase;
+
+        Cicada(Random rng) {
+            this.rng = rng;
+            freq = 3800 + rng.nextDouble() * 900;
+            pulseRate = 16 + rng.nextDouble() * 10;
+            // Different starting phases for each singer.
+            timer = rng.nextDouble() * 2.0;
+            pulsePhase = rng.nextDouble();
+        }
+
+        double next(double t) {
+            timer -= 1.0 / Synth.RATE;
+            if (timer <= 0) {
+                chirping = !chirping;
+                if (chirping) {
+                    // A burst of chirping, each one a little different.
+                    timer = 0.6 + rng.nextDouble() * 1.6;
+                    freq = 3800 + rng.nextDouble() * 900;
+                    pulseRate = 16 + rng.nextDouble() * 10;
+                } else {
+                    timer = 0.4 + rng.nextDouble() * 2.4;
+                }
+            }
+            // Soft attack and release of each burst.
+            env += ((chirping ? 1.0 : 0.0) - env) * 0.002;
+            if (env < 0.001) {
+                return 0;
+            }
+            pulsePhase += pulseRate / Synth.RATE;
+            double pulse = Math.max(0, Math.sin(2 * Math.PI * pulsePhase));
+            // Rounded pulses rather than a saw.
+            pulse *= pulse;
+            // A slight drift of the tone.
+            double f = freq * (1 + 0.004 * Math.sin(2 * Math.PI * 2.3 * t));
+            phase += 2 * Math.PI * f / Synth.RATE;
+            return Math.sin(phase) * pulse * env * CICADA_GAIN;
+        }
     }
 
     /**

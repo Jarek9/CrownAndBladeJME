@@ -389,7 +389,7 @@ public final class Conflict implements java.io.Serializable {
         if (u.target == null) {
             if (u instanceof Settlement.Villager) {
                 guard((Settlement.Villager) u, gameDays);
-            } else if (u.act == Unit.Act.ATTACK) {
+            } else if (u.act == Unit.Act.ATTACK && !u.hunting) {
                 u.setAct(Unit.Act.IDLE);
             }
             return;

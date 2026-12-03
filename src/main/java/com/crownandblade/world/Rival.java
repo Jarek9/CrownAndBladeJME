@@ -195,9 +195,21 @@ public final class Rival implements java.io.Serializable {
             return;
         }
 
-        // Hungry: go home to eat.
+        // Hungry: go home to eat - or, with no larder near, hunt. A deer
+        // on the hoof is closer than a village three valleys away.
         if (band.food < (band.strength() + 1) * 1.5f) {
+            if (band.order() == Warband.Order.HUNT && band.quarry() != null) {
+                return;
+            }
             Settlement larder = richestOwn();
+            if (larder == null || band.captain.distanceTo(larder.x, larder.z) > 110f) {
+                Fauna.Sheep game = nearestGame();
+                if (game != null) {
+                    campSite = null;
+                    band.orderHunt(game);
+                    return;
+                }
+            }
             if (larder != null) {
                 moveTo(larder);
                 return;
@@ -658,6 +670,37 @@ public final class Rival implements java.io.Serializable {
             if (d > bestD) {
                 bestD = d;
                 best = s;
+            }
+        }
+        return best;
+    }
+
+    private transient Fauna fauna;
+
+    /** The region's animals, for a hungry rival to hunt. */
+    void setFauna(Fauna fauna) {
+        this.fauna = fauna;
+    }
+
+    /** The best animal within a short ride: a deer feeds more than a sheep. */
+    private Fauna.Sheep nearestGame() {
+        if (fauna == null) {
+            return null;
+        }
+        Fauna.Sheep best = null;
+        float bestScore = Float.MAX_VALUE;
+        for (Fauna.Sheep a : fauna.sheep()) {
+            if (a.wolf || a.claimed) {
+                continue;
+            }
+            float d = band.captain.distanceTo(a.x, a.z);
+            if (d > 90f) {
+                continue;
+            }
+            float score = d / (a.deer ? 1.8f : 1f);
+            if (score < bestScore) {
+                bestScore = score;
+                best = a;
             }
         }
         return best;

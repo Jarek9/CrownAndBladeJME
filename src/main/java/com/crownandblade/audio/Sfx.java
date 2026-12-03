@@ -332,8 +332,11 @@ public final class Sfx {
                     // Pitch sags over the call; the loudness wavers with it.
                     buzz[i] *= (float) (0.9 + 0.1 * Math.sin(t * Math.PI * 2 * 7.0));
                 }
-                float[] v = Synth.formants(buzz, new double[]{480, 2100, 2900},
-                        new double[]{1.0, 0.55, 0.2}, 4.5);
+                // Open "e" as in "beee": a high first resonance and a
+                // middling second. A low first one and a high second one
+                // made the "yyy" of the last version.
+                float[] v = Synth.formants(buzz, new double[]{700, 1750, 2650},
+                        new double[]{1.0, 0.6, 0.18}, 4.5);
                 Synth.lowPass(v, 3500);
                 s = Synth.buffer(len + 0.6);
                 Synth.mix(s, v, 0, 1);

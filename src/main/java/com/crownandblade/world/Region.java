@@ -445,6 +445,7 @@ public final class Region implements java.io.Serializable {
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {
+            r.setFauna(fauna);
             r.think(day);
             // A rival grown strong sends a lieutenant off to take villages
             // while he holds his ground.

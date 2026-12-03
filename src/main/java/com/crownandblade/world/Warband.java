@@ -130,6 +130,19 @@ public final class Warband implements java.io.Serializable {
     public float ageDays = 30f * 160f;
     public float food = START_FOOD;
     public boolean starving;
+    /** Game days into the killing stroke at a hunted animal, or negative. */
+    private float huntBlow = -1f;
+    /** Game days from raising the blade to the animal falling. */
+    private static final float HUNT_BLOW_LANDS = 0.07f;
+    private boolean struck;
+    private float followThrough;
+
+    /** True once after the captain's blade has brought an animal down. */
+    public boolean takeStruck() {
+        boolean was = struck;
+        struck = false;
+        return was;
+    }
     /**
      * Out in the open in winter: a band on the march then eats more, heals
      * not at all and grumbles. Camp, with fires, is the cure.
@@ -1007,18 +1020,37 @@ public final class Warband implements java.io.Serializable {
             marching = false;
         } else if (order != Order.CAMP) {
             float before = captain.distanceTo(orderX, orderZ);
-            if (order == Order.HUNT && quarry != null && before < 3f) {
-                boolean deer = quarry.deer, wolf = quarry.wolf;
-                fauna.slaughter(quarry);
-                // A carcass feeds a band for days; this is the only food a
-                // captain can gather himself. A wolf is lean eating, but it
-                // is one fewer at the flocks.
-                food += deer ? 16f : (wolf ? 4f : 9f);
-                quarry = null;
-                order = Order.MOVE;
-                orderX = captain.x;
-                orderZ = captain.z;
+            if (order == Order.HUNT && quarry != null && (before < 1.7f || (huntBlow >= 0f && before < 2.6f))) {
+                // Within reach: he strikes. The animal falls when the blade
+                // comes down, not when he arrives - the same swing he uses on
+                // a man, so a hunt reads as a hunt.
+                marching = false;
+                captain.face(quarry.x - captain.x, quarry.z - captain.z);
+                if (huntBlow < 0f) {
+                    huntBlow = 0f;
+                    captain.setAct(Unit.Act.ATTACK);
+                    captain.animTime = 0f;
+                } else {
+                    captain.tick(gameDays);
+                }
+                huntBlow += gameDays;
+                if (huntBlow >= HUNT_BLOW_LANDS) {
+                    boolean deer = quarry.deer, wolf = quarry.wolf;
+                    fauna.slaughter(quarry);
+                    struck = true;
+                    // A carcass feeds a band for days; this is the only food a
+                    // captain can gather himself. A wolf is lean eating, but it
+                    // is one fewer at the flocks.
+                    food += deer ? 16f : (wolf ? 4f : 9f);
+                    quarry = null;
+                    huntBlow = -1f;
+                    followThrough = 0.04f;
+                    order = Order.MOVE;
+                    orderX = captain.x;
+                    orderZ = captain.z;
+                }
             } else if (before > stopAt) {
+                huntBlow = -1f;
                 float[] w = waypoint(gameDays);
                 float moved = 0f;
                 if (w != null) {
@@ -1042,6 +1074,18 @@ public final class Warband implements java.io.Serializable {
                 } else {
                     forgetRoute();
                 }
+            }
+        }
+        if (huntBlow >= 0f && (order != Order.HUNT || quarry == null)) {
+            huntBlow = -1f;
+        }
+        captain.hunting = huntBlow >= 0f || followThrough > 0f;
+        if (followThrough > 0f) {
+            // The swing finishes after the animal has dropped.
+            followThrough -= gameDays;
+            captain.tick(gameDays);
+            if (followThrough <= 0f && captain.target == null && captain.act == Unit.Act.ATTACK) {
+                captain.setAct(Unit.Act.IDLE);
             }
         }
         if (!marching && captain.target == null && captain.act != Unit.Act.ATTACK) {
