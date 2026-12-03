@@ -46,7 +46,7 @@ public final class Picker {
     private static final float RAY_STEP = 6f;
 
     public enum Kind {
-        NONE, SHEEP, PLANT, VILLAGER, VILLAGE, CAPTAIN, SOLDIER, GROUND
+        NONE, SHEEP, PLANT, VILLAGER, VILLAGE, CAPTAIN, SOLDIER, GROUND, LOOT
     }
 
     public static final class Pick {
@@ -58,6 +58,7 @@ public final class Picker {
         public Settlement settlement;
         public Warband.Soldier soldier;
         public Warband band;
+        public com.crownandblade.world.Remnants.Loot loot;
         public float x, z;
 
         public boolean isEmpty() {
@@ -102,6 +103,21 @@ public final class Picker {
                     best.settlement = s;
                     best.x = s.x;
                     best.z = s.z;
+                }
+            }
+        }
+
+        if (settlements.remnants() != null) {
+            for (com.crownandblade.world.Remnants.Loot l : settlements.remnants().loot()) {
+                float depth = frameDepth(cam, cursor, l.x, map.elevationAt(l.x, l.z), l.z,
+                        sprites.lootFrame(l), 1f);
+                if (depth < bestDepth) {
+                    bestDepth = depth;
+                    best = new Pick();
+                    best.kind = Kind.LOOT;
+                    best.loot = l;
+                    best.x = l.x;
+                    best.z = l.z;
                 }
             }
         }
@@ -300,6 +316,8 @@ public final class Picker {
                         ? I18n.get("stats.lieutenant") : I18n.get("stats.captain");
             case SOLDIER:
                 return I18n.get("stats.soldier");
+            case LOOT:
+                return I18n.get("loot." + pick.loot.kind.name().toLowerCase(Locale.ROOT));
             default:
                 return I18n.get("stats.title");
         }
@@ -323,6 +341,14 @@ public final class Picker {
                 return describeCaptain(pick.band);
             case SOLDIER:
                 return describeSoldier(pick.soldier);
+            case LOOT: {
+                com.crownandblade.world.Remnants.Loot l = pick.loot;
+                String what = I18n.get("loot." + l.kind.name().toLowerCase(Locale.ROOT));
+                String amount = l.weapon() == null ? "\n" + I18n.get("stats.amount", Math.round(l.amount)) : "";
+                return what + amount + "\n" + I18n.get("stats.rots",
+                        Math.max(0, Math.round(com.crownandblade.world.Remnants.LOOT_DAYS - l.ageDays)))
+                        + "\n" + I18n.get("stats.pickup");
+            }
             case GROUND:
             default:
                 return describeGround(map, fauna, pick.x, pick.z);

@@ -24,7 +24,7 @@ import java.util.Random;
 public final class Conflict {
 
     public enum EventKind {
-        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT
+        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED
     }
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
@@ -44,6 +44,8 @@ public final class Conflict {
 
         /** For a melee blow: steel rather than fists. */
         public boolean armed;
+        /** For loot: how much food was in it. */
+        public float amount;
         public final EventKind kind;
         public final float x, z;
         public final Faction faction;
@@ -146,6 +148,7 @@ public final class Conflict {
         }
         collect(day);
         rot(gameDays, day);
+        scavenge(gameDays);
     }
 
     // -------------------------------------------------------------- sieges
@@ -582,11 +585,21 @@ public final class Conflict {
     private void collect(double day) {
         for (Warband b : bands) {
             b.collectDead();
+            for (Unit u : b.fallen) {
+                dropFrom(u);
+            }
             corpses.addAll(b.fallen);
             b.fallen.clear();
             if (!b.captain.alive() && !b.captainBuried) {
                 b.captainBuried = true;
                 corpses.add(b.captain);
+                dropFrom(b.captain);
+                // His baggage is left where he fell: whatever the band had
+                // in its packs is there for whoever gets to it first.
+                if (remnants != null && b.food > 1f) {
+                    remnants.drop(Remnants.Loot.Kind.FOOD, b.captain.x + 0.8f, b.captain.z, b.food);
+                    b.food = 0f;
+                }
                 b.disband();
             }
         }
@@ -595,6 +608,7 @@ public final class Conflict {
                 Settlement.Villager v = s.villagers.get(i);
                 if (!v.alive()) {
                     s.villagers.remove(i);
+                    dropFrom(v);
                     if (v.prey != null) {
                         v.prey.claimed = false;
                         v.prey.hunted = false;
@@ -608,6 +622,90 @@ public final class Conflict {
             }
             corpses.addAll(s.fallen);
             s.fallen.clear();
+        }
+    }
+
+    /** What a man had in his hands stays on the ground where he fell. */
+    private void dropFrom(Unit u) {
+        if (remnants == null) {
+            return;
+        }
+        if (u.weapon != null) {
+            remnants.drop(Remnants.Loot.of(u.weapon), u.x, u.z, 1f);
+            u.weapon = null;
+        }
+        if (u instanceof Settlement.Villager) {
+            Settlement.Villager v = (Settlement.Villager) u;
+            if (v.carrying && v.load > 0f) {
+                remnants.drop(v.job == Settlement.Job.LUMBERJACK ? Remnants.Loot.Kind.WOOD
+                        : Remnants.Loot.Kind.FOOD, u.x, u.z, v.load);
+                v.load = 0f;
+                v.carrying = false;
+            }
+        }
+    }
+
+    /**
+     * Anyone walking over loot picks it up: a band's men for their captain's
+     * stores, villagers for their village. A band has no use for timber and
+     * leaves it to the villages.
+     */
+    private void scavenge(float gameDays) {
+        if (remnants == null) {
+            return;
+        }
+        remnants.ageLoot(gameDays);
+        List<Remnants.Loot> loot = remnants.loot();
+        for (int i = loot.size() - 1; i >= 0; i--) {
+            Remnants.Loot l = loot.get(i);
+            // Nobody stoops for a sword in the middle of a fight; what falls
+            // lies at least a moment, long enough to be seen.
+            if (l.ageDays < 0.4f) {
+                continue;
+            }
+            Warband taker = null;
+            for (Warband b : bands) {
+                if (!b.alive() || l.kind == Remnants.Loot.Kind.WOOD) {
+                    continue;
+                }
+                if (b.captain.target == null && b.captain.distanceTo(l.x, l.z) < 1.8f) {
+                    taker = b;
+                }
+                for (Warband.Soldier s : b.soldiers()) {
+                    if (taker == null && s.alive() && !s.deserted && s.target == null
+                            && s.distanceTo(l.x, l.z) < 1.6f) {
+                        taker = b;
+                    }
+                }
+                if (taker != null) {
+                    break;
+                }
+            }
+            if (taker != null) {
+                taker.take(l);
+                loot.remove(i);
+                Event e = new Event(EventKind.LOOTED, l.x, l.z, taker.faction, l.kind.name());
+                e.amount = l.amount;
+                events.add(e);
+                continue;
+            }
+            for (Settlement s : settlements.all()) {
+                Settlement.Villager by = null;
+                for (Settlement.Villager v : s.villagers) {
+                    if (v.alive() && !v.hasBoat && !v.militia && v.distanceTo(l.x, l.z) < 1.6f) {
+                        by = v;
+                        break;
+                    }
+                }
+                if (by != null) {
+                    s.take(l);
+                    if (l.fetcher != null) {
+                        l.fetcher.hasWorkSite = false;
+                    }
+                    loot.remove(i);
+                    break;
+                }
+            }
         }
     }
 

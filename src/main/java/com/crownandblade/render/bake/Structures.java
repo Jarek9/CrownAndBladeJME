@@ -659,4 +659,82 @@ public final class Structures {
         V flat = V.of(m.x, 0, m.z);
         return flat.dot(View.TOWARD) > 0.03;
     }
+
+    // ---------------------------------------------------------------- loot
+
+    private static final Mat L_STEEL = Mat.metal(0xC2C8D0);
+    private static final Mat L_IRON = Mat.metal(0x7C828C);
+    private static final Mat L_WOOD = Mat.of(0x8E6034);
+    private static final Mat L_LEATHER = Mat.of(0x6E4424);
+    private static final Mat L_GOLD = Mat.metal(0xD8B048);
+    private static final Mat L_STRING = Mat.of(0xD8CCA8);
+    private static final Mat L_SACK = Mat.of(0xC9B286);
+    private static final Mat L_ROPE = Mat.of(0x8A7048);
+    private static final Mat L_BARK = Mat.of(0x6A4A2E);
+    private static final Mat L_CUT = Mat.of(0xD8B888);
+
+    /**
+     * Something lying in the grass: a dropped weapon, a sack of food, a
+     * couple of logs. Drawn a touch larger than life and given a strong
+     * outline, so it reads as "pick me up" from a battle camera.
+     *
+     * @param kind 0 sword, 1 spear, 2 bow, 3 food, 4 wood
+     */
+    public static void loot(Raster r, int kind, int direction) {
+        V f = View.facing(direction);
+        V l = V.UP.cross(f).norm();
+        r.ink = 0.8;
+        switch (kind) {
+            case 0: {
+                V a = f.mul(-0.55).add(V.UP, 0.05);
+                V b = f.mul(0.55).add(V.UP, 0.05);
+                r.box(a.lerp(b, 0.62), f.mul(0.40), V.UP.mul(0.02), l.mul(0.055), L_STEEL);
+                r.capsule(a.add(f, 0.18).add(l, -0.13), a.add(f, 0.18).add(l, 0.13), 0.03, L_GOLD);
+                r.capsule(a, a.add(f, 0.16), 0.035, L_LEATHER);
+                r.sphere(a, 0.045, L_GOLD);
+                break;
+            }
+            case 1: {
+                V a = f.mul(-0.95).add(V.UP, 0.04);
+                V b = f.mul(0.85).add(V.UP, 0.04);
+                r.capsule(a, b, 0.03, L_WOOD);
+                r.capsule(b, b.add(f, 0.22), 0.06, 0.004, L_STEEL);
+                break;
+            }
+            case 2: {
+                // A bow lies on its side: a shallow arc with the string across.
+                V prev = null;
+                for (int i = 0; i <= 10; i++) {
+                    double t = -1 + i / 5.0;
+                    V p = f.mul(t * 0.7).add(l, 0.22 * (1 - t * t)).add(V.UP, 0.04);
+                    if (prev != null) {
+                        r.capsule(prev, p, 0.03, L_WOOD);
+                    }
+                    prev = p;
+                }
+                r.capsule(f.mul(-0.7).add(V.UP, 0.04), f.mul(0.7).add(V.UP, 0.04), 0.008, L_STRING);
+                r.capsule(l.mul(0.25).add(V.UP, 0.05), l.mul(0.25).add(f, 0.6).add(V.UP, 0.05), 0.012, L_WOOD);
+                break;
+            }
+            case 3: {
+                // A tied sack and a loaf beside it.
+                r.ellipsoid(V.UP.mul(0.22), l.mul(0.24), V.UP.mul(0.22), f.mul(0.20), L_SACK);
+                r.sphere(V.UP.mul(0.45), 0.07, L_SACK);
+                r.capsule(V.UP.mul(0.40).add(l, -0.06), V.UP.mul(0.40).add(l, 0.06), 0.03, L_ROPE);
+                r.ellipsoid(l.mul(0.34).add(V.UP, 0.07), l.mul(0.12), V.UP.mul(0.07), f.mul(0.08),
+                        Mat.of(0xB07838));
+                break;
+            }
+            default: {
+                for (int k = 0; k < 3; k++) {
+                    double y = k < 2 ? 0.09 : 0.24;
+                    double off = k == 0 ? -0.10 : (k == 1 ? 0.10 : 0.0);
+                    V c = l.mul(off).add(V.UP, y);
+                    r.capsule(c.add(f, -0.5), c.add(f, 0.5), 0.09, L_BARK);
+                    r.sphere(c.add(f, 0.5), 0.085, L_CUT);
+                }
+                break;
+            }
+        }
+    }
 }

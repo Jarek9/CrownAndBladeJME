@@ -779,6 +779,17 @@ public final class Warband {
         return true;
     }
 
+    /** Picked up from the ground: arms go to the men, food to the packs. */
+    public void take(Remnants.Loot l) {
+        Settlement.Weapon w = l.weapon();
+        if (w != null) {
+            stores[w.ordinal()]++;
+            distributeArms();
+        } else if (l.kind == Remnants.Loot.Kind.FOOD) {
+            food += l.amount;
+        }
+    }
+
     public int takeArms(Settlement s) {
         if (s == null || s.owner != faction) {
             return 0;

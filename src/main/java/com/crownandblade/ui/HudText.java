@@ -25,7 +25,21 @@ public final class HudText {
 
     private float x, y, z;
 
+    private final Node parent;
+
+    /** Shows or hides both layers of the text. */
+    public void setVisible(boolean visible) {
+        if (visible && text.getParent() == null) {
+            parent.attachChild(shadow);
+            parent.attachChild(text);
+        } else if (!visible) {
+            shadow.removeFromParent();
+            text.removeFromParent();
+        }
+    }
+
     public HudText(Node parent, float fontSize, float z) {
+        this.parent = parent;
         this.z = z;
 
         shadow = new Label("");

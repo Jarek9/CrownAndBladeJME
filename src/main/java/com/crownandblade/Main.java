@@ -83,6 +83,14 @@ public class Main extends SimpleApplication {
 
         GuiGlobals.initialize(this);
         UiStyle.install(GuiGlobals.getInstance());
+        // Lemur's keyboard focus navigation turns Space and Enter into "press
+        // the focused button" and the arrows and Tab into moving focus. The
+        // game uses all of those keys itself, so a button clicked a moment
+        // earlier fired again on every pause. The game is mouse and hotkey
+        // driven; the navigation goes.
+        GuiGlobals.getInstance().getFocusNavigationState().setEnabled(false);
+        GuiGlobals.getInstance().getInputMapper()
+                .deactivateGroup(com.simsilica.lemur.focus.FocusNavigationFunctions.UI_NAV);
         inputManager.setCursorVisible(true);
         inputManager.setMouseCursor(Cursors.sword());
 

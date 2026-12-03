@@ -39,7 +39,7 @@ public final class Fauna {
     /** How close an army comes before deer bolt. */
     private static final float DEER_SHY = 18f;
 
-    private static final int MAX_WOLVES = 12;
+    private static final int MAX_WOLVES = 8;
     private static final int PACK = 4;
     private static final float WOLF_SPEED = 12f;
     private static final float WOLF_CHASE = 38f;
@@ -256,6 +256,9 @@ public final class Fauna {
         seedGrass();
         seedSheep();
         seedDeer();
+        // One pack roams the region from the start: wolves are part of the
+        // land, not only a winter visitor.
+        seedWolves();
         seedFlocks();
     }
 
@@ -419,7 +422,8 @@ public final class Fauna {
             if (s.wolf) {
                 // Meat or nothing: a pack that cannot hunt starves and
                 // leaves the region to the shepherds.
-                s.hunger += season == GameClock.Season.WINTER ? 0.10f : 0.075f;
+                s.hunger += season == GameClock.Season.WINTER ? 0.085f
+                        : (season == GameClock.Season.SUMMER ? 0.035f : 0.055f);
                 if (s.hunger > 1.6f || s.ageDays > SHEEP_LIFESPAN) {
                     sheep.set(i, sheep.get(sheep.size() - 1));
                     sheep.remove(sheep.size() - 1);
@@ -464,9 +468,10 @@ public final class Fauna {
         if (sheepCount() < 10 && rng.nextFloat() < 0.03f) {
             seedHerds(false, 6, 5, 6);
         }
-        // A pack drifts in from the wild with the cold, if none is about.
-        if (wolfCount() == 0 && (season == GameClock.Season.AUTUMN || season == GameClock.Season.WINTER)
-                && rng.nextFloat() < 0.04f) {
+        // A pack drifts in from the wild when none is about - most often
+        // with the cold, when the hills beyond are emptier still.
+        boolean cold = season == GameClock.Season.AUTUMN || season == GameClock.Season.WINTER;
+        if (wolfCount() == 0 && rng.nextFloat() < (cold ? 0.06f : 0.015f)) {
             seedWolves();
         }
     }
@@ -541,7 +546,7 @@ public final class Fauna {
             // The whole pack feeds on the kill, not only the one that made it.
             for (Sheep mate : sheep) {
                 if (mate.wolf && Math.hypot(mate.x - w.x, mate.z - w.z) < 30) {
-                    mate.hunger = Math.max(0f, mate.hunger - 0.8f);
+                    mate.hunger = Math.max(0f, mate.hunger - 1.0f);
                     if (mate.chasing == prey) {
                         mate.chasing = null;
                     }
@@ -747,7 +752,7 @@ public final class Fauna {
             chooseTarget(w);
         }
         if (season == GameClock.Season.SPRING && w.adult() && (w.variant & 1) == 1
-                && w.hunger < 0.3f && wolfCount() < MAX_WOLVES && rng.nextFloat() < 0.02f) {
+                && w.hunger < 0.3f && wolfCount() < MAX_WOLVES && rng.nextFloat() < 0.008f) {
             addAnimal(w.x, w.z, 0f, Kind.WOLF);
         }
     }

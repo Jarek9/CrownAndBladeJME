@@ -48,8 +48,10 @@ public final class CommandBar {
     }
 
     private final Container bar;
+    private final Node parent;
 
     public CommandBar(Node parent, float screenWidth, float y, float fontSize, Consumer<Command> action) {
+        this.parent = parent;
         bar = new Container(new SpringGridLayout(Axis.Y, Axis.X));
         bar.setInsets(new Insets3f(4f, 4f, 4f, 4f));
         int[] columns = new int[2];
@@ -71,6 +73,19 @@ public final class CommandBar {
 
     public float height() {
         return bar.getPreferredSize().y;
+    }
+
+    /** Shows or hides the buttons; the hotkeys work either way. */
+    public void setVisible(boolean visible) {
+        if (visible && bar.getParent() == null) {
+            parent.attachChild(bar);
+        } else if (!visible) {
+            bar.removeFromParent();
+        }
+    }
+
+    public boolean isVisible() {
+        return bar.getParent() != null;
     }
 
     public void detach() {

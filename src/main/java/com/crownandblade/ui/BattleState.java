@@ -4,6 +4,7 @@ import com.crownandblade.audio.Ambience;
 import com.crownandblade.audio.Sfx;
 import com.crownandblade.audio.Soundtrack;
 import com.crownandblade.core.Campaign;
+import com.crownandblade.core.Config;
 import com.crownandblade.core.GameClock;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
@@ -90,6 +91,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_NEXT = "cnb-battle-next";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
     private static final String IN_YES = "cnb-battle-yes";
+    private static final String IN_MENU = "cnb-battle-menu";
     private static final String IN_NO = "cnb-battle-no";
 
     private static final float PAN_SPEED = 420f;
@@ -257,6 +259,16 @@ public class BattleState extends BaseAppState {
                 case IN_PAUSE:
                     clock.togglePause();
                     break;
+                case IN_MENU: {
+                    // The command buttons with their keys, shown or hidden;
+                    // the choice is remembered between games.
+                    boolean show = !commandBar.isVisible();
+                    commandBar.setVisible(show);
+                    hint.setVisible(show);
+                    Config.set(KEY_MENU, Boolean.toString(show));
+                    Config.save();
+                    break;
+                }
                 case IN_FASTER:
                     clock.faster();
                     break;
@@ -395,8 +407,11 @@ public class BattleState extends BaseAppState {
         commandBar = new CommandBar(ui, width, 8f, fontSize * 0.70f, this::command);
 
         hint = new HudText(ui, fontSize * 0.62f, 5f);
-        hint.setText(I18n.get("battle.hint"));
+        hint.setText(I18n.get("battle.hint") + "   F1: " + I18n.get("hint.menu"));
         hint.setPosition(width * 0.03f, commandBar.height() + 30f);
+        boolean menu = Boolean.parseBoolean(Config.get(KEY_MENU, "true"));
+        commandBar.setVisible(menu);
+        hint.setVisible(menu);
 
         log = new MessageLog(ui, width * 0.03f, commandBar.height() + 30f + fontSize * 1.2f, fontSize * 0.78f);
 
@@ -596,12 +611,13 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NEXT, new KeyTrigger(KeyInput.KEY_TAB));
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
+        im.addMapping(IN_MENU, new KeyTrigger(KeyInput.KEY_F1));
         im.addMapping(IN_NO, new KeyTrigger(KeyInput.KEY_N));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -615,7 +631,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -799,6 +815,11 @@ public class BattleState extends BaseAppState {
             case SHEEP:
                 band.orderHunt(hit.sheep);
                 log.post(I18n.get("msg.hunt"));
+                return;
+            case LOOT:
+                band.orderMove(hit.x, hit.z);
+                log.post(I18n.get("msg.fetch",
+                        I18n.get("loot." + hit.loot.kind.name().toLowerCase(java.util.Locale.ROOT))));
                 return;
             case CAPTAIN:
             case SOLDIER:
@@ -1031,6 +1052,8 @@ public class BattleState extends BaseAppState {
 
     private final java.util.List<com.crownandblade.world.Unit> threats = new java.util.ArrayList<>();
 
+    private static final String KEY_MENU = "commandMenu";
+
     /** Fighting heard recently, 0..1; drives the war music and the din. */
     private float heat;
 
@@ -1101,6 +1124,15 @@ public class BattleState extends BaseAppState {
                     break;
                 case REVOLT:
                     log.post(I18n.get("msg.revolt", e.subject));
+                    break;
+                case LOOTED:
+                    if (e.faction == Faction.PLAYER) {
+                        String what = I18n.get("loot." + e.subject.toLowerCase(java.util.Locale.ROOT));
+                        log.post(e.subject.equals("FOOD")
+                                ? I18n.get("msg.lootfood", Math.round(e.amount))
+                                : I18n.get("msg.looted", what));
+                        Sfx.play(e.subject.equals("FOOD") ? Sfx.Cue.TRADE : Sfx.Cue.CLICK, ear);
+                    }
                     break;
                 case CAPTAIN_FELL:
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
@@ -1378,8 +1410,15 @@ public class BattleState extends BaseAppState {
      * Wolves: howling from the pack in the cold seasons, and word when they
      * take animals near one of our villages - once in a while, not per kill.
      */
+    private int knownWolves = -1;
+
     private void wolves(float tpf) {
         wolfNewsCooldown = Math.max(0f, wolfNewsCooldown - tpf);
+        int count = fauna.wolfCount();
+        if (count > 0 && knownWolves == 0) {
+            log.post(I18n.get("msg.wolvesarrive"));
+        }
+        knownWolves = count;
         for (float[] k : fauna.drainWolfKills()) {
             if (wolfNewsCooldown > 0f) {
                 continue;

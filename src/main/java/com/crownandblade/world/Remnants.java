@@ -35,6 +35,89 @@ public final class Remnants {
      */
     private static final int MAX = 700;
 
+    /**
+     * Something worth picking up: a weapon dropped by the fallen, a load a
+     * dead worker was carrying, the stores of a band whose captain died.
+     * It lies where it fell until somebody walks over it, or rots away.
+     */
+    public static final class Loot {
+
+        public enum Kind {
+            SWORD, SPEAR, BOW, FOOD, WOOD
+        }
+
+        public final Kind kind;
+        public final float x, z;
+        public float amount;
+        public float ageDays;
+        public final int facing;
+        /** A villager sent to fetch it, so two do not go. */
+        public Settlement.Villager fetcher;
+
+        Loot(Kind kind, float x, float z, float amount, int facing) {
+            this.kind = kind;
+            this.x = x;
+            this.z = z;
+            this.amount = amount;
+            this.facing = facing;
+        }
+
+        public Settlement.Weapon weapon() {
+            switch (kind) {
+                case SWORD:
+                    return Settlement.Weapon.SWORD;
+                case SPEAR:
+                    return Settlement.Weapon.SPEAR;
+                case BOW:
+                    return Settlement.Weapon.BOW;
+                default:
+                    return null;
+            }
+        }
+
+        public static Kind of(Settlement.Weapon w) {
+            switch (w) {
+                case SWORD:
+                    return Kind.SWORD;
+                case SPEAR:
+                    return Kind.SPEAR;
+                case BOW:
+                default:
+                    return Kind.BOW;
+            }
+        }
+    }
+
+    /** Game days before food spoils and iron rusts into the grass. */
+    public static final float LOOT_DAYS = 30f;
+
+    private final List<Loot> loot = new ArrayList<>();
+
+    public List<Loot> loot() {
+        return loot;
+    }
+
+    public void drop(Loot.Kind kind, float x, float z, float amount) {
+        if (amount <= 0.05f) {
+            return;
+        }
+        // Scattered a little, so a heap of fallen is not one pixel of iron.
+        float jx = ((nextVariant * 37) % 11 - 5) * 0.12f;
+        float jz = ((nextVariant * 53) % 11 - 5) * 0.12f;
+        loot.add(new Loot(kind, x + jx, z + jz, amount, nextVariant++ & 7));
+    }
+
+    /** Ages the loot by a game day's worth and clears what has rotted. */
+    public void ageLoot(float gameDays) {
+        for (int i = loot.size() - 1; i >= 0; i--) {
+            Loot l = loot.get(i);
+            l.ageDays += gameDays;
+            if (l.ageDays > LOOT_DAYS) {
+                loot.remove(i);
+            }
+        }
+    }
+
     private final List<Remnant> remnants = new ArrayList<>();
     private int revision;
     private int nextVariant;

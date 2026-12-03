@@ -109,6 +109,8 @@ public final class Settlement {
         public int fieldIndex = -1;
         /** Days in a row this worker found nothing to do. */
         public int idleDays;
+        /** Loot this villager was sent out to fetch, or null. */
+        public Remnants.Loot fetching;
 
         public static final int MAX_HEALTH = 100;
 
@@ -312,6 +314,18 @@ public final class Settlement {
             }
         }
         return n;
+    }
+
+    /** Something carried home from the fields of the fallen. */
+    void take(Remnants.Loot l) {
+        Weapon w = l.weapon();
+        if (w != null) {
+            weapons[w.ordinal()]++;
+        } else if (l.kind == Remnants.Loot.Kind.FOOD) {
+            food += l.amount;
+        } else {
+            wood += l.amount;
+        }
     }
 
     /** True while a standing house has a bed free. */

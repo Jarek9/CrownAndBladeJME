@@ -188,7 +188,38 @@ public final class Rival {
      * in a village square with his whole army. Fires are lit where he can
      * see trouble coming; every so often he breaks camp and moves on.
      */
+    /**
+     * Spoils near at hand are worth a short ride: weapons arm his men and a
+     * dead captain's baggage feeds them.
+     */
+    private boolean gatherSpoils() {
+        if (settlements.remnants() == null) {
+            return false;
+        }
+        Remnants.Loot best = null;
+        float bestD = 60f;
+        for (Remnants.Loot l : settlements.remnants().loot()) {
+            if (l.kind == Remnants.Loot.Kind.WOOD) {
+                continue;
+            }
+            float d = band.captain.distanceTo(l.x, l.z);
+            if (d < bestD) {
+                bestD = d;
+                best = l;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        campSite = null;
+        band.orderMove(best.x, best.z);
+        return true;
+    }
+
     private void idle() {
+        if (gatherSpoils()) {
+            return;
+        }
         // Peace is for raising men: below his strength, he tours his villages
         // recruiting before he settles down - a rival left alone grows into a
         // real threat instead of waiting at the size he started.

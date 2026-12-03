@@ -231,6 +231,11 @@ public final class Sprites {
         return sheets.get("sheep")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
     }
 
+    /** Something lying on the ground to be picked up. */
+    public Frame loot(int kind, int direction) {
+        return sheets.get("loot")[kind * 8 + (direction & 7)];
+    }
+
     /** A rowing boat; the front layer is drawn over whoever sits in it. */
     public Frame boat(int direction, boolean front) {
         return sheets.get(front ? "boat:front" : "boat:back")[direction & 7];
@@ -443,6 +448,12 @@ public final class Sprites {
                     jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
                 }
+            }
+        }
+        for (int kind = 0; kind < 5; kind++) {
+            for (int dir = 0; dir < 8; dir++) {
+                final int k = kind, d = dir;
+                jobs.add(new Job("loot", kind * 8 + dir, 1.3, 0.7, SCALE, r -> Structures.loot(r, k, d)));
             }
         }
         for (int dir = 0; dir < 8; dir++) {

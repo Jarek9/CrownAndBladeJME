@@ -230,6 +230,15 @@ public final class WorldSprites {
             figure(c, map.elevationAt(c.x, c.z), colour, alpha);
         }
 
+        if (settlements.remnants() != null) {
+            for (com.crownandblade.world.Remnants.Loot l : settlements.remnants().loot()) {
+                // Fades over its last days, so it is not simply gone.
+                float left = com.crownandblade.world.Remnants.LOOT_DAYS - l.ageDays;
+                float alpha = Math.min(1f, left / 3f);
+                batch.add(lootFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, 1f, 1f, 1f, 1f, alpha, LIFT_SMALL);
+            }
+        }
+
         for (Fauna.Carcass c : fauna.carcasses()) {
             float size = c.adult ? 1f : 0.68f;
             float alpha = Math.min(1f, (Fauna.CARCASS_DAYS - c.ageDays) * 2f);
@@ -288,6 +297,10 @@ public final class WorldSprites {
     private static float groundOrHull(BattleMap map, float x, float z, boolean boats) {
         boolean hull = boats ? SettlementMesh.afloat(map, x, z) : map.isOpenWater(x, z);
         return hull ? 0.25f : map.elevationAt(x, z);
+    }
+
+    public Frame lootFrame(com.crownandblade.world.Remnants.Loot l) {
+        return sprites.loot(l.kind.ordinal(), l.facing);
     }
 
     /** Scale of a boat against the people in it. */

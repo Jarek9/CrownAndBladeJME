@@ -42,6 +42,10 @@ public final class Settlements {
     private double lastPassDay = -1;
     private Remnants remnants;
 
+    public Remnants remnants() {
+        return remnants;
+    }
+
     public void setRemnants(Remnants remnants) {
         this.remnants = remnants;
     }
@@ -286,6 +290,7 @@ public final class Settlements {
         faunaRef = fauna;
         for (Settlement s : settlements) {
             migrate(s);
+            fetchLoot(s);
             if (season != GameClock.Season.WINTER) {
                 for (Settlement.Field f : s.fields) {
                     f.growth = Math.min(1f, f.growth + 0.045f);
@@ -328,6 +333,19 @@ public final class Settlements {
      */
     private void step(Settlement s, Settlement.Villager v,
             Vegetation vegetation, Fauna fauna, double day) {
+        if (v.fetching != null) {
+            // Out for something lying in the field: done when it is gone,
+            // picked up by him or by anybody else.
+            if (remnants == null || !remnants.loot().contains(v.fetching)) {
+                v.fetching = null;
+                v.hasWorkSite = false;
+            } else if (Math.abs(v.x - v.targetX) < 2f && Math.abs(v.z - v.targetZ) < 2f) {
+                v.fetching.fetcher = null;
+                v.fetching = null;
+                v.hasWorkSite = false;
+            }
+            return;
+        }
         if (v.working) {
             if (v.workLeft > 0f) {
                 return;
@@ -476,10 +494,12 @@ public final class Settlements {
                 Fauna.Sheep best = null;
                 float bestDist = WORK_RANGE * WORK_RANGE;
                 if (fauna != null) {
+                    // A thinned flock or herd is left to breed back.
+                    int deerLeft = fauna.deerCount(), sheepLeft = fauna.sheepCount();
                     for (Fauna.Sheep sheep : fauna.sheep()) {
                         // A few deer left are a herd's last breeding stock;
                         // hunters leave them be until it has grown back.
-                        if (sheep.claimed || sheep.wolf || (sheep.deer && fauna.deerCount() < 8)) {
+                        if (sheep.claimed || sheep.wolf || (sheep.deer ? deerLeft < 8 : sheepLeft < 25)) {
                             continue;
                         }
                         float dx = sheep.x - v.x;
@@ -707,6 +727,38 @@ public final class Settlements {
 
     private Vegetation vegetationRef;
     private Fauna faunaRef;
+
+    /**
+     * Arms and stores lying near the village are carried in by whoever is
+     * free - after a battle on its doorstep a village arms itself from the
+     * fallen. Only in peace: nobody goes out while the alarm is ringing.
+     */
+    private void fetchLoot(Settlement s) {
+        if (remnants == null || s.alarm > 0f || remnants.loot().isEmpty()) {
+            return;
+        }
+        float reach = s.radius + 35f;
+        for (Remnants.Loot l : remnants.loot()) {
+            if (l.fetcher != null && l.fetcher.alive() && l.fetcher.fetching == l) {
+                continue;
+            }
+            if (Math.hypot(l.x - s.x, l.z - s.z) > reach) {
+                continue;
+            }
+            for (Settlement.Villager v : s.villagers) {
+                if (v.alive() && !v.militia && !v.working && !v.carrying && v.fetching == null
+                        && v.prey == null && Float.isNaN(v.claimX)
+                        && !(v.hasBoat && map.isWater(clamp(v.x), clamp(v.z)))) {
+                    v.fetching = l;
+                    l.fetcher = v;
+                    v.targetX = l.x;
+                    v.targetZ = l.z;
+                    return;
+                }
+            }
+            return;
+        }
+    }
 
     /**
      * People move from a full village to a neighbour with empty houses, the
