@@ -41,6 +41,9 @@ public final class Rival {
             return;
         }
         lastThought = day;
+        // His ambition grows with the years he holds land: the longer a
+        // rival is left alone, the bigger the army he keeps.
+        want = cap + Math.min(cap, (int) (day / 40.0));
 
         // Dealings first: whatever village he stands in can serve him now.
         Settlement here = band.villageInReach(settlements);
@@ -49,7 +52,7 @@ public final class Rival {
             if (band.food < 30f) {
                 band.takeFood(here);
             }
-            if (band.strength() < cap) {
+            if (band.strength() < want) {
                 band.recruit(here, 2);
             }
         }
@@ -103,6 +106,23 @@ public final class Rival {
             }
         }
 
+        // Battered: fall back and camp until the wounds close. A rested band
+        // heals three times as fast as one on the march.
+        if (band.condition() < 0.55f && (distance > 60f || !playerUp)) {
+            if (!band.isCamped() && campSite == null) {
+                Settlement home = playerUp ? farthestOwn(player.x(), player.z()) : nearestOwn(band.x(), band.z());
+                if (home != null) {
+                    goCamp(home);
+                } else {
+                    band.pitchCamp();
+                }
+            } else if (campSite != null && (band.arrived() || band.order() == Warband.Order.CAMP)) {
+                band.pitchCamp();
+                campSite = null;
+            }
+            return;
+        }
+
         // Hungry: go home to eat.
         if (band.food < (band.strength() + 1) * 1.5f) {
             Settlement larder = richestOwn();
@@ -122,23 +142,34 @@ public final class Rival {
         }
 
         // Expand: unclaimed villages first, then the player's if he is weak.
+        // Each candidate is weighed by distance, by how many men would stand
+        // against him there, and by what it is worth - a big, rich village
+        // is worth a longer ride; a well-defended one waits until he is
+        // stronger.
         Settlement prey = null;
         float best = Float.MAX_VALUE;
         for (Settlement s : settlements.all()) {
-            if (s.owner == band.faction || s.population() == 0 || !s.reachable) {
+            if (s.owner == band.faction || !s.reachable) {
                 continue;
             }
             boolean playerOwned = s.owner == Faction.PLAYER;
             if (playerOwned && (diplomacy.atPeace() || (playerUp && mine < theirs * 1.25f))) {
                 continue;
             }
-            float d = band.captain.distanceTo(s.x, s.z) * (playerOwned ? 1.4f : 1f);
+            int defenders = s.defenders();
+            if (defenders > band.strength() * 1.6f + 2) {
+                continue;
+            }
+            float worth = 1f + s.population() * 0.04f + Math.min(1f, s.food / 80f) * 0.3f;
+            float risk = 1f + defenders / (float) (band.strength() + 1);
+            float d = band.captain.distanceTo(s.x, s.z) * (playerOwned ? 1.4f : 1f) * risk / worth;
             if (d < best) {
                 best = d;
                 prey = s;
             }
         }
         if (prey != null && band.strength() >= 4) {
+            campSite = null;
             if (band.targetVillage() != prey) {
                 band.posture = prey.owner == Faction.PLAYER
                         ? Warband.Posture.AGGRESSIVE : Warband.Posture.NEUTRAL;
@@ -147,13 +178,98 @@ public final class Rival {
             return;
         }
 
-        // Nothing to do: drift between his own villages.
-        if (band.order() == Warband.Order.CAMP && rng.nextFloat() < 0.3f) {
-            Settlement any = randomOwn();
-            if (any != null) {
-                moveTo(any);
+        // Nothing left to take: make camp outside one of his villages, rest
+        // his men, and now and then ride the bounds.
+        idle();
+    }
+
+    /**
+     * A captain at leisure camps in the open beside his land, not standing
+     * in a village square with his whole army. Fires are lit where he can
+     * see trouble coming; every so often he breaks camp and moves on.
+     */
+    private void idle() {
+        // Peace is for raising men: below his strength, he tours his villages
+        // recruiting before he settles down - a rival left alone grows into a
+        // real threat instead of waiting at the size he started.
+        if (band.strength() < want && band.food > 20f) {
+            Settlement depot = mostMen();
+            if (depot != null && band.villageInReach(settlements) != depot) {
+                campSite = null;
+                moveTo(depot);
+                return;
             }
         }
+        if (band.isCamped()) {
+            if (rng.nextFloat() < 0.03f) {
+                campSite = null;
+                Settlement any = randomOwn();
+                if (any != null) {
+                    goCamp(any);
+                }
+            }
+            return;
+        }
+        if (campSite != null) {
+            if (band.arrived() || band.order() == Warband.Order.CAMP) {
+                band.pitchCamp();
+                campSite = null;
+            }
+            return;
+        }
+        Settlement near = nearestOwn(band.x(), band.z());
+        if (near != null) {
+            goCamp(near);
+        } else {
+            band.pitchCamp();
+        }
+    }
+
+    private float[] campSite;
+    private int want;
+
+    /** Marches to open ground a little outside a village, to camp there. */
+    private void goCamp(Settlement s) {
+        float away = player != null && player.alive()
+                ? (float) Math.atan2(s.z - player.z(), s.x - player.x())
+                : rng.nextFloat() * (float) Math.PI * 2f;
+        for (int i = 0; i < 12; i++) {
+            float a = away + (rng.nextFloat() - 0.5f) * (0.6f + i * 0.35f);
+            float r = s.radius + 12f + rng.nextFloat() * 6f;
+            float tx = s.x + (float) Math.cos(a) * r, tz = s.z + (float) Math.sin(a) * r;
+            if (Unit.passable(settlements.map(), tx, tz, false) && free(tx, tz)) {
+                campSite = new float[]{tx, tz};
+                band.orderMove(tx, tz);
+                return;
+            }
+        }
+        band.pitchCamp();
+    }
+
+    /** Clear of every village, so a camp is never pitched on a square. */
+    private boolean free(float x, float z) {
+        for (Settlement s : settlements.all()) {
+            if (Math.hypot(s.x - x, s.z - z) < s.radius + 6f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Settlement nearestOwn(float fromX, float fromZ) {
+        Settlement best = null;
+        float bestD = Float.MAX_VALUE;
+        for (Settlement s : settlements.all()) {
+            if (s.owner != band.faction) {
+                continue;
+            }
+            float d = (s.x - fromX) * (s.x - fromX) + (s.z - fromZ) * (s.z - fromZ);
+            if (d < bestD) {
+                bestD = d;
+                best = s;
+            }
+        }
+        return best;
     }
 
     private void attack(Warband target) {

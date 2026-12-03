@@ -39,6 +39,14 @@ public final class Fauna {
     /** How close an army comes before deer bolt. */
     private static final float DEER_SHY = 18f;
 
+    private static final int MAX_WOLVES = 12;
+    private static final int PACK = 4;
+    private static final float WOLF_SPEED = 12f;
+    private static final float WOLF_CHASE = 38f;
+
+    /** How close a wolf must be before grazing animals notice and run. */
+    private static final float WOLF_SCENT = 14f;
+
     private static final int FLOCKS = 5;
     private static final int BIRDS_PER_FLOCK = 9;
 
@@ -82,6 +90,12 @@ public final class Fauna {
 
         /** Game days left bolting from people. */
         public float fleeing;
+
+        /** A grey wolf: a hunter, not game. */
+        public boolean wolf;
+
+        /** What a hungry wolf is running down, or null. */
+        public Sheep chasing;
 
         public boolean adult() {
             return ageDays >= ADULT_AT_DAYS;
@@ -257,7 +271,7 @@ public final class Fauna {
     public int sheepCount() {
         int n = 0;
         for (Sheep s : sheep) {
-            if (!s.deer) {
+            if (!s.deer && !s.wolf) {
                 n++;
             }
         }
@@ -265,7 +279,35 @@ public final class Fauna {
     }
 
     public int deerCount() {
-        return sheep.size() - sheepCount();
+        int n = 0;
+        for (Sheep s : sheep) {
+            if (s.deer) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    public int wolfCount() {
+        int n = 0;
+        for (Sheep s : sheep) {
+            if (s.wolf) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Kills by wolves since the last call, for the message log. */
+    private final List<float[]> wolfKills = new ArrayList<>();
+
+    public List<float[]> drainWolfKills() {
+        if (wolfKills.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(wolfKills);
+        wolfKills.clear();
+        return out;
     }
 
     public float wingPhase() {
@@ -287,8 +329,14 @@ public final class Fauna {
         wingPhase += gameDays * 60f;
         ageCarcasses(gameDays);
 
-        for (Sheep s : sheep) {
+        for (int i = 0; i < sheep.size(); i++) {
+            Sheep s = sheep.get(i);
             s.moving = false;
+            if (s.wolf) {
+                hunt(s, gameDays);
+            } else if (!s.hunted) {
+                fleeWolves(s);
+            }
             if (s.hunted) {
                 // A quarry that keeps grazing away from its killer is why the
                 // hunter used to mime a kill and come home with nothing.
@@ -306,7 +354,12 @@ public final class Fauna {
             if (dist < 1.5f) {
                 continue;
             }
-            float pace = s.deer ? (s.fleeing > 0f ? DEER_FLIGHT : DEER_SPEED) : SHEEP_SPEED;
+            float pace = s.wolf ? (s.chasing != null || s.fleeing > 0f ? WOLF_CHASE : WOLF_SPEED)
+                    : s.deer ? (s.fleeing > 0f ? DEER_FLIGHT : DEER_SPEED)
+                    : (s.fleeing > 0f ? SHEEP_SPEED * 1.8f : SHEEP_SPEED);
+            if (!s.deer && !s.wolf) {
+                s.fleeing = Math.max(0f, s.fleeing - gameDays);
+            }
             float step = Math.min(dist, pace * gameDays * (s.adult() ? 1f : 1.2f));
             float nx = s.x + dx / dist * step;
             float nz = s.z + dz / dist * step;
@@ -363,6 +416,18 @@ public final class Fauna {
             float available = grass[cell];
             boolean arrived = Math.abs(s.targetX - s.x) < 2f && Math.abs(s.targetZ - s.z) < 2f;
 
+            if (s.wolf) {
+                // Meat or nothing: a pack that cannot hunt starves and
+                // leaves the region to the shepherds.
+                s.hunger += season == GameClock.Season.WINTER ? 0.10f : 0.075f;
+                if (s.hunger > 1.6f || s.ageDays > SHEEP_LIFESPAN) {
+                    sheep.set(i, sheep.get(sheep.size() - 1));
+                    sheep.remove(sheep.size() - 1);
+                    continue;
+                }
+                wolfDay(s, season);
+                continue;
+            }
             // Deer browse as they go; sheep graze where they stop.
             if ((arrived || (s.deer && s.fleeing <= 0f)) && available > 0.08f) {
                 float eaten = Math.min(available, 0.30f);
@@ -391,8 +456,18 @@ public final class Fauna {
             // permanently empty; a dead map teaches the player nothing.
             seedSheep();
         }
-        if (deerCount() == 0 && rng.nextFloat() < 0.03f) {
-            seedDeer();
+        // A handful of deer is not a herd that can breed back: when they
+        // are nearly gone, a few more wander in from beyond the map.
+        if (deerCount() < 4 && rng.nextFloat() < 0.03f) {
+            seedHerds(true, 4, 3, 4);
+        }
+        if (sheepCount() < 10 && rng.nextFloat() < 0.03f) {
+            seedHerds(false, 6, 5, 6);
+        }
+        // A pack drifts in from the wild with the cold, if none is about.
+        if (wolfCount() == 0 && (season == GameClock.Season.AUTUMN || season == GameClock.Season.WINTER)
+                && rng.nextFloat() < 0.04f) {
+            seedWolves();
         }
     }
 
@@ -432,6 +507,73 @@ public final class Fauna {
             if (child != null) {
                 child.targetX = s.targetX;
                 child.targetZ = s.targetZ;
+            }
+        }
+    }
+
+    /**
+     * A wolf on the trail closes on its quarry and pulls it down on contact;
+     * the kill is left as a carcass like any other. Wolves are as shy of an
+     * army as deer are.
+     */
+    private void hunt(Sheep w, float gameDays) {
+        spook(w);
+        w.fleeing = Math.max(0f, w.fleeing - gameDays);
+        if (w.fleeing > 0f) {
+            w.chasing = null;
+            return;
+        }
+        Sheep prey = w.chasing;
+        if (prey == null) {
+            return;
+        }
+        if (!sheep.contains(prey) || prey.wolf) {
+            w.chasing = null;
+            return;
+        }
+        w.targetX = prey.x;
+        w.targetZ = prey.z;
+        float dx = prey.x - w.x, dz = prey.z - w.z;
+        if (dx * dx + dz * dz < 1.4f * 1.4f) {
+            if (slaughter(prey)) {
+                wolfKills.add(new float[]{prey.x, prey.z});
+            }
+            // The whole pack feeds on the kill, not only the one that made it.
+            for (Sheep mate : sheep) {
+                if (mate.wolf && Math.hypot(mate.x - w.x, mate.z - w.z) < 30) {
+                    mate.hunger = Math.max(0f, mate.hunger - 0.8f);
+                    if (mate.chasing == prey) {
+                        mate.chasing = null;
+                    }
+                }
+            }
+            w.chasing = null;
+            // The pack eats where it killed.
+            w.targetX = w.x;
+            w.targetZ = w.z;
+        }
+    }
+
+    /** Grazing animals that catch a wolf's scent run from it. */
+    private void fleeWolves(Sheep s) {
+        if (s.fleeing > 0f) {
+            return;
+        }
+        for (Sheep w : sheep) {
+            if (!w.wolf) {
+                continue;
+            }
+            float dx = s.x - w.x, dz = s.z - w.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < WOLF_SCENT * WOLF_SCENT && d2 > 1e-4f) {
+                float d = (float) Math.sqrt(d2);
+                float tx = s.x + dx / d * 24f, tz = s.z + dz / d * 24f;
+                if (walkable(tx, tz)) {
+                    s.targetX = tx;
+                    s.targetZ = tz;
+                    s.fleeing = s.deer ? 0.8f : 0.5f;
+                }
+                return;
             }
         }
     }
@@ -515,7 +657,7 @@ public final class Fauna {
         int herd = 0;
         float herdReach = s.deer ? 45f : 35f;
         for (Sheep o : sheep) {
-            if (o == s || o.deer != s.deer) {
+            if (o == s || o.deer != s.deer || o.wolf != s.wolf) {
                 continue;
             }
             float dx = o.x - s.x, dz = o.z - s.z;
@@ -568,6 +710,75 @@ public final class Fauna {
                 grass[j * GRASS_RES + i] = cap * (0.45f + rng.nextFloat() * 0.55f);
             }
         }
+    }
+
+    /**
+     * A wolf's day: hungry, it picks the nearest animal worth the chase -
+     * lambs and fawns first - and the rest of the pack takes up the same
+     * quarry. Fed, it roams the pack's range. In winter they are hungrier
+     * and bolder; in spring a fed pack breeds.
+     */
+    private void wolfDay(Sheep w, GameClock.Season season) {
+        boolean winter = season == GameClock.Season.WINTER;
+        if (w.chasing == null && w.hunger > (winter ? 0.35f : 0.5f)) {
+            Sheep best = null;
+            float bestD = (winter ? 90f : 60f) * (winter ? 90f : 60f);
+            for (Sheep o : sheep) {
+                if (o.wolf || o.hunted) {
+                    continue;
+                }
+                float dx = o.x - w.x, dz = o.z - w.z;
+                float d = (dx * dx + dz * dz) * (o.adult() ? 1f : 0.5f);
+                if (d < bestD) {
+                    bestD = d;
+                    best = o;
+                }
+            }
+            if (best != null) {
+                for (Sheep mate : sheep) {
+                    if (mate.wolf && mate.chasing == null
+                            && Math.hypot(mate.x - w.x, mate.z - w.z) < 30) {
+                        mate.chasing = best;
+                    }
+                }
+            }
+        }
+        if (w.chasing == null && Math.abs(w.targetX - w.x) < 2f && Math.abs(w.targetZ - w.z) < 2f) {
+            chooseTarget(w);
+        }
+        if (season == GameClock.Season.SPRING && w.adult() && (w.variant & 1) == 1
+                && w.hunger < 0.3f && wolfCount() < MAX_WOLVES && rng.nextFloat() < 0.02f) {
+            addAnimal(w.x, w.z, 0f, Kind.WOLF);
+        }
+    }
+
+    private void seedWolves() {
+        for (int attempt = 0; attempt < 400; attempt++) {
+            // In from an edge of the map, out of the wild beyond it.
+            float along = rng.nextFloat() * (BattleMap.VERTS - 40) + 20;
+            int side = rng.nextInt(4);
+            float x = side == 0 ? 12 : side == 1 ? BattleMap.VERTS - 12 : along;
+            float z = side == 2 ? 12 : side == 3 ? BattleMap.VERTS - 12 : along;
+            if (!walkable(x, z)) {
+                continue;
+            }
+            for (int k = 0; k < PACK; k++) {
+                addAnimal(x + (rng.nextFloat() - 0.5f) * 6f, z + (rng.nextFloat() - 0.5f) * 6f,
+                        ADULT_AT_DAYS + rng.nextFloat() * 300f, Kind.WOLF);
+            }
+            return;
+        }
+    }
+
+    private enum Kind { SHEEP, DEER, WOLF }
+
+    private Sheep addAnimal(float x, float z, float ageDays, Kind kind) {
+        Sheep s = addSheep(x, z, ageDays, kind == Kind.DEER);
+        if (s != null && kind == Kind.WOLF) {
+            s.wolf = true;
+            s.hunger = 0.3f;
+        }
+        return s;
     }
 
     /** Flocks of five to nine, scattered over good grass. */
@@ -674,6 +885,7 @@ public final class Fauna {
         public boolean adult;
         public boolean deer;
         public boolean stag;
+        public boolean wolf;
     }
 
     /** Game days a carcass lies before only bones are left. */
@@ -702,6 +914,7 @@ public final class Fauna {
         c.facing = target.facing;
         c.adult = target.adult();
         c.deer = target.deer;
+        c.wolf = target.wolf;
         c.stag = target.stag();
         carcasses.add(c);
         return true;

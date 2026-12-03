@@ -59,6 +59,10 @@ public final class Settlements {
         return mask;
     }
 
+    public BattleMap map() {
+        return map;
+    }
+
     public List<Settlement> all() {
         return settlements;
     }
@@ -473,7 +477,9 @@ public final class Settlements {
                 float bestDist = WORK_RANGE * WORK_RANGE;
                 if (fauna != null) {
                     for (Fauna.Sheep sheep : fauna.sheep()) {
-                        if (sheep.claimed) {
+                        // A few deer left are a herd's last breeding stock;
+                        // hunters leave them be until it has grown back.
+                        if (sheep.claimed || sheep.wolf || (sheep.deer && fauna.deerCount() < 8)) {
                             continue;
                         }
                         float dx = sheep.x - v.x;

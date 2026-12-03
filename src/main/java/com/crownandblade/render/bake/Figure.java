@@ -30,7 +30,7 @@ public final class Figure {
     }
 
     public enum Anim {
-        IDLE(4), WALK(8), CARRY(8), WORK(8), ATTACK(8), DEATH(8), SIT(4);
+        IDLE(4), WALK(8), CARRY(8), WORK(8), ATTACK(8), DEATH(8), SIT(4), ROW(8), ANGLE(8);
 
         public final int frames;
 
@@ -62,6 +62,7 @@ public final class Figure {
     private static final Mat SACK = Mat.of(0xC9B286);
     private static final Mat BARK = Mat.of(0x6A4A2E);
     private static final Mat FISH = Mat.metal(0x8FA8B4);
+    private static final Mat FLOAT = Mat.of(0xC8321E);
     private static final Mat WOOL = Mat.of(0xEDE6D4);
     private static final Mat APRON = Mat.of(0xE4DAC0);
     private static final Mat BLOOD = Mat.of(0x6A1410);
@@ -92,6 +93,14 @@ public final class Figure {
         boolean arrow;
         /** Knees bend up and out rather than forward: sitting. */
         boolean kneesUp;
+        /** Oar blade tips, when rowing; null otherwise. */
+        V oarL, oarR;
+        /** Oarlocks the oars pivot in. */
+        V lockL, lockR;
+        /** A float on the line where it meets the water. */
+        boolean bobber;
+        /** A fish on the hook, swinging out of the water. */
+        boolean caught;
         /** Rotation backwards about the heels, for falling. */
         double fall;
         /** Blood pool size, 0..1. */
@@ -193,6 +202,10 @@ public final class Figure {
                 return death(item, t);
             case SIT:
                 return sit(item, t);
+            case ROW:
+                return row(t);
+            case ANGLE:
+                return angle(t);
             case IDLE:
             default:
                 return idle(item, t);
@@ -224,6 +237,71 @@ public final class Figure {
                 p.itemUp = V.of(0, 1, 0);
             }
         }
+        return p;
+    }
+
+    /**
+     * Seated at the oars. The stroke is the whole body: reach forward with
+     * the blades out of the water, drop them in, lean back and pull.
+     */
+    private static Pose row(double t) {
+        Pose p = sit(Item.NONE, t);
+        double ph = t * Math.PI * 2;
+        double pull = Math.cos(ph);
+        p.lean = 0.14 + 0.16 * pull;
+        p.footL = V.of(0.12, 0.05, 0.42);
+        p.footR = V.of(-0.12, 0.05, 0.42);
+        double hz = 0.30 + 0.16 * pull;
+        double hy = 0.46 + 0.05 * Math.sin(ph);
+        p.handL = V.of(0.20, hy, hz);
+        p.handR = V.of(-0.20, hy, hz);
+        p.lockL = V.of(0.46, 0.34, 0.06);
+        p.lockR = V.of(-0.46, 0.34, 0.06);
+        p.oarL = oarTip(p.handL, p.lockL, Math.sin(ph));
+        p.oarR = oarTip(p.handR, p.lockR, Math.sin(ph));
+        return p;
+    }
+
+    private static V oarTip(V hand, V lock, double lift) {
+        V d = lock.sub(hand).norm();
+        V tip = lock.add(d, 0.95);
+        // The blade dips in on the drive and clears the water on the return.
+        double y = Math.max(0.02, tip.y + 0.12 + 0.12 * lift);
+        return V.of(tip.x, y, tip.z);
+    }
+
+    /**
+     * Fishing from a boat: cast, wait with the float bobbing, strike and
+     * swing the catch out of the water. Eight frames, so the cast is quick
+     * and the waiting is most of the loop, as it is in life.
+     */
+    private static Pose angle(double t) {
+        Pose p = sit(Item.NONE, t);
+        p.footL = V.of(0.12, 0.05, 0.40);
+        p.footR = V.of(-0.12, 0.05, 0.36);
+        V butt = V.of(-0.10, 0.38, 0.16);
+        V d;
+        if (t < 0.25) {
+            // Rod swept up over the shoulder and flicked forward.
+            double u = ease(t / 0.25);
+            V back = V.of(0.0, 1.0, -0.35).norm();
+            V out = V.of(0.03, 0.40, 1).norm();
+            d = back.lerp(out, u).norm();
+        } else if (t < 0.75) {
+            double bob = Math.sin((t - 0.25) / 0.5 * Math.PI * 4);
+            d = V.of(0.03, 0.40 + 0.02 * bob, 1).norm();
+            p.bobber = true;
+        } else {
+            double u = ease((t - 0.75) / 0.25);
+            d = V.of(0.03, 0.40, 1).norm().lerp(V.of(0.0, 1.1, 0.5).norm(), u).norm();
+            p.caught = true;
+        }
+        p.lean = 0.12;
+        p.itemBase = butt;
+        p.itemDir = d;
+        p.itemUp = V.of(0, 1, 0);
+        p.handR = butt.add(d, 0.08);
+        p.handL = butt.add(d, 0.34);
         return p;
     }
 
@@ -748,8 +826,22 @@ public final class Figure {
             ell(c.add(face, -0.004), a1.mul(1.07), a2.mul(1.07), face.mul(0.022), WOOD_DARK);
         }
 
-        drawItem(item, p, handL, handR);
+        if (p.oarL != null) {
+            drawOar(handL, p.lockL, p.oarL);
+            drawOar(handR, p.lockR, p.oarR);
+        } else {
+            drawItem(item, p, handL, handR);
+        }
         drawLoad(p, up, front, side, head);
+    }
+
+    /** An oar from the hand through its lock, ending in a flat blade. */
+    private void drawOar(V hand, V lock, V tip) {
+        V grip = hand.add(lock.sub(hand).norm(), -0.08);
+        cap(grip, tip, 0.022, 0.02, WOOD);
+        V d = tip.sub(lock).norm();
+        V across = d.cross(V.UP).norm();
+        box(tip.add(d, -0.12), across.mul(0.012), V.UP.mul(0.07).add(across, 0.0), d.mul(0.16), WOOD_DARK);
     }
 
     private void headwear(Body body, V head, V up, V front, V side, int variant) {
@@ -810,9 +902,22 @@ public final class Figure {
             }
             case ROD: {
                 V tip = b.add(d, 1.9);
-                cap(b, tip, 0.018, 0.006, WOOD);
-                V water = V.of(tip.x, 0.0, tip.z + 0.25);
-                cap(tip, water, 0.004, 0.004, STRING);
+                cap(b, tip, 0.024, 0.008, WOOD);
+                if (p.caught) {
+                    // The catch hangs from the line, bent and silver.
+                    V fish = V.of(tip.x, Math.max(0.12, tip.y - 0.55), tip.z);
+                    cap(tip, fish, 0.006, 0.006, STRING);
+                    ell(fish.add(V.of(0, -0.10, 0)), V.of(0.035, 0, 0), V.of(0, 0.12, 0),
+                            V.of(0, 0, 0.05), FISH);
+                    cap(fish.add(V.of(0, -0.22, 0)), fish.add(V.of(0, -0.28, 0.05)), 0.03, 0.01, FISH);
+                } else {
+                    V water = V.of(tip.x, 0.0, tip.z + 0.25);
+                    cap(tip, water, 0.006, 0.006, STRING);
+                    if (p.bobber) {
+                        ball(water.add(V.of(0, 0.04, 0)), 0.05, FLOAT);
+                        ball(water.add(V.of(0, 0.09, 0)), 0.028, SCARF);
+                    }
+                }
                 break;
             }
             case SPEAR: {

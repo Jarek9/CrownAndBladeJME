@@ -231,6 +231,17 @@ public final class Sprites {
         return sheets.get("sheep")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
     }
 
+    /** A rowing boat; the front layer is drawn over whoever sits in it. */
+    public Frame boat(int direction, boolean front) {
+        return sheets.get(front ? "boat:front" : "boat:back")[direction & 7];
+    }
+
+    public Frame wolf(Animals.Anim anim, int direction, int time) {
+        int frames = anim.frames;
+        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
+        return sheets.get("wolf")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
+    }
+
     public Frame deer(Animals.Anim anim, int direction, int time, boolean stag) {
         int frames = anim.frames;
         int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
@@ -337,6 +348,9 @@ public final class Sprites {
 
     private static final Figure.Anim[] TOOL_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH};
+    /** Fishers also row and fish seated in a boat. */
+    private static final Figure.Anim[] FISHER_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
+        Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH, Figure.Anim.ROW, Figure.Anim.ANGLE};
     private static final Figure.Anim[] FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT};
 
@@ -344,7 +358,7 @@ public final class Sprites {
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
             for (Figure.Item item : tools) {
-                planFigure(jobs, body, item, TOOL_ANIMS);
+                planFigure(jobs, body, item, item == Figure.Item.ROD ? FISHER_ANIMS : TOOL_ANIMS);
             }
         }
         for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD, Figure.Item.NONE}) {
@@ -428,6 +442,20 @@ public final class Sprites {
                     final int d = dir, fr = f;
                     jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
+                }
+            }
+        }
+        for (int dir = 0; dir < 8; dir++) {
+            final int d = dir;
+            jobs.add(new Job("boat:back", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, false)));
+            jobs.add(new Job("boat:front", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, true)));
+        }
+        for (Animals.Anim anim : Animals.Anim.values()) {
+            for (int dir = 0; dir < 8; dir++) {
+                for (int f = 0; f < anim.frames; f++) {
+                    final int d = dir, fr = f;
+                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * 8 + f, 1.1, 1.3, SCALE,
+                            r -> Animals.wolf(r, anim, fr, d)));
                 }
             }
         }

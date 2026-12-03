@@ -574,6 +574,24 @@ public final class Warband {
         return System.identityHashCode(this) & 7;
     }
 
+    /** True once a move order has brought the captain to its point. */
+    public boolean arrived() {
+        return order == Order.MOVE && captain.distanceTo(orderX, orderZ) < 3.5f;
+    }
+
+    /** Average health of the men still following, 0..1. */
+    public float condition() {
+        int n = 0;
+        float sum = captain.health / (float) captain.maxHealth;
+        for (Soldier s : soldiers) {
+            if (!s.deserted && s.alive()) {
+                sum += s.health / (float) s.maxHealth;
+                n++;
+            }
+        }
+        return sum / (n + 1);
+    }
+
     public boolean isCamped() {
         return order == Order.CAMP && campfireLit;
     }
@@ -920,11 +938,12 @@ public final class Warband {
         } else if (order != Order.CAMP) {
             float before = captain.distanceTo(orderX, orderZ);
             if (order == Order.HUNT && quarry != null && before < 3f) {
-                boolean deer = quarry.deer;
+                boolean deer = quarry.deer, wolf = quarry.wolf;
                 fauna.slaughter(quarry);
                 // A carcass feeds a band for days; this is the only food a
-                // captain can gather himself.
-                food += deer ? 16f : 9f;
+                // captain can gather himself. A wolf is lean eating, but it
+                // is one fewer at the flocks.
+                food += deer ? 16f : (wolf ? 4f : 9f);
                 quarry = null;
                 order = Order.MOVE;
                 orderX = captain.x;

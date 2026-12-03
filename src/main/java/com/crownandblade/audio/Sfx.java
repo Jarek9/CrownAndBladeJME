@@ -20,7 +20,7 @@ public final class Sfx {
 
     public enum Cue {
         HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
-        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER
+        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -207,6 +207,8 @@ public final class Sfx {
                 return 0.25f;
             case HAMMER:
                 return 0.30f;
+            case HOWL:
+                return 0.28f;
             case THUD:
             default:
                 return 0.35f;
@@ -488,6 +490,23 @@ public final class Sfx {
                 }
                 Synth.bandPass(s, 850, 0.6);
                 Synth.reverb(s, 0.7, 0.5, 0.3, false);
+                return s;
+            }
+
+            case HOWL: {
+                // A wolf's howl: one long voice that rises, holds and falls
+                // away, nearly pure, with a breath of air - and a second
+                // wolf answering a little higher, late.
+                s = Synth.buffer(4.2);
+                float[] one = Synth.buffer(4.2);
+                double base = 380 + take * 30;
+                Synth.voiced(one, 0.0, 2.6, base, new double[]{1.0, 0.18, 0.05}, 5.0, 0.012,
+                        -0.35, 1.6, 0.18, 0.40, 0.06, 0.8);
+                Synth.voiced(one, 1.4, 2.4, base * 1.19, new double[]{1.0, 0.15, 0.04}, 5.6, 0.014,
+                        -0.30, 1.8, 0.2, 0.45, 0.06, 0.5);
+                Synth.lowPass(one, 1800);
+                Synth.mix(s, one, 0, 1);
+                Synth.reverb(s, 0.92, 0.35, 0.45, false);
                 return s;
             }
 

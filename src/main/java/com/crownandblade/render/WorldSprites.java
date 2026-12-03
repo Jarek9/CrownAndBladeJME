@@ -131,6 +131,15 @@ public final class WorldSprites {
     }
 
     public Frame frameOf(Fauna.Sheep s, float realTime) {
+        if (s.wolf) {
+            if (s.moving) {
+                return sprites.wolf(Animals.Anim.WALK, s.facing, (int) (s.walk * 6f));
+            }
+            int t = (int) (realTime * 3f + s.variant * 1.9f);
+            // Resting with the head up, now and then nose to the ground.
+            return (t / 5) % 3 == 0 ? sprites.wolf(Animals.Anim.GRAZE, s.facing, t)
+                    : sprites.wolf(Animals.Anim.WALK, s.facing, 0);
+        }
         if (s.deer) {
             boolean stag = s.stag();
             if (s.moving) {
@@ -163,16 +172,16 @@ public final class WorldSprites {
             ColorRGBA cloth = villagerCloth(s.owner);
             for (Settlement.Villager v : s.villagers) {
                 if (v.hasBoat && SettlementMesh.afloat(map, v.x, v.z)) {
-                    // Afloat fishers are drawn with their boat by the vector
-                    // layer; the figure stands in the hull poling it along
-                    // rather than striding over the water.
+                    // Afloat, a fisher sits in his boat: at the oars while
+                    // he moves, rod out while he works.
                     ColorRGBA c = v.militia ? s.owner.colour() : tint(cloth, v.variant);
-                    Unit.Act was = v.act;
-                    if (was == Unit.Act.WALK || was == Unit.Act.CARRY) {
-                        v.act = Unit.Act.IDLE;
-                    }
-                    figure(v, 0.25f, c, 1f);
-                    v.act = was;
+                    Sprites.FigureSheet sheet = sprites.figure(v.female ? Figure.Body.WOMAN : Figure.Body.MAN,
+                            Figure.Item.ROD);
+                    Frame f = v.act == Unit.Act.WORK
+                            ? sheet.frame(Figure.Anim.ANGLE, v.facing, (int) (v.animTime * 0.35f))
+                            : sheet.frame(Figure.Anim.ROW, v.facing,
+                                    v.act == Unit.Act.IDLE ? 0 : (int) (v.animTime * 0.6f));
+                    inBoat(v.x, v.z, v.facing, f, c);
                     continue;
                 }
                 figure(v, map.elevationAt(v.x, v.z),
@@ -186,13 +195,23 @@ public final class WorldSprites {
                         map.elevationAt(b.rallyX, b.rallyZ), b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
             }
             ColorRGBA colour = b.faction.colour();
+            boolean sailing = b.canSail();
             for (Warband.Soldier s : b.soldiers()) {
                 ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
-                figure(s, groundOrHull(map, s.x, s.z, b.canSail()), c, 1f);
+                if (sailing && s.alive() && SettlementMesh.afloat(map, s.x, s.z)) {
+                    inBoat(s.x, s.z, s.facing, seated(s), c);
+                    continue;
+                }
+                figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f);
             }
             if (b.captain.alive()) {
-                float g = groundOrHull(map, b.captain.x, b.captain.z, b.canSail());
-                figure(b.captain, g, colour, 1f);
+                float g = groundOrHull(map, b.captain.x, b.captain.z, sailing);
+                if (sailing && SettlementMesh.afloat(map, b.captain.x, b.captain.z)) {
+                    inBoat(b.captain.x, b.captain.z, b.captain.facing, seated(b.captain), colour);
+                    g = 0f;
+                } else {
+                    figure(b.captain, g, colour, 1f);
+                }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
                 float size = b.lieutenant ? 0.5f : 0.62f;
@@ -214,8 +233,10 @@ public final class WorldSprites {
         for (Fauna.Carcass c : fauna.carcasses()) {
             float size = c.adult ? 1f : 0.68f;
             float alpha = Math.min(1f, (Fauna.CARCASS_DAYS - c.ageDays) * 2f);
-            Frame fallen = c.deer ? sprites.deer(Animals.Anim.DEATH, c.facing, (int) (c.ageDays * 40f), c.stag)
-                    : sprites.sheep(Animals.Anim.DEATH, c.facing, (int) (c.ageDays * 40f));
+            int ft = (int) (c.ageDays * 40f);
+            Frame fallen = c.wolf ? sprites.wolf(Animals.Anim.DEATH, c.facing, ft)
+                    : c.deer ? sprites.deer(Animals.Anim.DEATH, c.facing, ft, c.stag)
+                    : sprites.sheep(Animals.Anim.DEATH, c.facing, ft);
             batch.add(fallen,
                     c.x, map.elevationAt(c.x, c.z), c.z, size, 1f, 1f, 1f, alpha, LIFT_FIGURE * size);
         }
@@ -267,6 +288,26 @@ public final class WorldSprites {
     private static float groundOrHull(BattleMap map, float x, float z, boolean boats) {
         boolean hull = boats ? SettlementMesh.afloat(map, x, z) : map.isOpenWater(x, z);
         return hull ? 0.25f : map.elevationAt(x, z);
+    }
+
+    /** Scale of a boat against the people in it. */
+    private static final float BOAT_SIZE = 0.85f;
+
+    /**
+     * Someone in a boat: the hull behind him, him, then the near side of the
+     * hull over his legs, so he sits in it rather than on it.
+     */
+    private void inBoat(float x, float z, int facing, Frame body, ColorRGBA colour) {
+        batch.add(sprites.boat(facing, false), x, 0f, z, BOAT_SIZE, ColorRGBA.White, LIFT_FIGURE - 0.45f);
+        batch.add(body, x, 0.02f, z, 1f, colour.r, colour.g, colour.b, 1f, LIFT_FIGURE);
+        batch.add(sprites.boat(facing, true), x, 0f, z, BOAT_SIZE, ColorRGBA.White, LIFT_FIGURE + 0.45f);
+    }
+
+    /** A fighting man's seated frame, for the crossing. */
+    private Frame seated(Unit u) {
+        Figure.Body body = u instanceof Warband.Captain ? Figure.Body.CAPTAIN : Figure.Body.SOLDIER;
+        Figure.Item item = u instanceof Warband.Captain ? Figure.Item.SWORD : itemOf(u.weapon);
+        return sprites.figure(body, item).frame(Figure.Anim.SIT, u.facing, 0);
     }
 
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {

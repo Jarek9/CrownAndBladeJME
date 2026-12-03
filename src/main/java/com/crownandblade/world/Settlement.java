@@ -296,6 +296,24 @@ public final class Settlement {
         return true;
     }
 
+    /**
+     * Hunting does not scale with a village: the game around it is finite,
+     * so a big village keeps a few hunters and feeds the rest from fields.
+     */
+    private int huntersWanted() {
+        return Math.max(1, Math.min(4, population() / 8));
+    }
+
+    private int hunters() {
+        int n = 0;
+        for (Villager v : villagers) {
+            if (v.alive() && v.job == Job.HUNTER) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** True while a standing house has a bed free. */
     public boolean hasRoom() {
         return population() < standingHouses() * 3;
@@ -324,7 +342,7 @@ public final class Settlement {
             next = Job.FARMER;
         } else if (hasShore() && fishers < Math.max(2, shores.size())) {
             next = Job.FISHER;
-        } else if (game && v.job != Job.HUNTER) {
+        } else if (game && v.job != Job.HUNTER && hunters() < huntersWanted()) {
             next = Job.HUNTER;
         } else if (trees && v.job != Job.LUMBERJACK && wood < 12f) {
             next = Job.LUMBERJACK;
@@ -367,7 +385,7 @@ public final class Settlement {
         if (roll < 0.60f) {
             return Job.LUMBERJACK;
         }
-        if (roll < 0.84f) {
+        if (roll < 0.84f && hunters() < huntersWanted()) {
             return Job.HUNTER;
         }
         return hasShore() ? Job.FISHER : Job.LUMBERJACK;

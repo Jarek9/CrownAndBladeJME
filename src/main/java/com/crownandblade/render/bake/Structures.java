@@ -553,4 +553,110 @@ public final class Structures {
         r.sphere(V.of(0.18, 0.5, 0.05), 0.24, m.shade(1.08));
         r.sphere(V.of(-0.16, 0.48, -0.06), 0.22, m.shade(0.95));
     }
+
+    // ---------------------------------------------------------------- boat
+
+    private static final Mat PLANK = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Clinker strakes: overlapping planks read as bands along the hull.
+        double band = (y * 9.0) - Math.floor(y * 9.0);
+        double k = band < 0.16 ? 0.72 : 0.92 + 0.06 * Math.sin(z * 13 + y * 5);
+        out[0] = 0.55 * k;
+        out[1] = 0.37 * k;
+        out[2] = 0.20 * k;
+    });
+    private static final Mat HOLD = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double band = (z * 4.0) - Math.floor(z * 4.0);
+        double k = band < 0.08 ? 0.75 : 0.95;
+        out[0] = 0.42 * k;
+        out[1] = 0.28 * k;
+        out[2] = 0.16 * k;
+    });
+    private static final Mat GUNWALE = Mat.of(0x4A3018);
+    private static final Mat THWART = Mat.of(0x9A7044);
+
+    /** Hull length, beam and height of the sheer above the water. */
+    public static final double BOAT_HALF_LENGTH = 1.25;
+
+    /**
+     * A clinker-built rowing boat, bow along +z. Everything below the water
+     * line falls outside the raster and so is simply not drawn.
+     *
+     * @param front true for the near side only - the planks and rim between
+     *              the viewer and whoever sits inside, drawn over him
+     */
+    public static void boat(Raster r, int direction, boolean front) {
+        V fwd = View.facing(direction);
+        V left = V.UP.cross(fwd).norm();
+        r.ink = 0.5;
+        int nz = 22, nt = 10;
+        V[][] outer = new V[nz + 1][nt + 1];
+        V[][] inner = new V[nz + 1][nt + 1];
+        V[][] nOut = new V[nz + 1][nt + 1];
+        for (int i = 0; i <= nz; i++) {
+            double u = -1 + 2.0 * i / nz;
+            double au = Math.abs(u);
+            // Pointed bow, fuller stern; the sheer sweeps up at both ends.
+            double half = 0.52 * Math.pow(Math.max(0, 1 - Math.pow(au, u > 0 ? 1.7 : 2.6)), 0.65);
+            double sheer = 0.40 + 0.12 * u * u;
+            double z = u * BOAT_HALF_LENGTH;
+            for (int j = 0; j <= nt; j++) {
+                double th = Math.PI * j / nt; // 0 = port rim, pi = starboard rim
+                double c = Math.cos(th), sn = Math.sin(th);
+                double x = half * c;
+                double y = sheer - (sheer + 0.12) * Math.pow(sn, 0.7);
+                outer[i][j] = local(left, fwd, x, y, z);
+                double shrink = Math.max(0, half - 0.05) / Math.max(1e-6, half);
+                inner[i][j] = local(left, fwd, x * shrink, y + 0.05 * sn, z * 0.97);
+                nOut[i][j] = left.mul(c).add(V.UP, -sn * 0.8).add(fwd, u * 0.3).norm();
+            }
+        }
+        for (int i = 0; i < nz; i++) {
+            for (int j = 0; j < nt; j++) {
+                V a = outer[i][j], b = outer[i + 1][j], c = outer[i + 1][j + 1], d = outer[i][j + 1];
+                if (!front || near(a, b, c)) {
+                    r.triangle(a, b, c, nOut[i][j], nOut[i + 1][j], nOut[i + 1][j + 1], PLANK);
+                    r.triangle(a, c, d, nOut[i][j], nOut[i + 1][j + 1], nOut[i][j + 1], PLANK);
+                }
+                if (!front) {
+                    V ia = inner[i][j], ib = inner[i + 1][j], ic = inner[i + 1][j + 1], id = inner[i][j + 1];
+                    V up = V.UP;
+                    r.triangle(ia, ib, ic, nOut[i][j].mul(-1).add(up, 0.6).norm(),
+                            nOut[i + 1][j].mul(-1).add(up, 0.6).norm(),
+                            nOut[i + 1][j + 1].mul(-1).add(up, 0.6).norm(), HOLD);
+                    r.triangle(ia, ic, id, nOut[i][j].mul(-1).add(up, 0.6).norm(),
+                            nOut[i + 1][j + 1].mul(-1).add(up, 0.6).norm(),
+                            nOut[i][j + 1].mul(-1).add(up, 0.6).norm(), HOLD);
+                }
+            }
+        }
+        // Rims along both sheers, and the stem and stern posts.
+        for (int i = 0; i < nz; i++) {
+            for (int side : new int[]{0, nt}) {
+                V a = outer[i][side], b = outer[i + 1][side];
+                if (!front || near(a, b, b)) {
+                    r.capsule(a, b, 0.035, GUNWALE);
+                }
+            }
+        }
+        if (!front) {
+            V stem = local(left, fwd, 0, 0.55, BOAT_HALF_LENGTH * 1.02);
+            r.capsule(local(left, fwd, 0, 0.1, BOAT_HALF_LENGTH * 0.98), stem, 0.04, GUNWALE);
+            // Two thwarts: the rower's bench amidships and one aft.
+            for (double tz : new double[]{0.05, -0.75}) {
+                double half = 0.52 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(tz / BOAT_HALF_LENGTH), 2.6)), 0.65);
+                r.box(local(left, fwd, 0, 0.26, tz), left.mul(half - 0.04), V.UP.mul(0.025), fwd.mul(0.09), THWART);
+            }
+        }
+    }
+
+    private static V local(V left, V fwd, double x, double y, double z) {
+        return left.mul(x).add(V.UP, y).add(fwd, z);
+    }
+
+    /** Closer to the viewer than the keel line: the side facing the camera. */
+    private static boolean near(V a, V b, V c) {
+        V m = a.add(b).add(c).mul(1.0 / 3);
+        V flat = V.of(m.x, 0, m.z);
+        return flat.dot(View.TOWARD) > 0.03;
+    }
 }

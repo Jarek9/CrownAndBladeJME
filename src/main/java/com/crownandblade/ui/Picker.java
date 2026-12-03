@@ -359,6 +359,9 @@ public final class Picker {
     }
 
     private static String animalKey(Fauna.Sheep s) {
+        if (s.wolf) {
+            return "stats.wolf";
+        }
         if (s.deer) {
             return s.stag() ? "stats.stag" : (s.adult() ? "stats.deer" : "stats.fawn");
         }

@@ -136,7 +136,7 @@ public class BattleState extends BaseAppState {
     private Geometry weatherGeom;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
-    private Geometry villageBoats, arrowGeom;
+    private Geometry arrowGeom;
     private Node worldNode;
     private Node ui;
     private Geometry terrain, surround, animals;
@@ -714,7 +714,6 @@ public class BattleState extends BaseAppState {
         if (faunaTimer >= 1f / 30f) {
             faunaTimer = 0f;
             rebuildAnimals();
-            rebuildBoats();
             worldSprites.update(map, settlements, regionState.bands,
                     regionState.conflict.corpses(), fauna, realTime);
             if (bandGeom != null) {
@@ -738,6 +737,7 @@ public class BattleState extends BaseAppState {
         int ticks = clock.advance(tpf);
         playNearbyWork();
         announceBuilds();
+        wolves(tpf);
         for (int i = 0; i < ticks; i++) {
             // The biome, settlements and armies step here. Every one of them
             // advances by GameClock.TICK_DAYS, never by tpf.
@@ -1208,7 +1208,6 @@ public class BattleState extends BaseAppState {
         band = null;
         regionState = null;
         bandGeom = null;
-        villageBoats = null;
         if (worldSprites != null) {
             worldSprites.detach();
             worldSprites = null;
@@ -1365,15 +1364,6 @@ public class BattleState extends BaseAppState {
         focusTarget.z = Math.max(0f, Math.min(span, focusTarget.z));
     }
 
-    private void rebuildBoats() {
-        if (villageBoats != null) {
-            villageBoats.removeFromParent();
-        }
-        villageBoats = SettlementMesh.buildBoats(
-                getApplication().getAssetManager(), map, settlements, regionState.bands);
-        worldNode.attachChild(villageBoats);
-    }
-
     /**
      * Plays work sounds only for work the player can see.
      *
@@ -1381,6 +1371,55 @@ public class BattleState extends BaseAppState {
      * over the whole region, every woodcutter chopping at once is a rattle, and
      * zoomed in on one village its own woodcutter should be audible.
      */
+    private float howlTimer = 20f;
+    private float wolfNewsCooldown;
+
+    /**
+     * Wolves: howling from the pack in the cold seasons, and word when they
+     * take animals near one of our villages - once in a while, not per kill.
+     */
+    private void wolves(float tpf) {
+        wolfNewsCooldown = Math.max(0f, wolfNewsCooldown - tpf);
+        for (float[] k : fauna.drainWolfKills()) {
+            if (wolfNewsCooldown > 0f) {
+                continue;
+            }
+            for (Settlement s : settlements.all()) {
+                if (s.owner == Faction.PLAYER && Math.hypot(s.x - k[0], s.z - k[1]) < 70) {
+                    log.post(I18n.get("msg.wolves", s.name));
+                    wolfNewsCooldown = 90f;
+                    break;
+                }
+            }
+        }
+        howlTimer -= tpf;
+        if (howlTimer > 0f) {
+            return;
+        }
+        howlTimer = 25f + (float) Math.random() * 30f;
+        GameClock.Season season = clock.season();
+        if (season != GameClock.Season.AUTUMN && season != GameClock.Season.WINTER) {
+            return;
+        }
+        Fauna.Sheep nearest = null;
+        float best = Float.MAX_VALUE;
+        for (Fauna.Sheep w : fauna.sheep()) {
+            if (w.wolf) {
+                float d = (w.x - focus.x) * (w.x - focus.x) + (w.z - focus.z) * (w.z - focus.z);
+                if (d < best) {
+                    best = d;
+                    nearest = w;
+                }
+            }
+        }
+        if (nearest != null) {
+            // Howls carry: heard well beyond the view, faint at the edge.
+            float d = (float) Math.sqrt(best);
+            float gain = Math.max(0.15f, 1f - d / (zoom * 4f));
+            Sfx.play(Sfx.Cue.HOWL, gain);
+        }
+    }
+
     /** New and rebuilt houses: heard where they go up, reported if ours. */
     private void announceBuilds() {
         for (Settlements.Build b : settlements.drainBuilds()) {

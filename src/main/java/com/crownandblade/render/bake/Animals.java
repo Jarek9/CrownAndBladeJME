@@ -230,4 +230,101 @@ public final class Animals {
             }
         }
     }
+
+    private static final Mat PELT = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Grey with a darker saddle and a pale belly and throat.
+        double saddle = Math.max(0, ny) * 0.25;
+        double belly = Math.max(0, -ny) * 0.30;
+        double grizzle = 0.05 * Math.sin(x * 71 + z * 53) * Math.sin(y * 61 + x * 17);
+        double k = 0.52 - saddle + belly + grizzle;
+        out[0] = k * 1.02;
+        out[1] = k * 0.98;
+        out[2] = k * 0.92;
+    });
+    private static final Mat NOSE = Mat.of(0x1C1A18);
+    private static final Mat EYE = Mat.of(0xD8B040);
+
+    /**
+     * A grey wolf: long low body, deep chest, pointed ears and muzzle, the
+     * tail carried low. WALK is a loping trot; GRAZE is head down, feeding
+     * or following a scent.
+     */
+    public static void wolf(Raster r, Anim anim, int frame, int direction) {
+        V fwd = View.facing(direction);
+        V left = V.UP.cross(fwd).norm();
+        double t = frame / (double) anim.frames;
+        double ph = t * 2 * Math.PI;
+        double fall = 0;
+        double bodyY = 0.56;
+        double stride = 0;
+        boolean down = false;
+        switch (anim) {
+            case WALK:
+                stride = 0.20;
+                bodyY = 0.57 + 0.03 * Math.cos(2 * ph);
+                break;
+            case GRAZE:
+                down = true;
+                break;
+            case DEATH:
+                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
+                bodyY = 0.56 - 0.26 * Math.min(1, t * 1.6);
+                break;
+            default:
+                break;
+        }
+        final double tip = fall;
+        final double cf = Math.cos(fall), sf = Math.sin(fall);
+        final V fw = fwd, lf = left;
+        java.util.function.Function<V, V> w = p -> {
+            double x = p.x * cf - p.y * sf;
+            double y = p.x * sf + p.y * cf;
+            if (tip != 0) {
+                y = Math.max(y, 0.02);
+                x = x + 0.25 * Math.sin(tip);
+            }
+            return lf.mul(x).add(V.UP, y).add(fw, p.z);
+        };
+        java.util.function.Function<V, V> wd = p -> {
+            double x = p.x * cf - p.y * sf;
+            double y = p.x * sf + p.y * cf;
+            return lf.mul(x).add(V.UP, y).add(fw, p.z);
+        };
+        double[][] hips = {{0.09, 0.27}, {-0.09, 0.27}, {0.09, -0.30}, {-0.09, -0.30}};
+        double[] legPhase = {0, Math.PI, Math.PI, 0};
+        for (int i = 0; i < 4; i++) {
+            boolean fore = i < 2;
+            double lp = ph + legPhase[i];
+            double z = hips[i][1] + stride * Math.sin(lp);
+            double lift = stride > 0 ? 0.10 * Math.max(0, Math.cos(lp)) : 0;
+            V hip = V.of(hips[i][0], bodyY - 0.04, hips[i][1]);
+            V foot = V.of(hips[i][0] * 0.9, 0.03 + lift, z);
+            V knee = hip.lerp(foot, 0.5).add(V.of(0, 0, fore ? 0.04 : -0.09));
+            r.capsule(w.apply(hip), w.apply(knee), fore ? 0.05 : 0.06, 0.03, PELT);
+            r.capsule(w.apply(knee), w.apply(foot), 0.03, 0.025, PELT);
+        }
+        // Chest deep, loins narrow; a ruff over the shoulders.
+        r.ellipsoid(w.apply(V.of(0, bodyY + 0.08, 0.0)), wd.apply(V.of(0.17, 0, 0)),
+                wd.apply(V.of(0, 0.16, 0)), wd.apply(V.of(0, 0, 0.42)), PELT);
+        r.sphere(w.apply(V.of(0, bodyY + 0.11, 0.24)), 0.19, PELT);
+        // Tail low and bushy, swinging with the gait.
+        double sway = stride > 0 ? 0.06 * Math.sin(ph) : 0;
+        V tailBase = V.of(0, bodyY + 0.12, -0.38);
+        V tailTip = V.of(sway, bodyY - 0.18, -0.62);
+        r.capsule(w.apply(tailBase), w.apply(tailTip), 0.06, 0.035, PELT);
+        // Head: forward and level, or down at the ground.
+        V neck = V.of(0, bodyY + 0.16, 0.34);
+        V head = down ? V.of(0, 0.20, 0.62) : V.of(0, bodyY + 0.30, 0.56);
+        r.capsule(w.apply(neck), w.apply(head), 0.10, 0.08, PELT);
+        V hd = down ? V.of(0, -0.7, 0.7).norm() : V.of(0, -0.15, 1).norm();
+        r.sphere(w.apply(head), 0.09, PELT);
+        V snout = head.add(hd.mul(0.16));
+        r.capsule(w.apply(head), w.apply(snout), 0.055, 0.03, PELT);
+        r.sphere(w.apply(snout), 0.025, NOSE);
+        for (int e = -1; e <= 1; e += 2) {
+            V ear = head.add(V.of(e * 0.05, 0.07, -0.03));
+            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.02, 0.09, -0.01))), 0.03, 0.006, PELT);
+            r.sphere(w.apply(head.add(V.of(e * 0.045, 0.03, 0.06))), 0.012, EYE);
+        }
+    }
 }
