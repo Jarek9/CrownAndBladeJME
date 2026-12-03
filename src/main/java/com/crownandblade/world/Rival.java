@@ -11,7 +11,7 @@ import java.util.Random;
  * player - feed the men, grow the band, take what is weakly held, fight what
  * comes close - and that is enough to make a region feel contested.
  */
-public final class Rival {
+public final class Rival implements java.io.Serializable {
 
     private final Warband band;
     private final Settlements settlements;
@@ -47,6 +47,16 @@ public final class Rival {
 
         // Dealings first: whatever village he stands in can serve him now.
         Settlement here = band.villageInReach(settlements);
+        if (here != null && here.owner != band.faction && band.canTrade(here)) {
+            // A neutral village, or one of a house he has a truce with: he
+            // trades. Spare arms go for food when the packs are light; food
+            // buys arms for bare-handed men when they are full.
+            if (band.food < 25f) {
+                band.sellArms(here);
+            } else if (band.food > 45f && band.unarmed() > 0) {
+                band.buyArms(here);
+            }
+        }
         if (here != null && here.owner == band.faction) {
             band.takeArms(here);
             if (band.food < 30f) {
@@ -57,11 +67,12 @@ public final class Rival {
             }
         }
 
-        if (diplomacy.atPeace() && band.enemy() != null && band.enemy().faction == Faction.PLAYER) {
+        // A truce made since the order was given calls the attack off.
+        if (band.enemy() != null && diplomacy.atPeace(band.faction, band.enemy().faction)) {
             band.orderCamp();
         }
-        if (diplomacy.atPeace() && band.targetVillage() != null
-                && band.targetVillage().owner == Faction.PLAYER) {
+        if (band.targetVillage() != null
+                && diplomacy.atPeace(band.faction, band.targetVillage().owner)) {
             band.orderCamp();
         }
         // Losing badly, a rival asks for terms rather than waiting to be
@@ -72,33 +83,81 @@ public final class Rival {
             diplomacy.rivalOffers(band);
         }
         float mine = band.might();
-        // Under a truce the player and his villages are simply off the board.
-        boolean playerUp = player != null && player.alive() && !diplomacy.atPeace();
-        float theirs = playerUp ? player.might() : 0f;
-        float distance = playerUp ? band.captain.distanceTo(player.captain) : Float.MAX_VALUE;
+        // The nearest army he is at war with - the player's or another
+        // house's. Under a truce a side is simply off the board.
+        Warband threat = nearestHostile();
+        boolean playerUp = threat != null;
+        float theirs = playerUp ? threat.might() : 0f;
+        float distance = playerUp ? band.captain.distanceTo(threat.captain) : Float.MAX_VALUE;
 
-        // A village of his under attack by the player is a call to arms.
-        if (playerUp) {
-            for (Settlement s : settlements.all()) {
-                if (s.owner == band.faction && s.attacker == player
-                        && mine >= theirs * 0.8f) {
-                    attack(player);
-                    return;
+        // Beaten, or bleeding: he breaks off and rides for his own land before
+        // the fight takes him and his house with it. Living to fight again is
+        // how a rival stays a rival.
+        boolean hurt = band.captain.health < band.captain.maxHealth * 0.4f;
+        if (threat != null && distance < 50f && (hurt || mine < theirs * 0.6f)) {
+            if (!band.retreating) {
+                Settlement refuge = farthestOwn(threat.x(), threat.z());
+                float tx, tz;
+                if (refuge != null) {
+                    tx = refuge.x;
+                    tz = refuge.z;
+                } else {
+                    float dx = band.x() - threat.x(), dz = band.z() - threat.z();
+                    float d = (float) Math.max(1e-3, Math.hypot(dx, dz));
+                    tx = band.x() + dx / d * 80f;
+                    tz = band.z() + dz / d * 80f;
                 }
+                campSite = null;
+                band.retreatTo(tx, tz);
+            }
+            return;
+        }
+        if (band.retreating) {
+            return;
+        }
+        // Badly hurt with nobody chasing: he leaves the siege to heal in camp
+        // rather than die under a militia's pitchforks.
+        if (hurt && !band.isCamped() && campSite == null) {
+            Settlement home = nearestOwn(band.x(), band.z());
+            if (home != null) {
+                goCamp(home);
+            } else {
+                band.pitchCamp();
+            }
+            return;
+        }
+        if (hurt) {
+            if (campSite != null && (band.arrived() || band.order() == Warband.Order.CAMP)) {
+                band.pitchCamp();
+                campSite = null;
+            }
+            return;
+        }
+
+        // A village of his under attack is a call to arms, whoever attacks.
+        for (Settlement s : settlements.all()) {
+            Warband raider = s.attacker;
+            if (s.owner == band.faction && raider != null && raider.alive()
+                    && raider.faction != band.faction
+                    && !diplomacy.atPeace(band.faction, raider.faction)
+                    && mine >= raider.might() * 0.8f) {
+                attack(raider);
+                return;
             }
         }
 
         // Fight what comes close, run from what is plainly stronger. Early on
         // a rival minds his own expansion: a warlord who hunts the newcomer
         // down on the first morning leaves the player nothing to learn on.
-        boolean bold = day > 25 ? mine >= theirs * 1.3f : distance < 22f && mine >= theirs;
+        float edge = threat != null && threat.faction != Faction.PLAYER ? 1.05f : 1.3f;
+        boolean bold = day > 25 ? mine >= theirs * edge : distance < 22f && mine >= theirs;
         if (playerUp && distance < 70f) {
             if (bold) {
-                attack(player);
+                attack(threat);
                 return;
             }
             if (distance < 45f) {
-                Settlement refuge = farthestOwn(player.x(), player.z());
+                Settlement refuge = farthestOwn(threat.x(), threat.z());
                 if (refuge != null) {
                     moveTo(refuge);
                     return;
@@ -109,7 +168,7 @@ public final class Rival {
         // A friend fighting nearby is helped before anything else is done:
         // two bands that fight one at a time lose one at a time.
         Warband foe = allyInTrouble();
-        if (foe != null && band.condition() > 0.45f && !(diplomacy.atPeace() && foe.faction == Faction.PLAYER)) {
+        if (foe != null && band.condition() > 0.45f && !diplomacy.atPeace(band.faction, foe.faction)) {
             campSite = null;
             attack(foe);
             return;
@@ -119,7 +178,7 @@ public final class Rival {
         // heals three times as fast as one on the march.
         if (band.condition() < 0.55f && (distance > 60f || !playerUp)) {
             if (!band.isCamped() && campSite == null) {
-                Settlement home = playerUp ? farthestOwn(player.x(), player.z()) : nearestOwn(band.x(), band.z());
+                Settlement home = playerUp ? farthestOwn(threat.x(), threat.z()) : nearestOwn(band.x(), band.z());
                 if (home != null) {
                     goCamp(home);
                 } else {
@@ -161,9 +220,20 @@ public final class Rival {
             if (s.owner == band.faction || !s.reachable || claimedByFriend(s)) {
                 continue;
             }
-            boolean playerOwned = s.owner == Faction.PLAYER;
-            if (playerOwned && (diplomacy.atPeace() || (playerUp && mine < theirs * 1.25f))) {
-                continue;
+            // Lords' villages - the player's or another house's - are taken
+            // only from a side he is at war with and stronger than.
+            boolean playerOwned = s.owner.isLord();
+            if (playerOwned) {
+                if (diplomacy.atPeace(band.faction, s.owner)) {
+                    continue;
+                }
+                // Against another house he needs only to be a match; against
+                // the player he wants an edge. Either way a village whose lord
+                // is far away is fair game - a raid, not a war.
+                float need = s.owner == Faction.PLAYER ? 1.1f : 0.85f;
+                if (mine < sideMight(s.owner) * need && nearestArmyOf(s.owner, s.x, s.z) < 90f) {
+                    continue;
+                }
             }
             int defenders = s.defenders();
             if (defenders > band.strength() * 1.6f + 2) {
@@ -180,7 +250,7 @@ public final class Rival {
         if (prey != null && band.strength() >= 4) {
             campSite = null;
             if (band.targetVillage() != prey) {
-                band.posture = prey.owner == Faction.PLAYER
+                band.posture = prey.owner.isLord()
                         ? Warband.Posture.AGGRESSIVE : Warband.Posture.NEUTRAL;
                 band.orderAttack(prey);
             }
@@ -266,6 +336,46 @@ public final class Rival {
     }
 
     private float[] campSite;
+
+    /** The nearest army of a side he is at war with, or null. */
+    private Warband nearestHostile() {
+        Warband best = null;
+        float bestD = Float.MAX_VALUE;
+        for (Warband b : bands) {
+            if (b.faction == band.faction || !b.alive() || !b.captain.alive()
+                    || diplomacy.atPeace(band.faction, b.faction)) {
+                continue;
+            }
+            float d = band.captain.distanceTo(b.captain);
+            if (d < bestD) {
+                bestD = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /** Distance from a point to the nearest army of a side. */
+    private float nearestArmyOf(Faction f, float x, float z) {
+        float best = Float.MAX_VALUE;
+        for (Warband b : bands) {
+            if (b.faction == f && b.alive()) {
+                best = Math.min(best, b.captain.distanceTo(x, z));
+            }
+        }
+        return best;
+    }
+
+    /** All the armies of one side together. */
+    private float sideMight(Faction f) {
+        float m = 0f;
+        for (Warband b : bands) {
+            if (b.faction == f && b.alive()) {
+                m += b.might();
+            }
+        }
+        return m;
+    }
 
     /** Every band in the region, to see where friends are and what they do. */
     private java.util.List<Warband> bands = java.util.Collections.emptyList();

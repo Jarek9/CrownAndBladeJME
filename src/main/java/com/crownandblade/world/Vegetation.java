@@ -18,13 +18,13 @@ import java.util.Random;
  * into one solid mass while the rest of the region stays bare, and the total is
  * capped as well because everything here ends up as triangles.
  */
-public final class Vegetation {
+public final class Vegetation implements java.io.Serializable {
 
     public enum Species {
         CONIFER, BROADLEAF, SHRUB
     }
 
-    public static final class Plant {
+    public static final class Plant implements java.io.Serializable {
 
         public float x, z;
         public Species species;

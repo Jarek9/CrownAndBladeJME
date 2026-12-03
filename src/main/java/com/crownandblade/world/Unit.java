@@ -8,7 +8,7 @@ package com.crownandblade.world;
  * weapon, target, the beat between blows. Keeping that in one place is what
  * lets a farmer drop his hoe and fight beside a soldier under the same rules.
  */
-public abstract class Unit {
+public abstract class Unit implements java.io.Serializable {
 
     /** What the body is doing; the renderer maps it to an animation. */
     public enum Act {

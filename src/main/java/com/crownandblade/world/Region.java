@@ -14,7 +14,7 @@ import java.util.Set;
  * of the region's population living under the player's banner is the meter;
  * three quarters of it is a region won. A captain killed is a region lost.
  */
-public final class Region {
+public final class Region implements java.io.Serializable {
 
     /** Share of the population that must be the player's to win. */
     public static final float VICTORY_SHARE = 0.75f;
@@ -53,7 +53,9 @@ public final class Region {
             s.owner = Faction.NEUTRAL;
         }
 
-        int rivalCount = difficulty >= 7 ? 2 : 1;
+        // Two houses contend for every region from the start, three in the
+        // harder ones; they fight each other as well as the player.
+        int rivalCount = difficulty >= 4 ? 3 : 2;
         List<Settlement> pool = new ArrayList<>();
         for (Settlement s : settlements.all()) {
             s.reachable = paths.componentAt(s.x, s.z) == paths.mainComponent();
@@ -64,12 +66,17 @@ public final class Region {
         int villagesEach = Math.max(1, (pool.size() + 1) / 2 / rivalCount);
         List<float[]> rivalCamps = new ArrayList<>();
         for (int r = 0; r < rivalCount && !pool.isEmpty(); r++) {
-            Settlement home = pool.remove(rng.nextInt(pool.size()));
-            claim(home, difficulty, rng);
+            Faction house = Faction.RIVALS[r % Faction.RIVALS.length];
+            // Houses start apart: each home is the free village farthest
+            // from the homes already taken.
+            Settlement home = rivalCamps.isEmpty() ? pool.get(rng.nextInt(pool.size()))
+                    : farthest(pool, rivalCamps);
+            pool.remove(home);
+            claim(home, house, difficulty, rng);
             for (int k = 1; k < villagesEach && !pool.isEmpty(); k++) {
                 Settlement near = nearest(pool, home.x, home.z);
                 pool.remove(near);
-                claim(near, difficulty, rng);
+                claim(near, house, difficulty, rng);
             }
             rivalCamps.add(new float[]{home.x + home.radius + 10f, home.z});
         }
@@ -89,7 +96,8 @@ public final class Region {
             float[] want = rivalCamps.get(r);
             float[] at = Warband.findCamp(map, settlements, rng, 8f, want[0], want[1], paths);
             int men = Math.min(14, 4 + difficulty / 2);
-            Warband rival = new Warband(map, Faction.ENEMY, at[0], at[1], seed + 101L * (r + 1), men);
+            Warband rival = new Warband(map, Faction.RIVALS[r % Faction.RIVALS.length], at[0], at[1],
+                    seed + 101L * (r + 1), men);
             rival.campfireLit = false;
             rival.captain.name = Names.captain(rng);
             float armed = Math.min(0.85f, 0.12f * difficulty);
@@ -111,10 +119,92 @@ public final class Region {
             b.setPathfinder(paths);
             b.setSettlements(settlements);
         }
+        rewire();
         conflict = new Conflict(map, settlements, bands, remnants, seed);
         conflict.setDiplomacy(diplomacy);
         diplomacy.setBands(bands);
         this.seed = seed;
+    }
+
+    /**
+     * Hooks that are functions rather than data - who is at peace with whom
+     * - and so are not saved; set again on creation and after loading.
+     */
+    public void rewire() {
+        java.util.function.BiPredicate<Faction, Faction> peace = diplomacy::atPeace;
+        for (Warband b : bands) {
+            b.setPeace(peace);
+        }
+        settlements.setPeace(peace);
+    }
+
+    /** Days a leaderless house waits before a new lord comes forward. */
+    private static final float INTERREGNUM = 6f;
+    private final float[] leaderless = new float[Faction.values().length];
+
+    /** New lords raised since the last call, for the news. */
+    private final List<Warband> risen = new ArrayList<>();
+
+    public List<Warband> drainRisen() {
+        if (risen.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Warband> out = new ArrayList<>(risen);
+        risen.clear();
+        return out;
+    }
+
+    /**
+     * A house that still holds villages but has lost every captain does not
+     * simply stop: after a few days a new lord rises in its biggest village
+     * and gathers men from it. A house ends when its last village falls.
+     */
+    private void successions(double day) {
+        for (Faction f : Faction.RIVALS) {
+            boolean led = false;
+            for (Warband b : bands) {
+                if (b.faction == f && b.alive() && !b.dissolved) {
+                    led = true;
+                    break;
+                }
+            }
+            Settlement seat = null;
+            for (Settlement s : settlements.all()) {
+                if (s.owner == f && s.reachable && (seat == null || s.population() > seat.population())) {
+                    seat = s;
+                }
+            }
+            if (led || seat == null || seat.population() < 5) {
+                leaderless[f.ordinal()] = 0f;
+                continue;
+            }
+            leaderless[f.ordinal()] += 1f;
+            if (leaderless[f.ordinal()] < INTERREGNUM) {
+                continue;
+            }
+            leaderless[f.ordinal()] = 0f;
+            Random rng = new Random(seed ^ (long) (day * 977));
+            float[] at = Warband.findCamp(map, settlements, rng, 6f, seat.x + seat.radius + 6f, seat.z, paths);
+            Warband lord = new Warband(map, f, at[0], at[1], seed + (long) day * 131L, 0);
+            lord.captain.name = Names.captain(rng);
+            lord.food = Math.min(40f, seat.food * 0.5f);
+            seat.food -= lord.food;
+            lord.setPathfinder(paths);
+            lord.setSettlements(settlements);
+            lord.setPeace(diplomacy::atPeace);
+            lord.recruit(seat, 4);
+            bands.add(lord);
+            Rival ai = new Rival(lord, settlements, player, seed * 31 + (long) day, difficulty, diplomacy);
+            ai.setBands(bands);
+            rivals.add(ai);
+            risen.add(lord);
+        }
+    }
+
+    /** Villages a region of this difficulty is founded with. */
+    public static int villageCount(int difficulty) {
+        // Room for two or three houses and still land left to win.
+        return 6 + Math.min(3, difficulty / 2);
     }
 
     /** Villages on islets nobody can walk to do not count toward conquest. */
@@ -122,8 +212,24 @@ public final class Region {
         return s.reachable;
     }
 
-    private static void claim(Settlement s, int difficulty, Random rng) {
-        s.owner = Faction.ENEMY;
+    private static Settlement farthest(List<Settlement> list, List<float[]> from) {
+        Settlement best = null;
+        float bestD = -1f;
+        for (Settlement s : list) {
+            float d = Float.MAX_VALUE;
+            for (float[] f : from) {
+                d = Math.min(d, (s.x - f[0]) * (s.x - f[0]) + (s.z - f[1]) * (s.z - f[1]));
+            }
+            if (d > bestD) {
+                bestD = d;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private static void claim(Settlement s, Faction house, int difficulty, Random rng) {
+        s.owner = house;
         s.loyalty = 0.7f;
         int arms = difficulty / 3 + rng.nextInt(2);
         for (int i = 0; i < arms; i++) {
@@ -213,9 +319,17 @@ public final class Region {
     }
 
     /** Once-a-day and twice-a-day decisions. */
+    private double lastTalk = -1;
+    private final Random talk = new Random();
+
     public void simulate(double day) {
         for (Warband b : bands) {
             b.simulate(day);
+        }
+        if (day - lastTalk >= 1.0) {
+            lastTalk = day;
+            diplomacy.rivalsTalk(talk);
+            successions(day);
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {
@@ -226,6 +340,7 @@ public final class Region {
             if (b.alive() && !b.lieutenant && b.strength() >= 12 && lieutenantsOf(b) == 0) {
                 Warband d = promote(b);
                 if (d != null) {
+                    d.setPeace(diplomacy::atPeace);
                     Rival ai = new Rival(d, settlements, player, seed + day2seed(day), difficulty, diplomacy);
                     ai.setBands(bands);
                     born.add(ai);

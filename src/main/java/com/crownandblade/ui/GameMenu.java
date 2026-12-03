@@ -1,0 +1,93 @@
+package com.crownandblade.ui;
+
+import com.crownandblade.audio.Sfx;
+import com.crownandblade.core.I18n;
+import com.jme3.asset.AssetManager;
+import com.jme3.math.ColorRGBA;
+import com.jme3.math.Vector3f;
+import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
+import com.simsilica.lemur.Button;
+import com.simsilica.lemur.Container;
+import com.simsilica.lemur.HAlignment;
+import com.simsilica.lemur.Insets3f;
+import com.simsilica.lemur.Label;
+
+/**
+ * The menu Escape opens over a battle: resume, save, or leave for the world
+ * map. The game is paused while it is open, and the map behind it is dimmed
+ * so it reads as a menu and not as more HUD.
+ */
+public final class GameMenu {
+
+    private final Node root = new Node("game-menu");
+    private final Node parent;
+    private final Label status;
+    private final Container panel;
+    private final float width, height;
+
+    public GameMenu(Node parent, AssetManager assets, float width, float height, float fontSize,
+                    Runnable resume, Runnable save, Runnable exit) {
+        this.parent = parent;
+        this.width = width;
+        this.height = height;
+        Geometry dim = CommandBar.flat(assets, "menu-dim", 0, 0, width, height,
+                new ColorRGBA(0f, 0f, 0f, 0.45f));
+        root.attachChild(dim);
+
+        panel = new Container();
+        panel.setInsets(new Insets3f(14f, 22f, 14f, 22f));
+        Label title = panel.addChild(new Label(I18n.get("menu.title")));
+        title.setFontSize(fontSize * 1.25f);
+        title.setColor(UiStyle.TEXT_HOT);
+        title.setTextHAlignment(HAlignment.Center);
+        title.setInsets(new Insets3f(0f, 0f, 12f, 0f));
+        add(I18n.get("menu.resume") + "  [Esc]", fontSize, resume);
+        add(I18n.get("menu.save") + "  [F5]", fontSize, save);
+        add(I18n.get("menu.exit"), fontSize, exit);
+        status = panel.addChild(new Label(" "));
+        status.setFontSize(fontSize * 0.75f);
+        status.setColor(CommandBar.DIM);
+        status.setTextHAlignment(HAlignment.Center);
+        status.setInsets(new Insets3f(10f, 0f, 0f, 0f));
+        layout();
+        root.attachChild(panel);
+        root.setLocalTranslation(0f, 0f, 30f);
+    }
+
+    private void add(String text, float fontSize, Runnable action) {
+        Button b = panel.addChild(new Button(text));
+        b.setFontSize(fontSize);
+        UiStyle.decorate(b);
+        b.setInsets(new Insets3f(8f, 30f, 8f, 30f));
+        b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
+        b.addClickCommands(src -> {
+            Sfx.play(Sfx.Cue.CLICK);
+            action.run();
+        });
+    }
+
+    private void layout() {
+        Vector3f s = panel.getPreferredSize();
+        panel.setLocalTranslation(Math.round(width * 0.5f - s.x * 0.5f),
+                Math.round(height * 0.5f + s.y * 0.5f), 1f);
+    }
+
+    public void setStatus(String text) {
+        status.setText(text);
+        layout();
+    }
+
+    public boolean isOpen() {
+        return root.getParent() != null;
+    }
+
+    public void open() {
+        setStatus(" ");
+        parent.attachChild(root);
+    }
+
+    public void close() {
+        root.removeFromParent();
+    }
+}

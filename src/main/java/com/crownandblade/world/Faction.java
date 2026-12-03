@@ -16,8 +16,14 @@ public enum Faction {
     /** Villages the player has taken. */
     PLAYER("owner.player", new ColorRGBA(0.24f, 0.40f, 0.78f, 1f)),
 
-    /** Everyone the player has yet to conquer. */
+    /** The red house: the first rival every region has. */
     ENEMY("owner.enemy", new ColorRGBA(0.70f, 0.15f, 0.14f, 1f)),
+
+    /** The green house of the forests. */
+    FOREST("owner.forest", new ColorRGBA(0.20f, 0.52f, 0.22f, 1f)),
+
+    /** The purple house of the moors. */
+    MOOR("owner.moor", new ColorRGBA(0.50f, 0.26f, 0.62f, 1f)),
 
     /** Unaligned - no banner, no quarrel. */
     NEUTRAL("owner.neutral", new ColorRGBA(0.48f, 0.46f, 0.38f, 1f));
@@ -28,6 +34,19 @@ public enum Faction {
     Faction(String key, ColorRGBA colour) {
         this.key = key;
         this.colour = colour;
+    }
+
+    /** The rival houses, in the order regions hand them out. */
+    public static final Faction[] RIVALS = {ENEMY, FOREST, MOOR};
+
+    /** A lord other than the player: someone the rivals war and trade with. */
+    public boolean isRival() {
+        return this == ENEMY || this == FOREST || this == MOOR;
+    }
+
+    /** Anyone who flies a banner: the player or a rival house. */
+    public boolean isLord() {
+        return this != NEUTRAL;
     }
 
     public String key() {

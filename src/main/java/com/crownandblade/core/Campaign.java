@@ -51,6 +51,11 @@ public class Campaign {
         return new File(com.crownandblade.Main.dataDir(), "slot" + slot + ".cnb");
     }
 
+    /** The battle in progress in a save slot, if one was saved. */
+    public static File battleFile(int slot) {
+        return new File(com.crownandblade.Main.dataDir(), "slot" + slot + ".battle");
+    }
+
     /** First empty slot, or the first one when all are taken. */
     public static int freeSlot(int slots) {
         for (int i = 1; i <= slots; i++) {

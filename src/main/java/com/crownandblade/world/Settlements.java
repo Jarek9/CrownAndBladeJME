@@ -19,7 +19,7 @@ import java.util.Random;
  * four occupations in one state machine and means adding a fifth later costs a
  * case label rather than a system.
  */
-public final class Settlements {
+public final class Settlements implements java.io.Serializable {
 
     private static final int CANDIDATES = 900;
 
@@ -41,6 +41,130 @@ public final class Settlements {
 
     private double lastPassDay = -1;
     private Remnants remnants;
+
+    private transient java.util.function.BiPredicate<Faction, Faction> peace;
+
+    public void setPeace(java.util.function.BiPredicate<Faction, Faction> peace) {
+        this.peace = peace;
+    }
+
+    /** Villages that will deal with each other: same lord, the unaligned, or a truce. */
+    public boolean friendly(Faction a, Faction b) {
+        return a == b || a == Faction.NEUTRAL || b == Faction.NEUTRAL
+                || (peace != null && peace.test(a, b));
+    }
+
+    /** A caravan that reached its market since the last call. */
+    public static final class Trade implements java.io.Serializable {
+
+        public final Settlement from, to;
+        public final float food, wood;
+
+        Trade(Settlement from, Settlement to, float food, float wood) {
+            this.from = from;
+            this.to = to;
+            this.food = food;
+            this.wood = wood;
+        }
+    }
+
+    private final List<Trade> trades = new ArrayList<>();
+
+    public List<Trade> drainTrades() {
+        if (trades.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Trade> out = new ArrayList<>(trades);
+        trades.clear();
+        return out;
+    }
+
+    /**
+     * Villages trade their surplus. A village with more grain than it can eat
+     * sends a carrier with a load of it to a hungry neighbour it is on good
+     * terms with, and he comes back with timber in payment. A famine next
+     * door is answered by the market, not only by the sword - and a war
+     * between their lords closes the road.
+     */
+    private void sendCaravan(Settlement s) {
+        int pop = s.population();
+        if (pop < 4 || s.alarm > 0f || s.food < pop * 4f) {
+            return;
+        }
+        for (Settlement.Villager v : s.villagers) {
+            if (v.tradeTo != null && v.alive()) {
+                return;
+            }
+        }
+        Settlement best = null;
+        float bestNeed = 0f;
+        for (Settlement o : settlements) {
+            if (o == s || o.population() == 0 || o.alarm > 0f || !o.reachable
+                    || !friendly(s.owner, o.owner)) {
+                continue;
+            }
+            float d = (float) Math.hypot(o.x - s.x, o.z - s.z);
+            float need = o.population() * 3.5f - o.food;
+            if (d < 220f && need > 3f && need / (1f + d / 120f) > bestNeed) {
+                bestNeed = need / (1f + d / 120f);
+                best = o;
+            }
+        }
+        if (best == null) {
+            return;
+        }
+        for (Settlement.Villager v : s.villagers) {
+            if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null
+                    && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
+                float load = Math.min(14f, s.food - pop * 3f);
+                s.food -= load;
+                v.tradeTo = best;
+                v.tradeBack = false;
+                v.carrying = true;
+                v.load = load;
+                v.hasWorkSite = true;
+                v.targetX = best.x + 2f;
+                v.targetZ = best.z + 2f;
+                return;
+            }
+        }
+    }
+
+    /** A carrier's day: deliver, take payment, come home, put it in the store. */
+    private boolean trading(Settlement s, Settlement.Villager v) {
+        if (v.tradeTo == null) {
+            return false;
+        }
+        boolean there = Math.abs(v.x - v.targetX) < 2.5f && Math.abs(v.z - v.targetZ) < 2.5f;
+        if (!there) {
+            // The road closed - a war between their lords - and he turns back.
+            if (!v.tradeBack && !friendly(s.owner, v.tradeTo.owner)) {
+                v.tradeBack = true;
+                v.targetX = s.x;
+                v.targetZ = s.z;
+            }
+            return true;
+        }
+        if (!v.tradeBack) {
+            Settlement market = v.tradeTo;
+            market.food += v.load;
+            float pay = Math.min(market.wood, v.load * 0.5f);
+            market.wood -= pay;
+            trades.add(new Trade(s, market, v.load, pay));
+            v.load = pay;
+            v.tradeBack = true;
+            v.targetX = s.x;
+            v.targetZ = s.z;
+            return true;
+        }
+        s.wood += v.load;
+        v.load = 0f;
+        v.carrying = false;
+        v.tradeTo = null;
+        v.tradeBack = false;
+        v.hasWorkSite = false;
+        return true;
+    }
 
     public Remnants remnants() {
         return remnants;
@@ -291,6 +415,7 @@ public final class Settlements {
         for (Settlement s : settlements) {
             migrate(s);
             fetchLoot(s);
+            sendCaravan(s);
             if (season != GameClock.Season.WINTER) {
                 for (Settlement.Field f : s.fields) {
                     f.growth = Math.min(1f, f.growth + 0.045f);
@@ -333,6 +458,9 @@ public final class Settlements {
      */
     private void step(Settlement s, Settlement.Villager v,
             Vegetation vegetation, Fauna fauna, double day) {
+        if (trading(s, v)) {
+            return;
+        }
         if (v.fetching != null) {
             // Out for something lying in the field: done when it is gone,
             // picked up by him or by anybody else.
@@ -637,7 +765,7 @@ public final class Settlements {
     }
 
     /** A house put up since the last drain: new, or rebuilt from ashes. */
-    public static final class Build {
+    public static final class Build implements java.io.Serializable {
 
         public final Settlement village;
         public final Settlement.House house;

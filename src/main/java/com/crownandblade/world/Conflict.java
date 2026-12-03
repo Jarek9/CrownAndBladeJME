@@ -21,14 +21,14 @@ import java.util.Random;
  * it camps beside it, and the village comes over in its own time - faster when
  * it owes nobody loyalty and when the band at its gate is large.
  */
-public final class Conflict {
+public final class Conflict implements java.io.Serializable {
 
     public enum EventKind {
         CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED
     }
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
-    public static final class Arrow {
+    public static final class Arrow implements java.io.Serializable {
 
         public float x0, z0, x1, z1;
         public float age, duration;
@@ -40,7 +40,7 @@ public final class Conflict {
         }
     }
 
-    public static final class Event {
+    public static final class Event implements java.io.Serializable {
 
         /** For a melee blow: steel rather than fists. */
         public boolean armed;
@@ -167,6 +167,11 @@ public final class Conflict {
                     s.alarm = 0.6f;
                 }
             }
+            // An attacker who has turned away - another order, or in retreat -
+            // is no longer besieging; the village can stand down.
+            if (s.attacker != null && (s.attacker.targetVillage() != s || s.attacker.retreating)) {
+                s.attacker = null;
+            }
             if (s.alarm <= 0f || s.attacker == null || !s.attacker.alive()) {
                 if (s.attacker != null || s.alarm <= 0f) {
                     standDown(s);
@@ -214,7 +219,7 @@ public final class Conflict {
 
     private void mobilise(Settlement s) {
         for (Settlement.Villager v : s.villagers) {
-            if (v.female || v.militia || !v.alive() || v.health < v.maxHealth / 2) {
+            if (v.female || v.militia || !v.alive() || v.health < v.maxHealth / 2 || v.tradeTo != null) {
                 continue;
             }
             v.militia = true;
@@ -302,6 +307,14 @@ public final class Conflict {
         if (u.target != null && (!u.target.alive() || !hostile(u, u.target)
                 || u.distanceTo(u.target) > leash(u))) {
             u.target = null;
+        }
+        // Militia defend their village; they do not ride a lord down across
+        // the countryside once he has turned away from it.
+        if (u.target != null && u instanceof Settlement.Villager) {
+            Settlement home = ((Settlement.Villager) u).home;
+            if (u.target.distanceTo(home.x, home.z) > home.radius + 25f) {
+                u.target = null;
+            }
         }
         if (u.target == null) {
             u.target = acquire(u);
@@ -433,7 +446,13 @@ public final class Conflict {
             // are in, as long as he has the blood left for it. Badly hurt, he
             // only defends himself, so the player can still pull him out.
             Warband b = ((Warband.Captain) u).band;
-            if (u.health < u.maxHealth * 0.35f) {
+            if (b.retreating) {
+                return null;
+            }
+            if (u.health < u.maxHealth * 0.6f) {
+                // Past the first serious wounds he stops seeking blows and
+                // only answers whoever is on him: men are replaced, a lord
+                // is not.
                 radius = 3f;
             } else if (b.posture == Warband.Posture.PASSIVE) {
                 radius = 6f;
@@ -527,9 +546,7 @@ public final class Conflict {
     /** Whether a would strike b, given who they are and what they were told. */
     /** True when a truce forbids these two sides from fighting. */
     private boolean truceCovers(Faction a, Faction b) {
-        return diplomacy != null && diplomacy.atPeace() && a != b
-                && (a == Faction.PLAYER || a == Faction.ENEMY)
-                && (b == Faction.PLAYER || b == Faction.ENEMY);
+        return diplomacy != null && diplomacy.atPeace(a, b);
     }
 
     private boolean hostile(Unit a, Unit b) {
@@ -637,7 +654,8 @@ public final class Conflict {
         if (u instanceof Settlement.Villager) {
             Settlement.Villager v = (Settlement.Villager) u;
             if (v.carrying && v.load > 0f) {
-                remnants.drop(v.job == Settlement.Job.LUMBERJACK ? Remnants.Loot.Kind.WOOD
+                boolean timber = v.tradeTo != null ? v.tradeBack : v.job == Settlement.Job.LUMBERJACK;
+                remnants.drop(timber ? Remnants.Loot.Kind.WOOD
                         : Remnants.Loot.Kind.FOOD, u.x, u.z, v.load);
                 v.load = 0f;
                 v.carrying = false;

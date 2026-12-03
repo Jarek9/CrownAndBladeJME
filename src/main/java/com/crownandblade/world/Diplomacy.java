@@ -14,7 +14,7 @@ import java.util.List;
  * men and villages for a season's worth of days - and the player can break it
  * at any time by ordering an attack, at the cost of the tribute and the trust.
  */
-public final class Diplomacy {
+public final class Diplomacy implements java.io.Serializable {
 
     /** Game days a truce lasts. */
     public static final float TRUCE_DAYS = 25f;
@@ -29,7 +29,7 @@ public final class Diplomacy {
         ACCEPTED, REFUSED, BROKEN, EXPIRED, OFFERED, LAPSED
     }
 
-    public static final class Pigeon {
+    public static final class Pigeon implements java.io.Serializable {
 
         public float x0, z0, x1, z1;
         public float age;
@@ -57,20 +57,90 @@ public final class Diplomacy {
 
     private final List<Pigeon> pigeons = new ArrayList<>();
     private final List<Outcome> news = new ArrayList<>();
-    private float truceDays;
+    /** Days of truce left between each pair of sides, by faction ordinal. */
+    private final float[][] truce = new float[Faction.values().length][Faction.values().length];
     private float cooldown;
+
+    /** A change between two rival houses, for the player's news. */
+    public static final class Accord implements java.io.Serializable {
+        public final Faction a, b;
+        public final boolean peace;
+
+        Accord(Faction a, Faction b, boolean peace) {
+            this.a = a;
+            this.b = b;
+            this.peace = peace;
+        }
+    }
+
+    private final List<Accord> accords = new ArrayList<>();
+
+    /** True while these two sides have a truce. Nobody makes peace with the unaligned. */
+    public boolean atPeace(Faction a, Faction b) {
+        return a != b && a.isLord() && b.isLord() && truce[a.ordinal()][b.ordinal()] > 0f;
+    }
+
+    /** Days of truce left between two sides. */
+    public float truceLeft(Faction a, Faction b) {
+        return truce[a.ordinal()][b.ordinal()];
+    }
+
+    private void setTruce(Faction a, Faction b, float days) {
+        truce[a.ordinal()][b.ordinal()] = days;
+        truce[b.ordinal()][a.ordinal()] = days;
+    }
+
+    /** Wars and truces between rival houses since the last call. */
+    public List<Accord> drainAccords() {
+        if (accords.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Accord> out = new ArrayList<>(accords);
+        accords.clear();
+        return out;
+    }
+
+    /**
+     * Rival houses deal with each other once a day: a house losing a war
+     * sues for peace, and the winner grants it if the war is costing him
+     * too - or simply because a truce on one border frees his men for
+     * another.
+     */
+    public void rivalsTalk(java.util.Random rng) {
+        for (Faction a : Faction.RIVALS) {
+            for (Faction b : Faction.RIVALS) {
+                if (a.ordinal() >= b.ordinal() || atPeace(a, b)) {
+                    continue;
+                }
+                float ma = sideMight(a), mb = sideMight(b);
+                if (ma <= 0f || mb <= 0f || rng.nextFloat() > 0.03f) {
+                    continue;
+                }
+                float weak = Math.min(ma, mb), strong = Math.max(ma, mb);
+                if (weak >= strong * 0.55f || rng.nextFloat() < 0.3f) {
+                    setTruce(a, b, TRUCE_DAYS * (0.8f + rng.nextFloat() * 0.8f));
+                    accords.add(new Accord(a, b, true));
+                }
+            }
+        }
+    }
 
     public List<Pigeon> pigeons() {
         return pigeons;
     }
 
-    /** True while the player and the rivals are not at war. */
+    /** True while the player has a truce with at least one house. */
     public boolean atPeace() {
-        return truceDays > 0f;
+        return truceLeft() > 0f;
     }
 
+    /** Longest of the player's truces, in days. */
     public float truceLeft() {
-        return truceDays;
+        float m = 0f;
+        for (Faction f : Faction.RIVALS) {
+            m = Math.max(m, truce[Faction.PLAYER.ordinal()][f.ordinal()]);
+        }
+        return m;
     }
 
     public boolean canSend() {
@@ -93,10 +163,10 @@ public final class Diplomacy {
         return true;
     }
 
-    /** The player ordered an attack on the rivals: whatever peace there was is over. */
-    public void breakTruce() {
-        if (truceDays > 0f) {
-            truceDays = 0f;
+    /** The player ordered an attack on a house: whatever peace there was with it is over. */
+    public void breakTruce(Faction with) {
+        if (atPeace(Faction.PLAYER, with)) {
+            setTruce(Faction.PLAYER, with, 0f);
             news.add(Outcome.BROKEN);
         }
     }
@@ -112,11 +182,24 @@ public final class Diplomacy {
                 news.add(Outcome.LAPSED);
             }
         }
-        if (truceDays > 0f) {
-            truceDays -= gameDays;
-            if (truceDays <= 0f) {
-                truceDays = 0f;
-                news.add(Outcome.EXPIRED);
+        int n = Faction.values().length;
+        for (int i = 0; i < n; i++) {
+            for (int j = i + 1; j < n; j++) {
+                if (truce[i][j] <= 0f) {
+                    continue;
+                }
+                float left = truce[i][j] - gameDays;
+                if (left <= 0f) {
+                    left = 0f;
+                    Faction a = Faction.values()[i], b = Faction.values()[j];
+                    if (a == Faction.PLAYER || b == Faction.PLAYER) {
+                        news.add(Outcome.EXPIRED);
+                    } else {
+                        accords.add(new Accord(a, b, false));
+                    }
+                }
+                truce[i][j] = left;
+                truce[j][i] = left;
             }
         }
         for (int i = pigeons.size() - 1; i >= 0; i--) {
@@ -146,7 +229,7 @@ public final class Diplomacy {
         boolean accept = theirs >= mine * 0.8f || (p.tribute > 0f && theirs >= mine * 0.5f);
         if (accept) {
             p.to.food += p.tribute;
-            truceDays = TRUCE_DAYS;
+            setTruce(p.from.faction, p.to.faction, TRUCE_DAYS);
             news.add(Outcome.ACCEPTED);
         } else {
             // A refused tribute is not returned: it was eaten on the road.
@@ -190,7 +273,8 @@ public final class Diplomacy {
      * keeps it only if he accepts.
      */
     public boolean rivalOffers(Warband rival) {
-        if (offerFrom != null || atPeace() || offerCooldown > 0f || !pigeons.isEmpty()) {
+        if (offerFrom != null || atPeace(Faction.PLAYER, rival.faction) || offerCooldown > 0f
+                || !pigeons.isEmpty()) {
             return false;
         }
         offerFrom = rival;
@@ -208,7 +292,7 @@ public final class Diplomacy {
             float tribute = Math.min(TRIBUTE, offerFrom.food * 0.5f);
             offerFrom.food -= tribute;
             player.food += tribute;
-            truceDays = TRUCE_DAYS;
+            setTruce(Faction.PLAYER, offerFrom.faction, TRUCE_DAYS);
             news.add(Outcome.ACCEPTED);
         }
         offerFrom = null;

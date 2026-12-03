@@ -16,7 +16,7 @@ import java.util.Random;
  * region. A map-wide downpour would be a hundred thousand quads to draw an
  * effect the player only ever sees a few metres of.
  */
-public final class Weather {
+public final class Weather implements java.io.Serializable {
 
     public enum Kind { CLEAR, RAIN, SNOW }
 

@@ -27,6 +27,7 @@ import com.crownandblade.world.Region;
 import com.crownandblade.world.Remnants;
 import com.crownandblade.world.Settlement;
 import com.crownandblade.world.Settlements;
+import com.crownandblade.world.Snapshot;
 import com.crownandblade.world.Warband;
 import com.crownandblade.world.Weather;
 import com.crownandblade.world.WorldMap;
@@ -126,7 +127,7 @@ public class BattleState extends BaseAppState {
 
     private final Campaign campaign;
     private final int region;
-    private final GameClock clock = new GameClock();
+    private GameClock clock = new GameClock();
     private final Ambience ambience = new Ambience();
 
     private BattleMap map;
@@ -134,7 +135,7 @@ public class BattleState extends BaseAppState {
     private Fauna fauna;
     private Settlements settlements;
     private Remnants remnants;
-    private final Weather weather = new Weather();
+    private Weather weather = new Weather();
     private Geometry weatherGeom;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
@@ -184,6 +185,11 @@ public class BattleState extends BaseAppState {
     private final ActionListener actions = new ActionListener() {
         @Override
         public void onAction(String name, boolean pressed, float tpf) {
+            // While the menu is up, the map behind it does not take clicks;
+            // nor does it under the dock or the top bar.
+            if ((IN_MINIMAP.equals(name) || IN_ORDER.equals(name)) && pressed && overInterface()) {
+                return;
+            }
             if (IN_MINIMAP.equals(name)) {
                 // Only a press that starts over the minimap begins a drag, so
                 // releasing the button elsewhere never yanks the view.
@@ -224,8 +230,17 @@ public class BattleState extends BaseAppState {
                 case IN_BACK:
                     if (trade.isOpen()) {
                         trade.close();
-                    } else {
+                    } else if (finished) {
                         leave();
+                    } else if (menu.isOpen()) {
+                        closeMenu();
+                    } else {
+                        openMenu();
+                    }
+                    break;
+                case IN_SAVE:
+                    if (!finished) {
+                        saveBattle();
                     }
                     break;
                 case IN_PROMOTE:
@@ -336,9 +351,20 @@ public class BattleState extends BaseAppState {
     };
 
     public BattleState(Campaign campaign, int region) {
+        this(campaign, region, null);
+    }
+
+    /** A battle resumed from a save, exactly where it was left. */
+    public BattleState(Campaign campaign, int region, Snapshot resume) {
         this.campaign = campaign;
         this.region = region;
+        this.resume = resume;
     }
+
+    private final Snapshot resume;
+    private GameMenu menu;
+    private boolean pausedByMenu;
+    private static final String IN_SAVE = "cnb-battle-save";
 
     @Override
     protected void initialize(Application app) {
@@ -354,10 +380,24 @@ public class BattleState extends BaseAppState {
         ((SimpleApplication) app).getRootNode().attachChild(worldNode);
 
         int difficulty = Campaign.column(region) + Campaign.row(region);
-        settlements = new Settlements(map, campaign.regionSeed(region), 4 + Math.min(3, difficulty / 2));
-        remnants = new Remnants();
-        settlements.setRemnants(remnants);
-        regionState = new Region(map, settlements, remnants, campaign.regionSeed(region), difficulty);
+        if (resume != null) {
+            // The saved world as it was: same map object, same villages,
+            // same armies; only the function hooks are wired again.
+            map = resume.map;
+            settlements = resume.settlements;
+            remnants = resume.remnants;
+            regionState = resume.state;
+            regionState.rewire();
+            clock = resume.clock;
+            weather = resume.weather;
+        } else {
+            settlements = new Settlements(map, campaign.regionSeed(region), Region.villageCount(difficulty));
+            remnants = new Remnants();
+            settlements.setRemnants(remnants);
+            regionState = new Region(map, settlements, remnants, campaign.regionSeed(region), difficulty);
+            // A new battle here supersedes whatever battle the slot held.
+            Campaign.battleFile(campaign.slot()).delete();
+        }
         band = regionState.player;
 
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
@@ -369,14 +409,15 @@ public class BattleState extends BaseAppState {
         // Normally finished in the background long before this point.
         sprites = Sprites.get();
 
-        vegetation = new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
+        vegetation = resume != null ? resume.vegetation
+                : new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
         forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
         for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS; i++) {
             rebuildPlantChunk(i);
         }
         builtSeason = clock.season();
 
-        fauna = new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
+        fauna = resume != null ? resume.fauna : new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
         rebuildAnimals();
 
 
@@ -387,6 +428,10 @@ public class BattleState extends BaseAppState {
         // Open on the player's own camp: the first thing to see is what he
         // commands, not the middle of an empty map.
         focus.set(band.x(), 0f, band.z());
+        if (resume != null) {
+            focus.set(resume.focusX, 0f, resume.focusZ);
+            zoom = zoomTarget = resume.zoom;
+        }
         focusTarget.set(focus);
         applyCamera();
         applySeasonTint();
@@ -406,8 +451,8 @@ public class BattleState extends BaseAppState {
         commandBar = new CommandBar(ui, app.getAssetManager(), width, fontSize,
                 mapSize + margin * 2f, this::command);
         commandBar.setDefaultTip(I18n.get("tip.map"));
-        boolean menu = Boolean.parseBoolean(Config.get(KEY_MENU, "true"));
-        commandBar.setVisible(menu);
+        boolean showDock = Boolean.parseBoolean(Config.get(KEY_MENU, "true"));
+        commandBar.setVisible(showDock);
 
         // HudText hangs down from its position, so the log starts a line up.
         log = new MessageLog(ui, width * 0.02f, commandBar.height() + margin + fontSize * 1.1f, fontSize * 0.74f);
@@ -416,8 +461,15 @@ public class BattleState extends BaseAppState {
         outcome = new HudText(ui, fontSize * 2.2f, 20f);
         outcomeHint = new HudText(ui, fontSize, 20f);
         refreshClockLabel();
-        log.post(I18n.get("msg.start", regionState.rivals.isEmpty() ? ""
-                : regionState.rivals.get(0).band().captain.name));
+        StringBuilder names = new StringBuilder();
+        for (com.crownandblade.world.Rival r : regionState.rivals) {
+            if (names.length() > 0) {
+                names.append(", ");
+            }
+            names.append(r.band().captain.name).append(" (")
+                    .append(I18n.get(r.band().faction.key())).append(')');
+        }
+        log.post(I18n.get("msg.start", names.toString()));
 
         minimap = new Minimap(app.getAssetManager(), map,
                 width - mapSize - margin, margin, mapSize);
@@ -425,6 +477,15 @@ public class BattleState extends BaseAppState {
         ui.attachChild(minimap.node());
 
         stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
+
+        menu = new GameMenu(ui, app.getAssetManager(), width, height, fontSize,
+                this::closeMenu, this::saveBattle, () -> {
+                    closeMenu();
+                    leave();
+                });
+        if (resume != null) {
+            log.post(I18n.get("msg.resumed"));
+        }
     }
 
     private Label label(String text, float size, ColorRGBA colour, float y) {
@@ -608,12 +669,13 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
         im.addMapping(IN_MENU, new KeyTrigger(KeyInput.KEY_F1));
+        im.addMapping(IN_SAVE, new KeyTrigger(KeyInput.KEY_F5));
         im.addMapping(IN_NO, new KeyTrigger(KeyInput.KEY_N));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -627,7 +689,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -751,6 +813,7 @@ public class BattleState extends BaseAppState {
         playNearbyWork();
         announceBuilds();
         wolves(tpf);
+        announceTrades(tpf);
         // The dock's idle line takes turns between the two halves of the
         // controls, so neither has to be squeezed to fit.
         tipTimer += tpf;
@@ -830,7 +893,7 @@ public class BattleState extends BaseAppState {
             case SOLDIER:
                 if (hit.band != null && hit.band != band && hit.band.faction != band.faction
                         && (hit.soldier == null || !hit.soldier.deserted)) {
-                    breakTruce();
+                    breakTruce(hit.band.faction);
                     band.orderAttack(hit.band);
                     log.post(I18n.get("msg.attackband", hit.band.captain.name));
                     return;
@@ -840,8 +903,8 @@ public class BattleState extends BaseAppState {
             case VILLAGE:
                 if (hit.settlement != null && hit.settlement.owner != band.faction) {
                     boolean empty = hit.settlement.population() == 0;
-                    if (hit.settlement.owner == Faction.ENEMY && !empty) {
-                        breakTruce();
+                    if (hit.settlement.owner.isRival() && !empty) {
+                        breakTruce(hit.settlement.owner);
                     }
                     band.orderAttack(hit.settlement);
                     log.post(I18n.get(empty ? "msg.claimempty"
@@ -942,10 +1005,10 @@ public class BattleState extends BaseAppState {
                 break;
             case PIGEON: {
                 Warband rival = nearestRival(band);
-                if (rival == null) {
-                    log.post(I18n.get("msg.norival"));
-                } else if (regionState.diplomacy.atPeace()) {
+                if (rival == null && regionState.diplomacy.atPeace()) {
                     log.post(I18n.get("msg.alreadypeace", Math.round(regionState.diplomacy.truceLeft())));
+                } else if (rival == null) {
+                    log.post(I18n.get("msg.norival"));
                 } else if (!regionState.diplomacy.send(band, rival)) {
                     log.post(I18n.get("msg.pigeonwait"));
                 } else {
@@ -1008,7 +1071,8 @@ public class BattleState extends BaseAppState {
         Warband best = null;
         float bestD = Float.MAX_VALUE;
         for (Warband b : regionState.bands) {
-            if (b.faction != from.faction && b.alive() && !b.lieutenant) {
+            if (b.faction != from.faction && b.alive() && !b.lieutenant
+                    && !regionState.diplomacy.atPeace(from.faction, b.faction)) {
                 float d = from.captain.distanceTo(b.captain);
                 if (d < bestD) {
                     bestD = d;
@@ -1019,13 +1083,19 @@ public class BattleState extends BaseAppState {
         return best;
     }
 
-    private void breakTruce() {
-        if (regionState.diplomacy.atPeace()) {
-            regionState.diplomacy.breakTruce();
-        }
+    private void breakTruce(Faction with) {
+        regionState.diplomacy.breakTruce(with);
     }
 
     private void diplomacyNews() {
+        for (Warband lord : regionState.drainRisen()) {
+            Sfx.play(Sfx.Cue.HORN, earshot(lord.x(), lord.z()));
+            log.post(I18n.get("msg.newlord", lord.captain.name, I18n.get(lord.faction.key())));
+        }
+        for (com.crownandblade.world.Diplomacy.Accord a : regionState.diplomacy.drainAccords()) {
+            log.post(I18n.get(a.peace ? "msg.rivalpeace" : "msg.rivalwar",
+                    I18n.get(a.a.key()), I18n.get(a.b.key())));
+        }
         for (com.crownandblade.world.Diplomacy.Outcome o : regionState.diplomacy.drainNews()) {
             switch (o) {
                 case ACCEPTED:
@@ -1116,16 +1186,16 @@ public class BattleState extends BaseAppState {
                     if (e.faction == Faction.PLAYER) {
                         Sfx.play(Sfx.Cue.CHEER, 0.6f);
                     }
-                    log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.surrendered" : "msg.lost",
-                            e.subject));
+                    log.post(e.faction == Faction.PLAYER ? I18n.get("msg.surrendered", e.subject)
+                            : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())));
                     break;
                 case JOINED:
                     Sfx.play(Sfx.Cue.HORN);
                     if (e.faction == Faction.PLAYER) {
                         Sfx.play(Sfx.Cue.CHEER, 0.8f);
                     }
-                    log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.joined" : "msg.lost",
-                            e.subject));
+                    log.post(e.faction == Faction.PLAYER ? I18n.get("msg.joined", e.subject)
+                            : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())));
                     break;
                 case REVOLT:
                     log.post(I18n.get("msg.revolt", e.subject));
@@ -1201,15 +1271,83 @@ public class BattleState extends BaseAppState {
         if (won) {
             campaign.conquer(region);
             campaign.save(Campaign.slotFile(campaign.slot()));
+            // The battle is over; its save, if any, is spent.
+            Campaign.battleFile(campaign.slot()).delete();
             Sfx.play(Sfx.Cue.FANFARE);
             outcome.setText(I18n.get("battle.victory", Campaign.label(region)));
         } else {
             Sfx.play(Sfx.Cue.DIRGE);
+            Campaign.battleFile(campaign.slot()).delete();
             outcome.setText(I18n.get("battle.defeat"));
         }
         outcome.centreOn(width * 0.5f, height * 0.62f);
         outcomeHint.setText(I18n.get("battle.continue"));
         outcomeHint.centreOn(width * 0.5f, height * 0.55f);
+    }
+
+    /** True when the cursor is over the menu, the dock or the top bar. */
+    private boolean overInterface() {
+        if (menu != null && menu.isOpen()) {
+            return true;
+        }
+        Vector2f c = getApplication().getInputManager().getCursorPosition();
+        if (minimap.contains(c.x, c.y)) {
+            return false;
+        }
+        boolean dock = commandBar != null && commandBar.isVisible() && c.y < commandBar.height();
+        boolean top = topBar != null && c.y > height - topBar.height();
+        return dock || top;
+    }
+
+    private void openMenu() {
+        pausedByMenu = !clock.isPaused();
+        if (pausedByMenu) {
+            clock.togglePause();
+        }
+        menu.open();
+    }
+
+    private void closeMenu() {
+        menu.close();
+        if (pausedByMenu && clock.isPaused()) {
+            clock.togglePause();
+        }
+        pausedByMenu = false;
+    }
+
+    /**
+     * Writes the whole battle to the campaign's slot. On the title screen,
+     * loading that slot comes straight back here.
+     */
+    private void saveBattle() {
+        Snapshot s = new Snapshot();
+        s.region = region;
+        s.clock = clock;
+        s.map = map;
+        s.settlements = settlements;
+        s.remnants = remnants;
+        s.state = regionState;
+        s.vegetation = vegetation;
+        s.fauna = fauna;
+        s.weather = weather;
+        s.focusX = focus.x;
+        s.focusZ = focus.z;
+        s.zoom = zoom;
+        String text;
+        try {
+            campaign.save(Campaign.slotFile(campaign.slot()));
+            s.write(Campaign.battleFile(campaign.slot()));
+            text = I18n.get("msg.saved", campaign.slot());
+            Sfx.play(Sfx.Cue.TRADE);
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger(BattleState.class.getName())
+                    .log(java.util.logging.Level.WARNING, "Save failed", e);
+            text = I18n.get("msg.savefailed");
+        }
+        log.post(text);
+        if (menu.isOpen()) {
+            menu.setStatus(text);
+        }
     }
 
     private void leave() {
@@ -1459,6 +1597,22 @@ public class BattleState extends BaseAppState {
             float d = (float) Math.sqrt(best);
             float gain = Math.max(0.15f, 1f - d / (zoom * 4f));
             Sfx.play(Sfx.Cue.HOWL, gain);
+        }
+    }
+
+    private float tradeNewsCooldown;
+
+    /** Caravans arriving in or sent from our villages, reported now and then. */
+    private void announceTrades(float tpf) {
+        tradeNewsCooldown = Math.max(0f, tradeNewsCooldown - tpf);
+        for (Settlements.Trade t : settlements.drainTrades()) {
+            Sfx.play(Sfx.Cue.TRADE, earshot(t.to.x, t.to.z));
+            boolean ours = t.from.owner == Faction.PLAYER || t.to.owner == Faction.PLAYER;
+            if (ours && tradeNewsCooldown <= 0f) {
+                log.post(I18n.get("msg.caravan", t.from.name, t.to.name, Math.round(t.food),
+                        Math.round(t.wood)));
+                tradeNewsCooldown = 45f;
+            }
         }
     }
 

@@ -15,7 +15,7 @@ import com.crownandblade.core.Campaign;
  * pinned to elevation zero, so lakes and sea render as one level plane without
  * a separate water mesh or a second draw pass.
  */
-public final class BattleMap {
+public final class BattleMap implements java.io.Serializable {
 
     /**
      * Vertices per side; one more than cells, as a heightmap needs corners.

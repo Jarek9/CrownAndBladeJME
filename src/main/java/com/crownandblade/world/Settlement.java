@@ -18,7 +18,7 @@ import java.util.Random;
  * gather back to the square and eat from the pile, which is what makes a
  * settlement worth capturing and what makes starving one out a strategy.
  */
-public final class Settlement {
+public final class Settlement implements java.io.Serializable {
 
     public enum Job {
         FARMER, LUMBERJACK, HUNTER, FISHER
@@ -53,7 +53,7 @@ public final class Settlement {
      */
     private static final float BIRTH_THRESHOLD = 2.2f;
 
-    public static final class House {
+    public static final class House implements java.io.Serializable {
 
         public float x, z;
         public float angle;
@@ -67,7 +67,7 @@ public final class Settlement {
     /**
      * A tilled rectangle, oriented away from the square.
      */
-    public static final class Field {
+    public static final class Field implements java.io.Serializable {
 
         public float x, z;
         public float angle;
@@ -77,7 +77,7 @@ public final class Settlement {
         public byte variant;
     }
 
-    public static final class Villager extends Unit {
+    public static final class Villager extends Unit implements java.io.Serializable {
 
         public final Settlement home;
         public float targetX, targetZ;
@@ -111,6 +111,9 @@ public final class Settlement {
         public int idleDays;
         /** Loot this villager was sent out to fetch, or null. */
         public Remnants.Loot fetching;
+        /** A trader's destination, or null; and whether he is on the way back. */
+        public Settlement tradeTo;
+        public boolean tradeBack;
 
         public static final int MAX_HEALTH = 100;
 

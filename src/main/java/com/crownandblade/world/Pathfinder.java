@@ -18,7 +18,7 @@ import java.util.PriorityQueue;
  * sea - the route ends at the closest reachable cell instead of failing, so an
  * order always produces the most sensible walk there is.
  */
-public final class Pathfinder {
+public final class Pathfinder implements java.io.Serializable {
 
     public static final int CELL = 4;
 

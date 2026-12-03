@@ -249,6 +249,13 @@ public class TitleState extends BaseAppState {
             return;
         }
         c.setSlot(slot);
+        // A battle saved in this slot is resumed where it was left.
+        com.crownandblade.world.Snapshot battle = com.crownandblade.world.Snapshot.read(Campaign.battleFile(slot));
+        if (battle != null) {
+            getStateManager().getState(ScreenManager.class)
+                    .switchTo(new BattleState(c, battle.region, battle));
+            return;
+        }
         getStateManager().getState(ScreenManager.class).switchTo(new WorldMapState(c));
     }
 

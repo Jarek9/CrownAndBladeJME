@@ -17,7 +17,7 @@ import java.util.List;
  * bay simply has no road to it - which is honest, and will matter once armies
  * march.
  */
-public final class VillageMask {
+public final class VillageMask implements java.io.Serializable {
 
     /**
      * Radius of the paved square, in world units.
@@ -39,13 +39,13 @@ public final class VillageMask {
      */
     private static final float FADE = 4f;
 
-    private static final class Disc {
+    private static final class Disc implements java.io.Serializable {
 
         float x, z, radius;
         boolean paved;
     }
 
-    private static final class Segment {
+    private static final class Segment implements java.io.Serializable {
 
         float x0, z0, x1, z1;
     }
@@ -53,7 +53,7 @@ public final class VillageMask {
     /**
      * An oriented rectangle of tilled ground.
      */
-    private static final class Plot {
+    private static final class Plot implements java.io.Serializable {
 
         float x, z, cos, sin, halfWidth, halfDepth;
     }

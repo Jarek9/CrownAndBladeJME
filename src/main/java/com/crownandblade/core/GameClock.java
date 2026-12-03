@@ -17,7 +17,7 @@ package com.crownandblade.core;
  * Speed moves along a ladder rather than by one: stepping from 1 to 40 in
  * single increments would be forty keypresses.
  */
-public final class GameClock {
+public final class GameClock implements java.io.Serializable {
 
     /**
      * One simulation tick, in game days.

@@ -21,12 +21,14 @@ import java.util.Random;
  * and it is what makes distance dangerous: an army far from anything it can
  * eat is an army about to stop being an army.
  */
-public final class Warband {
+public final class Warband implements java.io.Serializable {
 
     /** World units a marching man covers in one game day. */
     public static final float MARCH_SPEED = 26f;
 
-    private static final float FILE_SPACING = 2.4f;
+    /** Distance between ranks of the column, and between men in a rank. */
+    private static final float RANK_SPACING = 2.2f;
+    private static final float LANE_SPACING = 1.5f;
     private static final float TRAIL_STEP = 0.6f;
     private static final int TRAIL = 260;
 
@@ -52,7 +54,7 @@ public final class Warband {
         PASSIVE, NEUTRAL, AGGRESSIVE
     }
 
-    public static final class Soldier extends Unit {
+    public static final class Soldier extends Unit implements java.io.Serializable {
 
         public final Warband band;
         public float ageDays;
@@ -84,7 +86,7 @@ public final class Warband {
         }
     }
 
-    public static final class Captain extends Unit {
+    public static final class Captain extends Unit implements java.io.Serializable {
 
         public final Warband band;
         public String name = "";
@@ -520,7 +522,21 @@ public final class Warband {
 
     // --------------------------------------------------------------- orders
 
+    /**
+     * Breaks off a fight and rides for a point: the captain stops trading
+     * blows and goes, and his men follow as they get clear.
+     */
+    public void retreatTo(float tx, float tz) {
+        orderMove(tx, tz);
+        retreating = true;
+        captain.target = null;
+    }
+
+    /** True while the band is pulling out of a fight. */
+    public boolean retreating;
+
     public void orderMove(float tx, float tz) {
+        retreating = false;
         forgetRoute();
         order = Order.MOVE;
         orderX = tx;
@@ -560,7 +576,7 @@ public final class Warband {
         return new V2(fx, fz);
     }
 
-    private static final class V2 {
+    private static final class V2 implements java.io.Serializable {
         final float x, z;
 
         V2(float x, float z) {
@@ -597,6 +613,7 @@ public final class Warband {
     }
 
     public void orderCamp() {
+        retreating = false;
         forgetRoute();
         order = Order.CAMP;
         orderX = captain.x;
@@ -616,6 +633,7 @@ public final class Warband {
     }
 
     public void orderHunt(Fauna.Sheep sheep) {
+        retreating = false;
         forgetRoute();
         order = Order.HUNT;
         quarry = sheep;
@@ -625,6 +643,7 @@ public final class Warband {
     }
 
     public void orderAttack(Warband other) {
+        retreating = false;
         if (other == null || other == this) {
             return;
         }
@@ -637,6 +656,7 @@ public final class Warband {
     }
 
     public void orderAttack(Settlement target) {
+        retreating = false;
         forgetRoute();
         order = Order.ATTACK_VILLAGE;
         village = target;
@@ -812,8 +832,27 @@ public final class Warband {
 
     /** Villages trade with their own lord and with anyone they are not at war with. */
     public boolean canTrade(Settlement s) {
-        return s != null && (s.owner == faction || s.owner == Faction.NEUTRAL)
+        return s != null && (s.owner == faction || s.owner == Faction.NEUTRAL
+                || (peace != null && peace.test(faction, s.owner)))
                 && s.population() > 0 && captain.distanceTo(s.x, s.z) - s.radius < REACH;
+    }
+
+    /** Whether two sides are at peace; villages of a truce partner will trade. */
+    private transient java.util.function.BiPredicate<Faction, Faction> peace;
+
+    public void setPeace(java.util.function.BiPredicate<Faction, Faction> peace) {
+        this.peace = peace;
+    }
+
+    /** Men in the ranks with nothing but their fists. */
+    public int unarmed() {
+        int n = 0;
+        for (Soldier s : soldiers) {
+            if (!s.deserted && s.alive() && s.weapon == null) {
+                n++;
+            }
+        }
+        return n;
     }
 
     /**
@@ -943,6 +982,12 @@ public final class Warband {
                 break;
         }
 
+        if (retreating) {
+            captain.target = null;
+            if (captain.distanceTo(orderX, orderZ) < 4f) {
+                retreating = false;
+            }
+        }
         if (captain.target != null) {
             // Fighting: the battle moves him, not his orders.
             marching = false;
@@ -1125,7 +1170,13 @@ public final class Warband {
                 }
             } else {
                 following++;
-                int back = (int) ((following * FILE_SPACING) / TRAIL_STEP);
+                // A column, not a file: men march two or three abreast in
+                // ranks behind the captain, closing to single file only
+                // where the ground beside the track is water.
+                int abreast = strength() >= 9 ? 3 : (strength() >= 4 ? 2 : 1);
+                int rankNo = (following - 1) / abreast + 1;
+                int lane = (following - 1) % abreast;
+                int back = (int) ((rankNo * RANK_SPACING) / TRAIL_STEP);
                 if (ring || path.length == 0 || back >= path.length || !captain.alive()) {
                     // Halted, or no trail yet: a loose ring around the
                     // captain, which puts his men between him and whoever
@@ -1145,6 +1196,24 @@ public final class Warband {
                 } else {
                     tx = path[back][0];
                     tz = path[back][1];
+                    float side = (lane - (abreast - 1) * 0.5f) * LANE_SPACING;
+                    if (side != 0f) {
+                        // Across the line of march at this point of the trail.
+                        int a0 = Math.max(0, back - 2), a1 = Math.min(path.length - 1, back + 2);
+                        float dx = path[a0][0] - path[a1][0], dz = path[a0][1] - path[a1][1];
+                        float len = (float) Math.sqrt(dx * dx + dz * dz);
+                        if (len > 1e-3f) {
+                            float px = -dz / len, pz = dx / len;
+                            for (float k : new float[]{1f, 0.5f}) {
+                                float ox = tx + px * side * k, oz = tz + pz * side * k;
+                                if (Unit.passable(map, ox, oz, false)) {
+                                    tx = ox;
+                                    tz = oz;
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
             }
             // A shade faster than the captain, so a column closes up rather

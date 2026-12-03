@@ -15,13 +15,13 @@ import java.util.List;
  * They decay. A stump that lasted forever would turn every mature region into a
  * graveyard of them, and the woods would never look like woods again.
  */
-public final class Remnants {
+public final class Remnants implements java.io.Serializable {
 
     public enum Kind {
         STUMP, BONES
     }
 
-    public static final class Remnant {
+    public static final class Remnant implements java.io.Serializable {
 
         public float x, z;
         public Kind kind;
@@ -40,7 +40,7 @@ public final class Remnants {
      * dead worker was carrying, the stores of a band whose captain died.
      * It lies where it fell until somebody walks over it, or rots away.
      */
-    public static final class Loot {
+    public static final class Loot implements java.io.Serializable {
 
         public enum Kind {
             SWORD, SPEAR, BOW, FOOD, WOOD
