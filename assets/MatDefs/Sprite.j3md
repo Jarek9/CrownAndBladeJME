@@ -5,6 +5,8 @@ MaterialDef CnbSprite {
         Texture2D AuxMap
         Color Tint
         Boolean ShadowPass
+        Float Time
+        Float Clouds
     }
 
     Technique {

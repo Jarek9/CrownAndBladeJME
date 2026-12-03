@@ -136,6 +136,8 @@ public class BattleState extends BaseAppState {
     private Settlements settlements;
     private Remnants remnants;
     private Weather weather = new Weather();
+    /** Strength of the cloud shadows now shown, eased toward the weather's. */
+    private float clouds = 0.22f;
     private Geometry weatherGeom;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
@@ -628,7 +630,7 @@ public class BattleState extends BaseAppState {
                 + (long) commanded().food * 104729L + commanded().boats * 7L + commanded().posture.ordinal() * 15485863L
                 + System.identityHashCode(commanded()) * 31L
                 + (long) regionState.diplomacy.truceLeft() * 999983L
-                + commanded().captain.health * 1000003L;
+                + commanded().captain.health * 1000003L + (commanded().cold ? 7919L : 0L);
         if (key == shownClockKey) {
             return;
         }
@@ -650,7 +652,8 @@ public class BattleState extends BaseAppState {
         String body = I18n.get("hud.army", b.strength(), Math.round(b.food))
                 + "\n" + I18n.get("stats.posture", I18n.get("posture."
                         + b.posture.name().toLowerCase(java.util.Locale.ROOT)))
-                + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "");
+                + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "")
+                + (b.cold ? "\n" + I18n.get("hud.cold") : "");
         commandBar.showBand(who, b.faction.colour(), b.captain.health / (float) b.captain.maxHealth, body);
         commandBar.showPosture(b.posture.ordinal());
     }
@@ -772,6 +775,14 @@ public class BattleState extends BaseAppState {
         realTime += tpf;
         terrain.getMaterial().setFloat("Time", realTime);
         terrain.getMaterial().setFloat("Zoom", zoom);
+        // Fair-weather cumulus throw patches of shade that sail over the
+        // land; under rain or snow the sky is one grey lid and they go.
+        float wantClouds = weather.isFalling() ? 0.22f * (1f - Math.min(1f, weather.intensity())) : 0.22f;
+        clouds += (wantClouds - clouds) * Math.min(1f, tpf * 0.3f);
+        terrain.getMaterial().setFloat("Clouds", clouds);
+        if (sprites != null) {
+            sprites.setClouds(realTime, clouds);
+        }
         float snow = snowCover();
         terrain.getMaterial().setFloat("Snow", snow);
         worldSprites.setSnow(snow);
@@ -1277,7 +1288,7 @@ public class BattleState extends BaseAppState {
     }
 
     /** Ends the battle once it is won or lost. */
-    private boolean warnedStarving, warnedWounded;
+    private boolean warnedStarving, warnedWounded, warnedCold;
     private int knownDeserters;
 
     /** Tells the player about trouble in his own band, once per spell of it. */
@@ -1289,6 +1300,10 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.starving"), band.x(), band.z());
         }
         warnedStarving = band.starving;
+        if (band.cold && !warnedCold) {
+            log.post(I18n.get("msg.cold"), band.x(), band.z());
+        }
+        warnedCold = band.cold;
         Warband.Captain c = band.captain;
         if (c.health < c.maxHealth * 0.4f && !warnedWounded) {
             warnedWounded = true;

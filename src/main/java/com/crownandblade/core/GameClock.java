@@ -104,7 +104,12 @@ public final class GameClock implements java.io.Serializable {
     }
 
     public Season season() {
-        int day = dayOfYear();
+        return seasonOf(days);
+    }
+
+    /** The season on a given game day, for code that has the day but no clock. */
+    public static Season seasonOf(double days) {
+        int day = (int) (days % DAYS_PER_YEAR);
         for (int i = 0; i < SEASON_DAYS.length; i++) {
             if (day < SEASON_DAYS[i]) {
                 return Season.values()[i];

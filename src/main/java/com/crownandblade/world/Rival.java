@@ -41,6 +41,8 @@ public final class Rival implements java.io.Serializable {
             return;
         }
         lastThought = day;
+        winter = com.crownandblade.core.GameClock.seasonOf(day)
+                == com.crownandblade.core.GameClock.Season.WINTER;
         // His ambition grows with the years he holds land: the longer a
         // rival is left alone, the bigger the army he keeps.
         want = cap + Math.min(cap, (int) (day / 40.0));
@@ -240,6 +242,11 @@ public final class Rival implements java.io.Serializable {
             if (!s.reachable && !band.canSail() && mainlandLeft) {
                 continue;
             }
+            // Winter quarters: no long marches through the snow, only a
+            // village close enough to take before the men freeze.
+            if (winter && band.captain.distanceTo(s.x, s.z) > WINTER_REACH) {
+                continue;
+            }
             // An island is reachable only by boat: worth it when he has the
             // hulls, or a way to get them.
             if (!s.reachable && !band.canSail() && !boatsObtainable()) {
@@ -273,7 +280,7 @@ public final class Rival implements java.io.Serializable {
                 prey = s;
             }
         }
-        if (prey != null && band.strength() >= 4 && !prey.reachable && !band.canSail()) {
+        if (prey != null && band.strength() >= 4 && !prey.reachable && !band.canSail() && !winter) {
             // An island first needs a fleet.
             campSite = null;
             fetchBoats();
@@ -334,7 +341,7 @@ public final class Rival implements java.io.Serializable {
         // Peace is for raising men: below his strength, he tours his villages
         // recruiting before he settles down - a rival left alone grows into a
         // real threat instead of waiting at the size he started.
-        if (band.strength() < want && band.food > 20f) {
+        if (band.strength() < want && band.food > 20f && !winter) {
             Settlement depot = mostMen();
             if (depot != null && band.villageInReach(settlements) != depot) {
                 campSite = null;
@@ -343,7 +350,7 @@ public final class Rival implements java.io.Serializable {
             }
         }
         if (band.isCamped()) {
-            if (rng.nextFloat() < 0.03f) {
+            if (!winter && rng.nextFloat() < 0.03f) {
                 campSite = null;
                 Settlement any = randomOwn();
                 if (any != null) {
@@ -368,6 +375,10 @@ public final class Rival implements java.io.Serializable {
     }
 
     private float[] campSite;
+    /** It is winter: he keeps to his quarters unless trouble is close. */
+    private boolean winter;
+    /** How far a rival will march in winter for a village. */
+    private static final float WINTER_REACH = 40f;
 
     /** The nearest army of a side he is at war with, or null. */
     private Warband nearestHostile() {

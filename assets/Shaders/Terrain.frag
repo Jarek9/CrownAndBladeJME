@@ -9,12 +9,15 @@ uniform sampler2D m_ColorMap;
 uniform float m_Time;
 uniform float m_Snow;
 uniform float m_Zoom;
+uniform float m_Clouds;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
 
 varying vec2 texCoord;
 varying vec3 worldPos;
+
+#import "Shaders/Clouds.glsllib"
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -104,6 +107,7 @@ void main() {
         float ice = step(0.004, water) * smoothstep(0.4, 0.8, c.a) * m_Snow;
         rgb = mix(rgb, vec3(0.70, 0.78, 0.84), ice * 0.7);
     }
+    rgb *= cloudShade(worldPos, m_Time, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;
 #endif

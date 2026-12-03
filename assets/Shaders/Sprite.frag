@@ -10,9 +10,14 @@ uniform sampler2D m_AuxMap;
 #ifdef HAS_TINT
 uniform vec4 m_Tint;
 #endif
+uniform float m_Time;
+uniform float m_Clouds;
 
 varying vec2 texCoord;
 varying vec4 teamColour;
+varying vec3 worldPos;
+
+#import "Shaders/Clouds.glsllib"
 
 void main() {
     vec4 aux = texture2D(m_AuxMap, texCoord);
@@ -34,6 +39,7 @@ void main() {
 #ifdef HAS_TINT
     rgb *= m_Tint.rgb;
 #endif
+    rgb *= cloudShade(worldPos, m_Time, m_Clouds);
     gl_FragColor = vec4(rgb, 1.0);
 #endif
 }

@@ -6,6 +6,7 @@ MaterialDef CnbTerrain {
         Float Time
         Float Snow
         Float Zoom
+        Float Clouds
     }
 
     Technique {

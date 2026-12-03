@@ -380,7 +380,7 @@ public final class Picker {
                 + I18n.get("stats.loyalty", Math.round(s.loyalty * 100f)) + "\n"
                 + I18n.get("stats.equipment", s.weapon == null
                         ? I18n.get("equip.none")
-                        : I18n.get("weapon." + s.weapon.name().toLowerCase(Locale.ROOT)))
+                        : I18n.get("loot." + s.weapon.name().toLowerCase(Locale.ROOT)))
                 + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
     }
 
@@ -520,7 +520,8 @@ public final class Picker {
             if (text.length() > 0) {
                 text.append(", ");
             }
-            text.append(I18n.get("weapon."
+            // One man holds one weapon: the singular name, not the armoury's plural.
+            text.append(I18n.get("loot."
                     + v.weapon.name().toLowerCase(Locale.ROOT)));
         }
         return text.length() == 0 ? I18n.get("equip.none") : text.toString();

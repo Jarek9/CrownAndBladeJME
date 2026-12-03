@@ -742,6 +742,21 @@ public final class Sprites {
         }
     }
 
+    /**
+     * Drifting cloud shadows on every sprite, matching the terrain's.
+     *
+     * @param amount how much a cloud darkens what is under it, 0 for none
+     */
+    public void setClouds(float time, float amount) {
+        if (bodyMaterials == null) {
+            return;
+        }
+        for (Material m : bodyMaterials) {
+            m.setFloat("Time", time);
+            m.setFloat("Clouds", amount);
+        }
+    }
+
     private void upload(AssetManager assets) {
         int n = pages.size();
         bodyMaterials = new Material[n];

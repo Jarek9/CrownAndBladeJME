@@ -124,6 +124,11 @@ public final class Warband implements java.io.Serializable {
     public float ageDays = 30f * 160f;
     public float food = START_FOOD;
     public boolean starving;
+    /**
+     * Out in the open in winter: a band on the march then eats more, heals
+     * not at all and grumbles. Camp, with fires, is the cure.
+     */
+    public boolean cold;
     public Posture posture = Posture.NEUTRAL;
 
     /** Burns until the captain first breaks camp, then never again. */
@@ -1255,7 +1260,12 @@ public final class Warband implements java.io.Serializable {
 
         ageDays += 1f;
         boolean camped = isCamped();
-        float needed = (1 + strength()) * FOOD_PER_MAN_PER_DAY * (camped ? 0.75f : 1f);
+        // Winter campaigning, as it was: men marching through snow burn food
+        // and goodwill, and the wounded do not mend. A band in winter quarters
+        // round its fires gets through the season as well as in any other.
+        cold = !camped && com.crownandblade.core.GameClock.seasonOf(day)
+                == com.crownandblade.core.GameClock.Season.WINTER;
+        float needed = (1 + strength()) * FOOD_PER_MAN_PER_DAY * (camped ? 0.75f : 1f) * (cold ? 1.3f : 1f);
         starving = food < needed;
 
         if (starving) {
@@ -1281,10 +1291,22 @@ public final class Warband implements java.io.Serializable {
         }
 
         food -= needed;
-        captain.health = Math.min(captain.maxHealth, captain.health + (camped ? 14 : 4));
+        captain.health = Math.min(captain.maxHealth, captain.health + (camped ? 14 : cold ? 0 : 4));
         for (Soldier s : soldiers) {
             s.ageDays += 1f;
             if (s.deserted) {
+                continue;
+            }
+            if (cold) {
+                // Frost bites the weakest first; nobody dies of it outright,
+                // but a long winter march leaves a band fit for little.
+                s.health = Math.max(20, s.health - 2);
+                s.loyalty -= 0.025f;
+                if (s.loyalty <= 0f) {
+                    s.loyalty = 0f;
+                    s.deserted = true;
+                    s.target = null;
+                }
                 continue;
             }
             s.health = Math.min(s.maxHealth, s.health + (camped ? 9 : 3));
