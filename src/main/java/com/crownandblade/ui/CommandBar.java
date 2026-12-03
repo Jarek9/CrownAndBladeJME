@@ -46,7 +46,8 @@ public final class CommandBar {
         AGGRESSIVE("cmd.aggressive", "3", 1),
         PROMOTE("cmd.promote", "P", 1),
         MERGE("cmd.merge", "J", 1),
-        NEXT("cmd.next", "Tab", 1);
+        NEXT("cmd.next", "Tab", 1),
+        NEWS("cmd.news", "L", 1);
 
         final String key;
         final String hotkey;

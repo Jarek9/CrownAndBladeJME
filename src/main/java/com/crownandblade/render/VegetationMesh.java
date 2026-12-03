@@ -54,7 +54,7 @@ public final class VegetationMesh {
     }
 
     public Frame frame(Vegetation.Plant p, GameClock.Season season) {
-        return sprites.tree(Trees.Species.valueOf(p.species.name()), season.ordinal(), p.variant);
+        return sprites.tree(WorldSprites.SPECIES[p.species.ordinal()], season.ordinal(), p.variant);
     }
 
     private static float lift(Vegetation.Species species) {

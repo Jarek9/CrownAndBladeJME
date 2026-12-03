@@ -290,8 +290,17 @@ public final class Rival implements java.io.Serializable {
             }
             float worth = 1f + s.population() * 0.04f + Math.min(1f, s.food / 80f) * 0.3f;
             float risk = (1f + defenders / (float) (band.strength() + 1)) * (1f + s.palisade * 0.5f);
-            float lordly = !playerOwned ? 1f
-                    : s.owner == Faction.PLAYER && diplomacy.coalition() ? 0.9f : 1.4f;
+            // Allies pile on: a village of the player's already under an
+            // ally's attack is the one to hit, so the alliance's strength
+            // lands in one place instead of being spread over three.
+            float pile = 1f;
+            if (s.owner == Faction.PLAYER && diplomacy.coalition() && s.attacker != null
+                    && s.attacker.alive() && s.attacker.faction != band.faction
+                    && diplomacy.atPeace(band.faction, s.attacker.faction)) {
+                pile = 0.55f;
+            }
+            float lordly = pile * (!playerOwned ? 1f
+                    : s.owner == Faction.PLAYER && diplomacy.coalition() ? 0.9f : 1.4f);
             float d = band.captain.distanceTo(s.x, s.z) * lordly * risk / worth
                     * (s.reachable || band.canSail() ? 1f : 1.6f);
             if (d < best) {

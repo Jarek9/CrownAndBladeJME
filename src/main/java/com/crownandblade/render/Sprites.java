@@ -188,8 +188,19 @@ public final class Sprites {
 
     public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined,
                        boolean snowy) {
-        String state = ruined ? "true" : (snowy ? "snow" : "false");
-        return sheets.get("house:" + kind + ":" + state)[(variant & 3) * 8 + (orientation & 7)];
+        Frame[][][] cache = houseSheets;
+        if (cache == null) {
+            cache = new Frame[Structures.Kind.values().length][3][];
+            String[] states = {"false", "true", "snow"};
+            for (Structures.Kind k : Structures.Kind.values()) {
+                for (int st = 0; st < 3; st++) {
+                    cache[k.ordinal()][st] = sheets.get("house:" + k + ":" + states[st]);
+                }
+            }
+            houseSheets = cache;
+        }
+        int state = ruined ? 1 : (snowy ? 2 : 0);
+        return cache[kind.ordinal()][state][(variant & 3) * 8 + (orientation & 7)];
     }
 
     public Frame well() {
@@ -218,8 +229,21 @@ public final class Sprites {
     }
 
     public Frame tree(Trees.Species species, int season, int variant) {
-        return sheets.get("tree:" + species)[(season & 3) * Trees.VARIANTS + (variant & 3)];
+        // Looked up thousands of times a frame: an array by ordinal, not a
+        // string built and hashed for every tree.
+        Frame[][] cache = treeSheets;
+        if (cache == null) {
+            cache = new Frame[Trees.Species.values().length][];
+            for (Trees.Species sp : Trees.Species.values()) {
+                cache[sp.ordinal()] = sheets.get("tree:" + sp);
+            }
+            treeSheets = cache;
+        }
+        return cache[species.ordinal()][(season & 3) * Trees.VARIANTS + (variant & 3)];
     }
+
+    private Frame[][] treeSheets;
+    private Frame[][][] houseSheets;
 
     public Frame smoke() {
         return sheets.get("smoke")[0];

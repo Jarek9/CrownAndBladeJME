@@ -256,7 +256,7 @@ public abstract class Unit implements java.io.Serializable {
         routeAge += gameDays;
         boolean moved = Float.isNaN(routeGoalX)
                 || Math.abs(tx - routeGoalX) + Math.abs(tz - routeGoalZ) > 3f;
-        if (moved && (route == null || routeAge > 0.25f)) {
+        if (moved && routeAge > (route == null ? 0.04f : 0.25f)) {
             routeGoalX = tx;
             routeGoalZ = tz;
             routeAge = 0f;

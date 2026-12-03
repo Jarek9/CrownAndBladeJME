@@ -38,6 +38,25 @@ public final class MessageLog {
     }
 
     private java.util.function.Consumer<float[]> onPlaced;
+    /** The last dozen places news came from, kept after their lines fade. */
+    private final List<float[]> places = new ArrayList<>();
+    private Runnable onNewPlace;
+
+    /** Told whenever news with a place arrives. */
+    public void setOnNewPlace(Runnable r) {
+        onNewPlace = r;
+    }
+
+    /**
+     * A place from recent news.
+     *
+     * @param back 0 for the latest, 1 the one before...
+     * @return {x, z}, or null past the oldest kept
+     */
+    public float[] recentPlace(int back) {
+        int i = places.size() - 1 - back;
+        return i < 0 ? null : places.get(i);
+    }
 
     /** Told of every message that has a place, e.g. to mark it on the map. */
     public void setOnPlaced(java.util.function.Consumer<float[]> listener) {
@@ -67,6 +86,15 @@ public final class MessageLog {
     /** A message about a place; clicking it brings the camera there. */
     public void post(String text, float worldX, float worldZ) {
         entries.add(new Entry(text, worldX, worldZ));
+        if (!Float.isNaN(worldX)) {
+            places.add(new float[]{worldX, worldZ});
+            while (places.size() > 12) {
+                places.remove(0);
+            }
+            if (onNewPlace != null) {
+                onNewPlace.run();
+            }
+        }
         if (onPlaced != null && !Float.isNaN(worldX)) {
             onPlaced.accept(new float[]{worldX, worldZ});
         }

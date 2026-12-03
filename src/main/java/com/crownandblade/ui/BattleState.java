@@ -90,6 +90,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_PROMOTE = "cnb-battle-promote";
     private static final String IN_MERGE = "cnb-battle-merge";
     private static final String IN_NEXT = "cnb-battle-next";
+    private static final String IN_NEWS = "cnb-battle-news";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
     private static final String IN_YES = "cnb-battle-yes";
     private static final String IN_MENU = "cnb-battle-menu";
@@ -138,6 +139,7 @@ public class BattleState extends BaseAppState {
     private Weather weather = new Weather();
     private com.crownandblade.render.Birds birds;
     private com.crownandblade.render.Dust dust;
+    private com.crownandblade.render.Leaves leaves;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
     private Geometry weatherGeom;
@@ -287,6 +289,9 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_MERGE:
                     command(CommandBar.Command.MERGE);
+                    break;
+                case IN_NEWS:
+                    command(CommandBar.Command.NEWS);
                     break;
                 case IN_NEXT:
                     command(CommandBar.Command.NEXT);
@@ -473,6 +478,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(birds.node());
         dust = new com.crownandblade.render.Dust(app.getAssetManager(), map);
         worldNode.attachChild(dust.geometry());
+        leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
+        worldNode.attachChild(leaves.geometry());
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
 
@@ -526,6 +533,7 @@ public class BattleState extends BaseAppState {
                 width - mapSize - margin, margin, mapSize);
         minimap.node().setLocalTranslation(0f, 0f, 10f);
         log.setOnPlaced(at -> minimap.ping(at[0], at[1], UiStyle.TEXT_HOT));
+        log.setOnNewPlace(() -> newsBack = 0);
         ui.attachChild(minimap.node());
 
         stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
@@ -723,6 +731,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_PROMOTE, new KeyTrigger(KeyInput.KEY_P));
         im.addMapping(IN_MERGE, new KeyTrigger(KeyInput.KEY_J));
         im.addMapping(IN_NEXT, new KeyTrigger(KeyInput.KEY_TAB));
+        im.addMapping(IN_NEWS, new KeyTrigger(KeyInput.KEY_L));
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
         im.addMapping(IN_MENU, new KeyTrigger(KeyInput.KEY_F1));
@@ -732,7 +741,7 @@ public class BattleState extends BaseAppState {
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -746,7 +755,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -803,6 +812,8 @@ public class BattleState extends BaseAppState {
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused());
+        leaves.update(tpf, vegetation, clock.season(), weather.isFalling() ? weather.intensity() : 0.2f,
+                focus.x, focus.z, zoom * 1.2f);
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
             float near = earshot(r.x, r.z);
             if (near > 0.05f) {
@@ -1137,6 +1148,19 @@ public class BattleState extends BaseAppState {
             case NEXT:
                 cycleCommand();
                 break;
+            case NEWS: {
+                // Powermonger's "where was that?": the camera goes to the
+                // latest news that had a place, then the one before, and so on.
+                float[] at = log.recentPlace(newsBack++);
+                if (at == null) {
+                    newsBack = 0;
+                    at = log.recentPlace(newsBack++);
+                }
+                if (at != null) {
+                    focusTarget.set(at[0], 0f, at[1]);
+                }
+                break;
+            }
             case PIGEON: {
                 Warband rival = nearestRival(band);
                 if (rival == null && regionState.diplomacy.atPeace()) {
@@ -1463,6 +1487,8 @@ public class BattleState extends BaseAppState {
     }
 
     /** Ends the battle once it is won or lost. */
+    /** How far back the news key has stepped; new news starts it over. */
+    private int newsBack;
     private boolean warnedStarving, warnedWounded, warnedCold;
     private int knownDeserters;
 

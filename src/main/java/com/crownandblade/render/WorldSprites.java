@@ -33,6 +33,23 @@ public final class WorldSprites {
 
     private static final Figure.Anim[] ANIM = new Figure.Anim[Unit.Act.values().length];
 
+    /** Model enums by world enum ordinal, so drawing never parses a name. */
+    static final com.crownandblade.render.bake.Trees.Species[] SPECIES;
+    private static final Structures.Kind[] KINDS;
+
+    static {
+        com.crownandblade.world.Vegetation.Species[] vs = com.crownandblade.world.Vegetation.Species.values();
+        SPECIES = new com.crownandblade.render.bake.Trees.Species[vs.length];
+        for (com.crownandblade.world.Vegetation.Species v : vs) {
+            SPECIES[v.ordinal()] = com.crownandblade.render.bake.Trees.Species.valueOf(v.name());
+        }
+        Settlement.HouseKind[] hk = Settlement.HouseKind.values();
+        KINDS = new Structures.Kind[hk.length];
+        for (Settlement.HouseKind k : hk) {
+            KINDS[k.ordinal()] = Structures.Kind.valueOf(k.name());
+        }
+    }
+
     static {
         for (Unit.Act a : Unit.Act.values()) {
             ANIM[a.ordinal()] = Figure.Anim.valueOf(a.name());
@@ -113,8 +130,7 @@ public final class WorldSprites {
 
     public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
                            com.crownandblade.core.GameClock.Season season) {
-        return sprites.tree(com.crownandblade.render.bake.Trees.Species.valueOf(p.species.name()),
-                season.ordinal(), p.variant);
+        return sprites.tree(SPECIES[p.species.ordinal()], season.ordinal(), p.variant);
     }
 
     /** Winter cover, 0..1; past the half the roofs are white. */
@@ -126,7 +142,7 @@ public final class WorldSprites {
 
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
-        return sprites.house(Structures.Kind.valueOf(h.kind.name()), h.variant, orientation, h.ruined,
+        return sprites.house(KINDS[h.kind.ordinal()], h.variant, orientation, h.ruined,
                 snow > 0.5f);
     }
 
