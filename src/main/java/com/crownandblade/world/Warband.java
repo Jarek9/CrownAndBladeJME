@@ -775,6 +775,7 @@ public final class Warband implements java.io.Serializable {
         }
         int n = Math.min(s.boats, Math.max(0, boatsNeeded() - boats));
         s.boats -= n;
+        s.boatOrders = Math.max(0, s.boatOrders - n);
         boats += n;
         return n;
     }
@@ -788,8 +789,8 @@ public final class Warband implements java.io.Serializable {
         }
         if (s.boats > 0) {
             s.boats--;
-        } else if (s.wood >= 9f && s.hasShore()) {
-            s.wood -= 9f;
+        } else if (s.wood >= Settlement.HULL_WOOD && s.hasShore()) {
+            s.wood -= Settlement.HULL_WOOD;
         } else {
             return false;
         }

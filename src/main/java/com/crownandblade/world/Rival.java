@@ -216,8 +216,33 @@ public final class Rival implements java.io.Serializable {
         // stronger.
         Settlement prey = null;
         float best = Float.MAX_VALUE;
+        boolean mainlandLeft = false;
+        boolean islandsLeft = false;
         for (Settlement s : settlements.all()) {
-            if (s.owner == band.faction || !s.reachable || claimedByFriend(s)) {
+            if (s.owner != band.faction && !claimedByFriend(s)) {
+                if (s.reachable) {
+                    mainlandLeft = true;
+                } else {
+                    islandsLeft = true;
+                }
+            }
+        }
+        // Islands are planned for early: hulls are ordered from his shore
+        // villages while he still fights on the mainland, so the fleet is
+        // waiting when he needs it.
+        if (islandsLeft && !band.canSail()) {
+            orderHulls();
+        }
+        for (Settlement s : settlements.all()) {
+            if (s.owner == band.faction || claimedByFriend(s)) {
+                continue;
+            }
+            if (!s.reachable && !band.canSail() && mainlandLeft) {
+                continue;
+            }
+            // An island is reachable only by boat: worth it when he has the
+            // hulls, or a way to get them.
+            if (!s.reachable && !band.canSail() && !boatsObtainable()) {
                 continue;
             }
             // Lords' villages - the player's or another house's - are taken
@@ -240,12 +265,19 @@ public final class Rival implements java.io.Serializable {
                 continue;
             }
             float worth = 1f + s.population() * 0.04f + Math.min(1f, s.food / 80f) * 0.3f;
-            float risk = 1f + defenders / (float) (band.strength() + 1);
-            float d = band.captain.distanceTo(s.x, s.z) * (playerOwned ? 1.4f : 1f) * risk / worth;
+            float risk = (1f + defenders / (float) (band.strength() + 1)) * (1f + s.palisade * 0.5f);
+            float d = band.captain.distanceTo(s.x, s.z) * (playerOwned ? 1.4f : 1f) * risk / worth
+                    * (s.reachable || band.canSail() ? 1f : 1.6f);
             if (d < best) {
                 best = d;
                 prey = s;
             }
+        }
+        if (prey != null && band.strength() >= 4 && !prey.reachable && !band.canSail()) {
+            // An island first needs a fleet.
+            campSite = null;
+            fetchBoats();
+            return;
         }
         if (prey != null && band.strength() >= 4) {
             campSite = null;
@@ -353,6 +385,121 @@ public final class Rival implements java.io.Serializable {
             }
         }
         return best;
+    }
+
+    // ----------------------------------------------------------------- boats
+
+    /** True when hulls can be had: in his villages' sheds, for sale, or to order. */
+    private boolean boatsObtainable() {
+        for (Settlement s : settlements.all()) {
+            if (!s.reachable) {
+                continue;
+            }
+            if (s.owner == band.faction && (s.boats > 0 || s.hasShore())) {
+                return true;
+            }
+            if (s.owner != band.faction && settlements.friendly(band.faction, s.owner)
+                    && (s.boats > 0 || (s.hasShore() && s.wood >= Settlement.HULL_WOOD))
+                    && band.food >= Warband.BOAT_PRICE * 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Asks his nearest shore village for the hulls the band lacks. */
+    private void orderHulls() {
+        int missing = band.boatsNeeded() - band.boats;
+        if (missing <= 0) {
+            return;
+        }
+        Settlement yard = null;
+        float bestD = Float.MAX_VALUE;
+        int ordered = 0;
+        for (Settlement s : settlements.all()) {
+            if (s.owner == band.faction && s.reachable && s.hasShore()) {
+                ordered += s.boatOrders + s.boats;
+                float d = band.captain.distanceTo(s.x, s.z);
+                if (d < bestD) {
+                    bestD = d;
+                    yard = s;
+                }
+            }
+        }
+        if (yard != null && ordered < missing) {
+            yard.boatOrders += missing - ordered;
+        }
+        // Hulls already built in one of his villages he picks up in passing.
+        Settlement here = band.villageInReach(settlements);
+        if (here != null && here.owner == band.faction) {
+            band.takeBoats(here);
+        }
+    }
+
+    /**
+     * Gathers a fleet: the hulls lying in his own villages first, then any a
+     * friendly village will sell, and failing both he has his shore villages
+     * build them and waits nearby while they do.
+     */
+    private void fetchBoats() {
+        Settlement here = band.villageInReach(settlements);
+        if (here != null && here.owner == band.faction) {
+            band.takeBoats(here);
+        } else if (here != null && band.canTrade(here)) {
+            while (band.boats < band.boatsNeeded() && band.food >= Warband.BOAT_PRICE + 10f
+                    && band.buyBoat(here)) {
+                // one hull per purchase
+            }
+        }
+        if (band.canSail()) {
+            return;
+        }
+        int missing = band.boatsNeeded() - band.boats;
+        Settlement best = null;
+        float bestD = Float.MAX_VALUE;
+        for (Settlement s : settlements.all()) {
+            if (!s.reachable || s == here) {
+                continue;
+            }
+            boolean own = s.owner == band.faction && s.boats > 0;
+            boolean sale = s.owner != band.faction && settlements.friendly(band.faction, s.owner)
+                    && (s.boats > 0 || (s.hasShore() && s.wood >= Settlement.HULL_WOOD))
+                    && band.food >= Warband.BOAT_PRICE + 10f;
+            if (!own && !sale) {
+                continue;
+            }
+            float d = band.captain.distanceTo(s.x, s.z) * (own ? 1f : 1.3f);
+            if (d < bestD) {
+                bestD = d;
+                best = s;
+            }
+        }
+        if (best != null) {
+            moveTo(best);
+            return;
+        }
+        // Nothing to take or buy: order hulls from his nearest shore village
+        // and wait there for them.
+        Settlement yard = null;
+        bestD = Float.MAX_VALUE;
+        for (Settlement s : settlements.all()) {
+            if (s.owner == band.faction && s.reachable && s.hasShore()) {
+                float d = band.captain.distanceTo(s.x, s.z);
+                if (d < bestD) {
+                    bestD = d;
+                    yard = s;
+                }
+            }
+        }
+        if (yard == null) {
+            return;
+        }
+        yard.boatOrders = Math.max(yard.boatOrders, missing);
+        if (band.villageInReach(settlements) != yard) {
+            moveTo(yard);
+        } else if (!band.isCamped()) {
+            band.pitchCamp();
+        }
     }
 
     /** Distance from a point to the nearest army of a side. */

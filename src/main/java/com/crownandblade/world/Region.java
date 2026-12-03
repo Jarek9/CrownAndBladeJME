@@ -412,8 +412,9 @@ public final class Region implements java.io.Serializable {
         }
         rivals.addAll(born);
         rivals.removeIf(r -> r.band().dissolved || (!r.band().alive() && r.band().lieutenant));
-        bands.removeIf(b -> b.dissolved || (b.lieutenant && !b.alive() && b.soldiers().isEmpty()
+        bands.removeIf(b -> b.dissolved || (b != player && !b.alive() && b.soldiers().isEmpty()
                 && b.captainBuried && !conflict.corpses().contains(b.captain)));
+        rivals.removeIf(r -> !bands.contains(r.band()));
         conflict.collectRevolts();
     }
 

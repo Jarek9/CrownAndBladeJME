@@ -821,6 +821,7 @@ public class BattleState extends BaseAppState {
         announceBuilds();
         wolves(tpf);
         announceTrades(tpf);
+        announcePalisades();
         // The dock's idle line takes turns between the two halves of the
         // controls, so neither has to be squeezed to fit.
         tipTimer += tpf;
@@ -1632,6 +1633,18 @@ public class BattleState extends BaseAppState {
                 log.post(I18n.get("msg.caravan", t.from.name, t.to.name, Math.round(t.food),
                         Math.round(t.wood)));
                 tradeNewsCooldown = 45f;
+            }
+        }
+    }
+
+    /** Finished palisades round our villages are worth a line in the log. */
+    private void announcePalisades() {
+        for (Settlement s : settlements.all()) {
+            if (s.palisadeDone) {
+                s.palisadeDone = false;
+                if (s.owner == Faction.PLAYER) {
+                    log.post(I18n.get("msg.palisade", s.name));
+                }
             }
         }
     }

@@ -124,7 +124,8 @@ public final class Bandits implements java.io.Serializable {
                     continue;
                 }
                 int defenders = s.defenders();
-                if (defenders > gang.strength() * 0.9f) {
+                // Outlaws do not storm walls.
+                if (defenders > gang.strength() * 0.9f || s.palisade >= 0.5f) {
                     continue;
                 }
                 // A village with its lord's army close by is not worth it.

@@ -448,6 +448,7 @@ public final class Picker {
                 + I18n.get("stats.food", Math.round(s.food)) + "\n"
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
                 + I18n.get("stats.boats", s.boats) + "\n"
+                + (s.palisade > 0f ? I18n.get("stats.palisade", percent(s.palisade)) + "\n" : "")
                 + I18n.get("stats.weapons", arms(s)) + "\n"
                 + I18n.get("stats.trades", trades(s)) + state;
     }

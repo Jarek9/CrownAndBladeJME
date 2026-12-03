@@ -231,6 +231,10 @@ public final class Sprites {
         return sheets.get("sheep")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
     }
 
+    public Frame stakes(int variant) {
+        return sheets.get("stakes")[Math.floorMod(variant, Structures.STAKE_VARIANTS)];
+    }
+
     /** Something lying on the ground to be picked up. */
     public Frame loot(int kind, int direction) {
         return sheets.get("loot")[kind * 8 + (direction & 7)];
@@ -449,6 +453,10 @@ public final class Sprites {
                             r -> Animals.sheep(r, anim, fr, d)));
                 }
             }
+        }
+        for (int v = 0; v < Structures.STAKE_VARIANTS; v++) {
+            final int vv = v;
+            jobs.add(new Job("stakes", v, 1.0, 2.3, SCALE, r -> Structures.stakes(r, vv)));
         }
         for (int kind = 0; kind < 5; kind++) {
             for (int dir = 0; dir < 8; dir++) {

@@ -303,6 +303,30 @@ public final class WorldSprites {
         return sprites.loot(l.kind.ordinal(), l.facing);
     }
 
+    /**
+     * The stake wall: clusters round the village at a stride apart, as many
+     * as have been built so far, with a gap for the gate facing the
+     * nearest road out. Stakes are not set in water.
+     */
+    private void palisade(BattleMap map, Settlement s) {
+        if (s.palisade <= 0f) {
+            return;
+        }
+        float r = s.radius + 3.5f;
+        int total = Math.max(12, Math.round((float) (Math.PI * 2 * r) / 1.25f));
+        int built = Math.round(total * s.palisade);
+        double gate = s.id * 2.3;
+        for (int i = 0; i < built; i++) {
+            double a = gate + Math.PI * 2 * (i + 2) / (total + 2);
+            float x = s.x + (float) Math.cos(a) * r;
+            float z = s.z + (float) Math.sin(a) * r;
+            if (map.isWater(Math.round(x), Math.round(z))) {
+                continue;
+            }
+            batch.add(sprites.stakes(i + s.id), x, map.elevationAt(x, z), z, 1f, ColorRGBA.White, LIFT_SMALL);
+        }
+    }
+
     /** Scale of a boat against the people in it. */
     private static final float BOAT_SIZE = 0.85f;
 
@@ -337,6 +361,8 @@ public final class WorldSprites {
             batch.add(sprites.banner((int) (realTime * 9f) + s.id * 3), bx, map.elevationAt(bx, bz), bz,
                     1f, s.owner.colour(), 0.4f);
         }
+
+        palisade(map, s);
 
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);

@@ -737,4 +737,42 @@ public final class Structures {
             }
         }
     }
+
+    // ------------------------------------------------------------- palisade
+
+    private static final Mat STAKE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double grain = 0.9 + 0.1 * Math.sin(y * 37 + x * 11);
+        out[0] = 0.50 * grain;
+        out[1] = 0.36 * grain;
+        out[2] = 0.22 * grain;
+    });
+    private static final Mat STAKE_TIP = Mat.of(0xC8A878);
+    private static final Mat LASHING = Mat.of(0x6A5434);
+
+    /** Number of stake clusters baked; drawn in turn round a village. */
+    public static final int STAKE_VARIANTS = 4;
+
+    /**
+     * A short run of palisade: four sharpened logs side by side, lashed
+     * together near the top, a little uneven. Drawn every couple of strides
+     * round a village they read as one wall.
+     */
+    public static void stakes(Raster r, int variant) {
+        r.ink = 0.6;
+        java.util.Random rng = new java.util.Random(variant * 7919L + 3);
+        V across = View.RIGHT;
+        for (int i = 0; i < 4; i++) {
+            double off = (i - 1.5) * 0.30;
+            double h = 1.7 + rng.nextDouble() * 0.35;
+            double lean = (rng.nextDouble() - 0.5) * 0.08;
+            V base = across.mul(off);
+            V top = base.add(V.UP, h).add(across, lean);
+            r.capsule(base, top, 0.14, 0.12, STAKE);
+            r.capsule(top, top.add(V.UP, 0.28), 0.12, 0.01, STAKE_TIP);
+        }
+        V a = across.mul(-0.55).add(V.UP, 1.35);
+        V b = across.mul(0.55).add(V.UP, 1.35);
+        r.capsule(a, b, 0.04, LASHING);
+        r.capsule(a.add(V.UP, -0.9), b.add(V.UP, -0.9), 0.04, LASHING);
+    }
 }

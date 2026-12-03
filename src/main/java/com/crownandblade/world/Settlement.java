@@ -126,6 +126,15 @@ public final class Settlement implements java.io.Serializable {
             return home.owner;
         }
 
+        /** Behind a finished palisade a defender is hard to reach. */
+        @Override
+        public float armour() {
+            if (home.palisade <= 0f || distanceTo(home.x, home.z) > home.radius + 4f) {
+                return 0f;
+            }
+            return 0.35f * home.palisade;
+        }
+
         public boolean hasKit() {
             return hasBoat || weapon != null;
         }
@@ -463,6 +472,7 @@ public final class Settlement implements java.io.Serializable {
             forge(rng);
         }
         staffShore(rng);
+        fortify();
         balanceTrades();
         return starving;
     }
@@ -546,6 +556,43 @@ public final class Settlement implements java.io.Serializable {
         }
         return n;
     }
+
+    /** How far the stake wall round the village has got, 0..1. */
+    public float palisade;
+
+    /** Game days since the village was last attacked. */
+    public float quietDays = 99f;
+
+    /** True on the day a palisade was finished, for the news. */
+    public boolean palisadeDone;
+
+    /**
+     * A village that has been attacked fences itself in: two loads of
+     * timber a day go into a ring of sharpened stakes until it is closed.
+     * It takes ten days and twenty timber, and it is only worth it to a
+     * village that has seen war - a quiet one keeps its wood for boats
+     * and houses.
+     */
+    private void fortify() {
+        quietDays += 1f;
+        if (alarm > 0f) {
+            quietDays = 0f;
+        }
+        if (palisade >= 1f || quietDays > 40f || alarm > 0f || wood < 2f || population() < 4) {
+            return;
+        }
+        wood -= 2f;
+        palisade = Math.min(1f, palisade + 0.1f);
+        if (palisade >= 1f) {
+            palisadeDone = true;
+        }
+    }
+
+    /** Timber one boat takes. */
+    public static final float HULL_WOOD = 6f;
+
+    /** Extra hulls the village's lord has asked it to build for his army. */
+    public int boatOrders;
 
     /** Game days since bandits last stripped it; they leave it alone a while. */
     public float raidedDays = 99f;
@@ -753,14 +800,15 @@ public final class Settlement implements java.io.Serializable {
                 afloat++;
             }
         }
-        int cap = Math.min(3, Math.max(1, fishers));
+        // Hulls a lord has asked for go on top of what the fishers need.
+        int cap = Math.min(3, Math.max(1, fishers)) + boatOrders;
         if (!hasShore() || boats + afloat >= cap) {
             return false;
         }
-        if (wood < 9f) {
+        if (wood < HULL_WOOD) {
             return true;
         }
-        wood -= 9f;
+        wood -= HULL_WOOD;
         boats++;
         return false;
     }
