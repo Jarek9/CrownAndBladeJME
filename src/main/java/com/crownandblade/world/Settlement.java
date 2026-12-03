@@ -91,6 +91,11 @@ public final class Settlement implements java.io.Serializable {
 
         public final Settlement home;
         public float targetX, targetZ;
+
+        @Override
+        protected boolean followsPaths() {
+            return true;
+        }
         public Job job;
         public boolean carrying;
         public boolean working;

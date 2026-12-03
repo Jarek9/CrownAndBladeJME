@@ -13,6 +13,9 @@ uniform float m_Clouds;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
+#ifdef HAS_WEAR
+uniform sampler2D m_WearMap;
+#endif
 
 varying vec2 texCoord;
 varying vec3 worldPos;
@@ -140,6 +143,25 @@ void main() {
             rgb = mix(rgb, rgb * vec3(1.10, 0.98, 0.82), warmBed * steep * 0.8);
         }
     }
+#ifdef HAS_WEAR
+    if (water <= 0.004) {
+        // Paths worn by feet: bare packed earth where people walk most,
+        // ragged at the edges where the grass fights back. In winter the
+        // same feet trample the snow into grey-brown slush.
+        float w = texture2D(m_WearMap, texCoord).r;
+        if (w > 0.03) {
+            vec2 wp = worldPos.xz;
+            float ragged = cnoise(wp * 1.3) * 0.6 + cnoise(wp * 3.7 + 5.1) * 0.4;
+            float path = smoothstep(0.10, 0.48, w + (ragged - 0.5) * 0.24);
+            float lum = dot(rgb, vec3(0.30, 0.59, 0.11));
+            vec3 earth = vec3(0.56, 0.45, 0.32) * clamp(lum * 1.9, 0.62, 1.12);
+            // The busiest roads are churned darker, in patches.
+            float rut = smoothstep(0.75, 0.95, w) * (0.5 + 0.5 * cnoise(wp * 5.3));
+            earth *= 1.0 - 0.10 * rut;
+            rgb = mix(rgb, earth, path * 0.9);
+        }
+    }
+#endif
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;

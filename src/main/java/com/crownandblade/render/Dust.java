@@ -30,6 +30,15 @@ public final class Dust {
     /** Billboard axes, matching the battle camera like everything else that faces it. */
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
     private static final float UX = -0.44612f, UY = 0.77586f, UZ = -0.44612f;
+    /** The puff outline, worked out once: rebuilt every frame, it was hundreds of cos/sin calls. */
+    private static final float[] COS = new float[SEGMENTS + 1], SIN = new float[SEGMENTS + 1];
+
+    static {
+        for (int k = 0; k <= SEGMENTS; k++) {
+            COS[k] = (float) Math.cos(k * Math.PI * 2 / SEGMENTS);
+            SIN[k] = (float) Math.sin(k * Math.PI * 2 / SEGMENTS) * 0.8f;
+        }
+    }
 
     private final float[] px = new float[MAX], py = new float[MAX], pz = new float[MAX];
     private final float[] age = new float[MAX], life = new float[MAX], size = new float[MAX];
@@ -37,8 +46,11 @@ public final class Dust {
     private final Random rng = new Random(77);
     private final Geometry geom;
     private final FloatBuffer pos, col;
+    /** The degenerate triangle that keeps the mesh from ever being empty. */
+    private static final float[] ZERO9 = new float[9], ZERO12 = new float[12];
     private final BattleMap map;
     private float spawnCarry;
+    private boolean drawnEmpty;
 
     public Dust(AssetManager assets, BattleMap map) {
         this.map = map;
@@ -100,7 +112,11 @@ public final class Dust {
                 py[i] += tpf * 0.35f;
             }
         }
-        rebuild(winter);
+        // An empty sky stays empty: no need to refill the buffers each frame.
+        if (count > 0 || !drawnEmpty) {
+            rebuild(winter);
+            drawnEmpty = count == 0;
+        }
     }
 
     /** A burst of dust where someone has fallen, or a house come down. */
@@ -138,8 +154,8 @@ public final class Dust {
     private void rebuild(boolean winter) {
         pos.clear();
         col.clear();
-        pos.put(new float[9]);
-        col.put(new float[12]);
+        pos.put(ZERO9);
+        col.put(ZERO12);
         float r = winter ? 0.95f : 0.68f, g = winter ? 0.97f : 0.60f, b = winter ? 1.0f : 0.46f;
         float peak = winter ? 0.42f : 0.26f;
         for (int i = 0; i < count; i++) {
@@ -147,9 +163,8 @@ public final class Dust {
             float a = peak * (t < 0.15f ? t / 0.15f : 1f - (t - 0.15f) / 0.85f);
             float rad = size[i] * (1f + t * 1.8f);
             for (int k = 0; k < SEGMENTS; k++) {
-                double a0 = k * Math.PI * 2 / SEGMENTS, a1 = (k + 1) * Math.PI * 2 / SEGMENTS;
-                float c0 = (float) Math.cos(a0) * rad, s0 = (float) Math.sin(a0) * rad * 0.8f;
-                float c1 = (float) Math.cos(a1) * rad, s1 = (float) Math.sin(a1) * rad * 0.8f;
+                float c0 = COS[k] * rad, s0 = SIN[k] * rad;
+                float c1 = COS[k + 1] * rad, s1 = SIN[k + 1] * rad;
                 pos.put(px[i]).put(py[i]).put(pz[i]);
                 pos.put(px[i] + RX * c0 + UX * s0).put(py[i] + UY * s0).put(pz[i] + RZ * c0 + UZ * s0);
                 pos.put(px[i] + RX * c1 + UX * s1).put(py[i] + UY * s1).put(pz[i] + RZ * c1 + UZ * s1);

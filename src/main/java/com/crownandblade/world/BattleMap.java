@@ -39,6 +39,8 @@ public final class BattleMap implements java.io.Serializable {
     private final float[] height = new float[VERTS * VERTS];
     private final float[] moisture = new float[VERTS * VERTS];
     private final WorldMap.Terrain[] terrain = new WorldMap.Terrain[VERTS * VERTS];
+    /** Created on first use, so saves from before paths existed load fine. */
+    private Tracks tracks;
 
     public BattleMap(WorldMap world, Campaign campaign, int region) {
         this.region = region;
@@ -63,6 +65,14 @@ public final class BattleMap implements java.io.Serializable {
                 terrain[i] = world.classify(h, moisture[i]);
             }
         }
+    }
+
+    /** The paths worn into this region's ground. */
+    public Tracks tracks() {
+        if (tracks == null) {
+            tracks = new Tracks();
+        }
+        return tracks;
     }
 
     public int region() {

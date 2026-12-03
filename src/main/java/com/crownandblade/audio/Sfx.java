@@ -189,7 +189,7 @@ public final class Sfx {
                 return 0.06f;
             case HOVER:
             case CLICK:
-                return 0.03f;
+                return 0.05f;
             default:
                 return 0f;
         }
@@ -285,24 +285,48 @@ public final class Sfx {
 
     // ------------------------------------------------------------- recipes
 
+    /** A burst of white noise with an instant attack and a fast exponential fall. */
+    private static void tick(float[] out, double at, double decay, double amp, Random r) {
+        int start = (int) (at * Synth.RATE);
+        int len = (int) (decay * 8 * Synth.RATE);
+        for (int i = 0; i < len && start + i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            out[start + i] += (float) ((r.nextDouble() * 2 - 1) * amp * Math.exp(-t / decay));
+        }
+    }
+
+    /** A heavily damped sine: the body of a knock, gone in a few cycles. */
+    private static void knock(float[] out, double at, double freq, double amp, double decay) {
+        int start = (int) (at * Synth.RATE);
+        int len = (int) (decay * 8 * Synth.RATE);
+        for (int i = 0; i < len && start + i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double env = Math.min(1.0, i / 24.0) * Math.exp(-t / decay);
+            out[start + i] += (float) (Math.sin(t * freq * Math.PI * 2) * amp * env);
+        }
+    }
+
     private static float[] render(Cue cue, int take, Random r) {
         float[] s;
         switch (cue) {
             case HOVER:
-                // A soft wooden tick: a tiny plucked note, damped at once.
-                s = Synth.buffer(0.09);
-                Synth.pluck(s, 0, 0.09, 1320, 0.6, 0.5, 0.97, 1);
-                Synth.lowPass(s, 5000);
+                // The faintest tick: a breath of high noise, no pitch at all.
+                s = Synth.buffer(0.04);
+                tick(s, 0.0, 0.0015, 0.6, r);
+                Synth.bandPass(s, 3200, 1.2);
                 return s;
 
             case CLICK: {
-                // Knuckle on oak: a resonant knock and a short body thump.
-                s = Synth.buffer(0.22);
-                Synth.tone(s, 0, 0.03, 1, 0.9, Synth.Wave.NOISE, 0.0003, 0.004);
-                Synth.bandPass(s, 1500, 4);
-                Synth.pluck(s, 0, 0.2, 210, 0.7, 0.35, 0.985, 2);
-                Synth.pluck(s, 0, 0.15, 630, 0.25, 0.4, 0.98, 3);
-                Synth.reverb(s, 0.2, 0.6, 0.12, false);
+                // A dry click, like a wooden toggle snapping shut: a sharp
+                // broadband snap and a tiny damped knock under it. No
+                // string, nothing that rings - the old plucked recipe
+                // sustained long enough to read as a guitar note.
+                s = Synth.buffer(0.07);
+                tick(s, 0.0, 0.0025, 1.0, r);
+                tick(s, 0.006, 0.0015, 0.45, r);
+                Synth.highPass(s, 1400);
+                knock(s, 0.0, 380, 0.5, 0.006);
+                Synth.lowPass(s, 7000);
                 return s;
             }
 

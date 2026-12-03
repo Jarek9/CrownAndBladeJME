@@ -155,6 +155,7 @@ public class BattleState extends BaseAppState {
     private Node worldNode;
     private Node ui;
     private Geometry terrain, surround, animals;
+    private com.crownandblade.render.TrackTexture trackTexture;
     private VegetationMesh forest;
     private GameClock.Season builtSeason;
     private TopBar topBar;
@@ -467,6 +468,10 @@ public class BattleState extends BaseAppState {
         band = regionState.player;
 
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
+        trackTexture = new com.crownandblade.render.TrackTexture();
+        map.tracks().setGround(settlements.mask());
+        trackTexture.update(0f, map.tracks(), false);
+        terrain.getMaterial().setTexture("WearMap", trackTexture.texture());
         worldNode.attachChild(terrain);
 
         surround = TerrainMesh.buildSurround(app.getAssetManager(), world, campaign, region);
@@ -878,6 +883,8 @@ public class BattleState extends BaseAppState {
         settlements.advance(elapsed);
         flyCouriers(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
+        map.tracks().advance(elapsed);
+        trackTexture.update(tpf, map.tracks(), clock.isPaused());
         // Banners, flames and smoke move on real time; they are scenery, not
         // simulation, and should not freeze when the game is paused.
         realTime += tpf;

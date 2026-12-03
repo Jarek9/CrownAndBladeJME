@@ -30,7 +30,19 @@ public final class OrderMarker {
     private final BattleMap map;
     private final Geometry geom;
     private final FloatBuffer pos, col;
+    /** The degenerate triangle that keeps the mesh from ever being empty. */
+    private static final float[] ZERO9 = new float[9], ZERO12 = new float[12];
     private final List<float[]> marks = new ArrayList<>();
+    private boolean drawnEmpty;
+    private final float[] rim = new float[(SEGMENTS + 1) * 6];
+    private static final float[] COS = new float[SEGMENTS + 1], SIN = new float[SEGMENTS + 1];
+
+    static {
+        for (int k = 0; k <= SEGMENTS; k++) {
+            COS[k] = (float) Math.cos(k * Math.PI * 2 / SEGMENTS);
+            SIN[k] = (float) Math.sin(k * Math.PI * 2 / SEGMENTS);
+        }
+    }
 
     public OrderMarker(AssetManager assets, BattleMap map) {
         this.map = map;
@@ -70,10 +82,14 @@ public final class OrderMarker {
                 marks.remove(i);
             }
         }
+        if (marks.isEmpty() && drawnEmpty) {
+            return;
+        }
+        drawnEmpty = marks.isEmpty();
         pos.clear();
         col.clear();
-        pos.put(new float[9]);
-        col.put(new float[12]);
+        pos.put(ZERO9);
+        col.put(ZERO12);
         for (float[] m : marks) {
             float t = m[2] / LIFE;
             // Two pulses closing in, the second one smaller.
@@ -81,17 +97,24 @@ public final class OrderMarker {
             float radius = (t < 0.5f ? 2.6f : 1.8f) * (1f - pulse) + 0.35f;
             float alpha = (1f - t) * 0.9f;
             float width = 0.14f;
+            // Ground heights along the two rims, sampled once per segment
+            // boundary instead of four times per quad.
+            for (int k = 0; k <= SEGMENTS; k++) {
+                float ix = m[0] + COS[k] * radius, iz = m[1] + SIN[k] * radius;
+                float ox = m[0] + COS[k] * (radius + width), oz = m[1] + SIN[k] * (radius + width);
+                rim[k * 6] = ix;
+                rim[k * 6 + 1] = ground(ix, iz);
+                rim[k * 6 + 2] = iz;
+                rim[k * 6 + 3] = ox;
+                rim[k * 6 + 4] = ground(ox, oz);
+                rim[k * 6 + 5] = oz;
+            }
             for (int k = 0; k < SEGMENTS; k++) {
-                double a0 = k * Math.PI * 2 / SEGMENTS, a1 = (k + 1) * Math.PI * 2 / SEGMENTS;
-                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
-                float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-                float[] in0 = at(m[0] + c0 * radius, m[1] + s0 * radius);
-                float[] out0 = at(m[0] + c0 * (radius + width), m[1] + s0 * (radius + width));
-                float[] in1 = at(m[0] + c1 * radius, m[1] + s1 * radius);
-                float[] out1 = at(m[0] + c1 * (radius + width), m[1] + s1 * (radius + width));
-                float[][] tri = {in0, out0, out1, in0, out1, in1};
-                for (float[] v : tri) {
-                    pos.put(v);
+                int i0 = k * 6, i1 = (k + 1) * 6;
+                // in0, out0, out1, in0, out1, in1
+                pos.put(rim, i0, 3).put(rim, i0 + 3, 3).put(rim, i1 + 3, 3);
+                pos.put(rim, i0, 3).put(rim, i1 + 3, 3).put(rim, i1, 3);
+                for (int v = 0; v < 6; v++) {
                     col.put(m[3]).put(m[4]).put(m[5]).put(alpha);
                 }
             }
@@ -107,7 +130,7 @@ public final class OrderMarker {
         geom.updateModelBound();
     }
 
-    private float[] at(float x, float z) {
-        return new float[]{x, Math.max(map.elevationAt(x, z), 0f) + 0.08f, z};
+    private float ground(float x, float z) {
+        return Math.max(map.elevationAt(x, z), 0f) + 0.08f;
     }
 }

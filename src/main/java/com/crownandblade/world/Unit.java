@@ -169,6 +169,25 @@ public abstract class Unit implements java.io.Serializable {
      * Water stops anyone without a boat. A blocked step is simply not taken,
      * which is enough for open country - the map has no walls, only shores.
      */
+    /** How far to either side a walker looks for a path, in radians. */
+    private static final float PATH_LOOK = 0.45f;
+
+    /** Whether this walker drifts onto worn paths; soldiers keep their ranks. */
+    protected boolean followsPaths() {
+        return false;
+    }
+
+    /** Path wear three units ahead, turned {@code angle} off the heading. */
+    private float probe(Tracks tracks, float ux, float uz, float angle) {
+        float c = (float) Math.cos(angle), sn = (float) Math.sin(angle);
+        float px = x + (ux * c - uz * sn) * 3f, pz = z + (ux * sn + uz * c) * 3f;
+        int cx = (int) (px / Tracks.CELL), cz = (int) (pz / Tracks.CELL);
+        if (cx < 0 || cz < 0 || cx >= Tracks.SIZE || cz >= Tracks.SIZE) {
+            return 0f;
+        }
+        return tracks.wearAt(cx, cz);
+    }
+
     public float walkToward(BattleMap map, float tx, float tz, float speed, float gameDays,
                             float stopAt, boolean canSwim) {
         float dx = tx - x, dz = tz - z;
@@ -176,9 +195,27 @@ public abstract class Unit implements java.io.Serializable {
         if (dist <= stopAt) {
             return 0f;
         }
-        float step = Math.min(dist - stopAt * 0.5f, speed * gameDays);
+        Tracks tracks = map.tracks();
+        float step = Math.min(dist - stopAt * 0.5f, speed * tracks.pace(x, z) * gameDays);
         if (step <= 0f) {
             return 0f;
+        }
+        // Far from the goal, people drift onto a worn path running their way,
+        // as anyone would rather walk a path than wade through grass. The
+        // paths that get used get worn deeper, so a village's tracks gather
+        // into a few real footpaths instead of a fan of straight lines.
+        if (followsPaths() && dist > 10f) {
+            float ux = dx / dist, uz = dz / dist;
+            float wl = probe(tracks, ux, uz, -PATH_LOOK);
+            float wc = probe(tracks, ux, uz, 0f);
+            float wr = probe(tracks, ux, uz, PATH_LOOK);
+            float turn = PATH_LOOK * (wr - wl) / (wl + wc + wr + 0.2f);
+            if (turn != 0f) {
+                float c = (float) Math.cos(turn), sn = (float) Math.sin(turn);
+                float rx = dx * c - dz * sn, rz = dx * sn + dz * c;
+                dx = rx;
+                dz = rz;
+            }
         }
         float nx = x + dx / dist * step;
         float nz = z + dz / dist * step;
@@ -224,11 +261,13 @@ public abstract class Unit implements java.io.Serializable {
             slide = 0;
         }
         face(nx - x, nz - z);
+        float ox = x, oz = z;
         x = nx;
         z = nz;
         stride(step);
         if (!map.isWater(Math.round(x), Math.round(z))) {
             stuck = Math.max(0f, stuck - gameDays);
+            tracks.tread(ox, oz, x, z);
         }
         return step;
     }

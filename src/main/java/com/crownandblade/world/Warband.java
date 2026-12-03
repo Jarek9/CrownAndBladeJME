@@ -109,6 +109,12 @@ public final class Warband implements java.io.Serializable {
             this.band = band;
         }
 
+        /** Rival lords keep to the roads; the player's captain goes where he is sent. */
+        @Override
+        protected boolean followsPaths() {
+            return band.faction != Faction.PLAYER;
+        }
+
         @Override
         public Faction faction() {
             return band.faction;
