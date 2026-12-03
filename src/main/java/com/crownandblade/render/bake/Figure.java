@@ -26,7 +26,9 @@ public final class Figure {
     }
 
     public enum Item {
-        NONE, HOE, AXE, BOW, ROD, SPEAR, SWORD
+        NONE, HOE, AXE, BOW, ROD, SPEAR, SWORD,
+        /** A hunter with no weapon finishes his kill with a belt knife. */
+        KNIFE
     }
 
     public enum Anim {
@@ -357,6 +359,13 @@ public final class Figure {
                 p.itemUp = V.of(0, 1, 0.15).norm();
                 break;
             }
+            case KNIFE: {
+                // In its sheath at the belt.
+                p.itemBase = V.of(-0.18, 0.95, 0.06);
+                p.itemDir = V.of(0, -1, 0.15).norm();
+                p.itemUp = V.of(1, 0, 0);
+                break;
+            }
             case NONE:
             default:
                 break;
@@ -402,6 +411,10 @@ public final class Figure {
             case ROD:
                 return Load.BASKET;
             case BOW:
+            case SPEAR:
+            case SWORD:
+            case KNIFE:
+                // Only hunters carry with these in hand: the load is game.
                 return Load.CARCASS;
             default:
                 return Load.SACK;
@@ -418,9 +431,66 @@ public final class Figure {
                 return fish(t);
             case BOW:
                 return shoot(t);
+            case SPEAR:
+                // At an animal, not a man: the thrust goes down.
+                return thrustDown(t);
+            case KNIFE:
+                return stab(t);
             default:
                 return attack(item, t);
         }
+    }
+
+    /** A spear driven down at something on the ground in front. */
+    private static Pose thrustDown(double t) {
+        Pose p = new Pose();
+        double pull;
+        if (t < 0.40) {
+            pull = ease(t / 0.40);
+        } else if (t < 0.55) {
+            pull = 1 - 1.8 * ease((t - 0.40) / 0.15);
+        } else {
+            pull = -0.8 + 0.8 * ease((t - 0.55) / 0.45);
+        }
+        double lunge = Math.max(0, -pull);
+        V d = V.of(0.02, -0.42 - 0.10 * lunge, 1).norm();
+        p.handR = V.of(-0.14, 1.10 + 0.08 * pull, -0.06 - 0.14 * pull);
+        p.handL = p.handR.add(d, 0.36);
+        p.itemBase = p.handR.add(d, -0.45);
+        p.itemDir = d;
+        p.itemUp = V.of(0, 1, 0);
+        p.twist = 0.20 + 0.10 * pull;
+        p.lean = 0.16 + 0.18 * lunge;
+        p.pelvis = V.of(0, 0.86 - 0.06 * lunge, 0.05 * lunge);
+        p.footL = V.of(0.11, 0.06, 0.22 + 0.08 * lunge);
+        p.footR = V.of(-0.12, 0.06, -0.16);
+        return p;
+    }
+
+    /**
+     * Crouched over the animal, one hand holding it, the knife coming
+     * down: how a hunter with nothing better finishes his kill.
+     */
+    private static Pose stab(double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.40, 0.55, 0.75, 1.0};
+        V[] hand = {V.of(-0.16, 0.80, 0.30), V.of(-0.18, 1.12, 0.18), V.of(-0.08, 0.38, 0.55),
+            V.of(-0.08, 0.40, 0.52), V.of(-0.16, 0.80, 0.30)};
+        V[] dir = {V.of(0, -0.4, 1), V.of(0, 0.2, 1), V.of(0, -1, 0.35), V.of(0, -1, 0.3), V.of(0, -0.4, 1)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        p.handR = hand[k].lerp(hand[k + 1], u);
+        V d = dir[k].norm().lerp(dir[k + 1].norm(), u).norm();
+        p.itemBase = p.handR;
+        p.itemDir = d;
+        p.itemUp = V.of(1, 0, 0);
+        p.handL = V.of(0.14, 0.42, 0.52);
+        double strike = Math.max(0, 1 - Math.abs(t - 0.55) / 0.2);
+        p.pelvis = V.of(0, 0.60, -0.05);
+        p.lean = 0.42 + 0.10 * strike;
+        p.footL = V.of(0.15, 0.06, 0.28);
+        p.footR = V.of(-0.14, 0.06, -0.10);
+        return p;
     }
 
     private static Pose till(double t) {
@@ -918,6 +988,16 @@ public final class Figure {
                         ball(water.add(V.of(0, 0.09, 0)), 0.028, SCARF);
                     }
                 }
+                break;
+            }
+            case KNIFE: {
+                // Drawn a size larger than life, or at the game's scale it
+                // would be a pixel.
+                cap(b.add(d, -0.03), b.add(d, 0.10), 0.022, 0.022, LEATHER);
+                V b0 = b.add(d, 0.10), b1 = b.add(d, 0.38);
+                V w = sd.mul(0.034);
+                tri(b0.add(w), b0.add(w, -1), b1.add(w, -0.3), STEEL);
+                tri(b0.add(w), b1.add(w, -0.3), b1.add(d, 0.04), STEEL);
                 break;
             }
             case SPEAR: {

@@ -853,6 +853,13 @@ public class BattleState extends BaseAppState {
         clashCooldown = Math.max(0f, clashCooldown - tpf);
         punchCooldown = Math.max(0f, punchCooldown - tpf);
         handleEvents();
+        for (float[] shot : settlements.drainHuntShots()) {
+            regionState.conflict.visualArrow(shot[0], shot[1], shot[2], shot[3]);
+            float ear = earshot(shot[0], shot[1]);
+            if (ear > 0.03f) {
+                Sfx.play(Sfx.Cue.SHOT, ear * 0.7f, panOf(shot[0], shot[1]));
+            }
+        }
         for (Warband b : regionState.bands) {
             if (b.takeStruck()) {
                 float ear = earshot(b.captain.x, b.captain.z);

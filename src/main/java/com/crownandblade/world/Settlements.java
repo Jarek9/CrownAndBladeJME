@@ -176,6 +176,20 @@ public final class Settlements implements java.io.Serializable {
 
     private Pathfinder paths;
 
+    /** Hunters with bows stop this far off their quarry and shoot. */
+    private static final float BOWSHOT = 7f;
+    private final List<float[]> huntShots = new ArrayList<>();
+
+    /** Arrows loosed by hunters since the last call, as {x0, z0, x1, z1}. */
+    public List<float[]> drainHuntShots() {
+        if (huntShots.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(huntShots);
+        huntShots.clear();
+        return out;
+    }
+
     /** Lets villagers walk round water instead of into it. */
     public void setPathfinder(Pathfinder paths) {
         this.paths = paths;
@@ -375,6 +389,13 @@ public final class Settlements implements java.io.Serializable {
                 if (v.prey != null && !v.carrying && !v.working) {
                     v.targetX = v.prey.x;
                     v.targetZ = v.prey.z;
+                    // An archer stops at bowshot; everyone else has to close.
+                    if (v.weapon == Settlement.Weapon.BOW
+                            && v.distanceTo(v.prey.x, v.prey.z) < BOWSHOT) {
+                        v.targetX = v.x;
+                        v.targetZ = v.z;
+                        v.face(v.prey.x - v.x, v.prey.z - v.z);
+                    }
                 }
                 if (v.working) {
                     v.workLeft -= gameDays;
@@ -382,6 +403,15 @@ public final class Settlements implements java.io.Serializable {
                     v.setAct(Unit.Act.WORK);
                     if (v.prey != null) {
                         v.face(v.prey.x - v.x, v.prey.z - v.z);
+                        if (v.weapon == Settlement.Weapon.BOW) {
+                            // Arrows fly with the draw: one each time the
+                            // shooting motion comes round to the release.
+                            v.shotTimer -= gameDays;
+                            if (v.shotTimer <= 0f) {
+                                v.shotTimer = 8f / Unit.FRAMES_PER_DAY;
+                                huntShots.add(new float[]{v.x, v.z, v.prey.x, v.prey.z});
+                            }
+                        }
                     }
                     v.tick(gameDays);
                     continue;

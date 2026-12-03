@@ -81,6 +81,18 @@ public final class Conflict implements java.io.Serializable {
     private final List<Unit> fighters = new ArrayList<>();
     private final List<Arrow> arrows = new ArrayList<>();
 
+    /** An arrow that only flies: a hunter's shot at game. */
+    public void visualArrow(float x0, float z0, float x1, float z1) {
+        Arrow a = new Arrow();
+        a.x0 = x0;
+        a.z0 = z0;
+        a.x1 = x1 + (rng.nextFloat() - 0.5f) * 0.6f;
+        a.z1 = z1 + (rng.nextFloat() - 0.5f) * 0.6f;
+        float d = (float) Math.hypot(x1 - x0, z1 - z0);
+        a.duration = 0.025f + d * 0.0016f;
+        arrows.add(a);
+    }
+
     public List<Arrow> arrows() {
         return arrows;
     }

@@ -168,7 +168,24 @@ public final class Sprites {
     private Material[] bodyMaterials;
     private Material[] shadowMaterials;
 
+    private FigureSheet[][] figureCache;
+
+    /** The sheet for a body and what it holds; an array lookup after the first call. */
     public FigureSheet figure(Figure.Body body, Figure.Item item) {
+        FigureSheet[][] cache = figureCache;
+        if (cache == null) {
+            cache = new FigureSheet[Figure.Body.values().length][Figure.Item.values().length];
+            for (Figure.Body b : Figure.Body.values()) {
+                for (Figure.Item i : Figure.Item.values()) {
+                    cache[b.ordinal()][i.ordinal()] = findFigure(b, i);
+                }
+            }
+            figureCache = cache;
+        }
+        return cache[body.ordinal()][item.ordinal()];
+    }
+
+    private FigureSheet findFigure(Figure.Body body, Figure.Item item) {
         FigureSheet s = figures.get(body + ":" + item);
         if (s == null) {
             s = figures.get(Figure.Body.MAN + ":" + item);
@@ -395,6 +412,8 @@ public final class Sprites {
     /** Fishers also row and fish seated in a boat. */
     private static final Figure.Anim[] FISHER_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH, Figure.Anim.ROW, Figure.Anim.ANGLE};
+    private static final Figure.Anim[] HUNT_FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
+        Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT};
     private static final Figure.Anim[] FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT};
 
@@ -405,8 +424,15 @@ public final class Sprites {
                 planFigure(jobs, body, item, item == Figure.Item.ROD ? FISHER_ANIMS : TOOL_ANIMS);
             }
         }
-        for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD, Figure.Item.NONE}) {
-            planFigure(jobs, Figure.Body.MAN, item, FIGHT_ANIMS);
+        // Men under arms; a spear or sword also hunts, so those two carry
+        // the work and carry poses as well.
+        for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD}) {
+            planFigure(jobs, Figure.Body.MAN, item, HUNT_FIGHT_ANIMS);
+        }
+        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, FIGHT_ANIMS);
+        planFigure(jobs, Figure.Body.MAN, Figure.Item.KNIFE, TOOL_ANIMS);
+        for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD, Figure.Item.KNIFE}) {
+            planFigure(jobs, Figure.Body.WOMAN, item, TOOL_ANIMS);
         }
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE,
                 new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH});

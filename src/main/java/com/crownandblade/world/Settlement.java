@@ -85,6 +85,8 @@ public final class Settlement implements java.io.Serializable {
 
     public static final class Villager extends Unit implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
+        /** Game days to a hunting archer's next arrow. */
+        public float shotTimer;
 
 
         public final Settlement home;

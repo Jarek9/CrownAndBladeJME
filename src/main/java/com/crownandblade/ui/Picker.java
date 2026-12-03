@@ -524,6 +524,12 @@ public final class Picker {
             text.append(I18n.get("loot."
                     + v.weapon.name().toLowerCase(Locale.ROOT)));
         }
+        if (v.weapon == null && v.job == Settlement.Job.HUNTER) {
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(I18n.get("equip.knife"));
+        }
         return text.length() == 0 ? I18n.get("equip.none") : text.toString();
     }
 }

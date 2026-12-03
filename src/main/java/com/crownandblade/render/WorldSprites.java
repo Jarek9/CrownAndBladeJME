@@ -95,6 +95,11 @@ public final class WorldSprites {
         }
     }
 
+    /** A hunter hunts with what he has: bow, spear or sword, or else a knife. */
+    public static Figure.Item huntingItem(Settlement.Weapon w) {
+        return w == null ? Figure.Item.KNIFE : itemOf(w);
+    }
+
     public static Figure.Item toolOf(Settlement.Job job) {
         switch (job) {
             case FARMER:
@@ -116,7 +121,8 @@ public final class WorldSprites {
         if (u instanceof Settlement.Villager) {
             Settlement.Villager v = (Settlement.Villager) u;
             body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
-            item = v.militia ? itemOf(v.weapon) : toolOf(v.job);
+            item = v.militia ? itemOf(v.weapon)
+                    : v.job == Settlement.Job.HUNTER ? huntingItem(v.weapon) : toolOf(v.job);
         } else if (u instanceof Warband.Captain) {
             body = Figure.Body.CAPTAIN;
             item = Figure.Item.SWORD;
