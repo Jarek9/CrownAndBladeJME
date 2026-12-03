@@ -41,7 +41,11 @@ public final class Fauna implements java.io.Serializable {
     /** How close an army comes before deer bolt. */
     private static final float DEER_SHY = 18f;
 
-    private static final int MAX_WOLVES = 8;
+    private static final int MAX_WOLVES = 9;
+    /** Turns tried, in order, when the straight step is into water. */
+    private static final float[] DETOURS = {0.6f, -0.6f, 1.2f, -1.2f, 1.75f, -1.75f};
+    /** A chase that has not ended in this many days is given up. */
+    private static final float CHASE_DAYS = 2.5f;
     private static final int PACK = 4;
     private static final float WOLF_SPEED = 12f;
     private static final float WOLF_CHASE = 38f;
@@ -97,6 +101,10 @@ public final class Fauna implements java.io.Serializable {
 
         /** A grey wolf: a hunter, not game. */
         public boolean wolf;
+        /** Game days spent on the current chase. */
+        public float chaseDays;
+        /** Age in days at this she-wolf's last litter. */
+        public float lastLitter = -1000f;
 
         /** What a hungry wolf is running down, or null. */
         public Sheep chasing;
@@ -268,7 +276,7 @@ public final class Fauna implements java.io.Serializable {
         seedDeer();
         // One pack roams the region from the start: wolves are part of the
         // land, not only a winter visitor.
-        seedWolves();
+        seedWolves(false);
         seedFlocks();
     }
 
@@ -341,6 +349,16 @@ public final class Fauna implements java.io.Serializable {
         }
         wingPhase += gameDays * 60f;
         ageCarcasses(gameDays);
+        // The wolves once per tick, not searched for again by every sheep.
+        if (pack == null) {
+            pack = new ArrayList<>();
+        }
+        pack.clear();
+        for (Sheep s : sheep) {
+            if (s.wolf) {
+                pack.add(s);
+            }
+        }
 
         for (int i = 0; i < sheep.size(); i++) {
             Sheep s = sheep.get(i);
@@ -381,9 +399,29 @@ public final class Fauna implements java.io.Serializable {
             // not be - a bay between here and there is exactly the case that
             // put sheep on the water.
             if (!walkable(nx, nz)) {
-                s.targetX = s.x;
-                s.targetZ = s.z;
-                continue;
+                // Feel round the water's edge before giving up: a lake
+                // between a wolf and its quarry used to pin the wolf to the
+                // shore for the rest of its life.
+                boolean found = false;
+                float ux = dx / dist, uz = dz / dist;
+                for (float turn : DETOURS) {
+                    float c = (float) Math.cos(turn), sn = (float) Math.sin(turn);
+                    float tx = s.x + (ux * c - uz * sn) * step, tz = s.z + (ux * sn + uz * c) * step;
+                    if (walkable(tx, tz)) {
+                        nx = tx;
+                        nz = tz;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    if (s.wolf) {
+                        s.chasing = null;
+                    }
+                    s.targetX = s.x;
+                    s.targetZ = s.z;
+                    continue;
+                }
             }
             s.facing = Unit.direction(nx - s.x, nz - s.z);
             s.x = nx;
@@ -432,11 +470,12 @@ public final class Fauna implements java.io.Serializable {
             if (s.wolf) {
                 // Meat or nothing: a pack that cannot hunt starves and
                 // leaves the region to the shepherds.
-                s.hunger += season == GameClock.Season.WINTER ? 0.085f
-                        : (season == GameClock.Season.SUMMER ? 0.035f : 0.055f);
+                s.hunger += season == GameClock.Season.WINTER ? 0.06f
+                        : (season == GameClock.Season.SUMMER ? 0.025f : 0.04f);
                 if (s.hunger > 1.6f || s.ageDays > SHEEP_LIFESPAN) {
-                    sheep.set(i, sheep.get(sheep.size() - 1));
-                    sheep.remove(sheep.size() - 1);
+                    // Starved or old, it lies down and dies where it is:
+                    // nothing on the map simply vanishes.
+                    slaughter(s);
                     continue;
                 }
                 wolfDay(s, season);
@@ -455,8 +494,7 @@ public final class Fauna implements java.io.Serializable {
             }
 
             if (s.hunger > 1f || s.ageDays > SHEEP_LIFESPAN) {
-                sheep.set(i, sheep.get(sheep.size() - 1));
-                sheep.remove(sheep.size() - 1);
+                slaughter(s);
                 continue;
             }
             if (arrived) {
@@ -480,9 +518,31 @@ public final class Fauna implements java.io.Serializable {
         }
         // A pack drifts in from the wild when none is about - most often
         // with the cold, when the hills beyond are emptier still.
-        boolean cold = season == GameClock.Season.AUTUMN || season == GameClock.Season.WINTER;
-        if (wolfCount() == 0 && rng.nextFloat() < (cold ? 0.06f : 0.015f)) {
-            seedWolves();
+        // Wolves are part of the land and keep themselves going by breeding;
+        // only after a long spell with none at all does a new pack come in
+        // over the border - walking in from the wild, not appearing.
+        roamWolves();
+        int wolves = wolfCount();
+        if (wolves == 1) {
+            // A lone wolf does not stay lone for ever: before long a mate
+            // comes over the border to join it.
+            loneDays += 1f;
+            if (loneDays > 40f && rng.nextFloat() < 0.05f) {
+                loneDays = 0f;
+                immigrant();
+            }
+        } else {
+            loneDays = 0f;
+        }
+        if (wolves == 0) {
+            wolflessDays += 1f;
+            boolean cold = season == GameClock.Season.AUTUMN || season == GameClock.Season.WINTER;
+            if (wolflessDays > 30f && rng.nextFloat() < (cold ? 0.06f : 0.02f)) {
+                seedWolves(true);
+                wolflessDays = 0f;
+            }
+        } else {
+            wolflessDays = 0f;
         }
     }
 
@@ -546,16 +606,25 @@ public final class Fauna implements java.io.Serializable {
             w.chasing = null;
             return;
         }
+        w.chaseDays += gameDays;
+        float far = (float) Math.hypot(prey.x - w.x, prey.z - w.z);
+        if (w.chaseDays > CHASE_DAYS || far > 110f) {
+            // Outrun or lost: the pack lets it go and casts about again.
+            w.chasing = null;
+            w.chaseDays = 0f;
+            return;
+        }
         w.targetX = prey.x;
         w.targetZ = prey.z;
         float dx = prey.x - w.x, dz = prey.z - w.z;
-        if (dx * dx + dz * dz < 1.4f * 1.4f) {
+        if (dx * dx + dz * dz < 1.6f * 1.6f) {
+            w.chaseDays = 0f;
             if (slaughter(prey)) {
                 wolfKills.add(new float[]{prey.x, prey.z});
             }
             // The whole pack feeds on the kill, not only the one that made it.
             for (Sheep mate : sheep) {
-                if (mate.wolf && Math.hypot(mate.x - w.x, mate.z - w.z) < 30) {
+                if (mate.wolf && Math.hypot(mate.x - w.x, mate.z - w.z) < 45) {
                     mate.hunger = Math.max(0f, mate.hunger - 1.0f);
                     if (mate.chasing == prey) {
                         mate.chasing = null;
@@ -570,14 +639,14 @@ public final class Fauna implements java.io.Serializable {
     }
 
     /** Grazing animals that catch a wolf's scent run from it. */
+    /** Not saved: rebuilt every tick (and so created again after a load). */
+    private transient List<Sheep> pack;
+
     private void fleeWolves(Sheep s) {
         if (s.fleeing > 0f) {
             return;
         }
-        for (Sheep w : sheep) {
-            if (!w.wolf) {
-                continue;
-            }
+        for (Sheep w : pack) {
             float dx = s.x - w.x, dz = s.z - w.z;
             float d2 = dx * dx + dz * dz;
             if (d2 < WOLF_SCENT * WOLF_SCENT && d2 > 1e-4f) {
@@ -670,7 +739,7 @@ public final class Fauna implements java.io.Serializable {
         // animal around this one pulls its choice of grazing toward it.
         float hx = 0f, hz = 0f;
         int herd = 0;
-        float herdReach = s.deer ? 45f : 35f;
+        float herdReach = s.wolf ? 60f : (s.deer ? 45f : 35f);
         for (Sheep o : sheep) {
             if (o == s || o.deer != s.deer || o.wolf != s.wolf) {
                 continue;
@@ -690,13 +759,18 @@ public final class Fauna implements java.io.Serializable {
         float bx = s.x, bz = s.z;
         for (int i = 0; i < 6; i++) {
             float angle = rng.nextFloat() * (float) Math.PI * 2f;
-            float reach = s.deer ? 10f + rng.nextFloat() * 26f : 8f + rng.nextFloat() * 26f;
+            float reach = s.wolf ? 18f + rng.nextFloat() * 40f
+                    : s.deer ? 10f + rng.nextFloat() * 26f : 8f + rng.nextFloat() * 26f;
             float cx = s.x + (float) Math.cos(angle) * reach;
             float cz = s.z + (float) Math.sin(angle) * reach;
             if (!walkable(cx, cz)) {
                 continue;
             }
             float score = grass[grassIndex(cx, cz)] + rng.nextFloat() * 0.15f;
+            if (s.wolf && !Float.isNaN(roamX)) {
+                // Not grass but the pack's road: toward its next stretch.
+                score = -(float) Math.hypot(cx - roamX, cz - roamZ) * 0.05f + rng.nextFloat() * 0.6f;
+            }
             if (herd > 0) {
                 float dh = (float) Math.hypot(cx - hx, cz - hz);
                 score -= Math.max(0f, dh - 8f) * 0.02f;
@@ -733,27 +807,70 @@ public final class Fauna implements java.io.Serializable {
      * quarry. Fed, it roams the pack's range. In winter they are hungrier
      * and bolder; in spring a fed pack breeds.
      */
+    private transient Pathfinder paths;
+
+    /** Lets the pack judge which quarry it can actually reach over land. */
+    public void setPathfinder(Pathfinder paths) {
+        this.paths = paths;
+    }
+
     private void wolfDay(Sheep w, GameClock.Season season) {
         boolean winter = season == GameClock.Season.WINTER;
         if (w.chasing == null && w.hunger > (winter ? 0.35f : 0.5f)) {
             Sheep best = null;
-            float bestD = (winter ? 90f : 60f) * (winter ? 90f : 60f);
+            // The hungrier, the further it will go for a meal.
+            float range = (winter ? 90f : 60f) * (1f + Math.min(1f, w.hunger));
+            float bestD = range * range;
+            // Thin game is hard to find: a scattered last few are passed
+            // over unless the pack is starving, so prey and pack can both
+            // go on living on the same land.
+            boolean starving = w.hunger > 1.2f;
+            boolean sheepThin = sheepCount() < 20, deerThin = deerCount() < 6;
             for (Sheep o : sheep) {
                 if (o.wolf || o.hunted) {
                     continue;
                 }
+                if (!starving && (o.deer ? deerThin : sheepThin)) {
+                    continue;
+                }
                 float dx = o.x - w.x, dz = o.z - w.z;
                 float d = (dx * dx + dz * dz) * (o.adult() ? 1f : 0.5f);
+                // Deer are fleeter: worth it only close; sheep are the
+                // pack's bread. Nothing across water is worth starting.
+                if (o.deer) {
+                    d *= 1.8f;
+                }
+                // Desperate, it tries even round the water.
+                if (d < bestD && w.hunger < 1.0f && paths != null && !paths.clear(w.x, w.z, o.x, o.z)) {
+                    continue;
+                }
                 if (d < bestD) {
                     bestD = d;
                     best = o;
                 }
+            }
+            if (best == null && w.hunger > 0.8f) {
+                // Nothing within reach: the pack's rounds turn toward the
+                // nearest flock or herd, wherever it grazes.
+                float nd = Float.MAX_VALUE;
+                for (Sheep o : sheep) {
+                    if (!o.wolf) {
+                        float d = (o.x - w.x) * (o.x - w.x) + (o.z - w.z) * (o.z - w.z);
+                        if (d < nd) {
+                            nd = d;
+                            roamX = o.x;
+                            roamZ = o.z;
+                        }
+                    }
+                }
+                roamDays = 4f;
             }
             if (best != null) {
                 for (Sheep mate : sheep) {
                     if (mate.wolf && mate.chasing == null
                             && Math.hypot(mate.x - w.x, mate.z - w.z) < 30) {
                         mate.chasing = best;
+                        mate.chaseDays = 0f;
                     }
                 }
             }
@@ -761,25 +878,138 @@ public final class Fauna implements java.io.Serializable {
         if (w.chasing == null && Math.abs(w.targetX - w.x) < 2f && Math.abs(w.targetZ - w.z) < 2f) {
             chooseTarget(w);
         }
+        // A fed she-wolf whelps once in spring: a litter of two to four
+        // that follows the pack and grows into it.
         if (season == GameClock.Season.SPRING && w.adult() && (w.variant & 1) == 1
-                && w.hunger < 0.3f && wolfCount() < MAX_WOLVES && rng.nextFloat() < 0.008f) {
-            addAnimal(w.x, w.z, 0f, Kind.WOLF);
+                && w.hunger < 0.45f && w.ageDays - w.lastLitter > 120f
+                && wolfCount() < MAX_WOLVES && rng.nextFloat() < 0.04f) {
+            w.lastLitter = w.ageDays;
+            int pups = 2 + rng.nextInt(3);
+            for (int k = 0; k < pups && wolfCount() < MAX_WOLVES; k++) {
+                Sheep pup = addAnimal(w.x + rng.nextFloat() * 2f - 1f, w.z + rng.nextFloat() * 2f - 1f, 0f, Kind.WOLF);
+                if (pup != null) {
+                    pup.targetX = w.targetX;
+                    pup.targetZ = w.targetZ;
+                }
+            }
         }
     }
 
-    private void seedWolves() {
-        for (int attempt = 0; attempt < 400; attempt++) {
-            // In from an edge of the map, out of the wild beyond it.
+    private float loneDays;
+
+    /** One wolf walking in over the border toward the one already here. */
+    private void immigrant() {
+        Sheep lone = null;
+        for (Sheep o : sheep) {
+            if (o.wolf) {
+                lone = o;
+            }
+        }
+        if (lone == null) {
+            return;
+        }
+        for (int attempt = 0; attempt < 100; attempt++) {
             float along = rng.nextFloat() * (BattleMap.VERTS - 40) + 20;
             int side = rng.nextInt(4);
-            float x = side == 0 ? 12 : side == 1 ? BattleMap.VERTS - 12 : along;
-            float z = side == 2 ? 12 : side == 3 ? BattleMap.VERTS - 12 : along;
+            float x = side == 0 ? 3 : side == 1 ? BattleMap.VERTS - 3 : along;
+            float z = side == 2 ? 3 : side == 3 ? BattleMap.VERTS - 3 : along;
             if (!walkable(x, z)) {
                 continue;
             }
+            Sheep w = addAnimal(x, z, ADULT_AT_DAYS + rng.nextFloat() * 200f, Kind.WOLF);
+            if (w != null) {
+                // The opposite sex to the lone one, so the two can breed.
+                w.variant = (byte) ((lone.variant & 1) == 0 ? (w.variant | 1) : (w.variant & ~1));
+                w.targetX = lone.x;
+                w.targetZ = lone.z;
+            }
+            return;
+        }
+    }
+
+    /** Days with no wolf in the region; a new pack only comes after a long spell. */
+    private float wolflessDays;
+    /** Where the pack is heading on its rounds; moved on every week or two. */
+    private float roamX = Float.NaN, roamZ = Float.NaN, roamDays;
+
+    /**
+     * A pack travels: its range is the whole region, worked a part at a time.
+     * Every week or two the pack picks a new stretch of country far from the
+     * last and drifts there, so wolves turn up in every corner over a year
+     * rather than haunting one hill.
+     */
+    private void roamWolves() {
+        roamDays -= 1f;
+        if (roamDays > 0f && !Float.isNaN(roamX)) {
+            return;
+        }
+        roamDays = 7f + rng.nextFloat() * 9f;
+        for (int t = 0; t < 40; t++) {
+            float x = 20f + rng.nextFloat() * (BattleMap.VERTS - 40f);
+            float z = 20f + rng.nextFloat() * (BattleMap.VERTS - 40f);
+            if (!walkable(x, z)) {
+                continue;
+            }
+            if (!Float.isNaN(roamX) && Math.hypot(x - roamX, z - roamZ) < BattleMap.VERTS * 0.3f) {
+                continue;
+            }
+            roamX = x;
+            roamZ = z;
+            return;
+        }
+    }
+
+    /**
+     * @param fromEdge a pack arriving later walks in over the border from the
+     *                 wild; the first one already lives somewhere inland
+     */
+    private void seedWolves(boolean fromEdge) {
+        for (int attempt = 0; attempt < 400; attempt++) {
+            float x, z;
+            float along = rng.nextFloat() * (BattleMap.VERTS - 40) + 20;
+            int side = rng.nextInt(4);
+            if (fromEdge) {
+                x = side == 0 ? 3 : side == 1 ? BattleMap.VERTS - 3 : along;
+                z = side == 2 ? 3 : side == 3 ? BattleMap.VERTS - 3 : along;
+            } else {
+                // The den is where the game is: of a dozen likely spots, the
+                // one with most animals grazing round it.
+                float bx = Float.NaN, bz = Float.NaN;
+                int bestN = -1;
+                for (int t = 0; t < 12; t++) {
+                    float cx = 30 + rng.nextFloat() * (BattleMap.VERTS - 60);
+                    float cz = 30 + rng.nextFloat() * (BattleMap.VERTS - 60);
+                    if (!walkable(cx, cz)) {
+                        continue;
+                    }
+                    int n = 0;
+                    for (Sheep o : sheep) {
+                        if (!o.wolf && Math.abs(o.x - cx) < 70 && Math.abs(o.z - cz) < 70) {
+                            n++;
+                        }
+                    }
+                    if (n > bestN) {
+                        bestN = n;
+                        bx = cx;
+                        bz = cz;
+                    }
+                }
+                x = Float.isNaN(bx) ? 30 + rng.nextFloat() * (BattleMap.VERTS - 60) : bx;
+                z = Float.isNaN(bz) ? 30 + rng.nextFloat() * (BattleMap.VERTS - 60) : bz;
+            }
+            if (!walkable(x, z)) {
+                continue;
+            }
+            float inX = BattleMap.VERTS / 2f - x, inZ = BattleMap.VERTS / 2f - z;
+            float len = (float) Math.max(1, Math.hypot(inX, inZ));
             for (int k = 0; k < PACK; k++) {
-                addAnimal(x + (rng.nextFloat() - 0.5f) * 6f, z + (rng.nextFloat() - 0.5f) * 6f,
+                Sheep w = addAnimal(x + (rng.nextFloat() - 0.5f) * 4f, z + (rng.nextFloat() - 0.5f) * 4f,
                         ADULT_AT_DAYS + rng.nextFloat() * 300f, Kind.WOLF);
+                if (w != null && fromEdge) {
+                    // Heading in, off the border where they came from.
+                    w.targetX = x + inX / len * 45f;
+                    w.targetZ = z + inZ / len * 45f;
+                }
             }
             return;
         }

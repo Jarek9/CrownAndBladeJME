@@ -329,6 +329,9 @@ public final class Region implements java.io.Serializable {
 
     public void advance(float gameDays, double day, Fauna fauna, float marchFactor) {
         this.fauna = fauna;
+        if (fauna != null) {
+            fauna.setPathfinder(paths);
+        }
         for (Warband b : bands) {
             b.advance(gameDays, fauna, marchFactor);
         }
