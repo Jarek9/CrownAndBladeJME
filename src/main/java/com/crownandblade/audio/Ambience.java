@@ -274,20 +274,43 @@ public final class Ambience {
         Random r = new Random(29);
         double len = 10.0;
         float[] out = Synth.buffer(len);
-        for (int v = 0; v < 26; v++) {
-            double f = 110 + r.nextDouble() * 140;
-            double at = r.nextDouble() * (len - 1.2);
-            Synth.voiced(out, at, 0.4 + r.nextDouble() * 0.8, f,
-                    new double[]{1.0, 0.8, 0.6, 0.45, 0.3, 0.2}, 6, 0.04,
-                    r.nextDouble() * 0.2 - 0.1, 4, 0.2, 0.4, 0.35, 0.18);
+        // The crowd: not voices singing but a rough roar of many men,
+        // rising and falling as the fighting surges. Long held vowels with
+        // vibrato, however many, read as a choir; noise shaped by a
+        // shout's resonance reads as men at a distance.
+        float[] roar = Synth.buffer(len);
+        Synth.tone(roar, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 100);
+        float[] chest = roar.clone();
+        Synth.bandPass(roar, 620, 1.4);
+        Synth.bandPass(chest, 1150, 2.0);
+        Synth.mix(roar, chest, 0, 0.5);
+        for (int i = 0; i < roar.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double surge = 0.55 + 0.25 * Math.sin(t * 1.3 + Math.sin(t * 0.37) * 2.0)
+                    + 0.20 * Math.sin(t * 3.1 + 1.7);
+            roar[i] *= (float) Math.max(0.15, surge);
         }
-        Synth.bandPass(out, 700, 0.6);
-        for (int k = 0; k < 40; k++) {
-            double at = r.nextDouble() * (len - 0.4);
-            double f = 900 + r.nextDouble() * 900;
-            Synth.tone(out, at, 0.35, f, 0.06, Synth.Wave.SINE, 0.0004, 0.08);
-            Synth.tone(out, at, 0.35, f * 2.76, 0.04, Synth.Wave.SINE, 0.0004, 0.05);
+        Synth.mix(out, roar, 0, 0.55);
+        // Now and then one man nearer than the rest: a short bark - "hah!",
+        // "ho!" - pitched, but over in a breath and falling, with no
+        // vibrato to sing.
+        for (int v = 0; v < 22; v++) {
+            double f = 120 + r.nextDouble() * 110;
+            double at = r.nextDouble() * (len - 0.5);
+            Synth.voiced(out, at, 0.12 + r.nextDouble() * 0.14, f,
+                    new double[]{1.0, 0.7, 0.5, 0.35, 0.2}, 0, 0,
+                    0.25 + r.nextDouble() * 0.2, 14, 0.06, 0.6, 0.6, 0.12);
         }
+        Synth.bandPass(out, 750, 0.7);
+        // Steel: short noisy ticks, not ringing tones.
+        float[] steel = Synth.buffer(len);
+        for (int k = 0; k < 46; k++) {
+            double at = r.nextDouble() * (len - 0.2);
+            Synth.tone(steel, at, 0.05, 1, 0.3 + r.nextDouble() * 0.4, Synth.Wave.NOISE, 0.0002,
+                    0.006 + r.nextDouble() * 0.01);
+        }
+        Synth.highPass(steel, 2400);
+        Synth.mix(out, steel, 0, 0.5);
         float[] feet = Synth.buffer(len);
         Synth.tone(feet, 0, len, 1, 0.5, Synth.Wave.NOISE, 0.001, 100);
         Synth.lowPass(feet, 300);

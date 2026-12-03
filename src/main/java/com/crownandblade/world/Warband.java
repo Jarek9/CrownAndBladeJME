@@ -61,6 +61,8 @@ public final class Warband implements java.io.Serializable {
 
 
         public final Warband band;
+        /** Game days he has been held up mid-march, to tell a check from a halt. */
+        public float stillDays;
         public float ageDays;
         public float loyalty = 1f;
         public boolean deserted;
@@ -1380,11 +1382,42 @@ public final class Warband implements java.io.Serializable {
         return best;
     }
 
+    /** Scratch for the column's trail lookups. */
+    private transient float[] spot;
+
+    /**
+     * The point {@code distance} behind the captain measured along the trail
+     * he has walked, interpolated between markers.
+     *
+     * @return false when the trail is shorter than that
+     */
+    private boolean trailPoint(float[][] path, float distance, float[] out) {
+        float px = captain.x, pz = captain.z;
+        float left = distance;
+        for (float[] p : path) {
+            float dx = p[0] - px, dz = p[1] - pz;
+            float seg = (float) Math.sqrt(dx * dx + dz * dz);
+            if (seg >= left && seg > 1e-4f) {
+                float t = left / seg;
+                out[0] = px + dx * t;
+                out[1] = pz + dz * t;
+                return true;
+            }
+            left -= seg;
+            px = p[0];
+            pz = p[1];
+        }
+        return false;
+    }
+
     private void followTrail(float gameDays) {
         if (gameDays <= 0f) {
             return;
         }
         settleDeserters();
+        if (spot == null) {
+            spot = new float[2];
+        }
         restDays = marching ? 0f : restDays + gameDays;
         boolean ring = restDays > 0.15f;
         float[][] path = trail.toArray(new float[0][]);
@@ -1436,7 +1469,9 @@ public final class Warband implements java.io.Serializable {
                 int rankNo = (following - 1) / abreast + 1;
                 int lane = (following - 1) % abreast;
                 int back = (int) ((rankNo * RANK_SPACING) / TRAIL_STEP);
-                if (ring || path.length == 0 || back >= path.length || !captain.alive()) {
+                boolean onTrail = !ring && path.length > 0 && back < path.length && captain.alive()
+                        && trailPoint(path, rankNo * RANK_SPACING, spot);
+                if (!onTrail) {
                     // Halted, or no trail yet: a loose ring around the
                     // captain, which puts his men between him and whoever
                     // comes at him.
@@ -1453,8 +1488,13 @@ public final class Warband implements java.io.Serializable {
                     tx = cx + (float) Math.cos(a) * r;
                     tz = cz + (float) Math.sin(a) * r;
                 } else {
-                    tx = path[back][0];
-                    tz = path[back][1];
+                    // A point that slides smoothly along the trail as the
+                    // captain moves, not the nearest trail marker: a target
+                    // that jumped from marker to marker made every man take
+                    // a step, stop, and take another.
+                    tx = spot[0];
+                    tz = spot[1];
+                    back = Math.min(back, path.length - 1);
                     float side = (lane - (abreast - 1) * 0.5f) * LANE_SPACING;
                     if (side != 0f) {
                         // Across the line of march at this point of the trail.
@@ -1479,11 +1519,20 @@ public final class Warband implements java.io.Serializable {
             // than stringing out further with every step he takes.
             // Deserters go their own way and find it round the water; the men
             // in the column follow the captain's trail, which already does.
+            // In the column a man keeps right on his point (a short stop
+            // distance), so he moves every frame the captain does instead
+            // of halting short of his place and starting again.
+            boolean inColumn = !s.deserted && marching && !ring;
             float moved = s.deserted
                     ? s.walkRouted(map, paths, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, false)
-                    : s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, canSail());
+                    : s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, inColumn ? 0.08f : 0.7f, canSail());
             if (moved > 0f) {
+                s.stillDays = 0f;
                 s.setAct(Unit.Act.WALK);
+            } else if (s.act == Unit.Act.WALK && inColumn && (s.stillDays += gameDays) < 0.04f) {
+                // A moment's check in the stride is not a halt: switching to
+                // standing and back restarted the walk cycle on its first
+                // frame, which read as a shuffle.
             } else if (s.act != Unit.Act.ATTACK || s.target == null) {
                 if (isCamped() && !s.deserted) {
                     // In camp everyone sits down facing the fire.

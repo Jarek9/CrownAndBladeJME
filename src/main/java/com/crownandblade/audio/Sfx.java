@@ -341,30 +341,37 @@ public final class Sfx {
             }
 
             case BLEAT: {
-                // A ewe's "beee": a bright, nasal vowel that opens with a
-                // quick rise, holds with a slow, gentle waver and sags at
-                // the end. The waver is kept slow and shallow - fast and
-                // deep, it turns into a growl.
-                double len = take == 0 ? 0.68 : 0.82;
-                double f = take == 0 ? 340 : 300;
+                // A ewe's "meh": short - under half a second - opening
+                // nasal through closed lips and breaking into a bright,
+                // buzzy "eh" that thins away. A long held vowel with a
+                // waver was what kept it sounding like a voice, not a sheep.
+                double len = take == 0 ? 0.40 : 0.48;
+                double f = take == 0 ? 330 : 295;
                 float[] buzz = Synth.buffer(len + 0.05);
                 Synth.voiced(buzz, 0.0, len, f,
-                        new double[]{1.0, 0.8, 0.65, 0.5, 0.38, 0.28, 0.2, 0.14},
-                        7.0, 0.018, -0.12, 9.0, 0.08, 0.40, 0.03, 1.0);
-                for (int i = 0; i < buzz.length; i++) {
+                        new double[]{1.0, 0.9, 0.75, 0.6, 0.48, 0.36, 0.26, 0.18, 0.12},
+                        0, 0, -0.07, 11.0, 0.06, 0.50, 0.08, 1.0);
+                // "m": lips closed, the sound comes out of the nose.
+                float[] nasal = Synth.formants(buzz, new double[]{280, 1250, 2500},
+                        new double[]{1.0, 0.25, 0.08}, 5.0);
+                // "eh": open and bright.
+                float[] open = Synth.formants(buzz, new double[]{640, 1820, 2600},
+                        new double[]{1.0, 0.65, 0.22}, 4.5);
+                float[] v = Synth.buffer(len + 0.05);
+                int lips = (int) (0.07 * Synth.RATE);
+                for (int i = 0; i < v.length; i++) {
+                    float k = Math.min(1f, Math.max(0f, (i - lips * 0.5f) / lips));
                     double t = i / (double) Synth.RATE;
-                    // Pitch sags over the call; the loudness wavers with it.
-                    buzz[i] *= (float) (0.9 + 0.1 * Math.sin(t * Math.PI * 2 * 7.0));
+                    // The voice catches a couple of times as the breath runs
+                    // out - a slow flutter, not a trill.
+                    float flutter = (float) (1.0 - 0.10 * Math.max(0.0, t / len - 0.45)
+                            * (1 + Math.sin(t * Math.PI * 2 * 9.0)));
+                    v[i] = (nasal[i] * (1f - k) * 0.8f + open[i] * k) * flutter;
                 }
-                // Open "e" as in "beee": a high first resonance and a
-                // middling second. A low first one and a high second one
-                // made the "yyy" of the last version.
-                float[] v = Synth.formants(buzz, new double[]{700, 1750, 2650},
-                        new double[]{1.0, 0.6, 0.18}, 4.5);
-                Synth.lowPass(v, 3500);
-                s = Synth.buffer(len + 0.6);
+                Synth.lowPass(v, 4000);
+                s = Synth.buffer(len + 0.25);
                 Synth.mix(s, v, 0, 1);
-                Synth.reverb(s, 0.7, 0.6, 0.2, false);
+                Synth.reverb(s, 0.35, 0.6, 0.10, false);
                 return s;
             }
 
@@ -516,16 +523,21 @@ public final class Sfx {
             }
 
             case DEATH: {
-                // A man's cry falling away, then the body going down. The
-                // voice is a harmonic stack with a breath of air; the pitch
-                // drop is the cry.
-                s = Synth.buffer(1.1);
-                double f = 150 + take * 22 + r.nextDouble() * 10;
-                Synth.voiced(s, 0, 0.55, f, new double[]{1.0, 0.75, 0.55, 0.40, 0.25, 0.15},
-                        6.0, 0.03, 0.35, 5.0, 0.08, 0.55, 0.25, 0.7);
-                Synth.bandPass(s, 750 + take * 60, 0.9);
-                Synth.drum(s, 0.42 + take * 0.03, 58, 0.8, 0.08, 1.0, 80 + take);
-                Synth.reverb(s, 0.45, 0.5, 0.2, false);
+                // A man struck down: a short, choked grunt - breath forced
+                // out more than a note sung - and the body going down.
+                // The old long, wavering cry, several at once in a melee,
+                // was a choir.
+                s = Synth.buffer(0.75);
+                double f = 115 + take * 16 + r.nextDouble() * 10;
+                float[] grunt = Synth.buffer(0.75);
+                Synth.voiced(grunt, 0, 0.2 + take * 0.03, f, new double[]{1.0, 0.7, 0.5, 0.3, 0.18},
+                        0, 0, 0.30, 12.0, 0.04, 0.7, 0.75, 0.8);
+                float[] vowel = Synth.formants(grunt, new double[]{560 + take * 40, 1100, 2400},
+                        new double[]{1.0, 0.5, 0.15}, 5.0);
+                Synth.mix(s, vowel, 0, 1.0);
+                Synth.drum(s, 0.24 + take * 0.03, 58, 0.8, 0.07, 1.0, 80 + take);
+                Synth.lowPass(s, 3200);
+                Synth.reverb(s, 0.4, 0.55, 0.15, false);
                 return s;
             }
 
@@ -600,18 +612,27 @@ public final class Sfx {
             }
 
             case CHEER: {
-                // A village welcoming its new lord: a crowd of voices on an
-                // open "ah", each starting a moment apart.
-                s = Synth.buffer(2.2);
-                for (int v = 0; v < 14; v++) {
-                    double f = 140 + r.nextDouble() * 160;
-                    double at = r.nextDouble() * 0.25;
-                    Synth.voiced(s, at, 1.0 + r.nextDouble() * 0.6, f,
-                            new double[]{1.0, 0.8, 0.7, 0.5, 0.35, 0.2},
-                            5 + r.nextDouble() * 3, 0.03, -0.08, 4, 0.15, 0.5, 0.3, 0.25);
+                // A village welcoming its new lord: a ragged crowd shout -
+                // two short whoops a moment apart over the roar of people -
+                // rather than voices holding an "ah", which sang like a choir.
+                s = Synth.buffer(1.6);
+                float[] roar = Synth.buffer(1.6);
+                Synth.tone(roar, 0.0, 1.5, 1, 1.0, Synth.Wave.NOISE, 0.08, 0.45);
+                Synth.bandPass(roar, 900, 1.2);
+                Synth.mix(s, roar, 0, 0.45);
+                for (int shout = 0; shout < 2; shout++) {
+                    double base = shout * 0.5;
+                    for (int v = 0; v < 9; v++) {
+                        double f = 150 + r.nextDouble() * 140;
+                        double at = base + r.nextDouble() * 0.12;
+                        // A whoop rises; no vibrato, over in a breath.
+                        Synth.voiced(s, at, 0.28 + r.nextDouble() * 0.12, f,
+                                new double[]{1.0, 0.75, 0.55, 0.35, 0.2}, 0, 0,
+                                -0.18, 6, 0.12, 0.55, 0.45, 0.22);
+                    }
                 }
                 Synth.bandPass(s, 850, 0.6);
-                Synth.reverb(s, 0.7, 0.5, 0.3, false);
+                Synth.reverb(s, 0.6, 0.5, 0.25, false);
                 return s;
             }
 

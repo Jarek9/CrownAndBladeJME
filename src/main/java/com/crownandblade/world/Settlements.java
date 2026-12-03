@@ -448,6 +448,13 @@ public final class Settlements implements java.io.Serializable {
      * eye can see and which keeps a big region cheap. Unset, everything
      * runs at full detail.
      */
+    /** A downpour: field hands shelter under their roofs until it passes. */
+    private transient boolean downpour;
+
+    public void setDownpour(boolean downpour) {
+        this.downpour = downpour;
+    }
+
     public void setFocus(float x, float z, float reach) {
         focusSet = true;
         focusX = x;
@@ -627,6 +634,9 @@ public final class Settlements implements java.io.Serializable {
         if (trading(s, v)) {
             return;
         }
+        if (downpour && shelter(s, v)) {
+            return;
+        }
         if (v.fetching != null) {
             // Out for something lying in the field: done when it is gone,
             // picked up by him or by anybody else.
@@ -690,6 +700,39 @@ public final class Settlements implements java.io.Serializable {
         if (v.prey != null) {
             v.prey.hunted = true;
         }
+    }
+
+    /**
+     * In a downpour nobody hoes a field or fells a tree: whoever is not
+     * already on the way home with a load leaves the work where it is and
+     * waits it out under the eaves of a house. Fishers fish on - they are
+     * wet anyway - and the day's work is simply lost.
+     *
+     * @return true when he went to shelter
+     */
+    private boolean shelter(Settlement s, Settlement.Villager v) {
+        if (v.carrying || v.fetching != null || s.houses.isEmpty()
+                || (v.job != Settlement.Job.FARMER && v.job != Settlement.Job.LUMBERJACK)) {
+            return false;
+        }
+        v.working = false;
+        v.workLeft = 0f;
+        v.hasWorkSite = false;
+        if (!Float.isNaN(v.claimX)) {
+            // Let go of the tree he had marked, so it is free when the sky clears.
+            if (vegetationRef != null) {
+                vegetationRef.release(v.claimX, v.claimZ);
+            }
+            v.claimX = Float.NaN;
+            v.claimZ = Float.NaN;
+        }
+        Settlement.House h = s.houses.get(Math.floorMod(s.villagers.indexOf(v), s.houses.size()));
+        // By the wall facing the square, out of the worst of it.
+        float dx = s.x - h.x, dz = s.z - h.z;
+        float d = (float) Math.max(1e-3, Math.hypot(dx, dz));
+        v.targetX = h.x + dx / d * 2.2f;
+        v.targetZ = h.z + dz / d * 2.2f;
+        return true;
     }
 
     /**
