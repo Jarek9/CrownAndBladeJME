@@ -54,7 +54,13 @@ public final class VegetationMesh {
     }
 
     public Frame frame(Vegetation.Plant p, GameClock.Season season) {
-        return sprites.tree(WorldSprites.SPECIES[p.species.ordinal()], season.ordinal(), p.variant);
+        return sprites.tree(WorldSprites.SPECIES[p.species.ordinal()], stateOf(p, season), p.variant);
+    }
+
+    /** Season frame for a living plant; withering and dead have their own. */
+    public static int stateOf(Vegetation.Plant p, GameClock.Season season) {
+        return p.stage == 2 ? com.crownandblade.render.bake.Trees.DEAD
+                : p.stage == 1 ? com.crownandblade.render.bake.Trees.WITHERED : season.ordinal();
     }
 
     private static float lift(Vegetation.Species species) {

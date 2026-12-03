@@ -136,7 +136,7 @@ public final class WorldSprites {
 
     public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
                            com.crownandblade.core.GameClock.Season season) {
-        return sprites.tree(SPECIES[p.species.ordinal()], season.ordinal(), p.variant);
+        return sprites.tree(SPECIES[p.species.ordinal()], VegetationMesh.stateOf(p, season), p.variant);
     }
 
     /** Winter cover, 0..1; past the half the roofs are white. */

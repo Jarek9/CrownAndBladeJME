@@ -19,9 +19,27 @@ public final class Trees {
     }
 
     public static final int SEASONS = 4;
+    /** The four seasons, then withering and dead: frames per variant. */
+    public static final int STATES = 6;
+    public static final int WITHERED = 4, DEAD = 5;
     public static final int VARIANTS = 4;
 
     private static final int SPRING = 0, SUMMER = 1, AUTUMN = 2, WINTER = 3;
+
+    /** Weathered, barkless wood of a dead tree. */
+    private static final Mat DEADWOOD = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double streak = 0.85 + 0.2 * Math.sin(y * 29 + Math.sin(x * 37 + z * 41) * 2);
+        out[0] = 0.47 * streak;
+        out[1] = 0.43 * streak;
+        out[2] = 0.38 * streak;
+    });
+    private static final Mat DRY = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double n = noise(x * 6, y * 6, z * 6);
+        double k = 0.75 + 0.4 * n;
+        out[0] = 0.52 * k;
+        out[1] = 0.38 * k;
+        out[2] = 0.16 * k;
+    });
 
     private static final Mat BARK = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         double streak = 0.85 + 0.2 * Math.sin(y * 23 + Math.sin(x * 40 + z * 40) * 2);
@@ -41,6 +59,14 @@ public final class Trees {
     public static void draw(Raster r, Species species, int season, int variant) {
         Trees t = new Trees(r, 0x9E3779B97F4A7C15L * (variant + 1) + species.ordinal() * 7919L);
         r.ink = 0.45;
+        if (season == DEAD) {
+            t.snag(species);
+            return;
+        }
+        if (season == WITHERED) {
+            t.withered(species);
+            return;
+        }
         switch (species) {
             case CONIFER:
                 t.conifer(season, variant);
@@ -82,6 +108,121 @@ public final class Trees {
             v += w * hash3(xi + dx, yi + dy, zi + dz);
         }
         return v;
+    }
+
+    // --------------------------------------------------------- end of life
+
+    /**
+     * A tree in its last years: the same shape, but the foliage thin, dry
+     * and brown, gaps in the crown where limbs have died back.
+     */
+    private void withered(Species species) {
+        switch (species) {
+            case CONIFER: {
+                double lean = (rnd(1) - 0.5) * 0.12;
+                double height = 4.2 * (0.9 + rnd(2) * 0.15);
+                r.capsule(V.of(0, 0, 0), V.of(lean, height - 0.4, 0), 0.13, 0.04, BARK);
+                int tiers = 5 + (int) (rnd(3) * 2);
+                for (int i = 0; i < tiers; i++) {
+                    // Every other tier has died back to bare whorls.
+                    double t = i / (double) (tiers - 1);
+                    double y0 = 0.55 + (height - 1.45) * t;
+                    V at = V.of(lean * (y0 / height), y0, 0);
+                    if (i % 2 == 1 || rnd(300 + i) < 0.3) {
+                        for (int k = 0; k < 4; k++) {
+                            double a = rnd(500 + i * 5 + k) * Math.PI * 2;
+                            double len = 0.9 * (1 - t * 0.7);
+                            r.capsule(at, at.add(V.of(Math.cos(a) * len, -0.15, Math.sin(a) * len)), 0.03, 0.01, BARK);
+                        }
+                        continue;
+                    }
+                    double radius = 0.95 * (1 - t * 0.78);
+                    cone(at, radius, 0.7 - t * 0.25, 9, rnd(20 + i) * 6.28, DRY);
+                }
+                break;
+            }
+            case BROADLEAF: {
+                double height = 3.6 * (0.9 + rnd(4) * 0.15);
+                V crown = V.of((rnd(5) - 0.5) * 0.3, height * 0.66, (rnd(6) - 0.5) * 0.3);
+                V fork = V.of(crown.x * 0.4, height * 0.38, crown.z * 0.4);
+                r.capsule(V.of(0, 0, 0), fork, 0.19, 0.13, BARK);
+                int limbs = 3 + (int) (rnd(7) * 2);
+                for (int i = 0; i < limbs; i++) {
+                    double a = i * Math.PI * 2 / limbs + rnd(30 + i);
+                    V tip = crown.add(V.of(Math.cos(a) * 0.75, 0.25 + rnd(40 + i) * 0.35, Math.sin(a) * 0.75));
+                    r.capsule(fork, tip, 0.10, 0.05, BARK);
+                    // Only some limbs still carry leaves, and few at that.
+                    if (rnd(320 + i) < 0.6) {
+                        double rad = 0.35 + rnd(340 + i) * 0.2;
+                        r.ellipsoid(tip, V.of(rad, 0, 0), V.of(0, rad * 0.7, 0), V.of(0, 0, rad), DRY);
+                    } else {
+                        r.capsule(tip, tip.add(V.of(Math.cos(a) * 0.4, 0.3, Math.sin(a) * 0.4)), 0.03, 0.01, BARK);
+                    }
+                }
+                break;
+            }
+            case SHRUB:
+            default: {
+                for (int i = 0; i < 6; i++) {
+                    double a = rnd(200 + i) * Math.PI * 2;
+                    V end = V.of(Math.cos(a) * 0.45, 0.5 + rnd(210 + i) * 0.4, Math.sin(a) * 0.45);
+                    r.capsule(V.of(0, 0, 0), end, 0.04, 0.01, BARK);
+                }
+                for (int i = 0; i < 2; i++) {
+                    double a = rnd(220 + i) * Math.PI * 2;
+                    r.sphere(V.of(Math.cos(a) * 0.2, 0.32, Math.sin(a) * 0.2), 0.25, DRY);
+                }
+                break;
+            }
+        }
+    }
+
+    /**
+     * A dead tree: grey wood without bark or leaf, the top snapped off and
+     * a few stubs where the limbs were. It stands a while, then it falls.
+     */
+    private void snag(Species species) {
+        switch (species) {
+            case CONIFER: {
+                double lean = (rnd(1) - 0.5) * 0.18;
+                double height = 4.2 * (0.55 + rnd(2) * 0.2);
+                V top = V.of(lean, height, 0);
+                r.capsule(V.of(0, 0, 0), top, 0.13, 0.06, DEADWOOD);
+                for (int i = 0; i < 6; i++) {
+                    double y = 0.9 + i * (height - 1.2) / 6;
+                    double a = rnd(400 + i) * Math.PI * 2;
+                    double len = 0.25 + rnd(410 + i) * 0.35;
+                    V at = V.of(lean * (y / height), y, 0);
+                    r.capsule(at, at.add(V.of(Math.cos(a) * len, -0.12, Math.sin(a) * len)), 0.035, 0.012, DEADWOOD);
+                }
+                break;
+            }
+            case BROADLEAF: {
+                double height = 3.6 * (0.9 + rnd(4) * 0.15);
+                V fork = V.of((rnd(5) - 0.5) * 0.12, height * 0.38, (rnd(6) - 0.5) * 0.12);
+                r.capsule(V.of(0, 0, 0), fork, 0.19, 0.13, DEADWOOD);
+                int limbs = 2 + (int) (rnd(7) * 2);
+                for (int i = 0; i < limbs; i++) {
+                    double a = i * Math.PI * 2 / limbs + rnd(30 + i);
+                    // Snapped short: stubs, not limbs.
+                    double len = 0.5 + rnd(420 + i) * 0.6;
+                    V tip = fork.add(V.of(Math.cos(a) * len * 0.7, len, Math.sin(a) * len * 0.7));
+                    r.capsule(fork, tip, 0.09, 0.05, DEADWOOD);
+                    r.capsule(tip, tip.add(V.of(Math.cos(a + 1) * 0.25, 0.2, Math.sin(a + 1) * 0.25)),
+                            0.03, 0.01, DEADWOOD);
+                }
+                break;
+            }
+            case SHRUB:
+            default: {
+                for (int i = 0; i < 7; i++) {
+                    double a = rnd(200 + i) * Math.PI * 2;
+                    V end = V.of(Math.cos(a) * 0.4, 0.35 + rnd(210 + i) * 0.3, Math.sin(a) * 0.4);
+                    r.capsule(V.of(0, 0, 0), end, 0.035, 0.008, DEADWOOD);
+                }
+                break;
+            }
+        }
     }
 
     // ------------------------------------------------------------ conifer

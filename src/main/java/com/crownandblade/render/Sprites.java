@@ -256,7 +256,8 @@ public final class Sprites {
             }
             treeSheets = cache;
         }
-        return cache[species.ordinal()][(season & 3) * Trees.VARIANTS + (variant & 3)];
+        int state = season < 0 || season >= Trees.STATES ? 0 : season;
+        return cache[species.ordinal()][state * Trees.VARIANTS + (variant & 3)];
     }
 
     private Frame[][] treeSheets;
@@ -494,7 +495,7 @@ public final class Sprites {
         }
         for (Trees.Species sp : Trees.Species.values()) {
             boolean shrub = sp == Trees.Species.SHRUB;
-            for (int season = 0; season < Trees.SEASONS; season++) {
+            for (int season = 0; season < Trees.STATES; season++) {
                 for (int v = 0; v < Trees.VARIANTS; v++) {
                     final int ss = season, vv = v;
                     jobs.add(new Job("tree:" + sp, season * Trees.VARIANTS + v, shrub ? 1.0 : 2.2,

@@ -37,6 +37,8 @@ public final class Vegetation implements java.io.Serializable {
         public float vigour;
         public byte variant;
         public boolean claimed;
+        /** 0 living, 1 withering, 2 a dead snag; updated once a day. */
+        public byte stage;
     }
 
     /**
@@ -98,9 +100,29 @@ public final class Vegetation implements java.io.Serializable {
         return revision;
     }
 
+    private List<float[]> fallen = new ArrayList<>();
+
+    /** Where dead trees have fallen since the last call. */
+    public List<float[]> drainFallen() {
+        if (fallen == null) {
+            fallen = new ArrayList<>();
+        }
+        if (fallen.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(fallen);
+        fallen.clear();
+        return out;
+    }
+
+    /** Share of its life at the end in which a tree withers. */
+    public static final float WITHER_SHARE = 0.12f;
+    /** Days a dead tree stands as a bare snag before it falls and rots away. */
+    public static final float SNAG_DAYS = 45f;
+
     /**
-     * Growth curve, 0 at sprouting to 1 at maturity, tapering at the end of
-     * life so a dying tree visibly shrinks back rather than vanishing whole.
+     * Growth curve, 0 at sprouting to 1 at maturity. A tree does not shrink
+     * as it ages: it withers, stands dead a while, and then it is gone.
      */
     public float scaleOf(Plant p, double day) {
         float age = (float) (day - p.birthDay);
@@ -109,9 +131,15 @@ public final class Vegetation implements java.io.Serializable {
         }
         float maturity = p.lifespan * 0.35f;
         float grown = age < maturity ? age / maturity : 1f;
-        float left = 1f - age / p.lifespan;
-        float fading = left < 0.12f ? Math.max(0f, left / 0.12f) : 1f;
-        return Math.max(0.02f, grown * fading) * p.vigour;
+        return Math.max(0.02f, grown) * p.vigour;
+    }
+
+    private static byte stageAt(Plant p, double day) {
+        float age = (float) (day - p.birthDay);
+        if (age >= p.lifespan) {
+            return 2;
+        }
+        return age >= p.lifespan * (1f - WITHER_SHARE) ? (byte) 1 : (byte) 0;
     }
 
     // ----------------------------------------------------------- simulation
@@ -130,7 +158,19 @@ public final class Vegetation implements java.io.Serializable {
 
         for (int i = plants.size() - 1; i >= 0; i--) {
             Plant p = plants.get(i);
-            if (day - p.birthDay >= p.lifespan) {
+            byte stage = stageAt(p, day);
+            if (stage != p.stage) {
+                p.stage = stage;
+                dirty[chunkOf(p.x, p.z)] = true;
+            }
+            if (day - p.birthDay >= p.lifespan + SNAG_DAYS) {
+                if (p.species != Species.SHRUB) {
+                    // The snag comes down; its stump stays a while longer.
+                    if (fallen == null) {
+                        fallen = new ArrayList<>();
+                    }
+                    fallen.add(new float[]{p.x, p.z});
+                }
                 bucketAdd(p.x, p.z, -1);
                 dirty[chunkOf(p.x, p.z)] = true;
                 plants.set(i, plants.get(plants.size() - 1));
@@ -144,10 +184,13 @@ public final class Vegetation implements java.io.Serializable {
         }
         // A sample of the population tries to spread each day; visiting every
         // plant would make the cost of a day depend on how green the map is.
-        int tries = Math.max(16, plants.size() / 40);
+        // A little more often than before: a withering tree no longer seeds
+        // and a standing snag holds its spot, so the living must make up for it.
+        int tries = Math.max(24, plants.size() / 22);
         for (int i = 0; i < tries && plants.size() < MAX_PLANTS; i++) {
             Plant parent = plants.get(rng.nextInt(plants.size()));
-            if (day - parent.birthDay < parent.lifespan * 0.35f) {
+            // Mature and still green: a withering or dead tree sets no seed.
+            if (day - parent.birthDay < parent.lifespan * 0.35f || parent.stage != 0) {
                 continue;
             }
             float reach = parent.species == Species.SHRUB ? 9f : 22f;
@@ -170,8 +213,14 @@ public final class Vegetation implements java.io.Serializable {
             // Ages are spread backwards so the starting forest is mixed rather
             // than a plantation where every tree matures on the same day.
             float lifespan = lifespanOf(species);
-            float birth = -rng.nextFloat() * lifespan * 0.8f;
+            // A few start out already old - withering or dead - so the
+            // first forest has its snags like any real one.
+            float birth = -rng.nextFloat() * (lifespan * 0.95f + SNAG_DAYS * 0.3f);
             addPlant(species, x, z, birth, lifespan);
+            if (!plants.isEmpty()) {
+                Plant last = plants.get(plants.size() - 1);
+                last.stage = stageAt(last, 0.0);
+            }
         }
     }
 
@@ -405,6 +454,11 @@ public final class Vegetation implements java.io.Serializable {
             float dx = p.x - x;
             float dz = p.z - z;
             float d = dx * dx + dz * dz;
+            // Woodcutters take the dead and dying first: seasoned wood,
+            // and the living forest left to grow.
+            if (p.stage != 0) {
+                d *= 0.35f;
+            }
             if (d < bestDistance) {
                 bestDistance = d;
                 best = p;

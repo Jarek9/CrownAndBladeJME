@@ -875,6 +875,12 @@ public class BattleState extends BaseAppState {
             }
         }
         diplomacyNews();
+        for (float[] stump : vegetation.drainFallen()) {
+            // Some fallen trees leave a stump; most rot into the leaf litter.
+            if (((int) (stump[0] * 7f + stump[1] * 13f) & 3) == 0) {
+                remnants.add(Remnants.Kind.STUMP, stump[0], stump[1], clock.days());
+            }
+        }
         for (float[] bones : fauna.drainPicked()) {
             remnants.add(Remnants.Kind.BONES, bones[0], bones[1], clock.days());
         }
