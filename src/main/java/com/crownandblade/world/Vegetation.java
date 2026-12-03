@@ -19,12 +19,16 @@ import java.util.Random;
  * capped as well because everything here ends up as triangles.
  */
 public final class Vegetation implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public enum Species {
         CONIFER, BROADLEAF, SHRUB
     }
 
     public static final class Plant implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public Species species;

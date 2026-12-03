@@ -19,6 +19,8 @@ import java.util.Random;
  * settlement worth capturing and what makes starving one out a strategy.
  */
 public final class Settlement implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public enum Job {
         FARMER, LUMBERJACK, HUNTER, FISHER
@@ -54,6 +56,8 @@ public final class Settlement implements java.io.Serializable {
     private static final float BIRTH_THRESHOLD = 2.2f;
 
     public static final class House implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public float angle;
@@ -68,6 +72,8 @@ public final class Settlement implements java.io.Serializable {
      * A tilled rectangle, oriented away from the square.
      */
     public static final class Field implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public float angle;
@@ -78,6 +84,8 @@ public final class Settlement implements java.io.Serializable {
     }
 
     public static final class Villager extends Unit implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public final Settlement home;
         public float targetX, targetZ;

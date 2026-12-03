@@ -245,7 +245,7 @@ public final class Sfx {
             case CHIRP:
                 return 0.22f;
             case WING:
-                return 0.20f;
+                return 0.14f;
             case CHOP:
                 return 0.38f;
             case SPLASH:
@@ -317,27 +317,27 @@ public final class Sfx {
             }
 
             case BLEAT: {
-                // A ewe's "meh": a low buzzing voice shaped into an open
-                // vowel, its pitch and loudness shaking in the quick tremble
-                // that makes a bleat a bleat, sagging a little at the end.
-                // Kept low and soft: it is a sound of the far meadow.
-                double len = take == 0 ? 0.62 : 0.78;
-                double f = take == 0 ? 250 : 215;
+                // A ewe's "beee": a bright, nasal vowel that opens with a
+                // quick rise, holds with a slow, gentle waver and sags at
+                // the end. The waver is kept slow and shallow - fast and
+                // deep, it turns into a growl.
+                double len = take == 0 ? 0.68 : 0.82;
+                double f = take == 0 ? 340 : 300;
                 float[] buzz = Synth.buffer(len + 0.05);
                 Synth.voiced(buzz, 0.0, len, f,
-                        new double[]{1.0, 0.75, 0.6, 0.5, 0.42, 0.35, 0.28, 0.22, 0.17, 0.12},
-                        19.0, 0.035, 0.06, 6.0, 0.10, 0.45, 0.04, 1.0);
-                // The tremble is in the loudness too.
+                        new double[]{1.0, 0.8, 0.65, 0.5, 0.38, 0.28, 0.2, 0.14},
+                        7.0, 0.018, -0.12, 9.0, 0.08, 0.40, 0.03, 1.0);
                 for (int i = 0; i < buzz.length; i++) {
                     double t = i / (double) Synth.RATE;
-                    buzz[i] *= (float) (0.7 + 0.3 * Math.sin(t * Math.PI * 2 * 19.0));
+                    // Pitch sags over the call; the loudness wavers with it.
+                    buzz[i] *= (float) (0.9 + 0.1 * Math.sin(t * Math.PI * 2 * 7.0));
                 }
-                float[] v = Synth.formants(buzz, new double[]{560, 1450, 2500},
-                        new double[]{1.0, 0.45, 0.12}, 5.0);
-                Synth.lowPass(v, 3000);
+                float[] v = Synth.formants(buzz, new double[]{480, 2100, 2900},
+                        new double[]{1.0, 0.55, 0.2}, 4.5);
+                Synth.lowPass(v, 3500);
                 s = Synth.buffer(len + 0.6);
                 Synth.mix(s, v, 0, 1);
-                Synth.reverb(s, 0.7, 0.6, 0.22, false);
+                Synth.reverb(s, 0.7, 0.6, 0.2, false);
                 return s;
             }
 
@@ -371,12 +371,28 @@ public final class Sfx {
             }
 
             case WING: {
-                s = Synth.buffer(0.45);
-                int flaps = 3 + take * 2;
-                for (int i = 0; i < flaps; i++) {
-                    Synth.tone(s, i * 0.065, 0.06, 140 + i, 0.5, Synth.Wave.NOISE, 0.006, 0.02);
+                // Wings taking off: soft whooshes of air, not a rattle. Each
+                // beat is a smooth swell of low noise; the beats slow and
+                // fade as the bird gets away.
+                double len = 0.75;
+                s = Synth.buffer(len);
+                float[] air = Synth.buffer(len);
+                Synth.tone(air, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 100);
+                Synth.lowPass(air, 1100);
+                Synth.lowPass(air, 1100);
+                int beats = 3 + take;
+                double at = 0.0, gap = 0.10;
+                for (int b = 0; b < beats; b++) {
+                    double amp = 1.0 - b * 0.18;
+                    int i0 = (int) (at * Synth.RATE), n = (int) (0.075 * Synth.RATE);
+                    for (int i = 0; i < n && i0 + i < s.length; i++) {
+                        double w = 0.5 - 0.5 * Math.cos(Math.PI * 2 * i / n);
+                        s[i0 + i] += (float) (air[i0 + i] * w * amp);
+                    }
+                    at += gap;
+                    gap *= 1.15;
                 }
-                Synth.bandPass(s, 700, 0.8);
+                Synth.reverb(s, 0.4, 0.6, 0.15, false);
                 return s;
             }
 

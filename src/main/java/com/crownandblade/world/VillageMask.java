@@ -18,6 +18,8 @@ import java.util.List;
  * march.
  */
 public final class VillageMask implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /**
      * Radius of the paved square, in world units.
@@ -40,12 +42,16 @@ public final class VillageMask implements java.io.Serializable {
     private static final float FADE = 4f;
 
     private static final class Disc implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         float x, z, radius;
         boolean paved;
     }
 
     private static final class Segment implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         float x0, z0, x1, z1;
     }
@@ -54,6 +60,8 @@ public final class VillageMask implements java.io.Serializable {
      * An oriented rectangle of tilled ground.
      */
     private static final class Plot implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         float x, z, cos, sin, halfWidth, halfDepth;
     }

@@ -21,6 +21,8 @@ import java.util.Random;
  * hundred birds cost almost nothing to simulate.
  */
 public final class Fauna implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /**
      * Grass grid resolution; one cell is four world units across.
@@ -59,6 +61,8 @@ public final class Fauna implements java.io.Serializable {
     private static final float SHEEP_LIFESPAN = 620f;
 
     public static final class Sheep implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public float targetX, targetZ;
@@ -118,12 +122,16 @@ public final class Fauna implements java.io.Serializable {
     }
 
     public static final class Bird implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float offsetX, offsetZ, offsetY;
         public float phase;
     }
 
     public static final class Flock implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float homeX, homeZ;
         public float angle, radius, speed, altitude;
@@ -148,6 +156,8 @@ public final class Fauna implements java.io.Serializable {
      * A fish mid-leap. Purely visual - it has no life beyond the arc.
      */
     public static final class Jumper implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public float phase;
@@ -883,6 +893,8 @@ public final class Fauna implements java.io.Serializable {
 
     /** A killed animal lying where it fell, until it is cut up and gone. */
     public static final class Carcass implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public int facing;

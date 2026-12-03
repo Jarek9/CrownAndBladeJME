@@ -12,6 +12,8 @@ import java.util.Random;
  * comes close - and that is enough to make a region feel contested.
  */
 public final class Rival implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     private final Warband band;
     private final Settlements settlements;

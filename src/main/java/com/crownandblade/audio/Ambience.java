@@ -86,7 +86,7 @@ public final class Ambience {
         // cicadas in the grass. It hushes under rain, and the battle din and
         // the wind from high up push it back without ever quite silencing it.
         targets[Bed.CICADAS.ordinal()] = season == GameClock.Season.SUMMER && !rain && !snow
-                ? (0.030f + 0.055f * closeness) * (1f - 0.6f * battle) : 0f;
+                ? (0.020f + 0.040f * closeness) * (1f - 0.6f * battle) : 0f;
 
         gustTime += tpf;
         float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
@@ -148,7 +148,7 @@ public final class Ambience {
         wingTimer -= tpf;
         if (wingTimer <= 0f) {
             Sfx.play(Sfx.Cue.WING, near);
-            wingTimer = 11f + rng.nextFloat() * 14f;
+            wingTimer = 35f + rng.nextFloat() * 40f;
         }
     }
 
@@ -336,7 +336,7 @@ public final class Ambience {
         for (int c = 0; c < singers; c++) {
             boolean near = c < 3;
             double fc = 4300 + r.nextDouble() * 2600;
-            double pulses = Math.round((150 + r.nextDouble() * 120) * len) / len;
+            double pulses = Math.round((320 + r.nextDouble() * 160) * len) / len;
             int phrases = 2 + r.nextInt(4);
             double phase = r.nextDouble() * Math.PI * 2;
             double ring = 1.0 / (0.0011 + r.nextDouble() * 0.0012);
@@ -351,9 +351,7 @@ public final class Ambience {
                     continue;
                 }
                 double since = t % period;
-                // Alternate clicks a touch weaker: the two tymbals.
-                double side = ((int) (t / period) & 1) == 0 ? 1.0 : 0.75;
-                double click = Math.exp(-since * ring) * Math.sin(since * fc * Math.PI * 2) * side;
+                double click = Math.exp(-since * ring) * Math.sin(since * fc * Math.PI * 2);
                 out[i] += (float) (click * phrase * gain);
             }
         }

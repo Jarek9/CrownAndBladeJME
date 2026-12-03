@@ -9,6 +9,8 @@ package com.crownandblade.world;
  * lets a farmer drop his hoe and fight beside a soldier under the same rules.
  */
 public abstract class Unit implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /** What the body is doing; the renderer maps it to an animation. */
     public enum Act {
@@ -39,6 +41,10 @@ public abstract class Unit implements java.io.Serializable {
 
     /** Game days left running from a fight after losing heart. */
     public float fleeDays;
+
+    /** Which way a walker is feeling along a shore: 1, -1, or 0 for not. */
+    private byte slide;
+    private static final double[] TURNS = {Math.PI / 4, Math.PI / 2, Math.PI * 3 / 4};
 
     /** Game days spent pressed against water; long enough, and they wade. */
     public float stuck;
@@ -172,22 +178,40 @@ public abstract class Unit implements java.io.Serializable {
         if (!canSwim && stuck > 0.3f && wadeable(map, nx, nz)) {
             canSwim = true;
         }
+        // Once in the water, out is always allowed: whoever waded into a pond
+        // swims the last of it rather than freezing at its deep middle.
+        if (!canSwim && map.isWater(Math.round(x), Math.round(z))) {
+            canSwim = true;
+        }
         if (!passable(map, nx, nz, canSwim)) {
-            // Try sliding along the shore rather than freezing against it.
-            float sx = x + (dz / dist) * step, sz = z - (dx / dist) * step;
-            if (passable(map, sx, sz, canSwim)) {
-                nx = sx;
-                nz = sz;
-            } else {
-                sx = x - (dz / dist) * step;
-                sz = z + (dx / dist) * step;
-                if (!passable(map, sx, sz, canSwim)) {
-                    stuck += gameDays;
-                    return 0f;
+            // Feel along the shore: turn a little, then more, keeping to the
+            // side chosen first. Alternating sides each step is what made
+            // walkers jitter for ever at the tip of a stream.
+            float ux = dx / dist, uz = dz / dist;
+            boolean found = false;
+            int first = slide != 0 ? slide : 1;
+            outer:
+            for (double turn : TURNS) {
+                for (int k = 0; k < 2; k++) {
+                    int side = k == 0 ? first : -first;
+                    double a = turn * side;
+                    float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+                    float sx = x + (ux * c - uz * sn) * step, sz = z + (ux * sn + uz * c) * step;
+                    if (passable(map, sx, sz, canSwim)) {
+                        nx = sx;
+                        nz = sz;
+                        slide = (byte) side;
+                        found = true;
+                        break outer;
+                    }
                 }
-                nx = sx;
-                nz = sz;
             }
+            if (!found) {
+                stuck += gameDays;
+                return 0f;
+            }
+        } else {
+            slide = 0;
         }
         face(nx - x, nz - z);
         x = nx;
@@ -197,6 +221,83 @@ public abstract class Unit implements java.io.Serializable {
             stuck = Math.max(0f, stuck - gameDays);
         }
         return step;
+    }
+
+    // ------------------------------------------------------------- routes
+
+    /** Where the current route leads, and its waypoints; null when walking straight. */
+    private float routeGoalX = Float.NaN, routeGoalZ = Float.NaN;
+    private java.util.List<float[]> route;
+    private int routeAt;
+    /** Game days before a moving goal may cost another search. */
+    private float routeAge;
+
+    /**
+     * Walks toward a point the way a person would: straight when the way is
+     * dry, round the pond when it is not. A goal that lies in water is moved
+     * to the nearest dry ground, so nobody ends up standing in a lake.
+     */
+    public float walkRouted(BattleMap map, Pathfinder paths, float tx, float tz, float speed,
+                            float gameDays, float stopAt, boolean canSwim) {
+        if (paths == null || canSwim) {
+            route = null;
+            return walkToward(map, tx, tz, speed, gameDays, stopAt, canSwim);
+        }
+        if (!passable(map, tx, tz, false)) {
+            float[] dry = dryNear(map, tx, tz);
+            if (dry != null) {
+                tx = dry[0];
+                tz = dry[1];
+            }
+        }
+        routeAge += gameDays;
+        boolean moved = Float.isNaN(routeGoalX)
+                || Math.abs(tx - routeGoalX) + Math.abs(tz - routeGoalZ) > 3f;
+        if (moved && (route == null || routeAge > 0.25f)) {
+            routeGoalX = tx;
+            routeGoalZ = tz;
+            routeAge = 0f;
+            route = paths.clear(x, z, tx, tz) ? null : paths.route(x, z, tx, tz);
+            routeAt = 0;
+        }
+        if (route == null || routeAt >= route.size()) {
+            return walkToward(map, tx, tz, speed, gameDays, stopAt, false);
+        }
+        float[] w = route.get(routeAt);
+        boolean last = routeAt == route.size() - 1;
+        if (last) {
+            w = new float[]{tx, tz};
+        }
+        float step = walkToward(map, w[0], w[1], speed, gameDays, last ? stopAt : 0f, false);
+        if (!last && (step <= 0f || Math.abs(w[0] - x) + Math.abs(w[1] - z) < 1.2f)) {
+            // Reached, or a waypoint on a wet cell edge that cannot be stood
+            // on: either way, on to the next one.
+            routeAt++;
+            if (step <= 0f) {
+                return walkRouted(map, paths, tx, tz, speed, gameDays, stopAt, false);
+            }
+        }
+        return step;
+    }
+
+    /** Forgets the route, e.g. when the walker is set somewhere new. */
+    public void clearRoute() {
+        route = null;
+        routeGoalX = Float.NaN;
+    }
+
+    /** The nearest dry spot to a point in water, or null within a short search. */
+    public static float[] dryNear(BattleMap map, float x, float z) {
+        for (int r = 1; r <= 12; r++) {
+            for (int k = 0; k < 8 * r; k++) {
+                double a = k * Math.PI * 2 / (8 * r);
+                float px = x + (float) Math.cos(a) * r, pz = z + (float) Math.sin(a) * r;
+                if (passable(map, px, pz, false)) {
+                    return new float[]{px, pz};
+                }
+            }
+        }
+        return null;
     }
 
     /** Water shallow enough to cross on foot: anything but the deeps. */

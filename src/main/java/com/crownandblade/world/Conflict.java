@@ -22,6 +22,8 @@ import java.util.Random;
  * it owes nobody loyalty and when the band at its gate is large.
  */
 public final class Conflict implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public enum EventKind {
         CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED
@@ -29,6 +31,8 @@ public final class Conflict implements java.io.Serializable {
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
     public static final class Arrow implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x0, z0, x1, z1;
         public float age, duration;
@@ -41,6 +45,8 @@ public final class Conflict implements java.io.Serializable {
     }
 
     public static final class Event implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         /** For a melee blow: steel rather than fists. */
         public boolean armed;

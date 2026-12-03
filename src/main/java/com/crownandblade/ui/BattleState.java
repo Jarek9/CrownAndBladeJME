@@ -137,6 +137,7 @@ public class BattleState extends BaseAppState {
     private Remnants remnants;
     private Weather weather = new Weather();
     private com.crownandblade.render.Birds birds;
+    private com.crownandblade.render.Dust dust;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
     private Geometry weatherGeom;
@@ -470,6 +471,8 @@ public class BattleState extends BaseAppState {
         Sfx.setListener(app.getListener());
         birds = new com.crownandblade.render.Birds(sprites, app.getAssetManager(), map, campaign.regionSeed(region));
         worldNode.attachChild(birds.node());
+        dust = new com.crownandblade.render.Dust(app.getAssetManager(), map);
+        worldNode.attachChild(dust.geometry());
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
 
@@ -797,6 +800,9 @@ public class BattleState extends BaseAppState {
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
+        dust.update(tpf, regionState.bands, clock.season(),
+                weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
+                focus.x, focus.z, zoom * 1.4f, clock.isPaused());
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
             float near = earshot(r.x, r.z);
             if (near > 0.05f) {

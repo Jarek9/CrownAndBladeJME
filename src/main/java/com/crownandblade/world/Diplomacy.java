@@ -15,6 +15,8 @@ import java.util.List;
  * at any time by ordering an attack, at the cost of the tribute and the trust.
  */
 public final class Diplomacy implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /** Game days a truce lasts. */
     public static final float TRUCE_DAYS = 25f;
@@ -30,6 +32,8 @@ public final class Diplomacy implements java.io.Serializable {
     }
 
     public static final class Pigeon implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x0, z0, x1, z1;
         public float age;
@@ -82,6 +86,8 @@ public final class Diplomacy implements java.io.Serializable {
 
     /** A change between two rival houses, for the player's news. */
     public static final class Accord implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
         public final Faction a, b;
         public final boolean peace;
         /** A truce made to stand together against the player. */

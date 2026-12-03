@@ -18,6 +18,8 @@ package com.crownandblade.core;
  * single increments would be forty keypresses.
  */
 public final class GameClock implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /**
      * One simulation tick, in game days.

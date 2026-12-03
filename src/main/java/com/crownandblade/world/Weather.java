@@ -17,6 +17,8 @@ import java.util.Random;
  * effect the player only ever sees a few metres of.
  */
 public final class Weather implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public enum Kind { CLEAR, RAIN, SNOW }
 

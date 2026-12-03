@@ -14,6 +14,8 @@ import java.util.List;
  * gangs, packs, famine - back to the villages the player is trying to keep.
  */
 public final class Petitions implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public enum Kind { GANG, WOLVES, FOOD }
 
@@ -21,6 +23,8 @@ public final class Petitions implements java.io.Serializable {
     public static final float PATIENCE = 30f;
 
     public static final class Petition implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
         public final Kind kind;
         public final Settlement village;
         /** The gang to destroy, for a GANG petition. */
@@ -38,6 +42,8 @@ public final class Petitions implements java.io.Serializable {
 
     /** Something that happened to a petition, for the news. */
     public static final class News implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
         public final Petition petition;
         public final boolean opened, granted;
 

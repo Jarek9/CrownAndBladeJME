@@ -16,12 +16,16 @@ import java.util.List;
  * graveyard of them, and the woods would never look like woods again.
  */
 public final class Remnants implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public enum Kind {
         STUMP, BONES
     }
 
     public static final class Remnant implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public float x, z;
         public Kind kind;
@@ -41,6 +45,8 @@ public final class Remnants implements java.io.Serializable {
      * It lies where it fell until somebody walks over it, or rots away.
      */
     public static final class Loot implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public enum Kind {
             SWORD, SPEAR, BOW, FOOD, WOOD

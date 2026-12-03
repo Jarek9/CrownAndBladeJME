@@ -15,6 +15,8 @@ import java.util.Set;
  * three quarters of it is a region won. A captain killed is a region lost.
  */
 public final class Region implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /** Share of the population that must be the player's to win. */
     public static final float VICTORY_SHARE = 0.75f;
@@ -131,6 +133,7 @@ public final class Region implements java.io.Serializable {
      * - and so are not saved; set again on creation and after loading.
      */
     public void rewire() {
+        settlements.setPathfinder(paths);
         java.util.function.BiPredicate<Faction, Faction> peace = diplomacy::atPeace;
         for (Warband b : bands) {
             b.setPeace(peace);

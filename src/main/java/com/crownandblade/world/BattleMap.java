@@ -16,6 +16,8 @@ import com.crownandblade.core.Campaign;
  * a separate water mesh or a second draw pass.
  */
 public final class BattleMap implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /**
      * Vertices per side; one more than cells, as a heightmap needs corners.

@@ -19,6 +19,8 @@ import java.util.PriorityQueue;
  * order always produces the most sensible walk there is.
  */
 public final class Pathfinder implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     public static final int CELL = 4;
 

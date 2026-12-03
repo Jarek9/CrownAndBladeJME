@@ -14,6 +14,8 @@ import java.util.Random;
  * an army nearby is a recruit.
  */
 public final class Bandits implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     private final Warband gang;
     private final Settlements settlements;
@@ -62,6 +64,10 @@ public final class Bandits implements java.io.Serializable {
             recruitHungry();
         }
 
+        // Winter keeps outlaws close to their fires: a raid is a short dash
+        // from the hideout, not a march across frozen country.
+        boolean winter = com.crownandblade.core.GameClock.seasonOf(day)
+                == com.crownandblade.core.GameClock.Season.WINTER;
         float mine = gang.might();
         Warband danger = null;
         float dangerD = 55f;
@@ -139,7 +145,7 @@ public final class Bandits implements java.io.Serializable {
                     continue;
                 }
                 float d = gang.captain.distanceTo(s.x, s.z) * (1f + defenders * 0.2f) / (1f + s.food / 60f);
-                if (d < best && gang.captain.distanceTo(s.x, s.z) < 220f) {
+                if (d < best && gang.captain.distanceTo(s.x, s.z) < (winter ? 90f : 220f)) {
                     best = d;
                     prey = s;
                 }
@@ -153,7 +159,7 @@ public final class Bandits implements java.io.Serializable {
         // Nothing to rob and the packs empty: they poach.
         if (gang.food < 15f && fauna != null && gang.order() != Warband.Order.HUNT) {
             Fauna.Sheep best = null;
-            float bestD = 150f;
+            float bestD = winter ? 70f : 150f;
             for (Fauna.Sheep a : fauna.sheep()) {
                 if (a.wolf || a.claimed) {
                     continue;

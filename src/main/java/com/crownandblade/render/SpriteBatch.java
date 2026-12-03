@@ -102,24 +102,68 @@ public final class SpriteBatch {
         return indices == 0;
     }
 
+    /**
+     * One geometry per name, kept and refilled. These batches are rebuilt up
+     * to every frame - arrows, rain, the animals - and making a new mesh,
+     * three native buffers and a material each time churned native memory
+     * that only a full garbage collection gives back. Refilling the same
+     * buffers in place costs a copy and nothing else.
+     */
+    private static final java.util.Map<String, Geometry> POOL = new java.util.HashMap<>();
+    private static AssetManager poolAssets;
+
     public Geometry build(AssetManager assets, String name) {
-        Mesh mesh = new Mesh();
-        mesh.setBuffer(VertexBuffer.Type.Position, 3,
-                BufferUtils.createFloatBuffer(Arrays.copyOf(pos, verts * 3)));
-        mesh.setBuffer(VertexBuffer.Type.Color, 4,
-                BufferUtils.createFloatBuffer(Arrays.copyOf(col, verts * 4)));
-        mesh.setBuffer(VertexBuffer.Type.Index, 3,
-                BufferUtils.createIntBuffer(Arrays.copyOf(idx, indices)));
+        if (poolAssets != assets) {
+            POOL.clear();
+            poolAssets = assets;
+        }
+        Geometry geom = POOL.get(name);
+        if (geom == null) {
+            Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+            mat.setBoolean("VertexColor", true);
+            // Fans and lines wind either way depending on shape and rotation.
+            mat.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
+            geom = new Geometry(name, new Mesh());
+            geom.setMaterial(mat);
+            POOL.put(name, geom);
+        }
+        Mesh mesh = geom.getMesh();
+        java.nio.FloatBuffer p = refill(mesh, VertexBuffer.Type.Position, pos, verts * 3);
+        java.nio.FloatBuffer c = refill(mesh, VertexBuffer.Type.Color, col, verts * 4);
+        VertexBuffer ib = mesh.getBuffer(VertexBuffer.Type.Index);
+        java.nio.IntBuffer i = ib == null ? null : (java.nio.IntBuffer) ib.getData();
+        if (i == null || i.capacity() < indices) {
+            i = BufferUtils.createIntBuffer(Math.max(indices, 16) * 3 / 2);
+            i.clear();
+            i.put(idx, 0, indices).flip();
+            mesh.setBuffer(VertexBuffer.Type.Index, 3, i);
+        } else {
+            i.clear();
+            i.put(idx, 0, indices).flip();
+            ib.updateData(i);
+        }
+        mesh.updateCounts();
         mesh.updateBound();
-
-        Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-        mat.setBoolean("VertexColor", true);
-        // Fans and lines wind either way depending on shape and rotation.
-        mat.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
-
-        Geometry geom = new Geometry(name, mesh);
-        geom.setMaterial(mat);
+        mesh.clearCollisionData();
+        geom.updateModelBound();
         return geom;
+    }
+
+    private static java.nio.FloatBuffer refill(Mesh mesh, VertexBuffer.Type type, float[] src, int n) {
+        int comps = type == VertexBuffer.Type.Color ? 4 : 3;
+        VertexBuffer vb = mesh.getBuffer(type);
+        java.nio.FloatBuffer b = vb == null ? null : (java.nio.FloatBuffer) vb.getData();
+        if (b == null || b.capacity() < n) {
+            b = BufferUtils.createFloatBuffer(Math.max(n, 48) * 3 / 2);
+            b.clear();
+            b.put(src, 0, n).flip();
+            mesh.setBuffer(type, comps, b);
+        } else {
+            b.clear();
+            b.put(src, 0, n).flip();
+            vb.updateData(b);
+        }
+        return b;
     }
 
     private void ensureVertices(int extra) {

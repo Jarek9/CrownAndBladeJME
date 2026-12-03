@@ -22,6 +22,8 @@ import java.util.Random;
  * eat is an army about to stop being an army.
  */
 public final class Warband implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     /** World units a marching man covers in one game day. */
     public static final float MARCH_SPEED = 26f;
@@ -55,6 +57,8 @@ public final class Warband implements java.io.Serializable {
     }
 
     public static final class Soldier extends Unit implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public final Warband band;
         public float ageDays;
@@ -87,6 +91,8 @@ public final class Warband implements java.io.Serializable {
     }
 
     public static final class Captain extends Unit implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public final Warband band;
         public String name = "";
@@ -582,6 +588,8 @@ public final class Warband implements java.io.Serializable {
     }
 
     private static final class V2 implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
         final float x, z;
 
         V2(float x, float z) {
@@ -1224,8 +1232,11 @@ public final class Warband implements java.io.Serializable {
             }
             // A shade faster than the captain, so a column closes up rather
             // than stringing out further with every step he takes.
-            float moved = s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f,
-                    !s.deserted && canSail());
+            // Deserters go their own way and find it round the water; the men
+            // in the column follow the captain's trail, which already does.
+            float moved = s.deserted
+                    ? s.walkRouted(map, paths, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, false)
+                    : s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, canSail());
             if (moved > 0f) {
                 s.setAct(Unit.Act.WALK);
             } else if (s.act != Unit.Act.ATTACK || s.target == null) {

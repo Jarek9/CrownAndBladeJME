@@ -20,6 +20,8 @@ import java.util.Random;
  * case label rather than a system.
  */
 public final class Settlements implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     private static final int CANDIDATES = 900;
 
@@ -56,6 +58,8 @@ public final class Settlements implements java.io.Serializable {
 
     /** A caravan that reached its market since the last call. */
     public static final class Trade implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public final Settlement from, to;
         public final float food, wood;
@@ -168,6 +172,13 @@ public final class Settlements implements java.io.Serializable {
 
     public Remnants remnants() {
         return remnants;
+    }
+
+    private Pathfinder paths;
+
+    /** Lets villagers walk round water instead of into it. */
+    public void setPathfinder(Pathfinder paths) {
+        this.paths = paths;
     }
 
     public void setRemnants(Remnants remnants) {
@@ -348,7 +359,7 @@ public final class Settlements implements java.io.Serializable {
                     float r = 1.5f + (huddle % 3) * 1.1f;
                     float hx = s.x + (float) Math.cos(a) * r;
                     float hz = s.z + (float) Math.sin(a) * r;
-                    float moved = v.walkToward(map, hx, hz, WALK_SPEED * 1.7f, gameDays, 0.6f, v.hasBoat);
+                    float moved = v.walkRouted(map, paths, hx, hz, WALK_SPEED * 1.7f, gameDays, 0.6f, v.hasBoat);
                     if (moved > 0f) {
                         v.setAct(Unit.Act.WALK);
                     } else {
@@ -383,7 +394,7 @@ public final class Settlements implements java.io.Serializable {
                     v.tick(gameDays);
                     continue;
                 }
-                float moved = v.walkToward(map, v.targetX, v.targetZ, WALK_SPEED, gameDays, 0f, v.hasBoat);
+                float moved = v.walkRouted(map, paths, v.targetX, v.targetZ, WALK_SPEED, gameDays, 0f, v.hasBoat);
                 if (moved <= 0f) {
                     v.targetX = v.x;
                     v.targetZ = v.z;
@@ -766,6 +777,8 @@ public final class Settlements implements java.io.Serializable {
 
     /** A house put up since the last drain: new, or rebuilt from ashes. */
     public static final class Build implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
 
         public final Settlement village;
         public final Settlement.House house;
