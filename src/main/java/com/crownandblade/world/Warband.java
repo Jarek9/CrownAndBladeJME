@@ -1322,6 +1322,28 @@ public final class Warband implements java.io.Serializable {
         return best;
     }
 
+    /** Hands a deserter over to whoever will have him; false if he is not ours. */
+    public boolean release(Soldier s) {
+        return s.band == this && s.deserted && soldiers.remove(s);
+    }
+
+    /** Takes a man in where he stands, with what he carries. */
+    public void enlist(Soldier from) {
+        Soldier s = addSoldier(from.x, from.z, from.weapon, from.ageDays);
+        s.x = from.x;
+        s.z = from.z;
+        s.health = Math.max(30, from.health);
+        s.loyalty = 0.6f;
+    }
+
+    /** A villager who left home to join: he brings whatever he holds. */
+    public void enlist(Settlement.Villager v) {
+        Soldier s = addSoldier(v.x, v.z, v.weapon, v.ageDays);
+        s.x = v.x;
+        s.z = v.z;
+        s.health = Math.max(40, v.health);
+    }
+
     /** Leaderless men scatter: a band is its captain. */
     public void disband() {
         for (Soldier s : soldiers) {

@@ -62,6 +62,12 @@ public final class StatsPanel {
         setVisible(false);
     }
 
+    /** Follows the interface theme: the panel's backing and its text. */
+    public void refreshColours() {
+        panel.setBackground(new QuadBackgroundComponent(UiStyle.DOCK));
+        body.setColor(UiStyle.hud());
+    }
+
     public void update(String title, String rows, ColorRGBA accent) {
         if (rows == null || rows.isEmpty()) {
             setVisible(false);

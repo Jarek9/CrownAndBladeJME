@@ -547,6 +547,9 @@ public final class Settlement implements java.io.Serializable {
         return n;
     }
 
+    /** Game days since bandits last stripped it; they leave it alone a while. */
+    public float raidedDays = 99f;
+
     /** Game days since the village last changed hands. */
     public float sinceYield = 99f;
 

@@ -35,9 +35,63 @@ public final class UiStyle {
     public static final ColorRGBA TEXT = new ColorRGBA(0.88f, 0.80f, 0.58f, 1f);
     public static final ColorRGBA TEXT_HOT = new ColorRGBA(1.00f, 0.94f, 0.72f, 1f);
 
+    /**
+     * The interface theme's colours. These objects are shared, never
+     * replaced: a theme change rewrites them in place, so every panel and
+     * rule whose material holds one changes with it.
+     */
+    public static final ColorRGBA DIM = new ColorRGBA();
+    public static final ColorRGBA RULE = new ColorRGBA();
+    public static final ColorRGBA DOCK = new ColorRGBA();
+    public static final ColorRGBA CAP = new ColorRGBA();
+    public static final ColorRGBA ACTIVE = new ColorRGBA();
+
     private static final ColorRGBA PANEL = new ColorRGBA(0.07f, 0.06f, 0.05f, 0.72f);
-    private static final ColorRGBA BUTTON = new ColorRGBA(0.13f, 0.11f, 0.08f, 0.78f);
-    private static final ColorRGBA BUTTON_HOT = new ColorRGBA(0.26f, 0.20f, 0.11f, 0.90f);
+    public static final ColorRGBA BUTTON = new ColorRGBA(0.13f, 0.11f, 0.08f, 0.78f);
+    public static final ColorRGBA BUTTON_HOT = new ColorRGBA(0.26f, 0.20f, 0.11f, 0.90f);
+
+    /**
+     * Interface themes: text, bright text, dim text, the rule along panel
+     * edges, and the hue the dark panels lean toward. Gold is the house
+     * style; the others for players who find it hard to read, or prefer
+     * another mood.
+     */
+    private static final float[][][] THEMES = {
+        // gold
+        {{0.88f, 0.80f, 0.58f}, {1.00f, 0.94f, 0.72f}, {0.62f, 0.56f, 0.42f}, {0.66f, 0.53f, 0.29f}, {0.055f, 0.047f, 0.038f}},
+        // silver
+        {{0.86f, 0.88f, 0.92f}, {1.00f, 1.00f, 1.00f}, {0.58f, 0.61f, 0.66f}, {0.62f, 0.66f, 0.72f}, {0.045f, 0.048f, 0.055f}},
+        // azure
+        {{0.72f, 0.86f, 1.00f}, {0.90f, 0.96f, 1.00f}, {0.50f, 0.60f, 0.72f}, {0.32f, 0.52f, 0.78f}, {0.035f, 0.045f, 0.065f}},
+        // ember
+        {{1.00f, 0.74f, 0.52f}, {1.00f, 0.90f, 0.76f}, {0.70f, 0.50f, 0.38f}, {0.78f, 0.36f, 0.18f}, {0.065f, 0.040f, 0.032f}},
+        // verdant
+        {{0.78f, 0.92f, 0.70f}, {0.94f, 1.00f, 0.88f}, {0.54f, 0.64f, 0.48f}, {0.42f, 0.62f, 0.30f}, {0.038f, 0.052f, 0.036f}},
+    };
+
+    public static final String[] THEME_KEYS = {"theme.gold", "theme.silver", "theme.azure",
+        "theme.ember", "theme.verdant"};
+
+    public static String themeKey() {
+        hud();
+        return THEME_KEYS[hudIndex];
+    }
+
+    /** Writes the current theme into the shared colour objects. */
+    private static void applyTheme() {
+        float[][] t = THEMES[hudIndex];
+        TEXT.set(t[0][0], t[0][1], t[0][2], 1f);
+        TEXT_HOT.set(t[1][0], t[1][1], t[1][2], 1f);
+        DIM.set(t[2][0], t[2][1], t[2][2], 1f);
+        RULE.set(t[3][0], t[3][1], t[3][2], 1f);
+        float[] p = t[4];
+        DOCK.set(p[0], p[1], p[2], 0.90f);
+        PANEL.set(p[0] * 1.2f, p[1] * 1.2f, p[2] * 1.2f, 0.72f);
+        CAP.set(p[0] * 3.6f, p[1] * 3.6f, p[2] * 3.6f, 0.95f);
+        BUTTON.set(p[0] * 2.4f, p[1] * 2.4f, p[2] * 2.4f, 0.92f);
+        BUTTON_HOT.set(t[3][0] * 0.40f, t[3][1] * 0.40f, t[3][2] * 0.40f, 0.96f);
+        ACTIVE.set(t[3][0] * 0.52f, t[3][1] * 0.50f, t[3][2] * 0.40f, 0.95f);
+    }
 
     /**
      * Colours offered for screen text, ordered from warm to cold.
@@ -61,6 +115,7 @@ public final class UiStyle {
         if (hudIndex < 0) {
             hudIndex = clampIndex(Integer.parseInt(
                     Config.get(Config.KEY_HUD_COLOUR, "0")));
+            applyTheme();
         }
         return HUD_PALETTE[hudIndex];
     }
@@ -70,7 +125,9 @@ public final class UiStyle {
      */
     public static void cycleHud() {
         hudIndex = clampIndex(hud() == null ? 0 : hudIndex + 1);
+        applyTheme();
         Config.set(Config.KEY_HUD_COLOUR, Integer.toString(hudIndex));
+        Config.save();
     }
 
     private static int clampIndex(int i) {
@@ -81,6 +138,7 @@ public final class UiStyle {
     }
 
     public static void install(GuiGlobals globals) {
+        hud();
         Styles styles = globals.getStyles();
 
         Attributes button = styles.getSelector(Button.ELEMENT_ID, NAME);

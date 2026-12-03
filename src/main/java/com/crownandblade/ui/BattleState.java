@@ -294,10 +294,17 @@ public class BattleState extends BaseAppState {
                     Sfx.setMuted(!Sfx.isMuted());
                     break;
                 case IN_FONT:
+                    // F steps through the interface themes: every panel,
+                    // rule and line of text changes together.
                     UiStyle.cycleHud();
                     log.refreshColour();
                     outcome.refreshColour();
                     outcomeHint.refreshColour();
+                    commandBar.refreshColours();
+                    topBar.refreshColour();
+                    menu.refreshColours();
+                    stats.refreshColours();
+                    log.post(I18n.get("msg.theme", I18n.get(UiStyle.themeKey())));
                     break;
                 case IN_CAMP:
                     command(CommandBar.Command.CAMP);
@@ -1071,7 +1078,7 @@ public class BattleState extends BaseAppState {
         Warband best = null;
         float bestD = Float.MAX_VALUE;
         for (Warband b : regionState.bands) {
-            if (b.faction != from.faction && b.alive() && !b.lieutenant
+            if (b.faction != from.faction && b.faction.isLord() && b.alive() && !b.lieutenant
                     && !regionState.diplomacy.atPeace(from.faction, b.faction)) {
                 float d = from.captain.distanceTo(b.captain);
                 if (d < bestD) {
@@ -1088,6 +1095,9 @@ public class BattleState extends BaseAppState {
     }
 
     private void diplomacyNews() {
+        for (Warband gang : regionState.drainGangs()) {
+            log.post(I18n.get("msg.bandits", gang.captain.name));
+        }
         for (Warband lord : regionState.drainRisen()) {
             Sfx.play(Sfx.Cue.HORN, earshot(lord.x(), lord.z()));
             log.post(I18n.get("msg.newlord", lord.captain.name, I18n.get(lord.faction.key())));
@@ -1199,6 +1209,16 @@ public class BattleState extends BaseAppState {
                     break;
                 case REVOLT:
                     log.post(I18n.get("msg.revolt", e.subject));
+                    break;
+                case RAIDED:
+                    Sfx.play(Sfx.Cue.HORN, ear);
+                    log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.raidedours" : "msg.raided",
+                            e.subject, Math.round(e.amount)));
+                    break;
+                case ROBBED:
+                    if (e.faction == Faction.PLAYER) {
+                        log.post(I18n.get("msg.robbed", e.subject));
+                    }
                     break;
                 case LOOTED:
                     if (e.faction == Faction.PLAYER) {

@@ -47,7 +47,7 @@ public final class TopBar {
         float barH = Math.round(fontSize * 0.42f);
         float barY = top - height * 0.5f - barH * 0.5f;
         root.attachChild(CommandBar.flat(assets, "conquest-back", barX - 1, barY - 1, barW + 2, barH + 2,
-                new ColorRGBA(0.30f, 0.25f, 0.16f, 1f)));
+                UiStyle.DIM));
         root.attachChild(CommandBar.flat(assets, "conquest-well", barX, barY, barW, barH,
                 new ColorRGBA(0.10f, 0.09f, 0.07f, 1f)));
         fill = CommandBar.flat(assets, "conquest-fill", barX, barY, barW, barH, ours);
@@ -103,6 +103,8 @@ public final class TopBar {
 
     public void refreshColour() {
         clock.setColor(UiStyle.TEXT);
+        conquest.setColor(UiStyle.TEXT);
+        region.setColor(UiStyle.TEXT_HOT);
     }
 
     /** Vertical placement that centres a label's text in the strip. */

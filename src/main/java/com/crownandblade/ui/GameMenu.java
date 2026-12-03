@@ -41,6 +41,7 @@ public final class GameMenu {
         title.setFontSize(fontSize * 1.25f);
         title.setColor(UiStyle.TEXT_HOT);
         title.setTextHAlignment(HAlignment.Center);
+        titleLabel = title;
         title.setInsets(new Insets3f(0f, 0f, 12f, 0f));
         add(I18n.get("menu.resume") + "  [Esc]", fontSize, resume);
         add(I18n.get("menu.save") + "  [F5]", fontSize, save);
@@ -57,6 +58,7 @@ public final class GameMenu {
 
     private void add(String text, float fontSize, Runnable action) {
         Button b = panel.addChild(new Button(text));
+        buttons.add(b);
         b.setFontSize(fontSize);
         UiStyle.decorate(b);
         b.setInsets(new Insets3f(8f, 30f, 8f, 30f));
@@ -71,6 +73,18 @@ public final class GameMenu {
         Vector3f s = panel.getPreferredSize();
         panel.setLocalTranslation(Math.round(width * 0.5f - s.x * 0.5f),
                 Math.round(height * 0.5f + s.y * 0.5f), 1f);
+    }
+
+    private final java.util.List<Button> buttons = new java.util.ArrayList<>();
+    private Label titleLabel;
+
+    public void refreshColours() {
+        for (Button b : buttons) {
+            b.setColor(UiStyle.TEXT);
+            b.setBackground(new com.simsilica.lemur.component.QuadBackgroundComponent(UiStyle.BUTTON));
+        }
+        titleLabel.setColor(UiStyle.TEXT_HOT);
+        status.setColor(CommandBar.DIM);
     }
 
     public void setStatus(String text) {

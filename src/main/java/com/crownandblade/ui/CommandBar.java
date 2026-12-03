@@ -60,14 +60,18 @@ public final class CommandBar {
         }
     }
 
-    // Palette shared with the top bar, so the two read as one interface.
-    static final ColorRGBA PANEL = new ColorRGBA(0.055f, 0.047f, 0.038f, 0.90f);
-    static final ColorRGBA RULE = new ColorRGBA(0.66f, 0.53f, 0.29f, 1f);
-    static final ColorRGBA DIM = new ColorRGBA(0.62f, 0.56f, 0.42f, 1f);
-    private static final ColorRGBA CAP = new ColorRGBA(0.20f, 0.16f, 0.10f, 0.95f);
-    private static final ColorRGBA ACTIVE = new ColorRGBA(0.34f, 0.25f, 0.10f, 0.95f);
-    private static final ColorRGBA BUTTON = new ColorRGBA(0.13f, 0.11f, 0.08f, 0.92f);
-    private static final ColorRGBA BUTTON_HOT = new ColorRGBA(0.27f, 0.21f, 0.11f, 0.96f);
+    // The theme's shared colours, so dock, top bar and menu change as one.
+    static final ColorRGBA PANEL = UiStyle.DOCK;
+    static final ColorRGBA RULE = UiStyle.RULE;
+    static final ColorRGBA DIM = UiStyle.DIM;
+    private static final ColorRGBA CAP = UiStyle.CAP;
+    private static final ColorRGBA ACTIVE = UiStyle.ACTIVE;
+    private static final ColorRGBA BUTTON = UiStyle.BUTTON;
+    private static final ColorRGBA BUTTON_HOT = UiStyle.BUTTON_HOT;
+
+    private final List<Button> buttons = new ArrayList<>();
+    private final List<Label> caps = new ArrayList<>();
+    private ColorRGBA bandColour = ColorRGBA.White;
 
     private final Node root = new Node("command-dock");
     private final Node parent;
@@ -114,7 +118,7 @@ public final class CommandBar {
         cardBody = label("", fontSize * 0.66f, UiStyle.TEXT);
         cardBody.setLocalTranslation(pad, hpY - gap, 1f);
         root.attachChild(cardBody);
-        root.attachChild(quad("card-rule", cardW, pad, 1f, height - 2 * pad, new ColorRGBA(0.40f, 0.32f, 0.18f, 1f)));
+        root.attachChild(quad("card-rule", cardW, pad, 1f, height - 2 * pad, UiStyle.DIM));
 
         // ---- orders -----------------------------------------------------
         float left = cardW + pad * 2;
@@ -146,6 +150,8 @@ public final class CommandBar {
             Vector3f cs = cap.getPreferredSize();
             cap.setLocalTranslation(buttonW - cs.x - 3f, -3f, 1f);
             b.attachChild(cap);
+            caps.add(cap);
+            buttons.add(b);
 
             String help = I18n.get("tip." + c.name().toLowerCase(java.util.Locale.ROOT));
             String name = I18n.get(c.key);
@@ -214,11 +220,26 @@ public final class CommandBar {
      */
     public void showBand(String title, ColorRGBA colour, float health, String body) {
         cardTitle.setText(title);
+        bandColour = colour;
         cardTitle.setColor(colour.clone().interpolateLocal(ColorRGBA.White, 0.45f));
         float h = Math.max(0f, Math.min(1f, health));
         hpFill.setLocalScale(Math.max(0.001f, h), 1f, 1f);
         hpFill.setLocalTranslation(pad, hpFill.getLocalTranslation().y, 1.5f);
         cardBody.setText(body);
+    }
+
+    /** Repaints text and backgrounds after the theme changed. */
+    public void refreshColours() {
+        for (Button b : buttons) {
+            b.setColor(UiStyle.TEXT);
+            b.setBackground(new QuadBackgroundComponent(isActive(b) ? ACTIVE : BUTTON));
+        }
+        for (Label c : caps) {
+            c.setColor(DIM);
+            c.setBackground(new QuadBackgroundComponent(CAP));
+        }
+        tip.setColor(DIM);
+        cardBody.setColor(UiStyle.TEXT);
     }
 
     public float height() {

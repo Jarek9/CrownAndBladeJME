@@ -25,6 +25,9 @@ public enum Faction {
     /** The purple house of the moors. */
     MOOR("owner.moor", new ColorRGBA(0.50f, 0.26f, 0.62f, 1f)),
 
+    /** Outlaws: no land, no treaties, a quarrel with everyone. */
+    BANDIT("owner.bandit", new ColorRGBA(0.24f, 0.22f, 0.20f, 1f)),
+
     /** Unaligned - no banner, no quarrel. */
     NEUTRAL("owner.neutral", new ColorRGBA(0.48f, 0.46f, 0.38f, 1f));
 
@@ -46,7 +49,7 @@ public enum Faction {
 
     /** Anyone who flies a banner: the player or a rival house. */
     public boolean isLord() {
-        return this != NEUTRAL;
+        return this != NEUTRAL && this != BANDIT;
     }
 
     public String key() {

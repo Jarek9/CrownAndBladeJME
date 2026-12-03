@@ -138,6 +138,67 @@ public final class Region implements java.io.Serializable {
         settlements.setPeace(peace);
     }
 
+    // ------------------------------------------------------------- outlaws
+
+    public final List<Bandits> outlaws = new ArrayList<>();
+    private transient Fauna fauna;
+    private float banditTimer = 12f;
+
+    /** Gangs that formed since the last call, for the news. */
+    private final List<Warband> gangs = new ArrayList<>();
+
+    public List<Warband> drainGangs() {
+        if (gangs.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Warband> out = new ArrayList<>(gangs);
+        gangs.clear();
+        return out;
+    }
+
+    /**
+     * Outlaws: one gang at a time haunts a region. When it is wiped out
+     * another forms in the wilds a month or so later, out of the hungry and
+     * the deserters every war leaves behind.
+     */
+    private void outlaws(double day) {
+        for (Bandits b : outlaws) {
+            b.setFauna(fauna);
+            b.think(day);
+            if (b.band().alive() && b.brokenUp(1f)) {
+                b.band().dissolved = true;
+            }
+        }
+        outlaws.removeIf(b -> b.band().dissolved
+                || (!b.band().alive() && b.band().soldiers().isEmpty()));
+        if (!outlaws.isEmpty()) {
+            return;
+        }
+        banditTimer -= 1f;
+        if (banditTimer > 0f) {
+            return;
+        }
+        Random rng = new Random(seed ^ (long) (day * 7919));
+        banditTimer = 30f + rng.nextFloat() * 20f;
+        float[] den = Warband.findCamp(map, settlements, rng, 80f, Float.NaN, Float.NaN, paths);
+        int men = Math.min(8, 4 + difficulty / 2);
+        Warband gang = new Warband(map, Faction.BANDIT, den[0], den[1], seed + (long) day * 37L, men);
+        gang.captain.name = Names.captain(rng);
+        gang.food = 20f;
+        for (Warband.Soldier s : gang.soldiers()) {
+            if (rng.nextFloat() < 0.45f) {
+                s.weapon = rng.nextBoolean() ? Settlement.Weapon.SPEAR : Settlement.Weapon.BOW;
+            }
+        }
+        gang.setPathfinder(paths);
+        gang.setSettlements(settlements);
+        gang.setPeace(diplomacy::atPeace);
+        gang.campfireLit = false;
+        bands.add(gang);
+        outlaws.add(new Bandits(gang, settlements, bands, den, seed ^ (long) day));
+        gangs.add(gang);
+    }
+
     /** Days a leaderless house waits before a new lord comes forward. */
     private static final float INTERREGNUM = 6f;
     private final float[] leaderless = new float[Faction.values().length];
@@ -263,6 +324,7 @@ public final class Region implements java.io.Serializable {
     // ------------------------------------------------------------- running
 
     public void advance(float gameDays, double day, Fauna fauna, float marchFactor) {
+        this.fauna = fauna;
         for (Warband b : bands) {
             b.advance(gameDays, fauna, marchFactor);
         }
@@ -330,6 +392,7 @@ public final class Region implements java.io.Serializable {
             lastTalk = day;
             diplomacy.rivalsTalk(talk);
             successions(day);
+            outlaws(day);
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {

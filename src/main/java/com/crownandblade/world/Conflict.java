@@ -24,7 +24,7 @@ import java.util.Random;
 public final class Conflict implements java.io.Serializable {
 
     public enum EventKind {
-        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED
+        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED
     }
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
@@ -149,6 +149,7 @@ public final class Conflict implements java.io.Serializable {
         collect(day);
         rot(gameDays, day);
         scavenge(gameDays);
+        robTraders();
     }
 
     // -------------------------------------------------------------- sieges
@@ -157,6 +158,7 @@ public final class Conflict implements java.io.Serializable {
         for (Settlement s : settlements.all()) {
             s.alarm = Math.max(0f, s.alarm - gameDays);
             s.sinceYield += gameDays;
+            s.raidedDays += gameDays;
             for (Warband b : bands) {
                 if (!b.alive() || b.targetVillage() != s
                         || (truceCovers(b.faction, s.owner) && s.population() > 0)) {
@@ -275,8 +277,67 @@ public final class Conflict implements java.io.Serializable {
     }
 
     private void yieldTo(Settlement s, Warband b, float loyalty, EventKind kind) {
+        if (b.faction == Faction.BANDIT) {
+            // Outlaws do not rule; they strip the store and go. The lord who
+            // failed to protect the village pays for it in its loyalty.
+            float taken = s.food * 0.6f;
+            s.food -= taken;
+            b.food += taken;
+            s.loyalty = Math.max(0f, s.loyalty - 0.25f);
+            s.raidedDays = 0f;
+            s.attacker = null;
+            s.alarm = 0f;
+            for (Settlement.Villager v : s.villagers) {
+                v.militia = false;
+                v.target = null;
+            }
+            b.orderCamp();
+            Event e = new Event(EventKind.RAIDED, s.x, s.z, s.owner, s.name);
+            e.amount = taken;
+            events.add(e);
+            return;
+        }
         s.surrender(b.faction, loyalty);
         events.add(new Event(kind, s.x, s.z, b.faction, s.name));
+    }
+
+    /**
+     * Outlaws on the road: a carrier caught by one drops his load and runs
+     * for home, and the gang picks it up.
+     */
+    private void robTraders() {
+        for (Warband b : bands) {
+            if (b.faction != Faction.BANDIT || !b.alive()) {
+                continue;
+            }
+            for (Settlement s : settlements.all()) {
+                for (Settlement.Villager v : s.villagers) {
+                    if (v.tradeTo == null || !v.carrying || v.load <= 0f || !v.alive()) {
+                        continue;
+                    }
+                    boolean caught = b.captain.distanceTo(v) < 2f;
+                    for (Warband.Soldier sol : b.soldiers()) {
+                        if (!caught && !sol.deserted && sol.alive() && sol.distanceTo(v) < 2f) {
+                            caught = true;
+                        }
+                    }
+                    if (!caught) {
+                        continue;
+                    }
+                    if (remnants != null) {
+                        remnants.drop(v.tradeBack ? Remnants.Loot.Kind.WOOD : Remnants.Loot.Kind.FOOD,
+                                v.x, v.z, v.load);
+                    }
+                    events.add(new Event(EventKind.ROBBED, v.x, v.z, s.owner, s.name));
+                    v.load = 0f;
+                    v.carrying = false;
+                    v.tradeBack = true;
+                    v.targetX = s.x;
+                    v.targetZ = s.z;
+                    v.fleeDays = 0.6f;
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------ fighting
