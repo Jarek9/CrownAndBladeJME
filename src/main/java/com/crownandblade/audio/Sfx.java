@@ -20,7 +20,7 @@ public final class Sfx {
 
     public enum Cue {
         HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
-        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD
+        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -120,6 +120,7 @@ public final class Sfx {
             case DEATH:
             case BLEAT:
             case CHIRP:
+            case SPLASH:
                 return 0.06f;
             case HOVER:
             case CLICK:
@@ -142,6 +143,7 @@ public final class Sfx {
             case WING:
             case THUD:
             case BLEAT:
+            case SPLASH:
                 return 2;
             default:
                 return 1;
@@ -181,7 +183,7 @@ public final class Sfx {
             case CHOP:
                 return 0.38f;
             case SPLASH:
-                return 0.10f;
+                return 0.07f;
             case CLASH:
                 return 0.42f;
             case PUNCH:
@@ -203,6 +205,8 @@ public final class Sfx {
                 return 0.40f;
             case COO:
                 return 0.25f;
+            case HAMMER:
+                return 0.30f;
             case THUD:
             default:
                 return 0.35f;
@@ -310,15 +314,19 @@ public final class Sfx {
             }
 
             case SPLASH: {
-                s = Synth.buffer(0.9);
-                Synth.tone(s, 0, 0.16, 1, 0.55, Synth.Wave.NOISE, 0.030, 0.060);
-                Synth.lowPass(s, 900);
-                float[] fizz = Synth.buffer(0.9);
-                Synth.tone(fizz, 0.05, 0.7, 1, 0.42, Synth.Wave.NOISE, 0.070, 0.150);
-                Synth.bandPass(fizz, 3500, 0.6);
-                Synth.mix(s, fizz, 0, 0.8);
-                Synth.sweep(s, 0.01, 0.22, 420, 190, 0.14, Synth.Wave.SINE);
-                Synth.reverb(s, 0.5, 0.5, 0.2, false);
+                // A small fish dropping back in: a soft wet slap and the
+                // "plop" of the air pocket closing - a bubble whose pitch
+                // rises as it shrinks, which is the sound the ear knows as
+                // water. No hiss: fizz is what made it sound like static.
+                s = Synth.buffer(0.45);
+                Synth.tone(s, 0, 0.07, 1, 0.5, Synth.Wave.NOISE, 0.004, 0.018);
+                Synth.lowPass(s, 1200);
+                double f0 = 380 + take * 70;
+                Synth.sweep(s, 0.012, 0.06, f0, f0 * 2.3, 0.55, Synth.Wave.SINE);
+                Synth.sweep(s, 0.05, 0.045, f0 * 1.4, f0 * 2.8, 0.25, Synth.Wave.SINE);
+                Synth.tone(s, 0.03, 0.25, 1, 0.12, Synth.Wave.NOISE, 0.01, 0.05);
+                Synth.lowPass(s, 2200);
+                Synth.reverb(s, 0.45, 0.6, 0.15, false);
                 return s;
             }
 
@@ -480,6 +488,23 @@ public final class Sfx {
                 }
                 Synth.bandPass(s, 850, 0.6);
                 Synth.reverb(s, 0.7, 0.5, 0.3, false);
+                return s;
+            }
+
+            case HAMMER: {
+                // Raising a roof: mallet on timber, a few blows, the beam
+                // ringing hollow under each one.
+                s = Synth.buffer(1.3);
+                double[] at = {0.0, 0.32, 0.62, 0.95};
+                for (int i = 0; i < at.length; i++) {
+                    float[] knock = Synth.buffer(0.05);
+                    Synth.tone(knock, 0, 0.03, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.004);
+                    Synth.bandPass(knock, 2200, 2);
+                    Synth.mix(s, knock, at[i], 1.0);
+                    Synth.pluck(s, at[i], 0.3, 190 + i * 6, 0.8, 0.3, 0.985, 200 + i);
+                    Synth.pluck(s, at[i], 0.2, 520, 0.3, 0.4, 0.98, 210 + i);
+                }
+                Synth.reverb(s, 0.5, 0.5, 0.2, false);
                 return s;
             }
 

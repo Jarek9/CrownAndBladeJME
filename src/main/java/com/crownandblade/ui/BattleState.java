@@ -668,8 +668,8 @@ public class BattleState extends BaseAppState {
         fauna.setThreats(threats);
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
-        if (fauna.consumeSplash()) {
-            Sfx.play(Sfx.Cue.SPLASH, 0.5f + 0.5f * (1f - zoom / ZOOM_MAX));
+        for (float[] at : fauna.drainSplashes()) {
+            Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]));
         }
         settlements.advance(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
@@ -737,6 +737,7 @@ public class BattleState extends BaseAppState {
 
         int ticks = clock.advance(tpf);
         playNearbyWork();
+        announceBuilds();
         for (int i = 0; i < ticks; i++) {
             // The biome, settlements and armies step here. Every one of them
             // advances by GameClock.TICK_DAYS, never by tpf.
@@ -1380,6 +1381,16 @@ public class BattleState extends BaseAppState {
      * over the whole region, every woodcutter chopping at once is a rattle, and
      * zoomed in on one village its own woodcutter should be audible.
      */
+    /** New and rebuilt houses: heard where they go up, reported if ours. */
+    private void announceBuilds() {
+        for (Settlements.Build b : settlements.drainBuilds()) {
+            Sfx.play(Sfx.Cue.HAMMER, earshot(b.house.x, b.house.z));
+            if (b.village.owner == Faction.PLAYER) {
+                log.post(I18n.get(b.fresh ? "msg.built" : "msg.rebuilt", b.village.name));
+            }
+        }
+    }
+
     private void playNearbyWork() {
         for (float[] at : settlements.drainChopEvents()) {
             float ear = earshot(at[0], at[1]);

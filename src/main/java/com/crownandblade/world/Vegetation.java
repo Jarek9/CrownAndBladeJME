@@ -443,4 +443,20 @@ public final class Vegetation {
         }
         return false;
     }
+
+    /** Removes every plant within a radius, for a building plot. */
+    public void clearAround(float x, float z, float radius) {
+        for (int i = plants.size() - 1; i >= 0; i--) {
+            Plant p = plants.get(i);
+            float dx = p.x - x, dz = p.z - z;
+            if (dx * dx + dz * dz > radius * radius || p.claimed) {
+                continue;
+            }
+            bucketAdd(p.x, p.z, -1);
+            dirty[chunkOf(p.x, p.z)] = true;
+            plants.set(i, plants.get(plants.size() - 1));
+            plants.remove(plants.size() - 1);
+            revision++;
+        }
+    }
 }

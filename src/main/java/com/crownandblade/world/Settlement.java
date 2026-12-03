@@ -428,7 +428,39 @@ public final class Settlement {
             forge(rng);
         }
         staffShore(rng);
+        balanceTrades();
         return starving;
+    }
+
+    /**
+     * Too many axes and too little bread: when the store runs low, or the
+     * woodpile is already high, a woodcutter goes to the fields. One a day,
+     * so the village shifts its labour rather than lurching.
+     */
+    private void balanceTrades() {
+        int cutters = 0;
+        Villager spare = null;
+        for (Villager v : villagers) {
+            if (v.alive() && v.job == Job.LUMBERJACK) {
+                cutters++;
+                if (!v.working && !v.carrying && !v.militia) {
+                    spare = v;
+                }
+            }
+        }
+        int pop = population();
+        boolean hungry = food < pop * 2.5f;
+        boolean stocked = wood > 24f;
+        if (spare == null || cutters <= 1 || !(hungry || stocked || cutters > pop / 3)) {
+            return;
+        }
+        spare.job = !fields.isEmpty() ? Job.FARMER : (hasShore() ? Job.FISHER : Job.HUNTER);
+        spare.fieldIndex = -1;
+        spare.hasWorkSite = false;
+        if (!Float.isNaN(spare.claimX)) {
+            spare.claimX = Float.NaN;
+            spare.claimZ = Float.NaN;
+        }
     }
 
     /**
@@ -522,6 +554,102 @@ public final class Settlement {
             }
         }
         return n;
+    }
+
+    /** Timber a burnt house takes to put a roof back on. */
+    public static final float REBUILD_WOOD = 6f;
+
+    /** Timber a new house takes. */
+    public static final float BUILD_WOOD = 12f;
+
+    /** Most houses a village grows to. */
+    private static final int MAX_HOUSES = 14;
+
+    /**
+     * Puts up a house when the village has the timber and the need: first a
+     * burnt one rebuilt, then, once every bed is taken, a new one on the edge.
+     * Villages that are fed and left in peace grow; razed ones recover. That
+     * is the long game a lord plays with his land.
+     *
+     * @return the house raised, or null
+     */
+    House build(BattleMap map, Random rng) {
+        if (alarm > 0f || population() == 0) {
+            return null;
+        }
+        for (House h : houses) {
+            if (h.ruined && h.burning <= 0f && wood >= REBUILD_WOOD) {
+                h.ruined = false;
+                wood -= REBUILD_WOOD;
+                capacity = standingHouses() * 3;
+                return h;
+            }
+        }
+        if (houses.size() >= MAX_HOUSES || wood < BUILD_WOOD || population() < capacity - 1
+                || food < population() * 2f) {
+            return null;
+        }
+        for (int attempt = 0; attempt < 24; attempt++) {
+            float angle = rng.nextFloat() * (float) Math.PI * 2f;
+            float r = radius * (1.25f + rng.nextFloat() * 0.35f);
+            float hx = x + (float) Math.cos(angle) * r;
+            float hz = z + (float) Math.sin(angle) * r;
+            if (!usable(map, hx, hz) || !usable(map, hx + 2, hz) || !usable(map, hx - 2, hz)
+                    || !usable(map, hx, hz + 2) || !usable(map, hx, hz - 2)) {
+                continue;
+            }
+            boolean clear = true;
+            for (House o : houses) {
+                if (Math.hypot(o.x - hx, o.z - hz) < 5.5) {
+                    clear = false;
+                    break;
+                }
+            }
+            for (Field f : fields) {
+                if (clear && Math.hypot(f.x - hx, f.z - hz) < Math.max(f.halfWidth, f.halfDepth) + 2.5) {
+                    clear = false;
+                }
+            }
+            if (!clear) {
+                continue;
+            }
+            House h = new House();
+            h.x = hx;
+            h.z = hz;
+            h.angle = angle;
+            h.kind = rng.nextFloat() < 0.3f ? HouseKind.LONGHOUSE : HouseKind.COTTAGE;
+            h.variant = (byte) rng.nextInt(VARIANTS);
+            houses.add(h);
+            // A new household breaks a plot of its own behind the house,
+            // where the land allows: more mouths, more bread.
+            Field f = new Field();
+            f.x = x + (float) Math.cos(angle) * (r + 8f);
+            f.z = z + (float) Math.sin(angle) * (r + 8f);
+            f.angle = angle;
+            f.halfWidth = 4.2f + rng.nextFloat() * 1.4f;
+            f.halfDepth = 2.8f + rng.nextFloat() * 1.0f;
+            f.crop = Crop.values()[rng.nextInt(Crop.values().length)];
+            f.growth = 0f;
+            f.variant = (byte) rng.nextInt(VARIANTS);
+            boolean room = cornersUsable(map, f);
+            for (Field o : fields) {
+                if (room && Math.hypot(o.x - f.x, o.z - f.z) < o.halfWidth + f.halfWidth + 1.5) {
+                    room = false;
+                }
+            }
+            for (House o : houses) {
+                if (room && o != h && Math.hypot(o.x - f.x, o.z - f.z) < f.halfWidth + 2.5) {
+                    room = false;
+                }
+            }
+            if (room) {
+                fields.add(f);
+            }
+            wood -= BUILD_WOOD;
+            capacity = standingHouses() * 3;
+            return h;
+        }
+        return null;
     }
 
     private static boolean usable(BattleMap map, float x, float z) {

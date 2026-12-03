@@ -139,6 +139,8 @@ public final class Fauna {
         public float phase;
         public float duration;
         public boolean facingLeft;
+        /** Whether the fish has hit the water again yet. */
+        boolean landed;
     }
 
     private static final float JUMP_PEAK = 3.2f;
@@ -147,19 +149,24 @@ public final class Fauna {
     private double lastPassDay = -1;
     private float wingPhase;
     private float jumpTimer;
-    private boolean splashed;
 
     public List<Jumper> jumpers() {
         return jumpers;
     }
 
+    private final List<float[]> splashes = new ArrayList<>();
+
     /**
-     * True once per leap, for the caller to turn into a sound.
+     * Where fish fell back into the water since the last call. The sound is
+     * the re-entry, not the leap: a fish leaving the water is silent.
      */
-    public boolean consumeSplash() {
-        boolean was = splashed;
-        splashed = false;
-        return was;
+    public List<float[]> drainSplashes() {
+        if (splashes.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(splashes);
+        splashes.clear();
+        return out;
     }
 
     /**
@@ -184,6 +191,10 @@ public final class Fauna {
         for (int i = jumpers.size() - 1; i >= 0; i--) {
             Jumper j = jumpers.get(i);
             j.phase += tpf / j.duration;
+            if (!j.landed && j.phase >= 0.9f) {
+                j.landed = true;
+                splashes.add(new float[]{j.x, j.z});
+            }
             if (j.phase >= 1f) {
                 jumpers.set(i, jumpers.get(jumpers.size() - 1));
                 jumpers.remove(jumpers.size() - 1);
@@ -191,10 +202,12 @@ public final class Fauna {
         }
 
         jumpTimer -= tpf;
-        if (jumpTimer > 0f || jumpers.size() >= 6) {
+        if (jumpTimer > 0f || jumpers.size() >= 3) {
             return;
         }
-        jumpTimer = 1.2f + rng.nextFloat() * 3.5f;
+        // An occasional leap: often enough to notice the water is alive,
+        // rare enough that it stays a small surprise.
+        jumpTimer = 4f + rng.nextFloat() * 9f;
 
         // Only where the player is looking; a leap across the map is a sound
         // with no picture.
@@ -219,7 +232,6 @@ public final class Fauna {
             j.duration = 0.9f + rng.nextFloat() * 0.5f;
             j.facingLeft = rng.nextBoolean();
             jumpers.add(j);
-            splashed = true;
             return;
         }
     }

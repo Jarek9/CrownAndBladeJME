@@ -296,6 +296,26 @@ public final class Settlements {
             }
             burn(s);
             s.consume(rng, seasonConsumption());
+            boolean wasRuined = false;
+            for (Settlement.House h : s.houses) {
+                wasRuined |= h.ruined;
+            }
+            int before = s.houses.size();
+            Settlement.House raised = season == GameClock.Season.WINTER ? null : s.build(map, rng);
+            if (raised != null) {
+                if (vegetation != null) {
+                    // The plot is cleared for it: trees on the spot come down,
+                    // and on a new field behind it.
+                    vegetation.clearAround(raised.x, raised.z, 3.5f);
+                    if (s.houses.size() > before && !s.fields.isEmpty()) {
+                        Settlement.Field f = s.fields.get(s.fields.size() - 1);
+                        if (Math.abs(f.angle - raised.angle) < 1e-4f) {
+                            vegetation.clearAround(f.x, f.z, Math.max(f.halfWidth, f.halfDepth) + 1f);
+                        }
+                    }
+                }
+                builds.add(new Build(s, raised, s.houses.size() > before));
+            }
         }
     }
 
@@ -459,6 +479,11 @@ public final class Settlements {
                         float dx = sheep.x - v.x;
                         float dz = sheep.z - v.z;
                         float d = dx * dx + dz * dz;
+                        // Sheep first: deer are warier and further, worth
+                        // the walk only when the flock is far away.
+                        if (sheep.deer) {
+                            d *= 2.2f;
+                        }
                         if (d < bestDist) {
                             bestDist = d;
                             best = sheep;
@@ -583,6 +608,31 @@ public final class Settlements {
                 }
             }
         }
+    }
+
+    /** A house put up since the last drain: new, or rebuilt from ashes. */
+    public static final class Build {
+
+        public final Settlement village;
+        public final Settlement.House house;
+        public final boolean fresh;
+
+        Build(Settlement village, Settlement.House house, boolean fresh) {
+            this.village = village;
+            this.house = house;
+            this.fresh = fresh;
+        }
+    }
+
+    private final List<Build> builds = new ArrayList<>();
+
+    public List<Build> drainBuilds() {
+        if (builds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Build> out = new ArrayList<>(builds);
+        builds.clear();
+        return out;
     }
 
     private final List<float[]> chopEvents = new ArrayList<>();
