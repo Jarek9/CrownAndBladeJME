@@ -231,6 +231,13 @@ public final class Sprites {
         return sheets.get("sheep")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
     }
 
+    public Frame deer(Animals.Anim anim, int direction, int time, boolean stag) {
+        int frames = anim.frames;
+        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
+        int a = (stag ? Animals.Anim.values().length : 0) + anim.ordinal();
+        return sheets.get("deer")[(a * 8 + (direction & 7)) * 8 + f];
+    }
+
     // ----------------------------------------------------------------- bake
 
     private interface Draw {
@@ -421,6 +428,19 @@ public final class Sprites {
                     final int d = dir, fr = f;
                     jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
+                }
+            }
+        }
+        for (int stag = 0; stag < 2; stag++) {
+            final boolean st = stag == 1;
+            for (Animals.Anim anim : Animals.Anim.values()) {
+                for (int dir = 0; dir < 8; dir++) {
+                    for (int f = 0; f < anim.frames; f++) {
+                        final int d = dir, fr = f;
+                        int a = (st ? Animals.Anim.values().length : 0) + anim.ordinal();
+                        jobs.add(new Job("deer", (a * 8 + dir) * 8 + f, 1.3, 2.0, SCALE,
+                                r -> Animals.deer(r, anim, fr, d, st)));
+                    }
                 }
             }
         }

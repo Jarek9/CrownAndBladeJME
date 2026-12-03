@@ -282,7 +282,7 @@ public final class Picker {
     private static String titleOf(Pick pick) {
         switch (pick.kind) {
             case SHEEP:
-                return I18n.get(pick.sheep.adult() ? "stats.sheep" : "stats.lamb");
+                return I18n.get(animalKey(pick.sheep));
             case PLANT:
                 return I18n.get("plant."
                         + pick.plant.species.name().toLowerCase(Locale.ROOT));
@@ -358,8 +358,15 @@ public final class Picker {
                 + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
     }
 
+    private static String animalKey(Fauna.Sheep s) {
+        if (s.deer) {
+            return s.stag() ? "stats.stag" : (s.adult() ? "stats.deer" : "stats.fawn");
+        }
+        return s.adult() ? "stats.sheep" : "stats.lamb";
+    }
+
     private static String describeSheep(Fauna.Sheep s, Fauna fauna) {
-        return I18n.get(s.adult() ? "stats.sheep" : "stats.lamb") + "\n"
+        return I18n.get(animalKey(s)) + "\n"
                 + I18n.get("stats.age", (int) s.ageDays) + "\n"
                 + I18n.get("stats.hunger", percent(s.hunger)) + "\n"
                 + I18n.get("stats.grass", percent(fauna.grassAt(s.x, s.z)));

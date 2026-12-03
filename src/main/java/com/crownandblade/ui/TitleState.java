@@ -107,7 +107,7 @@ public class TitleState extends BaseAppState {
         setStatus("");
     }
 
-    /** Effects and music volume, each stepped by a fifth and wrapping. */
+    /** Effects and music volume, each stepped by a tenth and wrapping. */
     private void showSoundMenu() {
         Container c = newPanel();
         int fx = Math.round(Sfx.rawVolume() * 100f);
@@ -130,7 +130,7 @@ public class TitleState extends BaseAppState {
     }
 
     private static float step(float v) {
-        float next = Math.round(v * 5f + 1f) / 5f;
+        float next = Math.round(v * 10f + 1f) / 10f;
         return next > 1.001f ? 0f : next;
     }
 

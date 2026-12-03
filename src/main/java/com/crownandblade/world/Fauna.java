@@ -27,8 +27,17 @@ public final class Fauna {
      */
     public static final int GRASS_RES = 128;
 
-    private static final int MAX_SHEEP = 90;
-    private static final int START_SHEEP = 24;
+    private static final int MAX_SHEEP = 160;
+    private static final int START_SHEEP = 42;
+    private static final int MAX_DEER = 48;
+    private static final int START_DEER = 16;
+
+    /** World units a deer covers per game day at a walk, and in flight. */
+    private static final float DEER_SPEED = 9f;
+    private static final float DEER_FLIGHT = 34f;
+
+    /** How close an army comes before deer bolt. */
+    private static final float DEER_SHY = 18f;
 
     private static final int FLOCKS = 5;
     private static final int BIRDS_PER_FLOCK = 9;
@@ -68,9 +77,30 @@ public final class Fauna {
          */
         public boolean claimed;
 
+        /** Red deer rather than sheep: shy, fast, worth more meat. */
+        public boolean deer;
+
+        /** Game days left bolting from people. */
+        public float fleeing;
+
         public boolean adult() {
             return ageDays >= ADULT_AT_DAYS;
         }
+
+        /** Adult males carry antlers; half the herd by variant. */
+        public boolean stag() {
+            return deer && adult() && (variant & 1) == 0;
+        }
+    }
+
+    /**
+     * People deer keep away from: armies on the move. Villagers are left
+     * out on purpose - hunters stalk, they do not march.
+     */
+    private List<? extends Unit> threats = java.util.Collections.emptyList();
+
+    public void setThreats(List<? extends Unit> people) {
+        threats = people;
     }
 
     public static final class Bird {
@@ -199,6 +229,7 @@ public final class Fauna {
         this.rng = new Random(seed ^ 0x5DEECE66DL);
         seedGrass();
         seedSheep();
+        seedDeer();
         seedFlocks();
     }
 
@@ -210,8 +241,19 @@ public final class Fauna {
         return flocks;
     }
 
+    /** Sheep only, not deer: what the bleating is scheduled from. */
     public int sheepCount() {
-        return sheep.size();
+        int n = 0;
+        for (Sheep s : sheep) {
+            if (!s.deer) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    public int deerCount() {
+        return sheep.size() - sheepCount();
     }
 
     public float wingPhase() {
@@ -240,13 +282,20 @@ public final class Fauna {
                 // hunter used to mime a kill and come home with nothing.
                 continue;
             }
+            // A deer already marked as somebody's quarry is being stalked,
+            // not chased: it keeps grazing until the hunter is upon it.
+            if (s.deer && !s.claimed) {
+                spook(s);
+                s.fleeing = Math.max(0f, s.fleeing - gameDays);
+            }
             float dx = s.targetX - s.x;
             float dz = s.targetZ - s.z;
             float dist = (float) Math.sqrt(dx * dx + dz * dz);
             if (dist < 1.5f) {
                 continue;
             }
-            float step = Math.min(dist, SHEEP_SPEED * gameDays * (s.adult() ? 1f : 1.2f));
+            float pace = s.deer ? (s.fleeing > 0f ? DEER_FLIGHT : DEER_SPEED) : SHEEP_SPEED;
+            float step = Math.min(dist, pace * gameDays * (s.adult() ? 1f : 1.2f));
             float nx = s.x + dx / dist * step;
             float nz = s.z + dz / dist * step;
 
@@ -302,14 +351,15 @@ public final class Fauna {
             float available = grass[cell];
             boolean arrived = Math.abs(s.targetX - s.x) < 2f && Math.abs(s.targetZ - s.z) < 2f;
 
-            if (arrived && available > 0.08f) {
+            // Deer browse as they go; sheep graze where they stop.
+            if ((arrived || (s.deer && s.fleeing <= 0f)) && available > 0.08f) {
                 float eaten = Math.min(available, 0.30f);
                 grass[cell] = available - eaten;
                 s.hunger = Math.max(0f, s.hunger - eaten * 2.4f);
             } else {
                 s.hunger += 0.16f;
             }
-            if (!arrived) {
+            if (!arrived && !s.deer) {
                 s.hunger += 0.06f;
             }
 
@@ -321,17 +371,97 @@ public final class Fauna {
             if (arrived) {
                 chooseTarget(s);
             }
-            if (s.adult() && s.hunger < 0.30f && sheep.size() < MAX_SHEEP
-                    && rng.nextFloat() < 0.010f) {
-                addSheep(s.x + rng.nextFloat() * 4f - 2f,
-                        s.z + rng.nextFloat() * 4f - 2f, 0f);
-            }
+            breed(s, season);
         }
 
-        if (sheep.isEmpty() && rng.nextFloat() < 0.05f) {
+        if (sheepCount() == 0 && rng.nextFloat() < 0.05f) {
             // A wiped-out flock trickles back rather than leaving the region
             // permanently empty; a dead map teaches the player nothing.
             seedSheep();
+        }
+        if (deerCount() == 0 && rng.nextFloat() < 0.03f) {
+            seedDeer();
+        }
+    }
+
+    /**
+     * Lambing and calving follow the year: most young come in spring, some
+     * in summer, almost none after. Only well-fed females breed (half the
+     * adults, by variant), and a ewe in a good spring often has twins - which
+     * is what lets a flock outgrow the hunters around it.
+     */
+    private void breed(Sheep s, GameClock.Season season) {
+        if (!s.adult() || (s.variant & 1) == 0 || s.hunger > 0.4f) {
+            return;
+        }
+        float chance;
+        switch (season) {
+            case SPRING:
+                chance = s.deer ? 0.06f : 0.07f;
+                break;
+            case SUMMER:
+                chance = s.deer ? 0.025f : 0.03f;
+                break;
+            case AUTUMN:
+                chance = s.deer ? 0f : 0.008f;
+                break;
+            default:
+                chance = 0f;
+                break;
+        }
+        int cap = s.deer ? MAX_DEER : MAX_SHEEP;
+        int have = s.deer ? deerCount() : sheepCount();
+        if (have >= cap || rng.nextFloat() >= chance) {
+            return;
+        }
+        int young = (!s.deer && season == GameClock.Season.SPRING && rng.nextFloat() < 0.3f) ? 2 : 1;
+        for (int k = 0; k < young; k++) {
+            Sheep child = addSheep(s.x + rng.nextFloat() * 4f - 2f, s.z + rng.nextFloat() * 4f - 2f, 0f, s.deer);
+            if (child != null) {
+                child.targetX = s.targetX;
+                child.targetZ = s.targetZ;
+            }
+        }
+    }
+
+    /** A deer that sees an army close by bolts directly away from it. */
+    private void spook(Sheep s) {
+        Unit near = null;
+        float best = DEER_SHY * DEER_SHY;
+        for (Unit u : threats) {
+            if (!u.alive()) {
+                continue;
+            }
+            // The band hunting this very animal stalks it rather than
+            // scaring it off; it freezes when the captain closes in.
+            Warband band = u instanceof Warband.Captain ? ((Warband.Captain) u).band
+                    : (u instanceof Warband.Soldier ? ((Warband.Soldier) u).band : null);
+            if (band != null && band.quarry() == s) {
+                continue;
+            }
+            float dx = u.x - s.x, dz = u.z - s.z;
+            float d = dx * dx + dz * dz;
+            if (d < best) {
+                best = d;
+                near = u;
+            }
+        }
+        if (near == null) {
+            return;
+        }
+        float dx = s.x - near.x, dz = s.z - near.z;
+        float d = (float) Math.sqrt(dx * dx + dz * dz) + 0.01f;
+        for (int i = 0; i < 6; i++) {
+            float spread = (rng.nextFloat() - 0.5f) * (0.6f + i * 0.4f);
+            float c = (float) Math.cos(spread), sn = (float) Math.sin(spread);
+            float ux = (dx / d) * c - (dz / d) * sn, uz = (dx / d) * sn + (dz / d) * c;
+            float tx = s.x + ux * 34f, tz = s.z + uz * 34f;
+            if (walkable(tx, tz)) {
+                s.targetX = tx;
+                s.targetZ = tz;
+                s.fleeing = 0.8f;
+                return;
+            }
         }
     }
 
@@ -367,17 +497,41 @@ public final class Fauna {
      * Heads for the best grass within reach, with a random tie-break.
      */
     private void chooseTarget(Sheep s) {
-        float bestScore = -1f;
+        // Flocks and herds keep together: the centre of the same kind of
+        // animal around this one pulls its choice of grazing toward it.
+        float hx = 0f, hz = 0f;
+        int herd = 0;
+        float herdReach = s.deer ? 45f : 35f;
+        for (Sheep o : sheep) {
+            if (o == s || o.deer != s.deer) {
+                continue;
+            }
+            float dx = o.x - s.x, dz = o.z - s.z;
+            if (dx * dx + dz * dz < herdReach * herdReach) {
+                hx += o.x;
+                hz += o.z;
+                herd++;
+            }
+        }
+        if (herd > 0) {
+            hx /= herd;
+            hz /= herd;
+        }
+        float bestScore = -1e9f;
         float bx = s.x, bz = s.z;
         for (int i = 0; i < 6; i++) {
             float angle = rng.nextFloat() * (float) Math.PI * 2f;
-            float reach = 8f + rng.nextFloat() * 26f;
+            float reach = s.deer ? 10f + rng.nextFloat() * 26f : 8f + rng.nextFloat() * 26f;
             float cx = s.x + (float) Math.cos(angle) * reach;
             float cz = s.z + (float) Math.sin(angle) * reach;
             if (!walkable(cx, cz)) {
                 continue;
             }
             float score = grass[grassIndex(cx, cz)] + rng.nextFloat() * 0.15f;
+            if (herd > 0) {
+                float dh = (float) Math.hypot(cx - hx, cz - hz);
+                score -= Math.max(0f, dh - 8f) * 0.02f;
+            }
             if (score > bestScore) {
                 bestScore = score;
                 bx = cx;
@@ -404,21 +558,39 @@ public final class Fauna {
         }
     }
 
+    /** Flocks of five to nine, scattered over good grass. */
     private void seedSheep() {
+        seedHerds(false, START_SHEEP, 5, 9);
+    }
+
+    /** Small herds of three to five, out in the wilder country. */
+    private void seedDeer() {
+        seedHerds(true, START_DEER, 3, 5);
+    }
+
+    private void seedHerds(boolean deer, int total, int min, int max) {
         int guard = 0;
-        while (sheep.size() < START_SHEEP && guard++ < 4000) {
+        int placed = 0;
+        while (placed < total && guard++ < 4000) {
             float x = rng.nextFloat() * (BattleMap.VERTS - 2);
             float z = rng.nextFloat() * (BattleMap.VERTS - 2);
             if (!walkable(x, z) || grass[grassIndex(x, z)] < 0.4f) {
                 continue;
             }
-            addSheep(x, z, rng.nextFloat() * SHEEP_LIFESPAN * 0.5f);
+            int n = min + rng.nextInt(max - min + 1);
+            for (int k = 0; k < n && placed < total; k++) {
+                float px = x + (rng.nextFloat() - 0.5f) * 10f;
+                float pz = z + (rng.nextFloat() - 0.5f) * 10f;
+                if (addSheep(px, pz, rng.nextFloat() * SHEEP_LIFESPAN * 0.5f, deer) != null) {
+                    placed++;
+                }
+            }
         }
     }
 
-    private void addSheep(float x, float z, float ageDays) {
+    private Sheep addSheep(float x, float z, float ageDays, boolean deer) {
         if (!walkable(x, z)) {
-            return;
+            return null;
         }
         Sheep s = new Sheep();
         s.x = x;
@@ -428,8 +600,10 @@ public final class Fauna {
         s.ageDays = ageDays;
         s.hunger = 0.2f;
         s.variant = (byte) rng.nextInt(VARIANTS);
+        s.deer = deer;
         sheep.add(s);
         chooseTarget(s);
+        return s;
     }
 
     private void seedFlocks() {
@@ -486,6 +660,8 @@ public final class Fauna {
         public int facing;
         public float ageDays;
         public boolean adult;
+        public boolean deer;
+        public boolean stag;
     }
 
     /** Game days a carcass lies before only bones are left. */
@@ -513,6 +689,8 @@ public final class Fauna {
         c.z = target.z;
         c.facing = target.facing;
         c.adult = target.adult();
+        c.deer = target.deer;
+        c.stag = target.stag();
         carcasses.add(c);
         return true;
     }

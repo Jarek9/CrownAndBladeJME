@@ -592,6 +592,11 @@ public final class Warband {
      * Sets the band on an animal. A captain hunts and fights; he does not fell
      * trees or fish, which is the whole reason he needs villages.
      */
+    /** The animal this band is hunting, or null. */
+    public Fauna.Sheep quarry() {
+        return order == Order.HUNT ? quarry : null;
+    }
+
     public void orderHunt(Fauna.Sheep sheep) {
         forgetRoute();
         order = Order.HUNT;
@@ -892,8 +897,11 @@ public final class Warband {
         switch (order) {
             case ATTACK_VILLAGE:
                 // The captain directs from the edge; his men do the fighting.
+                // He rides into the village with his men; only a peaceful
+                // persuader waits at the edge.
                 stopAt = village == null ? 1.2f
-                        : (village.population() == 0 ? 1.5f : village.radius + 14f);
+                        : (village.population() == 0 ? 1.5f
+                        : (posture == Posture.PASSIVE ? village.radius + 14f : village.radius * 0.6f));
                 break;
             case ATTACK_BAND:
                 stopAt = 12f;
@@ -912,10 +920,11 @@ public final class Warband {
         } else if (order != Order.CAMP) {
             float before = captain.distanceTo(orderX, orderZ);
             if (order == Order.HUNT && quarry != null && before < 3f) {
+                boolean deer = quarry.deer;
                 fauna.slaughter(quarry);
                 // A carcass feeds a band for days; this is the only food a
                 // captain can gather himself.
-                food += 9f;
+                food += deer ? 16f : 9f;
                 quarry = null;
                 order = Order.MOVE;
                 orderX = captain.x;

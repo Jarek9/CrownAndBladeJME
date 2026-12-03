@@ -186,7 +186,7 @@ public final class Conflict {
             if (b.posture == Warband.Posture.AGGRESSIVE) {
                 arson(s, b, gameDays);
             }
-            if (s.fighters() == 0 && s.sinceYield > 2f) {
+            if (s.defenders() == 0 && s.sinceYield > 1f) {
                 yieldTo(s, b, b.posture == Warband.Posture.AGGRESSIVE ? 0.22f : 0.48f,
                         EventKind.SURRENDER);
             }
@@ -426,8 +426,18 @@ public final class Conflict {
     private Unit acquire(Unit u) {
         float radius;
         if (u instanceof Warband.Captain) {
+            // The captain leads from the front: he joins any fight his men
+            // are in, as long as he has the blood left for it. Badly hurt, he
+            // only defends himself, so the player can still pull him out.
             Warband b = ((Warband.Captain) u).band;
-            radius = b.order() == Warband.Order.ATTACK_BAND ? 12f : 6f;
+            if (u.health < u.maxHealth * 0.35f) {
+                radius = 3f;
+            } else if (b.posture == Warband.Posture.PASSIVE) {
+                radius = 6f;
+            } else {
+                radius = b.order() == Warband.Order.ATTACK_BAND
+                        || b.order() == Warband.Order.ATTACK_VILLAGE ? 24f : 14f;
+            }
         } else if (u instanceof Settlement.Villager) {
             radius = 34f;
         } else {

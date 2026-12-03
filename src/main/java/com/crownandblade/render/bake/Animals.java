@@ -111,4 +111,123 @@ public final class Animals {
             r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.09, -0.02, -0.02))), 0.025, 0.02, EAR);
         }
     }
+
+    private static final Mat HIDE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Red-brown coat, paler under the belly and toward the rump.
+        double belly = Math.max(0, -ny) * 0.35;
+        double dapple = 0.04 * Math.sin(x * 23 + z * 17) * Math.sin(y * 19);
+        out[0] = 0.55 + belly * 0.5 + dapple;
+        out[1] = 0.35 + belly * 0.45 + dapple;
+        out[2] = 0.20 + belly * 0.4 + dapple;
+    });
+    private static final Mat RUMP = Mat.of(0xE8DCC8);
+    private static final Mat HOOF = Mat.of(0x2A221C);
+    private static final Mat ANTLER = Mat.of(0xBFA982);
+    private static final Mat MUZZLE = Mat.of(0x2B2420);
+
+    /**
+     * A red deer on long two-bone legs. Taller and slighter than a sheep,
+     * neck carried high; a stag wears antlers. WALK is drawn as a bounding
+     * run - deer in this game are mostly seen leaving.
+     */
+    public static void deer(Raster r, Anim anim, int frame, int direction, boolean stag) {
+        V fwd = View.facing(direction);
+        V left = V.UP.cross(fwd).norm();
+        double t = frame / (double) anim.frames;
+        double ph = t * 2 * Math.PI;
+
+        double fall = 0;
+        double bodyY = 0.86;
+        double headDown = 0;
+        double stride = 0;
+        double pitch = 0;
+        switch (anim) {
+            case WALK:
+                stride = 0.24;
+                bodyY = 0.88 + 0.06 * Math.max(0, Math.sin(ph));
+                pitch = 0.10 * Math.sin(ph);
+                break;
+            case GRAZE:
+                headDown = 1;
+                break;
+            case DEATH:
+                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
+                bodyY = 0.86 - 0.42 * Math.min(1, t * 1.6);
+                break;
+            default:
+                break;
+        }
+        final double tip = fall;
+        final double cf = Math.cos(fall), sf = Math.sin(fall);
+        final double cp = Math.cos(pitch), sp = Math.sin(pitch);
+        final V fw = fwd, lf = left;
+        final double by = bodyY;
+        java.util.function.Function<V, V> w = p -> {
+            // Bounding: the body rocks nose-up, nose-down about its middle.
+            double py = (p.y - by) * cp + p.z * sp + by;
+            double pz = p.z * cp - (p.y - by) * sp;
+            double x = p.x * cf - py * sf;
+            double y = p.x * sf + py * cf;
+            if (tip != 0) {
+                y = Math.max(y, 0.02);
+                x = x + 0.35 * Math.sin(tip);
+            }
+            return lf.mul(x).add(V.UP, y).add(fw, pz);
+        };
+        java.util.function.Function<V, V> wd = p -> {
+            double x = p.x * cf - p.y * sf;
+            double y = p.x * sf + p.y * cf;
+            return lf.mul(x).add(V.UP, y).add(fw, p.z);
+        };
+
+        // Legs: fore pair and hind pair move together in a bound.
+        double[][] hips = {{0.10, 0.30}, {-0.10, 0.30}, {0.10, -0.32}, {-0.10, -0.32}};
+        double[] legPhase = anim == Anim.WALK ? new double[]{0, 0.35, Math.PI, Math.PI + 0.35}
+                : new double[]{0, Math.PI, Math.PI, 0};
+        for (int i = 0; i < 4; i++) {
+            double lp = ph + legPhase[i];
+            boolean fore = i < 2;
+            double z = hips[i][1] + stride * Math.sin(lp);
+            double lift = stride > 0 ? 0.16 * Math.max(0, Math.cos(lp)) : 0;
+            V hip = V.of(hips[i][0], bodyY - 0.06, hips[i][1]);
+            V foot = V.of(hips[i][0] * 0.9, 0.03 + lift, z);
+            // Hocks bend back, knees forward: the hind leg's zig-zag is what
+            // reads as a deer and not a horse.
+            V knee = hip.lerp(foot, 0.48).add(V.of(0, 0, fore ? 0.05 : -0.12));
+            r.capsule(w.apply(hip), w.apply(knee), fore ? 0.05 : 0.07, 0.03, HIDE);
+            r.capsule(w.apply(knee), w.apply(foot), 0.028, 0.02, HIDE);
+            r.sphere(w.apply(foot), 0.028, HOOF);
+        }
+        // Body: deep chest, tucked waist.
+        r.ellipsoid(w.apply(V.of(0, bodyY + 0.10, -0.02)), wd.apply(V.of(0.17, 0, 0)),
+                wd.apply(V.of(0, 0.19, 0)), wd.apply(V.of(0, 0, 0.44)), HIDE);
+        r.sphere(w.apply(V.of(0, bodyY + 0.12, 0.26)), 0.17, HIDE);
+        r.sphere(w.apply(V.of(0, bodyY + 0.12, -0.36)), 0.14, RUMP);
+        r.sphere(w.apply(V.of(0, bodyY + 0.20, -0.47)), 0.05, RUMP);
+        // Neck up and forward; grazing brings the muzzle to the grass.
+        V neck = V.of(0, bodyY + 0.22, 0.34);
+        V head = headDown > 0 ? V.of(0, 0.18 + 0.02 * Math.sin(ph * 2), 0.70)
+                : V.of(0, bodyY + 0.62, 0.55);
+        r.capsule(w.apply(neck), w.apply(head.lerp(neck, 0.25)), 0.10, 0.06, HIDE);
+        V hd = headDown > 0 ? V.of(0, -0.6, 0.8).norm() : V.of(0, -0.25, 1).norm();
+        r.ellipsoid(w.apply(head), wd.apply(V.of(0.06, 0, 0)), wd.apply(V.of(0, 0.07, 0)),
+                wd.apply(hd.mul(0.14)), HIDE);
+        r.sphere(w.apply(head.add(hd.mul(0.13))), 0.035, MUZZLE);
+        for (int e = -1; e <= 1; e += 2) {
+            V ear = head.add(V.of(e * 0.05, 0.06, -0.06));
+            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.10, 0.06, -0.03))), 0.03, 0.015, HIDE);
+        }
+        if (stag) {
+            for (int e = -1; e <= 1; e += 2) {
+                V base = head.add(V.of(e * 0.035, 0.07, -0.04));
+                V mid = base.add(V.of(e * 0.10, 0.20, -0.06));
+                V top = mid.add(V.of(e * 0.06, 0.18, 0.02));
+                r.capsule(w.apply(base), w.apply(mid), 0.02, 0.016, ANTLER);
+                r.capsule(w.apply(mid), w.apply(top), 0.016, 0.01, ANTLER);
+                r.capsule(w.apply(mid.lerp(base, 0.4)), w.apply(mid.lerp(base, 0.4).add(V.of(0, 0.06, 0.12))),
+                        0.012, 0.008, ANTLER);
+                r.capsule(w.apply(mid), w.apply(mid.add(V.of(e * 0.02, 0.07, 0.10))), 0.012, 0.008, ANTLER);
+            }
+        }
+    }
 }

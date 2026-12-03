@@ -379,7 +379,11 @@ public final class Settlements {
             return;
         }
         // Kill the animal that was actually stalked, not whichever one happens
-        // to be nearby when the work timer runs out.
+        // to be nearby when the work timer runs out. A deer is a bigger
+        // carcass than a sheep.
+        if (v.prey != null && v.prey.deer) {
+            v.load *= 1.8f;
+        }
         if (v.prey != null && fauna.slaughter(v.prey)) {
             v.prey = null;
             return;

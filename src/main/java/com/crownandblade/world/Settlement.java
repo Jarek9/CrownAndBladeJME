@@ -508,6 +508,22 @@ public final class Settlement {
         return n;
     }
 
+    /**
+     * Men still able to hold the village: under arms, or fit enough to be
+     * called up. The wounded who fled the fight and the women do not count -
+     * a village whose last defenders are huddled on the square has lost.
+     */
+    public int defenders() {
+        int n = 0;
+        for (Villager v : villagers) {
+            if (v.alive() && !v.female && v.fleeDays <= 0f
+                    && (v.militia || v.health >= v.maxHealth / 2)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     private static boolean usable(BattleMap map, float x, float z) {
         int max = BattleMap.VERTS - 1;
         int ix = Math.round(x);

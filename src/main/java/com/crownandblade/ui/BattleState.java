@@ -653,6 +653,19 @@ public class BattleState extends BaseAppState {
         }
 
         float elapsed = clock.elapsedDays(tpf);
+        // Deer bolt from armies: everyone under a banner is a threat.
+        threats.clear();
+        for (Warband b : regionState.bands) {
+            if (b.captain.alive()) {
+                threats.add(b.captain);
+            }
+            for (Warband.Soldier sol : b.soldiers()) {
+                if (!sol.deserted) {
+                    threats.add(sol);
+                }
+            }
+        }
+        fauna.setThreats(threats);
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
         if (fauna.consumeSplash()) {
@@ -1014,6 +1027,8 @@ public class BattleState extends BaseAppState {
             }
         }
     }
+
+    private final java.util.List<com.crownandblade.world.Unit> threats = new java.util.ArrayList<>();
 
     /** Fighting heard recently, 0..1; drives the war music and the din. */
     private float heat;
