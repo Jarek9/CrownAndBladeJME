@@ -105,8 +105,23 @@ public final class Birds {
         sm.getAdditionalRenderState().setDepthWrite(false);
         shadows.setMaterial(sm);
         shadows.setQueueBucket(RenderQueue.Bucket.Transparent);
+        // Every mesh in the scene must have positions from the start: the
+        // UI's mouse picking walks the whole scene and builds collision data
+        // for each geometry it meets, and an empty mesh makes it throw.
+        capacity = 16;
+        pos = BufferUtils.createFloatBuffer(capacity * 6 * 3);
+        col = BufferUtils.createFloatBuffer(capacity * 6 * 4);
+        spos = BufferUtils.createFloatBuffer(capacity * 6 * 3);
+        scol = BufferUtils.createFloatBuffer(capacity * 6 * 4);
+        for (FloatBuffer[] pc : new FloatBuffer[][]{{pos, col}, {spos, scol}}) {
+            pc[0].put(new float[9]).flip();
+            pc[1].put(new float[12]).flip();
+        }
+        upload(bodies.getMesh(), pos, col);
+        upload(shadows.getMesh(), spos, scol);
         node.attachChild(shadows);
         node.attachChild(bodies);
+        node.setCullHint(com.jme3.scene.Spatial.CullHint.Always);
     }
 
     public Node node() {
