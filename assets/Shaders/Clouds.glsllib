@@ -37,3 +37,13 @@ float cloudShade(vec3 wp, float t, float amount) {
     float cover = smoothstep(0.45, 0.64, n);
     return 1.0 - cover * amount;
 }
+
+// Colour grade shared by the ground and everything standing on it: a touch
+// more saturation and contrast than the raw paint, so the land reads rich
+// and bright rather than pastel.
+vec3 grade(vec3 c) {
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(lum), c, 1.20);
+    c = (c - 0.5) * 1.07 + 0.5;
+    return max(c, vec3(0.0));
+}

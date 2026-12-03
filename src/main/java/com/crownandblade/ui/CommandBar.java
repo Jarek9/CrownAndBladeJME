@@ -105,7 +105,10 @@ public final class CommandBar {
         height = pad + tipH + 2 * buttonH + gap + pad;
 
         // Backing and the gold rule along its top edge.
-        root.attachChild(quad("dock-bg", 0, 0, screenWidth, height, PANEL));
+        Geometry dockBg = quad("dock-bg", 0, 0, screenWidth, height, PANEL);
+        // A faint fall of light down the dock: a panel, not a flat stripe.
+        dockBg.getMaterial().setTexture("ColorMap", UiStyle.bevelTexture());
+        root.attachChild(dockBg);
         root.attachChild(quad("dock-rule", 0, height, screenWidth, 2f, RULE));
 
         // ---- card -------------------------------------------------------
@@ -139,7 +142,7 @@ public final class CommandBar {
             b.setTextHAlignment(HAlignment.Center);
             b.setTextVAlignment(VAlignment.Center);
             b.setInsets(new Insets3f(0f, 0f, 0f, 0f));
-            b.setBackground(new QuadBackgroundComponent(BUTTON));
+            b.setBackground(UiStyle.bevelled(BUTTON));
             b.setColor(UiStyle.TEXT);
             b.setPreferredSize(new Vector3f(buttonW, buttonH, 0f));
             float x = left + column[c.row]++ * (buttonW + gap);
@@ -160,7 +163,7 @@ public final class CommandBar {
             String name = I18n.get(c.key);
             b.addCommands(Button.ButtonAction.HighlightOn, src -> {
                 if (!isActive(src)) {
-                    src.setBackground(new QuadBackgroundComponent(BUTTON_HOT));
+                    src.setBackground(UiStyle.bevelled(BUTTON_HOT));
                 }
                 src.setColor(UiStyle.TEXT_HOT);
                 tip.setText(name + " [" + c.hotkey + "]  -  " + help);
@@ -168,7 +171,7 @@ public final class CommandBar {
             });
             b.addCommands(Button.ButtonAction.HighlightOff, src -> {
                 if (!isActive(src)) {
-                    src.setBackground(new QuadBackgroundComponent(BUTTON));
+                    src.setBackground(UiStyle.bevelled(BUTTON));
                 }
                 src.setColor(UiStyle.TEXT);
                 tip.setText(defaultTip);
@@ -203,7 +206,7 @@ public final class CommandBar {
             if (on) {
                 active.add(b);
             }
-            b.setBackground(new QuadBackgroundComponent(on ? ACTIVE : BUTTON));
+            b.setBackground(UiStyle.bevelled(on ? ACTIVE : BUTTON));
         }
     }
 
@@ -235,7 +238,7 @@ public final class CommandBar {
     public void refreshColours() {
         for (Button b : buttons) {
             b.setColor(UiStyle.TEXT);
-            b.setBackground(new QuadBackgroundComponent(isActive(b) ? ACTIVE : BUTTON));
+            b.setBackground(UiStyle.bevelled(isActive(b) ? ACTIVE : BUTTON));
         }
         for (Label c : caps) {
             c.setColor(DIM);

@@ -40,6 +40,6 @@ void main() {
     rgb *= m_Tint.rgb;
 #endif
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
-    gl_FragColor = vec4(rgb, 1.0);
+    gl_FragColor = vec4(grade(rgb), 1.0);
 #endif
 }

@@ -107,9 +107,42 @@ void main() {
         float ice = step(0.004, water) * smoothstep(0.4, 0.8, c.a) * m_Snow;
         rgb = mix(rgb, vec3(0.70, 0.78, 0.84), ice * 0.7);
     }
+    if (water <= 0.004) {
+        // Close up, grass gets a blade-scale grain the painted texture is
+        // too coarse to carry: tufts, darker clumps, the odd lighter stem.
+        float grassy = smoothstep(0.02, 0.10, rgb.g - max(rgb.r, rgb.b));
+        float close = 1.0 - smoothstep(25.0, 70.0, m_Zoom);
+        if (grassy * close > 0.0) {
+            vec2 gp = worldPos.xz;
+            float tuft = cnoise(gp * 2.3) * 0.6 + cnoise(gp * 6.1 + 3.7) * 0.4;
+            float clump = cnoise(gp * 0.7 + 11.0);
+            float k = (tuft - 0.5) * 0.16 + (clump - 0.5) * 0.10;
+            rgb *= 1.0 + k * grassy * close;
+            float stem = step(0.93, chash(floor(gp * 5.0)));
+            rgb = mix(rgb, rgb * vec3(1.15, 1.18, 0.95), stem * 0.6 * grassy * close);
+        }
+        // Cliffs: the painted texture is laid from straight above, so on a
+        // steep face it smears into streaks. Strata drawn here in world
+        // space - along the face, not down it - give the rock its grain.
+        vec3 dn = normalize(cross(dFdx(worldPos), dFdy(worldPos)));
+        float steep = smoothstep(0.45, 0.8, 1.0 - abs(dn.y));
+        if (steep > 0.0) {
+            // Bands that follow the contours, wavering a little, with
+            // darker cracks between the beds.
+            float wob = cfbm(worldPos.xz * 0.15) * 3.0;
+            float beds = 0.5 + 0.5 * sin(worldPos.y * 5.5 + wob);
+            float grain = cnoise(vec2(dot(worldPos.xz, vec2(0.7071, -0.7071)) * 1.6, worldPos.y * 7.0));
+            float strata = 0.55 * beds + 0.45 * grain;
+            float crack = smoothstep(0.9, 0.98, beds) * 0.6;
+            rgb *= mix(1.0, 0.80 + 0.32 * strata - 0.25 * crack, steep);
+            // Some beds are warmer - ironstone and sandstone among the grey.
+            float warmBed = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(worldPos.y * 1.7 + wob * 0.6));
+            rgb = mix(rgb, rgb * vec3(1.10, 0.98, 0.82), warmBed * steep * 0.8);
+        }
+    }
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;
 #endif
-    gl_FragColor = vec4(rgb, 1.0);
+    gl_FragColor = vec4(grade(rgb), 1.0);
 }

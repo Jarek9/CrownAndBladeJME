@@ -103,6 +103,19 @@ public final class Dust {
         rebuild(winter);
     }
 
+    /** A burst of dust where someone has fallen, or a house come down. */
+    public void puff(float x, float z, int n) {
+        for (int k = 0; k < n && count < MAX; k++) {
+            int i = count++;
+            px[i] = x + (rng.nextFloat() - 0.5f) * 1.2f;
+            pz[i] = z + (rng.nextFloat() - 0.5f) * 1.2f;
+            py[i] = map.elevationAt(px[i], pz[i]) + 0.1f;
+            age[i] = 0f;
+            life[i] = 1.1f + rng.nextFloat() * 0.8f;
+            size[i] = 0.5f + rng.nextFloat() * 0.35f;
+        }
+    }
+
     private void kick(Unit u, float rate, float tpf) {
         if (!u.alive() || (u.act != Unit.Act.WALK && u.act != Unit.Act.CARRY) || count >= MAX) {
             return;

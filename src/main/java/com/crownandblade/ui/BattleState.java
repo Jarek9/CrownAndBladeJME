@@ -142,6 +142,8 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Birds birds;
     private com.crownandblade.render.Dust dust;
     private com.crownandblade.render.OrderMarker markers;
+    private com.crownandblade.render.HealthBars healthBars;
+    private com.crownandblade.render.Sparks sparks;
     private static final ColorRGBA ATTACK_MARK = new ColorRGBA(0.95f, 0.15f, 0.10f, 1f);
     private com.crownandblade.render.Leaves leaves;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
@@ -168,6 +170,8 @@ public class BattleState extends BaseAppState {
     private final Vector3f focusTarget = new Vector3f();
     private boolean draggingMinimap;
     private float zoom = 45f;
+    /** Terrain height under the focus, eased; the camera looks at it. */
+    private float focusGround;
     private float zoomTarget = 45f;
     private float width, height, fontSize;
 
@@ -491,6 +495,10 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(dust.geometry());
         markers = new com.crownandblade.render.OrderMarker(app.getAssetManager(), map);
         worldNode.attachChild(markers.geometry());
+        sparks = new com.crownandblade.render.Sparks(app.getAssetManager(), map);
+        worldNode.attachChild(sparks.geometry());
+        healthBars = new com.crownandblade.render.HealthBars(app.getAssetManager(), map);
+        worldNode.attachChild(healthBars.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
         worldNode.attachChild(leaves.geometry());
 
@@ -504,11 +512,13 @@ public class BattleState extends BaseAppState {
             zoom = zoomTarget = resume.zoom;
         }
         focusTarget.set(focus);
+        focusGround = Math.max(0f, map.elevationAt(focus.x, focus.z));
         applyCamera();
         applySeasonTint();
 
         ui = new Node("battle-ui");
         ((SimpleApplication) app).getGuiNode().attachChild(ui);
+        ui.attachChild(vignette(app.getAssetManager(), width, height));
 
         // One interface, one style: a strip across the top for the region and
         // the time, a dock along the bottom for the band and its orders, the
@@ -583,9 +593,13 @@ public class BattleState extends BaseAppState {
         cam.setParallelProjection(true);
         cam.setFrustum(-4000f, 4000f, -zoom * aspect, zoom * aspect, zoom, -zoom);
 
-        Vector3f eye = focus.add(new Vector3f(1f, 1.15f, 1f).normalizeLocal().mult(1200f));
+        // Look at the ground under the focus, not at sea level: on a high
+        // plateau the old way put whatever the player centred on well up
+        // toward the top of the screen.
+        Vector3f look = new Vector3f(focus.x, focusGround, focus.z);
+        Vector3f eye = look.add(new Vector3f(1f, 1.15f, 1f).normalizeLocal().mult(1200f));
         cam.setLocation(eye);
-        cam.lookAt(focus, Vector3f.UNIT_Y);
+        cam.lookAt(look, Vector3f.UNIT_Y);
     }
 
     private void setZoomTarget(float value) {
@@ -806,6 +820,13 @@ public class BattleState extends BaseAppState {
             focus.interpolateLocal(focusTarget, 1f - (float) Math.exp(-FOCUS_SMOOTHING * tpf));
             moved = true;
         }
+        // The height under the focus is eased, so panning across a cliff
+        // glides instead of jumping.
+        float groundWant = Math.max(0f, map.elevationAt(focus.x, focus.z));
+        if (Math.abs(groundWant - focusGround) > 0.01f) {
+            focusGround += (groundWant - focusGround) * Math.min(1f, tpf * 3f);
+            moved = true;
+        }
         if (moved) {
             applyCamera();
         }
@@ -828,6 +849,8 @@ public class BattleState extends BaseAppState {
         fauna.advanceVisuals(tpf, focus.x, focus.z);
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
         markers.update(tpf);
+        sparks.update(tpf);
+        healthBars.update(regionState.bands, settlements, focus.x, focus.z, zoom * 1.4f);
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused());
@@ -1354,6 +1377,37 @@ public class BattleState extends BaseAppState {
         return new float[]{tx, tz};
     }
 
+    /**
+     * The edges of the view darkened a little, as through a lens: it pulls
+     * the eye to the middle of the screen, where the action is.
+     */
+    private static com.jme3.scene.Geometry vignette(com.jme3.asset.AssetManager assets, float w, float h) {
+        int n = 128;
+        java.nio.ByteBuffer b = com.jme3.util.BufferUtils.createByteBuffer(n * n * 4);
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float d = (float) Math.sqrt(dx * dx * 0.8f + dy * dy * 1.1f);
+                float a = Math.max(0f, Math.min(1f, (d - 0.62f) / 0.7f));
+                a = a * a * (3 - 2 * a) * 0.42f;
+                b.put((byte) 8).put((byte) 6).put((byte) 4).put((byte) Math.round(a * 255f));
+            }
+        }
+        b.flip();
+        com.jme3.texture.Texture2D t = new com.jme3.texture.Texture2D(new com.jme3.texture.Image(
+                com.jme3.texture.Image.Format.RGBA8, n, n, b, com.jme3.texture.image.ColorSpace.Linear));
+        t.setMagFilter(com.jme3.texture.Texture.MagFilter.Bilinear);
+        t.setMinFilter(com.jme3.texture.Texture.MinFilter.BilinearNoMipMaps);
+        com.jme3.scene.Geometry g = new com.jme3.scene.Geometry("vignette", new com.jme3.scene.shape.Quad(w, h));
+        com.jme3.material.Material m = new com.jme3.material.Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+        m.setTexture("ColorMap", t);
+        m.getAdditionalRenderState().setBlendMode(com.jme3.material.RenderState.BlendMode.Alpha);
+        g.setMaterial(m);
+        g.setQueueBucket(com.jme3.renderer.queue.RenderQueue.Bucket.Gui);
+        g.setLocalTranslation(0f, 0f, -5f);
+        return g;
+    }
+
     /** The band under command; falls back to the lord when it is gone. */
     private Warband commanded() {
         if (commanded == null || !commanded.alive() || commanded.dissolved
@@ -1507,6 +1561,9 @@ public class BattleState extends BaseAppState {
                     heat = Math.min(1f, heat + 0.05f * Math.max(0.3f, ear));
                     // Separate beats per sound, so a volley of arrows does not
                     // drown out the swords.
+                    if (e.armed && ear > 0f) {
+                        sparks.clash(e.x, e.z);
+                    }
                     if (e.armed && clashCooldown <= 0f && ear > 0f) {
                         Sfx.play(Sfx.Cue.CLASH, ear, panOf(e.x, e.z));
                         clashCooldown = 0.09f;
@@ -1524,6 +1581,9 @@ public class BattleState extends BaseAppState {
                     break;
                 case DEATH:
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
+                    if (ear > 0f) {
+                        dust.puff(e.x, e.z, 5);
+                    }
                     Sfx.play(Sfx.Cue.DEATH, ear, panOf(e.x, e.z));
                     break;
                 case BURN:

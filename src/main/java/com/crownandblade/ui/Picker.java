@@ -139,7 +139,7 @@ public final class Picker {
         for (Settlement s : settlements.all()) {
             for (Settlement.Villager v : s.villagers) {
                 float depth = frameDepth(cam, cursor, v.x, map.elevationAt(v.x, v.z), v.z,
-                        sprites.frameOf(v), 1f);
+                        sprites.frameOf(v), WorldSprites.FIGURE_SCALE);
                 if (depth < bestDepth) {
                     bestDepth = depth;
                     best = new Pick();
@@ -155,7 +155,7 @@ public final class Picker {
         for (Warband band : bands) {
             for (Warband.Soldier s : band.soldiers()) {
                 float depth = frameDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
-                        sprites.frameOf(s), 1f);
+                        sprites.frameOf(s), WorldSprites.FIGURE_SCALE);
                 if (depth < bestDepth) {
                     bestDepth = depth;
                     best = new Pick();
@@ -171,7 +171,7 @@ public final class Picker {
             }
             Warband.Captain c = band.captain;
             float depth = frameDepth(cam, cursor, c.x, map.elevationAt(c.x, c.z), c.z,
-                    sprites.frameOf(c), 1f);
+                    sprites.frameOf(c), WorldSprites.FIGURE_SCALE);
             // A captain wins ties with his own men: he is the one the player
             // is ever trying to click on.
             if (depth < bestDepth + 1f) {

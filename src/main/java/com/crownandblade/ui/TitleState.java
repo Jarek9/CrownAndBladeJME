@@ -75,6 +75,8 @@ public class TitleState extends BaseAppState {
 
         ui = new Node("title-ui");
         ((SimpleApplication) app).getGuiNode().attachChild(ui);
+        backdrop = new TitleBackdrop(app.getAssetManager(), width, height, bannerSeed);
+        ui.attachChild(backdrop.node());
 
         Geometry banner = TitleBanner.build(app.getAssetManager(), TITLE_TEXT,
                 height * 0.115f, bannerSeed);
@@ -297,6 +299,15 @@ public class TitleState extends BaseAppState {
         status.setText(text);
         Vector3f pref = status.getPreferredSize();
         status.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * 0.14f, 5f);
+    }
+
+    private TitleBackdrop backdrop;
+
+    @Override
+    public void update(float tpf) {
+        if (backdrop != null) {
+            backdrop.update(tpf);
+        }
     }
 
     @Override

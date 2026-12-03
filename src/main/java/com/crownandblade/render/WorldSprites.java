@@ -28,6 +28,12 @@ public final class WorldSprites {
 
     /** How far each kind of thing is pushed toward the camera; see FrameBatch. */
     private static final float LIFT_FIGURE = 0.7f;
+    /**
+     * People are drawn a size larger than the houses would make them: at
+     * a strategy game's distance a true-scale man is a speck, and the eye
+     * should find the soldiers first.
+     */
+    public static final float FIGURE_SCALE = 1.3f;
     private static final float LIFT_HOUSE = 2.6f;
     private static final float LIFT_SMALL = 1.0f;
 
@@ -239,7 +245,7 @@ public final class WorldSprites {
                 }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
-                float size = b.lieutenant ? 0.5f : 0.62f;
+                float size = b.lieutenant ? 0.62f : 0.78f;
                 batch.add(sprites.banner((int) (realTime * 9f) + b.rank()), b.captain.x - 0.5f, g,
                         b.captain.z - 0.5f, size, colour, LIFT_FIGURE - 0.2f);
             }
@@ -361,7 +367,7 @@ public final class WorldSprites {
      */
     private void inBoat(float x, float z, int facing, Frame body, ColorRGBA colour) {
         batch.add(sprites.boat(facing, false), x, 0f, z, BOAT_SIZE, ColorRGBA.White, LIFT_FIGURE - 0.45f);
-        batch.add(body, x, 0.02f, z, 1f, colour.r, colour.g, colour.b, 1f, LIFT_FIGURE);
+        batch.add(body, x, 0.02f, z, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f, LIFT_FIGURE);
         batch.add(sprites.boat(facing, true), x, 0f, z, BOAT_SIZE, ColorRGBA.White, LIFT_FIGURE + 0.45f);
     }
 
@@ -373,7 +379,7 @@ public final class WorldSprites {
     }
 
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {
-        batch.add(frameOf(u), u.x, ground, u.z, 1f,
+        batch.add(frameOf(u), u.x, ground, u.z, FIGURE_SCALE,
                 colour.r, colour.g, colour.b, alpha, LIFT_FIGURE);
     }
 

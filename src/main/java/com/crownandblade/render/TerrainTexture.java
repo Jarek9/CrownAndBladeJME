@@ -92,7 +92,12 @@ public final class TerrainTexture {
             float grain = noise(x * 1.7f, z * 1.7f);
             if (grass > 0f) {
                 float k = grass * (1f - forest * 0.3f);
-                float lift = (patch - 0.5f) * 0.30f + (grain - 0.5f) * 0.10f;
+                float lift = (patch - 0.5f) * 0.36f + (grain - 0.5f) * 0.12f;
+                // Hue drift across the meadow: lusher blue-green in the
+                // hollows of the noise, sun-yellowed where it peaks.
+                float drift = fbm(x * 0.018f + 40f, z * 0.018f - 11f, 3) - 0.5f;
+                c[0] = mix(c[0], c[0] * (1f + drift * 0.45f), k);
+                c[2] = mix(c[2], c[2] * (1f - drift * 0.55f), k);
                 float dry = Math.max(0f, fbm(x * 0.03f + 91f, z * 0.03f, 2) - 0.55f) * 1.6f;
                 c[0] = mix(c[0], c[0] * (1f + lift) + dry * 0.10f, k);
                 c[1] = mix(c[1], c[1] * (1f + lift * 0.9f) + dry * 0.04f, k);
@@ -164,10 +169,38 @@ public final class TerrainTexture {
         }
 
         float lit = nx * sunX + ny * sunY + nz * sunZ;
-        float light = water ? 0.95f : 0.50f + 0.62f * Math.max(0f, lit);
-        out[o] = to255(c[0] * light);
-        out[o + 1] = to255(c[1] * light);
-        out[o + 2] = to255(c[2] * light);
+        float r = c[0], g = c[1], bl = c[2];
+        if (water) {
+            r *= 0.95f;
+            g *= 0.95f;
+            bl *= 0.95f;
+        } else {
+            // Cavity: ground lower than its surroundings sits in shadow -
+            // valley floors, gullies, the foot of a slope - and crests catch
+            // the light. It is what makes relief read from straight above,
+            // where slope shading alone leaves a plateau flat.
+            float h = map.elevationAt(x, z);
+            float near = 0f, far = 0f;
+            for (int k = 0; k < 6; k++) {
+                double a = k * Math.PI / 3 + 0.4;
+                float cx = (float) Math.cos(a), cz = (float) Math.sin(a);
+                near += map.elevationAt(x + cx * 2.5f, z + cz * 2.5f);
+                far += map.elevationAt(x + cx * 7f, z + cz * 7f);
+            }
+            float cavity = (near / 6f - h) * 0.6f + (far / 6f - h) * 0.25f;
+            float occlusion = 1f - smooth(0f, 2.2f, cavity) * 0.28f + smooth(0f, 2.5f, -cavity) * 0.06f;
+            // Warm where the sun strikes, cool in the shade: the painter's
+            // trick that turns grey shading into light.
+            float sun = Math.max(0f, lit);
+            float light = (0.46f + 0.70f * sun) * occlusion;
+            float warm = smooth(0.55f, 1.0f, sun), cool = 1f - smooth(0.2f, 0.7f, sun);
+            r *= light * (1f + 0.06f * warm - 0.08f * cool);
+            g *= light * (1f + 0.02f * warm - 0.03f * cool);
+            bl *= light * (1f - 0.06f * warm + 0.10f * cool);
+        }
+        out[o] = to255(r);
+        out[o + 1] = to255(g);
+        out[o + 2] = to255(bl);
         out[o + 3] = to255(alpha);
     }
 
@@ -192,7 +225,9 @@ public final class TerrainTexture {
         }
         if (paved > 0f) {
             // Cobbles: a cell per stone, mortar where cells meet.
-            float cx = x * 2.2f, cz = z * 2.2f;
+            // Stones big enough to see: at four texels to a unit, smaller
+            // cobbles blurred into one grey disc.
+            float cx = x * 1.05f, cz = z * 1.05f;
             int ix = (int) Math.floor(cx), iz = (int) Math.floor(cz);
             float best = 9f, second = 9f;
             int id = 0;
@@ -210,11 +245,14 @@ public final class TerrainTexture {
                     }
                 }
             }
-            boolean mortar = Math.sqrt(second) - Math.sqrt(best) < 0.12f;
-            float tone = mortar ? 0.74f : 0.90f + 0.12f * hash(id, 3);
-            c[0] = mix(c[0], 0.58f * tone, paved);
-            c[1] = mix(c[1], 0.55f * tone, paved);
-            c[2] = mix(c[2], 0.50f * tone, paved);
+            float edge = (float) (Math.sqrt(second) - Math.sqrt(best));
+            float mortarK = 1f - smooth(0.06f, 0.16f, edge);
+            float stone = hash(id, 3), warm = hash(id, 11);
+            float tone = (0.86f + 0.20f * stone) * (1f - 0.38f * mortarK);
+            // Each stone its own shade: some grey, some sandy, a few dark.
+            c[0] = mix(c[0], (0.56f + 0.08f * warm) * tone, paved);
+            c[1] = mix(c[1], (0.53f + 0.04f * warm) * tone, paved);
+            c[2] = mix(c[2], (0.49f - 0.03f * warm) * tone, paved);
         }
     }
 

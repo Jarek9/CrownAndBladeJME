@@ -142,7 +142,7 @@ public final class UiStyle {
         Styles styles = globals.getStyles();
 
         Attributes button = styles.getSelector(Button.ELEMENT_ID, NAME);
-        button.set("background", new QuadBackgroundComponent(BUTTON));
+        button.set("background", bevelled(BUTTON));
         button.set("color", TEXT);
         button.set("insets", new Insets3f(9f, 26f, 9f, 26f));
         // Without this the label hugs one edge of a stretched button, which is
@@ -168,11 +168,51 @@ public final class UiStyle {
         b.setTextVAlignment(VAlignment.Center);
         b.addCommands(Button.ButtonAction.HighlightOn, src -> {
             src.setColor(TEXT_HOT);
-            src.setBackground(new QuadBackgroundComponent(BUTTON_HOT));
+            src.setBackground(bevelled(BUTTON_HOT));
         });
         b.addCommands(Button.ButtonAction.HighlightOff, src -> {
             src.setColor(TEXT);
-            src.setBackground(new QuadBackgroundComponent(BUTTON));
+            src.setBackground(bevelled(BUTTON));
         });
+    }
+
+    // ------------------------------------------------------------ bevels
+
+    private static com.jme3.texture.Texture2D bevel;
+
+    /**
+     * A soft bevel for buttons and panels: a lit top edge, a gentle fall
+     * of shade down the face and a dark lip at the bottom. Greyscale, so
+     * every theme colour tints it.
+     */
+    public static com.jme3.texture.Texture2D bevelTexture() {
+        if (bevel == null) {
+            int w = 4, h = 32;
+            java.nio.ByteBuffer b = com.jme3.util.BufferUtils.createByteBuffer(w * h * 4);
+            // Image rows run bottom-up in GL: row 0 is the bottom edge.
+            for (int y = 0; y < h; y++) {
+                float t = y / (float) (h - 1);
+                float v = y == 0 ? 0.45f : (y == h - 1 ? 1.0f : (y == h - 2 ? 0.98f : 0.70f + 0.24f * t));
+                byte c = (byte) Math.round(Math.min(1f, v) * 255f);
+                for (int x = 0; x < w; x++) {
+                    b.put(c).put(c).put(c).put((byte) 255);
+                }
+            }
+            b.flip();
+            com.jme3.texture.Image img = new com.jme3.texture.Image(com.jme3.texture.Image.Format.RGBA8, w, h, b,
+                    com.jme3.texture.image.ColorSpace.Linear);
+            bevel = new com.jme3.texture.Texture2D(img);
+            bevel.setMagFilter(com.jme3.texture.Texture.MagFilter.Bilinear);
+            bevel.setMinFilter(com.jme3.texture.Texture.MinFilter.BilinearNoMipMaps);
+        }
+        return bevel;
+    }
+
+    /** A bevelled background in a theme colour; brighter than flat to make up for the shade. */
+    public static QuadBackgroundComponent bevelled(ColorRGBA colour) {
+        QuadBackgroundComponent q = new QuadBackgroundComponent(bevelTexture());
+        q.setColor(new ColorRGBA(Math.min(1f, colour.r * 1.35f), Math.min(1f, colour.g * 1.35f),
+                Math.min(1f, colour.b * 1.35f), colour.a));
+        return q;
     }
 }
