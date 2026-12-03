@@ -5,6 +5,7 @@ import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Raster;
 import com.crownandblade.render.bake.Structures;
 import com.crownandblade.render.bake.Trees;
+import com.crownandblade.render.bake.Crops;
 import com.crownandblade.Main;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
@@ -205,6 +206,11 @@ public final class Sprites {
         return sheets.get("soul")[Math.floorMod(frame, Structures.SOUL_FRAMES)];
     }
 
+    public Frame crop(Crops.Kind kind, float growth, int variant) {
+        int stage = Math.max(0, Math.min(Crops.STAGES - 1, (int) (growth * Crops.STAGES)));
+        return sheets.get("crop:" + kind)[stage * Crops.VARIANTS + (variant & 1)];
+    }
+
     public Frame tree(Trees.Species species, int season, int variant) {
         return sheets.get("tree:" + species)[(season & 3) * Trees.VARIANTS + (variant & 3)];
     }
@@ -378,6 +384,15 @@ public final class Sprites {
             jobs.add(new Job("fire", f, 0.8, 1.3, SCALE, r -> Structures.fire(r, ff)));
         }
         jobs.add(new Job("smoke", 0, 0.8, 1.0, SCALE, Structures::smoke));
+        for (Crops.Kind kind : Crops.Kind.values()) {
+            for (int stage = 0; stage < Crops.STAGES; stage++) {
+                for (int v = 0; v < Crops.VARIANTS; v++) {
+                    final int st = stage, vv = v;
+                    jobs.add(new Job("crop:" + kind, stage * Crops.VARIANTS + v, 1.1, 1.4, SCALE,
+                            r -> Crops.draw(r, kind, st, vv)));
+                }
+            }
+        }
         for (Trees.Species sp : Trees.Species.values()) {
             boolean shrub = sp == Trees.Species.SHRUB;
             for (int season = 0; season < Trees.SEASONS; season++) {
@@ -510,7 +525,7 @@ public final class Sprites {
     private static long bakeKey() {
         long h = 1469598103934665603L;
         Class<?>[] sources = {Sprites.class, Raster.class, Figure.class, Structures.class,
-            Animals.class, Trees.class, com.crownandblade.render.bake.Mat.class,
+            Animals.class, Trees.class, Crops.class, com.crownandblade.render.bake.Mat.class,
             com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
         for (Class<?> c : sources) {
             String res = "/" + c.getName().replace('.', '/') + ".class";

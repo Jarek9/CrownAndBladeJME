@@ -1,6 +1,7 @@
 package com.crownandblade.render;
 
 import com.crownandblade.render.bake.Animals;
+import com.crownandblade.render.bake.Crops;
 import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Structures;
 import com.crownandblade.world.BattleMap;
@@ -137,6 +138,7 @@ public final class WorldSprites {
         batch.clear();
 
         for (Settlement s : settlements.all()) {
+            fields(map, s);
             structures(map, s, realTime);
             ColorRGBA cloth = villagerCloth(s.owner);
             for (Settlement.Villager v : s.villagers) {
@@ -205,6 +207,25 @@ public final class WorldSprites {
         }
 
         batch.flush();
+    }
+
+    /** Crops in rows across each plot, at the stage the field has reached. */
+    private void fields(BattleMap map, Settlement s) {
+        for (Settlement.Field f : s.fields) {
+            float ca = (float) Math.cos(f.angle), sa = (float) Math.sin(f.angle);
+            Crops.Kind kind = Crops.Kind.valueOf(f.crop.name());
+            int cols = Math.max(2, Math.round(f.halfWidth / 0.9f));
+            int rows = Math.max(2, Math.round(f.halfDepth / 0.9f));
+            for (int r = 0; r < rows; r++) {
+                for (int c = 0; c < cols; c++) {
+                    float lx = -f.halfWidth + (c + 0.5f) * (2f * f.halfWidth / cols);
+                    float lz = -f.halfDepth + (r + 0.5f) * (2f * f.halfDepth / rows);
+                    float wx = f.x + ca * lx - sa * lz, wz = f.z + sa * lx + ca * lz;
+                    Frame fr = sprites.crop(kind, f.growth, f.variant + r + c);
+                    batch.add(fr, wx, map.elevationAt(wx, wz), wz, 1f, ColorRGBA.White, 0.6f);
+                }
+            }
+        }
     }
 
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {

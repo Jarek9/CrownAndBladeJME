@@ -37,6 +37,9 @@ public abstract class Unit {
     public Unit target;
     public float attackTimer;
 
+    /** Game days left running from a fight after losing heart. */
+    public float fleeDays;
+
     /** Game days spent pressed against water; long enough, and they wade. */
     public float stuck;
 

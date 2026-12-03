@@ -59,6 +59,8 @@ public final class Warband {
         public float loyalty = 1f;
         public boolean deserted;
         public int rank;
+        /** Where a deserter is heading to start a new life, or null. */
+        public Settlement refuge;
 
         Soldier(Warband band) {
             this.band = band;
@@ -824,10 +826,38 @@ public final class Warband {
     /** Game days the captain has stood still; at rest the men ring him. */
     private float restDays;
 
+    private final List<Soldier> settled = new ArrayList<>();
+    private Settlements settlements;
+
+    /** Lets deserters find somewhere to go. */
+    public void setSettlements(Settlements settlements) {
+        this.settlements = settlements;
+    }
+
+    private Settlement refugeFor(Soldier s) {
+        if (settlements == null) {
+            return null;
+        }
+        Settlement best = null;
+        float bestD = Float.MAX_VALUE;
+        for (Settlement v : settlements.all()) {
+            if (!v.reachable || v.population() == 0) {
+                continue;
+            }
+            float d = s.distanceTo(v.x, v.z);
+            if (d < bestD) {
+                bestD = d;
+                best = v;
+            }
+        }
+        return best;
+    }
+
     private void followTrail(float gameDays) {
         if (gameDays <= 0f) {
             return;
         }
+        settleDeserters();
         restDays = marching ? 0f : restDays + gameDays;
         boolean ring = restDays > 0.15f;
         float[][] path = trail.toArray(new float[0][]);
@@ -838,8 +868,22 @@ public final class Warband {
             }
             float tx, tz;
             if (s.deserted) {
-                tx = rallyX;
-                tz = rallyZ;
+                // A deserter does not loiter: he walks to the nearest village
+                // that will have him and settles there.
+                if (s.refuge == null || s.refuge.population() == 0) {
+                    s.refuge = refugeFor(s);
+                }
+                if (s.refuge == null) {
+                    tx = rallyX;
+                    tz = rallyZ;
+                } else {
+                    tx = s.refuge.x;
+                    tz = s.refuge.z;
+                    if (s.distanceTo(tx, tz) < s.refuge.radius) {
+                        settled.add(s);
+                        continue;
+                    }
+                }
             } else {
                 following++;
                 int back = (int) ((following * FILE_SPACING) / TRAIL_STEP);
@@ -929,6 +973,15 @@ public final class Warband {
             s.health = Math.min(s.maxHealth, s.health + (camped ? 9 : 3));
             s.loyalty = Math.min(1f, s.loyalty + 0.03f);
         }
+    }
+
+    private void settleDeserters() {
+        for (Soldier s : settled) {
+            if (soldiers.remove(s)) {
+                s.refuge.adopt(s.x, s.z, s.weapon, s.health, s.ageDays, rng);
+            }
+        }
+        settled.clear();
     }
 
     /** Leaderless men scatter: a band is its captain. */

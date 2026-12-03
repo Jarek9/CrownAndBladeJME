@@ -1,7 +1,6 @@
 package com.crownandblade.render;
 
 import com.crownandblade.world.Remnants;
-import com.crownandblade.world.Settlement;
 import com.jme3.math.ColorRGBA;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -71,16 +70,6 @@ public final class SpriteFactory {
     }
 
     // ------------------------------------------------------------- village
-    /**
-     * One clump of crop, at one of five growth stages.
-     */
-    public static Shape crop(Settlement.Crop type, float growth, int variant) {
-        int stage = Math.max(0, Math.min(4, (int) (growth * 5f)));
-        int form = Math.floorMod(variant, Settlement.VARIANTS);
-        return CACHE.computeIfAbsent("crop_" + type + "_" + stage + "_" + form,
-                k -> buildCrop(type, stage, vseed(form, 5)));
-    }
-
     public static Shape remnant(Remnants.Kind kind, int variant) {
         int form = Math.floorMod(variant, 4);
         return CACHE.computeIfAbsent("rem_" + kind + "_" + form,
@@ -141,82 +130,6 @@ public final class SpriteFactory {
 
     private static long vseed(int form, int salt) {
         return (form * 31L + salt + 1L) * 0x9E3779B97F4A7C15L;
-    }
-
-    /**
-     * A clump of one crop.
-     *
-     * Fields are rectangles of tilled earth painted into the terrain; what
-     * grows on them is scattered clumps like this. Drawing a whole field as one
-     * sprite is what made it read as a billboard standing in a meadow rather
-     * than as ground under cultivation.
-     */
-    private static Shape buildCrop(Settlement.Crop type, int stage, long s) {
-        Shape.Builder b = Shape.builder();
-        if (stage == 0) {
-            // Just sown: a few shoots, so bare tilled soil still shows through.
-            ColorRGBA shoot = new ColorRGBA(0.42f, 0.68f, 0.30f, 1f);
-            for (int i = 0; i < 3; i++) {
-                double px = (rnd(s, 10 + i) - 0.5) * 0.5;
-                b.line(px, 0, px + 0.04, 0.14 + 0.06 * rnd(s, 20 + i), 0.05, shoot);
-            }
-            return b.build();
-        }
-
-        double h = 0.22 + stage * 0.19;
-        boolean ripe = stage >= 4;
-
-        switch (type) {
-            case ROOTS: {
-                // Leafy tops with the shoulder of a root showing at the base.
-                ColorRGBA leaf = new ColorRGBA(0.26f, 0.52f, 0.22f, 1f);
-                ColorRGBA leafLit = new ColorRGBA(0.42f, 0.70f, 0.30f, 1f);
-                ColorRGBA root = ripe ? new ColorRGBA(0.80f, 0.42f, 0.16f, 1f)
-                        : new ColorRGBA(0.62f, 0.44f, 0.26f, 1f);
-                for (int i = 0; i < 5; i++) {
-                    double a = Math.PI * (0.15 + 0.7 * i / 4.0);
-                    b.ellipseRot(Math.cos(a) * 0.22, h * 0.45 + Math.sin(a) * 0.10,
-                            h * 0.55, 0.10, a - 1.2, i % 2 == 0 ? leaf : leafLit);
-                }
-                if (ripe) {
-                    b.ellipseGrad(0, 0.06, 0.20, 0.10, darker(root), root);
-                }
-                return b.build();
-            }
-            case FLAX: {
-                // Thin stems with blue heads - reads differently from grain at
-                // a glance, which is the entire point of having three crops.
-                ColorRGBA stem = new ColorRGBA(0.44f, 0.62f, 0.34f, 1f);
-                ColorRGBA bloom = new ColorRGBA(0.52f, 0.60f, 0.88f, 1f);
-                for (int i = 0; i < 6; i++) {
-                    double px = (rnd(s, 30 + i) - 0.5) * 0.62;
-                    double ph = h * (0.85 + 0.3 * rnd(s, 40 + i));
-                    b.line(px, 0, px + 0.05, ph, 0.045, stem);
-                    if (stage >= 2) {
-                        b.ellipse(px + 0.05, ph, 0.06, 0.05, bloom);
-                    }
-                }
-                return b.build();
-            }
-            case WHEAT:
-            default: {
-                ColorRGBA stalk = ripe ? new ColorRGBA(0.80f, 0.68f, 0.26f, 1f)
-                        : new ColorRGBA(0.36f, 0.64f, 0.24f, 1f);
-                ColorRGBA stalkLit = ripe ? new ColorRGBA(0.96f, 0.86f, 0.42f, 1f)
-                        : new ColorRGBA(0.52f, 0.82f, 0.34f, 1f);
-                for (int i = 0; i < 6; i++) {
-                    double px = (rnd(s, 10 + i) - 0.5) * 0.66;
-                    double ph = h * (0.82 + 0.36 * rnd(s, 20 + i));
-                    b.line(px, 0, px + 0.05, ph, 0.055, stalk);
-                    b.line(px + 0.02, ph * 0.35, px + 0.05, ph, 0.022, stalkLit);
-                    if (ripe) {
-                        b.ellipseGrad(px + 0.05, ph + 0.04, 0.05, 0.09,
-                                darker(stalkLit), stalkLit);
-                    }
-                }
-                return b.build();
-            }
-        }
     }
 
     // ------------------------------------------------------------- animals

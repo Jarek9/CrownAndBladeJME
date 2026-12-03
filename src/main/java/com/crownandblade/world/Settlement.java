@@ -271,6 +271,26 @@ public final class Settlement {
     }
 
     /**
+     * Takes in a man who walked away from an army. He keeps his weapon - it
+     * goes into the village's hands, which is one more reason desertion
+     * costs a captain twice.
+     */
+    public void adopt(float px, float pz, Weapon weapon, int health, float age, Random rng) {
+        Villager v = new Villager(this);
+        v.female = false;
+        v.job = pickJob(rng);
+        v.x = px;
+        v.z = pz;
+        v.targetX = x;
+        v.targetZ = z;
+        v.ageDays = age;
+        v.health = Math.max(30, health);
+        v.weapon = weapon;
+        v.variant = (byte) rng.nextInt(VARIANTS);
+        villagers.add(v);
+    }
+
+    /**
      * Trades that keep the village fed, weighted toward farming.
      *
      * Fishing is only offered where there is water in reach - a village on a

@@ -105,6 +105,7 @@ public final class Region {
 
         for (Warband b : bands) {
             b.setPathfinder(paths);
+            b.setSettlements(settlements);
         }
         conflict = new Conflict(map, settlements, bands, remnants, seed);
     }

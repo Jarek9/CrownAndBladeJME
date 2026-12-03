@@ -197,7 +197,7 @@ public final class Conflict {
 
     private void mobilise(Settlement s) {
         for (Settlement.Villager v : s.villagers) {
-            if (v.female || v.militia || !v.alive()) {
+            if (v.female || v.militia || !v.alive() || v.health < v.maxHealth / 2) {
                 continue;
             }
             v.militia = true;
@@ -261,6 +261,25 @@ public final class Conflict {
 
     private void think(Unit u, float gameDays) {
         if (!u.alive()) {
+            return;
+        }
+        // Morale: a man badly hurt breaks off and runs - soldiers back to
+        // their captain, villagers to the square. Captains never break; the
+        // player decides when his commander retreats.
+        if (!(u instanceof Warband.Captain) && u.fleeDays <= 0f && u.target != null
+                && u.health < u.maxHealth * 0.25f) {
+            u.fleeDays = 1.2f;
+            u.target = null;
+            if (u instanceof Settlement.Villager) {
+                ((Settlement.Villager) u).militia = false;
+            }
+        }
+        if (u.fleeDays > 0f) {
+            u.fleeDays -= gameDays;
+            u.target = null;
+            if (u.act == Unit.Act.ATTACK) {
+                u.setAct(Unit.Act.IDLE);
+            }
             return;
         }
         if (u.target != null && (!u.target.alive() || !hostile(u, u.target)

@@ -129,8 +129,7 @@ public class BattleState extends BaseAppState {
     private Geometry weatherGeom;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
-    private Geometry villageFields, villageBoats, arrowGeom;
-    private int builtFieldRevision = Integer.MIN_VALUE;
+    private Geometry villageBoats, arrowGeom;
     private Node worldNode;
     private Node ui;
     private Geometry terrain, surround, animals;
@@ -334,7 +333,6 @@ public class BattleState extends BaseAppState {
         fauna = new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
         rebuildAnimals();
 
-        rebuildFields();
 
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
 
@@ -645,9 +643,6 @@ public class BattleState extends BaseAppState {
                     band, captainSelected);
             worldNode.attachChild(bandGeom);
             refreshMinimapMarkers();
-            if (SettlementMesh.fieldRevision(settlements) != builtFieldRevision) {
-                rebuildFields();
-            }
             if (remnants.revision() != builtRemnantRevision) {
                 builtRemnantRevision = remnants.revision();
                 if (remnantGeom != null) {
@@ -873,19 +868,51 @@ public class BattleState extends BaseAppState {
     }
 
     /** Ends the battle once it is won or lost. */
+    private boolean warnedStarving, warnedWounded;
+    private int knownDeserters;
+
+    /** Tells the player about trouble in his own band, once per spell of it. */
+    private void watchBand() {
+        if (band == null || !band.alive()) {
+            return;
+        }
+        if (band.starving && !warnedStarving) {
+            log.post(I18n.get("msg.starving"));
+        }
+        warnedStarving = band.starving;
+        Warband.Captain c = band.captain;
+        if (c.health < c.maxHealth * 0.4f && !warnedWounded) {
+            warnedWounded = true;
+            Sfx.play(Sfx.Cue.HORN);
+            log.post(I18n.get("msg.wounded"));
+        } else if (c.health > c.maxHealth * 0.7f) {
+            warnedWounded = false;
+        }
+        int deserters = 0;
+        for (Warband.Soldier s : band.soldiers()) {
+            if (s.deserted) {
+                deserters++;
+            }
+        }
+        if (deserters > knownDeserters) {
+            log.post(I18n.get("msg.deserted", deserters - knownDeserters));
+        }
+        knownDeserters = deserters;
+    }
+
     private void checkOutcome() {
         if (finished) {
             return;
         }
+        watchBand();
         boolean won = regionState.won();
         boolean lost = regionState.lost();
         if (!won && !lost) {
             return;
         }
+        // The world keeps running behind the banner: the fallen captain has
+        // to finish falling, and a won region should look alive, not frozen.
         finished = true;
-        if (!clock.isPaused()) {
-            clock.togglePause();
-        }
         if (won) {
             campaign.conquer(region);
             campaign.save(Campaign.slotFile(campaign.slot()));
@@ -933,7 +960,6 @@ public class BattleState extends BaseAppState {
         band = null;
         regionState = null;
         bandGeom = null;
-        villageFields = null;
         villageBoats = null;
         if (worldSprites != null) {
             worldSprites.detach();
@@ -1089,16 +1115,6 @@ public class BattleState extends BaseAppState {
         float span = BattleMap.span();
         focusTarget.x = Math.max(0f, Math.min(span, focusTarget.x));
         focusTarget.z = Math.max(0f, Math.min(span, focusTarget.z));
-    }
-
-    private void rebuildFields() {
-        if (villageFields != null) {
-            villageFields.removeFromParent();
-        }
-        villageFields = SettlementMesh.buildFields(
-                getApplication().getAssetManager(), map, settlements);
-        worldNode.attachChild(villageFields);
-        builtFieldRevision = SettlementMesh.fieldRevision(settlements);
     }
 
     private void rebuildBoats() {
