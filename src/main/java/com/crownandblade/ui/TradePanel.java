@@ -69,6 +69,13 @@ public final class TradePanel {
                 fail(I18n.get("trade.cannotsell"));
             }
         });
+        button(I18n.get("trade.boat", Warband.BOAT_PRICE), () -> {
+            if (band.buyBoat(village)) {
+                ok(I18n.get("trade.boughtboat", village.name, band.boats, band.boatsNeeded()));
+            } else {
+                fail(I18n.get("trade.noboat"));
+            }
+        });
         button(I18n.get("trade.gift", Warband.GIFT), () -> {
             Faction before = village.owner;
             if (band.food < Warband.GIFT) {

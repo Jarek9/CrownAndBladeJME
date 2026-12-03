@@ -26,7 +26,7 @@ public final class Diplomacy {
     public static final float TRIBUTE = 20f;
 
     public enum Outcome {
-        ACCEPTED, REFUSED, BROKEN, EXPIRED
+        ACCEPTED, REFUSED, BROKEN, EXPIRED, OFFERED, LAPSED
     }
 
     public static final class Pigeon {
@@ -103,6 +103,15 @@ public final class Diplomacy {
 
     public void advance(float gameDays) {
         cooldown = Math.max(0f, cooldown - gameDays);
+        offerCooldown = Math.max(0f, offerCooldown - gameDays);
+        if (offerFrom != null) {
+            offerAge += gameDays;
+            if (offerAge > OFFER_DAYS || !offerFrom.alive()) {
+                offerFrom = null;
+                offerCooldown = 8f;
+                news.add(Outcome.LAPSED);
+            }
+        }
         if (truceDays > 0f) {
             truceDays -= gameDays;
             if (truceDays <= 0f) {
@@ -160,6 +169,50 @@ public final class Diplomacy {
             }
         }
         return m;
+    }
+
+    // ------------------------------------------------------------ offers
+
+    /** A rival's offer waiting for the player's answer, or null. */
+    private Warband offerFrom;
+    private float offerAge;
+    private float offerCooldown = 10f;
+
+    /** Game days an offer waits for an answer before it lapses. */
+    public static final float OFFER_DAYS = 3f;
+
+    public Warband pendingOffer() {
+        return offerFrom;
+    }
+
+    /**
+     * A beaten rival asks for terms. He sends food with the bird; the player
+     * keeps it only if he accepts.
+     */
+    public boolean rivalOffers(Warband rival) {
+        if (offerFrom != null || atPeace() || offerCooldown > 0f || !pigeons.isEmpty()) {
+            return false;
+        }
+        offerFrom = rival;
+        offerAge = 0f;
+        news.add(Outcome.OFFERED);
+        return true;
+    }
+
+    /** The player's answer to a pending offer. */
+    public void answer(boolean accept, Warband player) {
+        if (offerFrom == null) {
+            return;
+        }
+        if (accept) {
+            float tribute = Math.min(TRIBUTE, offerFrom.food * 0.5f);
+            offerFrom.food -= tribute;
+            player.food += tribute;
+            truceDays = TRUCE_DAYS;
+            news.add(Outcome.ACCEPTED);
+        }
+        offerFrom = null;
+        offerCooldown = 12f;
     }
 
     public List<Outcome> drainNews() {

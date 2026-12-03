@@ -61,6 +61,13 @@ public final class Rival {
                 && band.targetVillage().owner == Faction.PLAYER) {
             band.orderCamp();
         }
+        // Losing badly, a rival asks for terms rather than waiting to be
+        // finished off.
+        if (player != null && player.alive() && !band.lieutenant
+                && band.might() < player.might() * 0.45f
+                && band.captain.distanceTo(player.captain) < 140f) {
+            diplomacy.rivalOffers(band);
+        }
         float mine = band.might();
         // Under a truce the player and his villages are simply off the board.
         boolean playerUp = player != null && player.alive() && !diplomacy.atPeace();

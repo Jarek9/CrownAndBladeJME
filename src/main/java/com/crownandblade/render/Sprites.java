@@ -331,7 +331,7 @@ public final class Sprites {
     private static final Figure.Anim[] TOOL_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH};
     private static final Figure.Anim[] FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
-        Figure.Anim.ATTACK, Figure.Anim.DEATH};
+        Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT};
 
     private void planFigures(List<Job> jobs) {
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};

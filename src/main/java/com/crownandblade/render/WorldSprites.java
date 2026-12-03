@@ -169,10 +169,16 @@ public final class WorldSprites {
             ColorRGBA colour = b.faction.colour();
             for (Warband.Soldier s : b.soldiers()) {
                 ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
-                figure(s, map.elevationAt(s.x, s.z), c, 1f);
+                figure(s, groundOrHull(map, s.x, s.z), c, 1f);
             }
             if (b.captain.alive()) {
-                figure(b.captain, map.elevationAt(b.captain.x, b.captain.z), colour, 1f);
+                float g = groundOrHull(map, b.captain.x, b.captain.z);
+                figure(b.captain, g, colour, 1f);
+                // His standard, carried just behind him: the one thing that
+                // finds a captain in a crowd from any zoom.
+                float size = b.lieutenant ? 0.5f : 0.62f;
+                batch.add(sprites.banner((int) (realTime * 9f) + b.rank()), b.captain.x - 0.5f, g,
+                        b.captain.z - 0.5f, size, colour, LIFT_FIGURE - 0.2f);
             }
         }
 
@@ -234,6 +240,11 @@ public final class WorldSprites {
                 }
             }
         }
+    }
+
+    /** On open water a man sits in a boat; the hull is drawn by the vector layer. */
+    private static float groundOrHull(BattleMap map, float x, float z) {
+        return map.isOpenWater(x, z) ? 0.25f : map.elevationAt(x, z);
     }
 
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {

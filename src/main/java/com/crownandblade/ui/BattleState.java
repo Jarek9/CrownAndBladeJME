@@ -88,6 +88,8 @@ public class BattleState extends BaseAppState {
     private static final String IN_MERGE = "cnb-battle-merge";
     private static final String IN_NEXT = "cnb-battle-next";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
+    private static final String IN_YES = "cnb-battle-yes";
+    private static final String IN_NO = "cnb-battle-no";
 
     private static final float PAN_SPEED = 420f;
 
@@ -233,6 +235,16 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_PIGEON:
                     command(CommandBar.Command.PIGEON);
+                    break;
+                case IN_YES:
+                case IN_NO:
+                    if (regionState.diplomacy.pendingOffer() != null) {
+                        boolean yes = IN_YES.equals(name);
+                        regionState.diplomacy.answer(yes, band);
+                        if (!yes) {
+                            log.post(I18n.get("msg.offerdeclined"));
+                        }
+                    }
                     break;
                 case IN_TRADE:
                     if (trade.isOpen()) {
@@ -520,7 +532,7 @@ public class BattleState extends BaseAppState {
         long key = (((long) (clock.days() * 4) * 64 + clock.speed()) * 2
                 + (clock.isPaused() ? 1 : 0)) * 512 + fauna.sheepCount() * 512 + settlements.population()
                 + (long) (regionState.conquest() * 1000) * 31 + commanded().strength() * 7919L
-                + (long) commanded().food * 104729L + commanded().posture.ordinal() * 15485863L
+                + (long) commanded().food * 104729L + commanded().boats * 7L + commanded().posture.ordinal() * 15485863L
                 + System.identityHashCode(commanded()) * 31L
                 + (long) regionState.diplomacy.truceLeft() * 999983L;
         if (key == shownClockKey) {
@@ -535,6 +547,8 @@ public class BattleState extends BaseAppState {
                         Math.round(Region.VICTORY_SHARE * 100f))
                 + "   " + (commanded().lieutenant ? commanded().captain.name + ": " : "")
                 + I18n.get("hud.army", commanded().strength(), Math.round(commanded().food))
+                + (commanded().boats > 0 ? "   " + I18n.get("hud.boats", commanded().boats,
+                        commanded().boatsNeeded()) : "")
                 + "   " + I18n.get("hud.posture", I18n.get("posture."
                         + commanded().posture.name().toLowerCase(java.util.Locale.ROOT)))
                 + (regionState.diplomacy.atPeace() ? "   " + I18n.get("hud.truce",
@@ -579,11 +593,13 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_MERGE, new KeyTrigger(KeyInput.KEY_J));
         im.addMapping(IN_NEXT, new KeyTrigger(KeyInput.KEY_TAB));
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
+        im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
+        im.addMapping(IN_NO, new KeyTrigger(KeyInput.KEY_N));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -597,7 +613,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_PIGEON, IN_YES, IN_NO}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -828,8 +844,12 @@ public class BattleState extends BaseAppState {
                     break;
                 }
                 int n = band.takeArms(here);
+                int hulls = band.takeBoats(here);
                 log.post(n > 0 ? I18n.get("msg.arms", n, here.name)
                         : I18n.get("msg.noarms", here.name));
+                if (hulls > 0) {
+                    log.post(I18n.get("msg.boats", hulls, band.boats, band.boatsNeeded()));
+                }
                 break;
             }
             case TRADE: {
@@ -960,6 +980,15 @@ public class BattleState extends BaseAppState {
                     break;
                 case REFUSED:
                     log.post(I18n.get("msg.refused"));
+                    break;
+                case OFFERED: {
+                    Warband from = regionState.diplomacy.pendingOffer();
+                    Sfx.play(Sfx.Cue.HORN);
+                    log.post(I18n.get("msg.peaceoffer", from == null ? "" : from.captain.name));
+                    break;
+                }
+                case LAPSED:
+                    log.post(I18n.get("msg.offerlapsed"));
                     break;
                 case BROKEN:
                     log.post(I18n.get("msg.trucebroken"));
@@ -1287,7 +1316,7 @@ public class BattleState extends BaseAppState {
             villageBoats.removeFromParent();
         }
         villageBoats = SettlementMesh.buildBoats(
-                getApplication().getAssetManager(), map, settlements);
+                getApplication().getAssetManager(), map, settlements, regionState.bands);
         worldNode.attachChild(villageBoats);
     }
 

@@ -183,7 +183,9 @@ public final class Warband {
                 || Math.abs(routedX - orderX) + Math.abs(routedZ - orderZ) > 6f
                 || (moving && routeAge > 0.8f);
         if (stale) {
-            route = paths == null ? new ArrayList<>(List.of(new float[]{orderX, orderZ}))
+            // With boats for everyone the band simply goes straight: water
+            // is a road, not a wall.
+            route = paths == null || canSail() ? new ArrayList<>(List.of(new float[]{orderX, orderZ}))
                     : paths.route(captain.x, captain.z, orderX, orderZ);
             routeIndex = 0;
             bestApproach = Float.MAX_VALUE;
@@ -334,6 +336,8 @@ public final class Warband {
             soldiers.add(vet);
         }
         food += d.food;
+        boats += d.boats;
+        d.boats = 0;
         for (int i = 0; i < stores.length; i++) {
             stores[i] += d.stores[i];
             d.stores[i] = 0;
@@ -565,6 +569,11 @@ public final class Warband {
         }
     }
 
+    /** Small stable number for staggering this band's animations. */
+    public int rank() {
+        return System.identityHashCode(this) & 7;
+    }
+
     public boolean isCamped() {
         return order == Order.CAMP && campfireLit;
     }
@@ -695,6 +704,58 @@ public final class Warband {
     }
 
     /** All arms in a village's store, handed out where hands are empty. */
+    // ---------------------------------------------------------------- boats
+
+    /** Men one boat carries, captain included. */
+    public static final int BOAT_CREW = 5;
+
+    /** Hulls the band carries; with enough of them it crosses water. */
+    public int boats;
+
+    /**
+     * True when there is a seat for every man: the band then goes by the
+     * straightest way, over lakes and straits, and islands come into reach.
+     */
+    public boolean canSail() {
+        return boats > 0 && boats * BOAT_CREW >= strength() + 1;
+    }
+
+    /** Boats a band of this size needs. */
+    public int boatsNeeded() {
+        return (strength() + 1 + BOAT_CREW - 1) / BOAT_CREW;
+    }
+
+    /** Takes the spare hulls from one of the band's own villages. */
+    public int takeBoats(Settlement s) {
+        if (s == null || s.owner != faction || s.boats <= 0) {
+            return 0;
+        }
+        int n = Math.min(s.boats, Math.max(0, boatsNeeded() - boats));
+        s.boats -= n;
+        boats += n;
+        return n;
+    }
+
+    public static final int BOAT_PRICE = 14;
+
+    /** Buys a hull, or has one built from the village's timber. */
+    public boolean buyBoat(Settlement s) {
+        if (!canTrade(s) || food < BOAT_PRICE) {
+            return false;
+        }
+        if (s.boats > 0) {
+            s.boats--;
+        } else if (s.wood >= 9f && s.hasShore()) {
+            s.wood -= 9f;
+        } else {
+            return false;
+        }
+        food -= BOAT_PRICE;
+        s.food += BOAT_PRICE;
+        boats++;
+        return true;
+    }
+
     public int takeArms(Settlement s) {
         if (s == null || s.owner != faction) {
             return 0;
@@ -867,7 +928,7 @@ public final class Warband {
                     // possible, or every lost skirmish ends the campaign.
                     float spur = captain.health < captain.maxHealth * 0.6f ? 1.5f : 1f;
                     moved = captain.walkToward(map, w[0], w[1], MARCH_SPEED * speedFactor * spur,
-                            gameDays, last ? stopAt : 0f, false);
+                            gameDays, last ? stopAt : 0f, canSail());
                 }
                 if (moved > 0f) {
                     marching = true;
@@ -885,7 +946,13 @@ public final class Warband {
             }
         }
         if (!marching && captain.target == null && captain.act != Unit.Act.ATTACK) {
-            captain.setAct(Unit.Act.IDLE);
+            if (isCamped()) {
+                // The captain sits at the fire with his men.
+                captain.face(rallyX - captain.x, rallyZ - captain.z);
+                captain.setAct(Unit.Act.SIT);
+            } else {
+                captain.setAct(Unit.Act.IDLE);
+            }
             captain.tick(gameDays);
         }
         followTrail(gameDays * speedFactor);
@@ -1018,7 +1085,10 @@ public final class Warband {
                     // Round a fire the men sit in one even circle; round a
                     // halted captain they stand in a looser guard.
                     int n = Math.max(1, strength());
-                    double a = fire ? Math.PI * 2 * (following - 1) / n : s.rank * 2.399;
+                    // Round the fire the captain has his own place in the
+                    // circle; his men fill the rest of it.
+                    double seat = Math.atan2(captain.z - rallyZ, captain.x - rallyX);
+                    double a = fire ? seat + Math.PI * 2 * following / (n + 1) : s.rank * 2.399;
                     float r = fire ? 2.4f + n * 0.12f : 2.6f + (s.rank % 3) * 1.3f;
                     tx = cx + (float) Math.cos(a) * r;
                     tz = cz + (float) Math.sin(a) * r;
@@ -1029,17 +1099,21 @@ public final class Warband {
             }
             // A shade faster than the captain, so a column closes up rather
             // than stringing out further with every step he takes.
-            float moved = s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, false);
+            float moved = s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f,
+                    !s.deserted && canSail());
             if (moved > 0f) {
                 s.setAct(Unit.Act.WALK);
             } else if (s.act != Unit.Act.ATTACK || s.target == null) {
-                s.setAct(Unit.Act.IDLE);
                 if (isCamped() && !s.deserted) {
-                    // In camp everyone faces the fire.
+                    // In camp everyone sits down facing the fire.
                     s.face(rallyX - s.x, rallyZ - s.z);
-                } else if (captain.alive() && !s.deserted) {
-                    // At rest, the men face where their captain faces.
-                    s.facing = captain.facing;
+                    s.setAct(Unit.Act.SIT);
+                } else {
+                    s.setAct(Unit.Act.IDLE);
+                    if (captain.alive() && !s.deserted) {
+                        // At rest, the men face where their captain faces.
+                        s.facing = captain.facing;
+                    }
                 }
                 s.tick(gameDays);
             }
@@ -1066,7 +1140,8 @@ public final class Warband {
 
         if (starving) {
             food = 0f;
-            captain.health = Math.max(10, captain.health - 2);
+            // The captain goes hungry with his men but is never starved to
+            // death: he falls in battle or not at all.
             for (Soldier s : soldiers) {
                 if (s.deserted) {
                     continue;

@@ -30,7 +30,7 @@ public final class Figure {
     }
 
     public enum Anim {
-        IDLE(4), WALK(8), CARRY(8), WORK(8), ATTACK(8), DEATH(8);
+        IDLE(4), WALK(8), CARRY(8), WORK(8), ATTACK(8), DEATH(8), SIT(4);
 
         public final int frames;
 
@@ -90,6 +90,8 @@ public final class Figure {
         /** Bow string drawn to the right hand, and an arrow nocked. */
         boolean drawn;
         boolean arrow;
+        /** Knees bend up and out rather than forward: sitting. */
+        boolean kneesUp;
         /** Rotation backwards about the heels, for falling. */
         double fall;
         /** Blood pool size, 0..1. */
@@ -189,10 +191,40 @@ public final class Figure {
                 return attack(item, t);
             case DEATH:
                 return death(item, t);
+            case SIT:
+                return sit(item, t);
             case IDLE:
             default:
                 return idle(item, t);
         }
+    }
+
+    /**
+     * Sitting cross-legged on the ground, hands on the knees, weapon laid
+     * down beside - how men rest round a camp fire.
+     */
+    private static Pose sit(Item item, double t) {
+        Pose p = new Pose();
+        double breath = Math.sin(t * Math.PI * 2);
+        p.pelvis = V.of(0, 0.24, -0.04);
+        p.lean = 0.16 + 0.015 * breath;
+        p.kneesUp = true;
+        p.footL = V.of(-0.10, 0.05, 0.36);
+        p.footR = V.of(0.10, 0.05, 0.30);
+        p.handL = V.of(0.20, 0.42 + 0.006 * breath, 0.24);
+        p.handR = V.of(-0.20, 0.42 + 0.006 * breath, 0.24);
+        if (item != Item.NONE) {
+            p.itemBase = V.of(-0.46, 0.05, -0.55);
+            if (item == Item.BOW) {
+                p.itemDir = V.of(0, 1, 0);
+                p.itemUp = V.of(0, 0, 1);
+                p.itemBase = V.of(-0.45, 0.03, 0.0);
+            } else {
+                p.itemDir = V.of(0.06, 0, 1).norm();
+                p.itemUp = V.of(0, 1, 0);
+            }
+        }
+        return p;
     }
 
     private static Pose idle(Item item, double t) {
@@ -618,8 +650,8 @@ public final class Figure {
         double thigh = 0.43, shin = 0.42;
         V ankleL = clampReach(hipL, p.footL, thigh + shin);
         V ankleR = clampReach(hipR, p.footR, thigh + shin);
-        V kneeL = solve(hipL, ankleL, thigh, shin, V.of(0.15, 0, 1));
-        V kneeR = solve(hipR, ankleR, thigh, shin, V.of(-0.15, 0, 1));
+        V kneeL = solve(hipL, ankleL, thigh, shin, p.kneesUp ? V.of(0.8, 1, 0.3) : V.of(0.15, 0, 1));
+        V kneeR = solve(hipR, ankleR, thigh, shin, p.kneesUp ? V.of(-0.8, 1, 0.3) : V.of(-0.15, 0, 1));
         Mat legs = armoured ? TROUSERS.shade(0.8) : TROUSERS;
         Mat shins = armoured ? BOOTS : TROUSERS.shade(0.92);
         for (int sideIx = 0; sideIx < 2; sideIx++) {

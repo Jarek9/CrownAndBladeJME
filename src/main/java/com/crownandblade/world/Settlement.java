@@ -370,9 +370,13 @@ public final class Settlement {
             food -= 1.5f;
         }
         // Boats first: the smithy eats timber three at a time and never let
-        // the pile reach the nine a hull needs.
-        buildBoat(rng);
-        forge(rng);
+        // the pile reach the nine a hull needs. While a hull is wanted the
+        // smith waits, or the pile never gets there.
+        boolean wantBoat = buildBoat();
+        if (!wantBoat) {
+            forge(rng);
+        }
+        staffShore(rng);
         return starving;
     }
 
@@ -382,7 +386,9 @@ public final class Settlement {
      * captured hamlet outfit an army.
      */
     private void forge(Random rng) {
-        if (wood < 3f || armsCount() >= population()) {
+        // About one weapon per two people: enough to arm the men, not a
+        // stockpile that soaks up every log in the village.
+        if (wood < 3f || armsCount() >= Math.max(2, population() / 2 + 1)) {
             return;
         }
         wood -= 3f;
@@ -496,7 +502,8 @@ public final class Settlement {
      * later what lets anyone cross it at all. A village with a dozen of them
      * would make water stop being a barrier.
      */
-    private void buildBoat(Random rng) {
+    /** @return true while the village is still saving timber for a hull */
+    private boolean buildBoat() {
         int fishers = 0;
         for (Villager v : villagers) {
             if (v.job == Job.FISHER) {
@@ -514,10 +521,46 @@ public final class Settlement {
             }
         }
         int cap = Math.min(3, Math.max(1, fishers));
-        if (!hasShore() || wood < 9f || boats + afloat >= cap || rng.nextFloat() > 0.30f) {
-            return;
+        if (!hasShore() || boats + afloat >= cap) {
+            return false;
+        }
+        if (wood < 9f) {
+            return true;
         }
         wood -= 9f;
         boats++;
+        return false;
+    }
+
+    /**
+     * A village by the water always keeps someone fishing: jobs are chosen at
+     * birth, and a run of unlucky draws left lakeside villages with nobody on
+     * the bank. One fisher per five people, taken from the woodcutters.
+     */
+    private void staffShore(Random rng) {
+        if (!hasShore()) {
+            return;
+        }
+        int fishers = 0, cutters = 0;
+        for (Villager v : villagers) {
+            if (v.job == Job.FISHER) {
+                fishers++;
+            } else if (v.job == Job.LUMBERJACK) {
+                cutters++;
+            }
+        }
+        int wanted = Math.max(1, population() / 5);
+        if (fishers >= wanted || cutters < 2) {
+            return;
+        }
+        for (Villager v : villagers) {
+            if (v.job == Job.LUMBERJACK && !v.working && !v.carrying && !v.militia) {
+                v.job = Job.FISHER;
+                v.hasWorkSite = false;
+                v.claimX = Float.NaN;
+                v.claimZ = Float.NaN;
+                return;
+            }
+        }
     }
 }

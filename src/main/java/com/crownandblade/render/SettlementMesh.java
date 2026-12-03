@@ -25,8 +25,21 @@ public final class SettlementMesh {
      * drawn from the baked atlas, sitting in the hull.
      */
     public static Geometry buildBoats(AssetManager assets, BattleMap map,
-            Settlements settlements) {
+            Settlements settlements, java.util.List<com.crownandblade.world.Warband> bands) {
         SpriteBatch batch = new SpriteBatch(512);
+        // Soldiers crossing water, each in a hull of his own.
+        for (com.crownandblade.world.Warband b : bands) {
+            for (com.crownandblade.world.Warband.Soldier s : b.soldiers()) {
+                if (map.isOpenWater(s.x, s.z)) {
+                    batch.add(SpriteFactory.boat(true), s.x, 0f, s.z, VILLAGER_HEIGHT * 1.5f, PLAIN,
+                            (s.facing >= 5 && s.facing <= 7));
+                }
+            }
+            if (b.alive() && map.isOpenWater(b.captain.x, b.captain.z)) {
+                batch.add(SpriteFactory.boat(true), b.captain.x, 0f, b.captain.z,
+                        VILLAGER_HEIGHT * 1.8f, PLAIN, (b.captain.facing >= 5 && b.captain.facing <= 7));
+            }
+        }
         for (Settlement s : settlements.all()) {
             for (Settlement.Villager v : s.villagers) {
                 if (v.hasBoat && map.isOpenWater(v.x, v.z)) {

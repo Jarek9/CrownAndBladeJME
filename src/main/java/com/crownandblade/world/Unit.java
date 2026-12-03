@@ -12,7 +12,7 @@ public abstract class Unit {
 
     /** What the body is doing; the renderer maps it to an animation. */
     public enum Act {
-        IDLE, WALK, CARRY, WORK, ATTACK, DEATH
+        IDLE, WALK, CARRY, WORK, ATTACK, DEATH, SIT
     }
 
     /** Animation frames per world unit walked, matched to the baked stride. */
