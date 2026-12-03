@@ -136,6 +136,7 @@ public class BattleState extends BaseAppState {
     private Settlements settlements;
     private Remnants remnants;
     private Weather weather = new Weather();
+    private com.crownandblade.render.Birds birds;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
     private Geometry weatherGeom;
@@ -169,7 +170,15 @@ public class BattleState extends BaseAppState {
     private Region regionState;
     private Warband band;
     private Geometry bandGeom;
-    private boolean captainSelected;
+    /**
+     * A captain of his is selected. Right-click orders go to the commanded
+     * band only while it is: a click on empty ground lets go of him, and
+     * from then on the right button does nothing until he is picked again.
+     * A new game starts with the lord in hand.
+     */
+    private boolean captainSelected = true;
+    /** Real time of the last "pick a captain first" hint, to not repeat it. */
+    private float noCaptainHintAt = -10f;
 
     /** The band orders go to: the lord's own, or a lieutenant's. */
     private Warband commanded;
@@ -216,9 +225,12 @@ public class BattleState extends BaseAppState {
                     selection = pickAt(cursor);
                     // Clicking one of his own captains - the lord or a
                     // lieutenant - puts that band under command.
-                    captainSelected = selection.kind == Picker.Kind.CAPTAIN;
-                    if (captainSelected && selection.band != null
-                            && selection.band.faction == band.faction) {
+                    // Only one of his own captains counts: with a rival's
+                    // captain picked to look at, the right button must not
+                    // still be steering the lord.
+                    captainSelected = selection.kind == Picker.Kind.CAPTAIN
+                            && selection.band != null && selection.band.faction == band.faction;
+                    if (captainSelected) {
                         commanded = selection.band;
                     }
                     Sfx.play(selection.isEmpty() ? Sfx.Cue.HOVER : Sfx.Cue.CLICK);
@@ -227,6 +239,13 @@ public class BattleState extends BaseAppState {
                 return;
             }
             if (IN_ORDER.equals(name) && pressed && !finished && band.alive()) {
+                if (!captainSelected) {
+                    if (realTime - noCaptainHintAt > 4f) {
+                        noCaptainHintAt = realTime;
+                        log.post(I18n.get("msg.nocaptain"));
+                    }
+                    return;
+                }
                 Vector2f cursor = getApplication().getInputManager().getCursorPosition();
                 if (minimap.contains(cursor.x, cursor.y)) {
                     Vector3f at = minimap.worldAt(cursor.x, cursor.y);
@@ -423,6 +442,8 @@ public class BattleState extends BaseAppState {
 
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         worldNode.attachChild(terrain);
+        birds = new com.crownandblade.render.Birds(app.getAssetManager(), map, campaign.regionSeed(region));
+        worldNode.attachChild(birds.node());
 
         surround = TerrainMesh.buildSurround(app.getAssetManager(), world, campaign, region);
         worldNode.attachChild(surround);
@@ -630,6 +651,7 @@ public class BattleState extends BaseAppState {
                 + (long) commanded().food * 104729L + commanded().boats * 7L + commanded().posture.ordinal() * 15485863L
                 + System.identityHashCode(commanded()) * 31L
                 + (long) regionState.diplomacy.truceLeft() * 999983L
+                + (regionState.diplomacy.coalition() ? 104723L : 0L)
                 + commanded().captain.health * 1000003L + (commanded().cold ? 7919L : 0L);
         if (key == shownClockKey) {
             return;
@@ -643,6 +665,9 @@ public class BattleState extends BaseAppState {
         String warn = clock.isPaused() ? I18n.get("hud.paused")
                 : (regionState.diplomacy.atPeace() ? I18n.get("hud.truce",
                         Math.round(regionState.diplomacy.truceLeft())) : "");
+        if (regionState.diplomacy.coalition() && !clock.isPaused()) {
+            warn = warn.isEmpty() ? I18n.get("hud.coalition") : warn + "   " + I18n.get("hud.coalition");
+        }
         topBar.update(clockText, regionState.conquest() / 1f,
                 I18n.get("hud.conquest", Math.round(regionState.conquest() * 100f),
                         Math.round(Region.VICTORY_SHARE * 100f)), warn);
@@ -765,6 +790,20 @@ public class BattleState extends BaseAppState {
         fauna.setThreats(threats);
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
+        birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
+        for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
+            float near = earshot(r.x, r.z);
+            if (near > 0.05f) {
+                Sfx.play(Sfx.Cue.WING, near * 0.9f);
+            }
+        }
+        float[] caw = birds.caw(tpf);
+        if (caw != null) {
+            float near = earshot(caw[0], caw[1]);
+            if (near > 0.05f) {
+                Sfx.play(Sfx.Cue.CAW, near);
+            }
+        }
         for (float[] at : fauna.drainSplashes()) {
             Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]));
         }
@@ -1146,7 +1185,10 @@ public class BattleState extends BaseAppState {
                     lord.x(), lord.z());
         }
         for (com.crownandblade.world.Diplomacy.Accord a : regionState.diplomacy.drainAccords()) {
-            log.post(I18n.get(a.peace ? "msg.rivalpeace" : "msg.rivalwar",
+            if (a.coalition) {
+                Sfx.play(Sfx.Cue.HORN);
+            }
+            log.post(I18n.get(a.coalition ? "msg.coalition" : a.peace ? "msg.rivalpeace" : "msg.rivalwar",
                     I18n.get(a.a.key()), I18n.get(a.b.key())));
         }
         for (com.crownandblade.world.Diplomacy.Outcome o : regionState.diplomacy.drainNews()) {

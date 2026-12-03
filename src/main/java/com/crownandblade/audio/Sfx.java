@@ -20,7 +20,7 @@ public final class Sfx {
 
     public enum Cue {
         HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
-        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL
+        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL, CAW
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -141,6 +141,7 @@ public final class Sfx {
                 return 4;
             case FIRE:
             case WING:
+            case CAW:
             case THUD:
             case BLEAT:
             case SPLASH:
@@ -209,6 +210,8 @@ public final class Sfx {
                 return 0.30f;
             case HOWL:
                 return 0.28f;
+            case CAW:
+                return 0.22f;
             case THUD:
             default:
                 return 0.35f;
@@ -507,6 +510,25 @@ public final class Sfx {
                 Synth.lowPass(one, 1800);
                 Synth.mix(s, one, 0, 1);
                 Synth.reverb(s, 0.92, 0.35, 0.45, false);
+                return s;
+            }
+
+            case CAW: {
+                // A crow: two or three harsh, nasal "kraa"s, each falling a
+                // little, the voice rough with odd harmonics.
+                s = Synth.buffer(1.2);
+                float[] v = Synth.buffer(1.2);
+                int calls = 2 + take;
+                double f = 520 + take * 45;
+                for (int i = 0; i < calls; i++) {
+                    Synth.voiced(v, i * 0.34, 0.24, f * (1.0 - i * 0.03),
+                            new double[]{1.0, 0.7, 0.9, 0.5, 0.6, 0.3, 0.35, 0.15}, 22.0, 0.02,
+                            0.12, 9.0, 0.08, 0.35, 0.25, 0.9);
+                }
+                Synth.bandPass(v, 1300, 0.9);
+                Synth.saturate(v, 2.2f);
+                Synth.mix(s, v, 0, 1);
+                Synth.reverb(s, 0.6, 0.4, 0.3, false);
                 return s;
             }
 

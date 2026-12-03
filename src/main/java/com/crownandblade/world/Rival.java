@@ -262,7 +262,10 @@ public final class Rival implements java.io.Serializable {
                 // Against another house he needs only to be a match; against
                 // the player he wants an edge. Either way a village whose lord
                 // is far away is fair game - a raid, not a war.
-                float need = s.owner == Faction.PLAYER ? 1.1f : 0.85f;
+                // In the alliance against him the player's land is the
+                // common prize, and a house trusts its allies to back it.
+                boolean allied = s.owner == Faction.PLAYER && diplomacy.coalition();
+                float need = s.owner == Faction.PLAYER ? (allied ? 0.8f : 1.1f) : 0.85f;
                 if (mine < sideMight(s.owner) * need && nearestArmyOf(s.owner, s.x, s.z) < 90f) {
                     continue;
                 }
@@ -273,7 +276,9 @@ public final class Rival implements java.io.Serializable {
             }
             float worth = 1f + s.population() * 0.04f + Math.min(1f, s.food / 80f) * 0.3f;
             float risk = (1f + defenders / (float) (band.strength() + 1)) * (1f + s.palisade * 0.5f);
-            float d = band.captain.distanceTo(s.x, s.z) * (playerOwned ? 1.4f : 1f) * risk / worth
+            float lordly = !playerOwned ? 1f
+                    : s.owner == Faction.PLAYER && diplomacy.coalition() ? 0.9f : 1.4f;
+            float d = band.captain.distanceTo(s.x, s.z) * lordly * risk / worth
                     * (s.reachable || band.canSail() ? 1f : 1.6f);
             if (d < best) {
                 best = d;

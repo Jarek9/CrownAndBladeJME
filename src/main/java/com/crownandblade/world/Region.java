@@ -391,7 +391,7 @@ public final class Region implements java.io.Serializable {
         }
         if (day - lastTalk >= 1.0) {
             lastTalk = day;
-            diplomacy.rivalsTalk(talk);
+            diplomacy.rivalsTalk(talk, conquest());
             successions(day);
             outlaws(day);
             petitions.daily(settlements, bands, fauna);

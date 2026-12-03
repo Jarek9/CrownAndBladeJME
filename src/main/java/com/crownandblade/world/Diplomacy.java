@@ -65,15 +65,33 @@ public final class Diplomacy implements java.io.Serializable {
     public static final class Accord implements java.io.Serializable {
         public final Faction a, b;
         public final boolean peace;
+        /** A truce made to stand together against the player. */
+        public final boolean coalition;
 
         Accord(Faction a, Faction b, boolean peace) {
+            this(a, b, peace, false);
+        }
+
+        Accord(Faction a, Faction b, boolean peace, boolean coalition) {
             this.a = a;
             this.b = b;
             this.peace = peace;
+            this.coalition = coalition;
         }
     }
 
     private final List<Accord> accords = new ArrayList<>();
+
+    /** Share of the land at which the houses unite against the player. */
+    public static final float COALITION_ON = 0.4f;
+    /** Below this share the alliance falls apart again. */
+    public static final float COALITION_OFF = 0.28f;
+    private boolean coalition;
+
+    /** The rival houses stand together against the player. */
+    public boolean coalition() {
+        return coalition;
+    }
 
     /** True while these two sides have a truce. Nobody makes peace with the unaligned. */
     public boolean atPeace(Faction a, Faction b) {
@@ -106,13 +124,32 @@ public final class Diplomacy implements java.io.Serializable {
      * too - or simply because a truce on one border frees his men for
      * another.
      */
-    public void rivalsTalk(java.util.Random rng) {
+    public void rivalsTalk(java.util.Random rng, float playerShare) {
+        // A lord who holds too much of the land unites those he has not yet
+        // beaten: the houses bury their quarrels while he is the bigger
+        // danger, and fall out again once he is cut back down to size.
+        int houses = 0;
+        for (Faction f : Faction.RIVALS) {
+            if (sideMight(f) > 0f) {
+                houses++;
+            }
+        }
+        if (!coalition && houses >= 2 && playerShare >= COALITION_ON) {
+            coalition = true;
+        } else if (coalition && (houses < 2 || playerShare < COALITION_OFF)) {
+            coalition = false;
+        }
         for (Faction a : Faction.RIVALS) {
             for (Faction b : Faction.RIVALS) {
                 if (a.ordinal() >= b.ordinal() || atPeace(a, b)) {
                     continue;
                 }
                 float ma = sideMight(a), mb = sideMight(b);
+                if (coalition && ma > 0f && mb > 0f && rng.nextFloat() < 0.2f) {
+                    setTruce(a, b, TRUCE_DAYS * 1.5f);
+                    accords.add(new Accord(a, b, true, true));
+                    continue;
+                }
                 if (ma <= 0f || mb <= 0f || rng.nextFloat() > 0.03f) {
                     continue;
                 }
@@ -227,6 +264,11 @@ public final class Diplomacy implements java.io.Serializable {
         // A rival accepts when the sender is a match for him, or close to
         // one and paying for the privilege. He refuses when he is winning.
         boolean accept = theirs >= mine * 0.8f || (p.tribute > 0f && theirs >= mine * 0.5f);
+        // Sworn to the alliance against him, a house will not make a
+        // separate peace unless the player is plainly the stronger.
+        if (coalition && p.from.faction == Faction.PLAYER) {
+            accept = theirs >= mine * 1.3f;
+        }
         if (accept) {
             p.to.food += p.tribute;
             setTruce(p.from.faction, p.to.faction, TRUCE_DAYS);
