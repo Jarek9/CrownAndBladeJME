@@ -1,0 +1,190 @@
+package com.crownandblade.ui;
+
+import com.crownandblade.core.Campaign;
+import com.crownandblade.world.WorldMap;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.stream.IntStream;
+
+/**
+ * The campaign map drawn as a chart on old parchment: land shaded by its
+ * hills, coasts inked, the sea in washes of blue, the regions ruled off in
+ * faded ink. Land not yet reached lies under the paper's own sepia, a
+ * "here be dragons" blank; conquered regions carry a gold wash and a little
+ * banner. The old map was the raw terrain grid, dark and pixel-blocky.
+ */
+public final class WorldMapArt {
+
+    private WorldMapArt() {
+    }
+
+    public static BufferedImage paint(WorldMap map, Campaign campaign, int size) {
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        int grid = Campaign.GRID;
+        int[] px = new int[size * size];
+        IntStream.range(0, size).parallel().forEach(y -> {
+            for (int x = 0; x < size; x++) {
+                px[y * size + x] = texel(map, campaign, x, y, size, grid);
+            }
+        });
+        img.setRGB(0, 0, size, size, px, 0, size);
+
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        // Region rules: thin faded ink.
+        g.setColor(new Color(70, 48, 24, 90));
+        g.setStroke(new BasicStroke(Math.max(1f, size / 700f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                10f, new float[]{size / 120f, size / 200f}, 0f));
+        for (int i = 1; i < grid; i++) {
+            int p = i * size / grid;
+            g.drawLine(p, 0, p, size);
+            g.drawLine(0, p, size, p);
+        }
+        // Banners over conquered regions, labels over the open ones.
+        g.setStroke(new BasicStroke(Math.max(1f, size / 500f)));
+        Font font = new Font(Font.SERIF, Font.BOLD | Font.ITALIC, Math.max(9, size / 64));
+        g.setFont(font);
+        float cellPx = size / (float) grid;
+        for (int region = 0; region < grid * grid; region++) {
+            int col = Campaign.column(region), row = Campaign.row(region);
+            float cx = (col + 0.5f) * cellPx, cy = (row + 0.5f) * cellPx;
+            if (campaign.isConquered(region)) {
+                banner(g, cx, cy, cellPx);
+            } else if (campaign.isUnlocked(region)) {
+                String label = Campaign.label(region);
+                int tw = g.getFontMetrics().stringWidth(label);
+                g.setColor(new Color(250, 240, 210, 160));
+                g.drawString(label, cx - tw / 2f + 1, cy + font.getSize() / 3f + 1);
+                g.setColor(new Color(60, 36, 16, 230));
+                g.drawString(label, cx - tw / 2f, cy + font.getSize() / 3f);
+            }
+        }
+        // A worn frame round the whole chart.
+        g.setStroke(new BasicStroke(size / 90f));
+        g.setColor(new Color(60, 38, 20));
+        g.drawRect(0, 0, size - 1, size - 1);
+        g.setStroke(new BasicStroke(Math.max(1f, size / 400f)));
+        g.setColor(new Color(150, 110, 60));
+        int inset = Math.round(size / 60f);
+        g.drawRect(inset, inset, size - 1 - 2 * inset, size - 1 - 2 * inset);
+        g.dispose();
+        return img;
+    }
+
+    private static int texel(WorldMap map, Campaign campaign, int x, int y, int size, int grid) {
+        float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+        // Lookup wanders a little, so terrain borders are hand-drawn, not stepped.
+        float ju = u + (noise(u * 90f, v * 90f) - 0.5f) * 0.004f;
+        float jv = v + (noise(u * 90f + 31f, v * 90f + 7f) - 0.5f) * 0.004f;
+        WorldMap.Terrain t = map.terrainAt(clamp01(ju), clamp01(jv));
+        boolean water = t == WorldMap.Terrain.DEEP || t == WorldMap.Terrain.WATER;
+        float r = t.r / 255f, g = t.g / 255f, b = t.b / 255f;
+        if (!water) {
+            // Hill shading from the height field, light from the north-west.
+            float e = 1f / size * 2f;
+            float hx = map.heightAt(clamp01(u + e), v) - map.heightAt(clamp01(u - e), v);
+            float hy = map.heightAt(u, clamp01(v + e)) - map.heightAt(u, clamp01(v - e));
+            float shade = 1f - (hx + hy) * 7f;
+            shade = Math.max(0.6f, Math.min(1.35f, shade));
+            r *= shade;
+            g *= shade;
+            b *= shade;
+            // Inked coast: dark where the sea is a step away.
+            float step = 1.3f / size;
+            boolean coast = isWater(map, u + step, v) || isWater(map, u - step, v)
+                    || isWater(map, u, v + step) || isWater(map, u, v - step);
+            if (coast) {
+                r = r * 0.35f + 0.22f * 0.65f;
+                g = g * 0.35f + 0.16f * 0.65f;
+                b = b * 0.35f + 0.10f * 0.65f;
+            }
+        } else {
+            // Washes of blue, paler in the shallows along the coast.
+            float step = 4f / size;
+            boolean shallow = !isWater(map, u + step, v) || !isWater(map, u - step, v)
+                    || !isWater(map, u, v + step) || !isWater(map, u, v - step);
+            float wave = 0.5f + 0.5f * (float) Math.sin((u + v) * 220f + noise(u * 30f, v * 30f) * 6f);
+            r = shallow ? 0.42f : 0.27f + 0.03f * wave;
+            g = shallow ? 0.58f : 0.42f + 0.03f * wave;
+            b = shallow ? 0.66f : 0.58f + 0.03f * wave;
+        }
+        // Paper: a warm tone through everything and a faint grain.
+        float paper = 0.92f + 0.08f * noise(u * 400f, v * 400f) + 0.05f * (noise(u * 12f, v * 12f) - 0.5f);
+        r = (r * 0.78f + 0.20f) * paper;
+        g = (g * 0.78f + 0.17f) * paper;
+        b = (b * 0.78f + 0.10f) * paper;
+
+        int region = Campaign.index(Math.min(grid - 1, (int) (u * grid)), Math.min(grid - 1, (int) (v * grid)));
+        if (!campaign.isUnlocked(region)) {
+            // Unknown land: the chart is there but faded to sepia, as if
+            // copied from travellers' tales - coasts and hills, no colour.
+            float lum = (r + g + b) / 3f;
+            float sr = 0.30f + lum * 0.72f, sg = 0.24f + lum * 0.62f, sb = 0.14f + lum * 0.45f;
+            // ...and half lost under the bare paper.
+            r = (r * 0.2f + sr * 0.8f) * 0.6f + 0.80f * paper * 0.4f;
+            g = (g * 0.2f + sg * 0.8f) * 0.6f + 0.70f * paper * 0.4f;
+            b = (b * 0.2f + sb * 0.8f) * 0.6f + 0.52f * paper * 0.4f;
+        } else if (campaign.isConquered(region)) {
+            r = r * 0.8f + 0.95f * 0.2f;
+            g = g * 0.8f + 0.78f * 0.2f;
+            b = b * 0.8f + 0.35f * 0.2f;
+        }
+        // Darker toward the edges of the sheet, as old paper goes.
+        float edge = Math.min(Math.min(u, 1f - u), Math.min(v, 1f - v));
+        float burn = 1f - 0.35f * (1f - Math.min(1f, edge / 0.08f));
+        r *= burn;
+        g *= burn;
+        b *= burn;
+        return 0xFF000000 | (to255(r) << 16) | (to255(g) << 8) | to255(b);
+    }
+
+    private static boolean isWater(WorldMap map, float u, float v) {
+        WorldMap.Terrain t = map.terrainAt(clamp01(u), clamp01(v));
+        return t == WorldMap.Terrain.DEEP || t == WorldMap.Terrain.WATER;
+    }
+
+    /** A small gold pennant on a staff: this region is yours. */
+    private static void banner(Graphics2D g, float cx, float cy, float cell) {
+        float s = cell * 0.022f;
+        g.setColor(new Color(50, 30, 12));
+        g.drawLine(Math.round(cx - 6 * s), Math.round(cy + 10 * s), Math.round(cx - 6 * s), Math.round(cy - 12 * s));
+        Polygon p = new Polygon();
+        p.addPoint(Math.round(cx - 6 * s), Math.round(cy - 12 * s));
+        p.addPoint(Math.round(cx + 9 * s), Math.round(cy - 8 * s));
+        p.addPoint(Math.round(cx - 6 * s), Math.round(cy - 3 * s));
+        g.setColor(new Color(214, 170, 60));
+        g.fillPolygon(p);
+        g.setColor(new Color(90, 60, 20));
+        g.drawPolygon(p);
+    }
+
+    private static float clamp01(float v) {
+        return v < 0f ? 0f : (v > 0.9999f ? 0.9999f : v);
+    }
+
+    private static int to255(float v) {
+        int i = Math.round(v * 255f);
+        return i < 0 ? 0 : (i > 255 ? 255 : i);
+    }
+
+    private static float noise(float x, float y) {
+        int xi = (int) Math.floor(x), yi = (int) Math.floor(y);
+        float fx = x - xi, fy = y - yi;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        float a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+        return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+    }
+
+    private static float hash(int x, int y) {
+        int h = x * 374761393 + y * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        h ^= h >>> 16;
+        return (h & 0xFFFFFF) / (float) 0xFFFFFF;
+    }
+}

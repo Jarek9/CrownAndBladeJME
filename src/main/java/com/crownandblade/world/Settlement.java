@@ -179,6 +179,8 @@ public final class Settlement implements java.io.Serializable {
     public float loyalty = 0.75f;
 
     public float wood;
+    /** Game days the warning bell keeps ringing: an army is on its way. */
+    public float warning;
     public int boats;
 
     /** Villagers who died since the last collection, for the corpse list. */

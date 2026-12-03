@@ -42,7 +42,7 @@ public final class TitleBackdrop {
     public TitleBackdrop(AssetManager assets, float width, float height, long seed) {
         this.width = width;
         this.height = height;
-        int w = Math.max(320, Math.round(width / 2f)), h = Math.max(180, Math.round(height / 2f));
+        int w = Math.max(320, Math.round(width)), h = Math.max(180, Math.round(height));
         Random r = new Random(seed);
         scene = quad(assets, "backdrop", width, height, texture(paintScene(w, h, r)), false);
         scene.setLocalTranslation(0f, 0f, -20f);
@@ -114,10 +114,19 @@ public final class TitleBackdrop {
             for (int x = 0; x <= w; x += 2) {
                 float t = x / (float) w;
                 float y = bases[layer] - amps[layer] * ridge(t * freq[layer], salt);
-                if (layer == castleLayer && Math.abs(x - castleX) < w * 0.07f) {
-                    // A hill under the castle: a rounded crown.
-                    float k = 1f - Math.abs(x - castleX) / (w * 0.07f);
-                    y -= h * 0.05f * k * k * (3 - 2 * k);
+                if (layer == castleLayer) {
+                    // The castle stands on a broad, level hilltop - a mesa
+                    // with sloping shoulders - not balanced on a peak.
+                    float flatTop = bases[layer] - amps[layer] * ridge(castleX / w * freq[layer], salt) - h * 0.06f;
+                    float half = h * 0.11f, shoulder = h * 0.16f;
+                    float d = Math.abs(x - castleX);
+                    if (d < half) {
+                        y = flatTop;
+                    } else if (d < half + shoulder) {
+                        float k = (d - half) / shoulder;
+                        k = k * k * (3 - 2 * k);
+                        y = flatTop + (y - flatTop) * k;
+                    }
                 }
                 if (layer == castleLayer && Math.abs(x - castleX) < 2) {
                     castleY = y;
@@ -166,6 +175,14 @@ public final class TitleBackdrop {
     private static void castle(Graphics2D g, float cx, float groundY, int h, Color c, Random r) {
         float u = h * 0.0075f;
         g.setColor(c);
+        // Footings: the walls go down into the hill, on a broad plinth of
+        // rock, so the whole stands square on its hilltop.
+        Polygon plinth = new Polygon();
+        plinth.addPoint(Math.round(cx - 13 * u), Math.round(groundY + 3 * u));
+        plinth.addPoint(Math.round(cx + 13 * u), Math.round(groundY + 3 * u));
+        plinth.addPoint(Math.round(cx + 11.5f * u), Math.round(groundY - 0.5f * u));
+        plinth.addPoint(Math.round(cx - 11.5f * u), Math.round(groundY - 0.5f * u));
+        g.fillPolygon(plinth);
         // Curtain wall, keep and towers.
         rect(g, cx - 9 * u, groundY - 5 * u, 18 * u, 6 * u);
         rect(g, cx - 3 * u, groundY - 12 * u, 6 * u, 13 * u);
@@ -279,7 +296,7 @@ public final class TitleBackdrop {
 
     // -------------------------------------------------------------- helpers
 
-    private static Texture2D texture(BufferedImage img) {
+    static Texture2D texture(BufferedImage img) {
         int w = img.getWidth(), h = img.getHeight();
         ByteBuffer b = BufferUtils.createByteBuffer(w * h * 4);
         for (int y = h - 1; y >= 0; y--) {

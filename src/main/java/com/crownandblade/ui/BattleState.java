@@ -873,6 +873,7 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]), panOf(at[0], at[1]));
         }
         settlements.setFocus(focus.x, focus.z, zoom * 1.4f);
+        regionState.conflict.setRain(weather.kind() == Weather.Kind.RAIN && weather.isFalling());
         fauna.setFocus(focus.x, focus.z, zoom * 1.4f);
         settlements.advance(elapsed);
         flyCouriers(elapsed);

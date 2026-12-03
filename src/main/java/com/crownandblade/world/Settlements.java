@@ -476,7 +476,7 @@ public final class Settlements implements java.io.Serializable {
                 gameDays = lodCarry[si];
             }
             lodCarry[si] = 0f;
-            boolean alarmed = s.alarm > 0f;
+            boolean alarmed = s.alarm > 0f || s.warning > 0f;
             int huddle = 0;
             for (Settlement.Villager v : s.villagers) {
                 if (v.militia) {

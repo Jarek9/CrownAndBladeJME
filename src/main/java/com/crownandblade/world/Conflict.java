@@ -173,9 +173,17 @@ public final class Conflict implements java.io.Serializable {
 
     // -------------------------------------------------------------- sieges
 
+    private transient boolean rain;
+
+    /** Rain falling on the field: archers shoot worse in it. */
+    public void setRain(boolean rain) {
+        this.rain = rain;
+    }
+
     private void sieges(float gameDays) {
         for (Settlement s : settlements.all()) {
             s.alarm = Math.max(0f, s.alarm - gameDays);
+            s.warning = Math.max(0f, s.warning - gameDays);
             s.sinceYield += gameDays;
             s.raidedDays += gameDays;
             for (Warband b : bands) {
@@ -183,9 +191,14 @@ public final class Conflict implements java.io.Serializable {
                         || (truceCovers(b.faction, s.owner) && s.population() > 0)) {
                     continue;
                 }
-                if (b.captain.distanceTo(s.x, s.z) < s.radius + SIEGE_REACH) {
+                float d = b.captain.distanceTo(s.x, s.z);
+                if (d < s.radius + SIEGE_REACH) {
                     s.attacker = b;
                     s.alarm = 0.6f;
+                } else if (d < s.radius + SIEGE_REACH + 50f) {
+                    // The bell: an army seen coming brings everyone in from
+                    // the fields before it arrives, not after.
+                    s.warning = 0.3f;
                 }
             }
             // An attacker who has turned away - another order, or in retreat -
@@ -454,7 +467,8 @@ public final class Conflict implements java.io.Serializable {
         u.attackTimer = u.interval() * (0.85f + 0.3f * rng.nextFloat());
         u.animTime = 0f;
         boolean bow = u.weapon == Settlement.Weapon.BOW;
-        float chance = bow ? 0.62f : 0.72f;
+        // Wet strings and driving rain: arrows go wide.
+        float chance = bow ? (rain ? 0.44f : 0.62f) : 0.72f;
         boolean hit = rng.nextFloat() < chance;
         int dmg = hit ? Math.round(u.damage() * (0.8f + 0.4f * rng.nextFloat())) : 0;
         if (bow) {

@@ -96,6 +96,8 @@ public class WorldMapState extends BaseAppState {
 
         ui = new Node("worldmap-ui");
         ((SimpleApplication) app).getGuiNode().attachChild(ui);
+        backdrop = new TitleBackdrop(app.getAssetManager(), width, height, campaign.worldSeed());
+        ui.attachChild(backdrop.node());
 
         mapMat = new Material(app.getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
         mapGeom = new Geometry("worldmap", new Quad(mapSize, mapSize));
@@ -158,8 +160,17 @@ public class WorldMapState extends BaseAppState {
         }
     }
 
+    private TitleBackdrop backdrop;
+
     @Override
     public void update(float tpf) {
+        if (backdrop != null) {
+            backdrop.update(tpf);
+        }
+        updateMap(tpf);
+    }
+
+    private void updateMap(float tpf) {
         Vector2f cursor = getApplication().getInputManager().getCursorPosition();
         int region = regionAt(cursor.x, cursor.y);
         if (region == hovered) {
@@ -227,14 +238,9 @@ public class WorldMapState extends BaseAppState {
 
     // -------------------------------------------------------------- helpers
     private void refreshTexture() {
-        byte[] rgba = map.toRgba(campaign);
-        Image image = new Image(Image.Format.RGBA8, WorldMap.CELLS, WorldMap.CELLS,
-                BufferUtils.createByteBuffer(rgba), ColorSpace.sRGB);
-        Texture2D tex = new Texture2D(image);
-        // Nearest keeps region borders crisp; a blurred grid line reads as a bug.
-        tex.setMagFilter(Texture.MagFilter.Nearest);
-        tex.setMinFilter(Texture.MinFilter.NearestNoMipMaps);
-        mapMat.setTexture("ColorMap", tex);
+        // Drawn as a parchment chart at about the size it is shown.
+        int size = Math.max(256, Math.min(1024, Math.round(mapSize)));
+        mapMat.setTexture("ColorMap", TitleBackdrop.texture(WorldMapArt.paint(map, campaign, size)));
     }
 
     private void centre(Label label, float y) {
