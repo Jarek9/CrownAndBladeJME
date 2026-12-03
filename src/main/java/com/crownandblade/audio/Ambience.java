@@ -27,7 +27,7 @@ public final class Ambience {
     private float birdTimer = 2f;
     private float wingTimer = 9f;
 
-    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH }
+    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
     private final float[] targets = new float[Bed.values().length];
@@ -82,6 +82,11 @@ public final class Ambience {
         targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
         targets[Bed.CAMP.ordinal()] = camp * 0.14f;
         targets[Bed.MARCH.ordinal()] = march * (0.03f + 0.07f * closeness);
+        // The sound of a Powermonger summer: the dry, endless shimmer of
+        // cicadas in the grass. It hushes under rain, and the battle din and
+        // the wind from high up push it back without ever quite silencing it.
+        targets[Bed.CICADAS.ordinal()] = season == GameClock.Season.SUMMER && !rain && !snow
+                ? (0.030f + 0.055f * closeness) * (1f - 0.6f * battle) : 0f;
 
         gustTime += tpf;
         float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
@@ -197,6 +202,8 @@ public final class Ambience {
                 return battle();
             case CAMP:
                 return camp();
+            case CICADAS:
+                return cicadas();
             case MARCH:
             default:
                 return march();
@@ -306,6 +313,63 @@ public final class Ambience {
         Synth.mix(out, pops, 0, 0.9);
         Synth.fadeEnds(out, 0.2);
         Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /**
+     * Cicadas: a few loud singers close by and a chorus further off.
+     *
+     * Each insect is a train of tiny clicks - its tymbals buckling - a couple
+     * of hundred a second, every click a short ring at the insect's own high
+     * pitch. The ear hears the train as a buzz with a grain to it, which is
+     * exactly what a cicada is and what no filtered noise sounds like. Each
+     * singer swells and stops in phrases of its own, so the chorus surges
+     * and thins rather than droning. Every rate and phrase completes a whole
+     * number of cycles in the loop, so it repeats without a seam.
+     */
+    private static float[] cicadas() {
+        Random r = new Random(61);
+        double len = 16.0;
+        float[] out = Synth.buffer(len);
+        int n = out.length;
+        int singers = 6;
+        for (int c = 0; c < singers; c++) {
+            boolean near = c < 3;
+            double fc = 4300 + r.nextDouble() * 2600;
+            double pulses = Math.round((150 + r.nextDouble() * 120) * len) / len;
+            int phrases = 2 + r.nextInt(4);
+            double phase = r.nextDouble() * Math.PI * 2;
+            double ring = 1.0 / (0.0011 + r.nextDouble() * 0.0012);
+            double gain = near ? 0.55 + r.nextDouble() * 0.3 : 0.18 + r.nextDouble() * 0.1;
+            double period = 1.0 / pulses;
+            for (int i = 0; i < n; i++) {
+                double t = i / (double) Synth.RATE;
+                // Phrase: a swell to a held buzz that breaks off, then rest.
+                double ph = Math.sin(t * Math.PI * 2 * phrases / len + phase);
+                double phrase = ph <= 0 ? 0 : Math.pow(ph, 0.6);
+                if (phrase <= 0) {
+                    continue;
+                }
+                double since = t % period;
+                // Alternate clicks a touch weaker: the two tymbals.
+                double side = ((int) (t / period) & 1) == 0 ? 1.0 : 0.75;
+                double click = Math.exp(-since * ring) * Math.sin(since * fc * Math.PI * 2) * side;
+                out[i] += (float) (click * phrase * gain);
+            }
+        }
+        // The distant chorus: countless insects blurred into a shimmer.
+        float[] haze = Synth.buffer(len);
+        Synth.tone(haze, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        Synth.bandPass(haze, 5200, 2.5);
+        for (int i = 0; i < n; i++) {
+            double t = i / (double) Synth.RATE;
+            double am = 0.6 + 0.4 * Math.sin(t * Math.PI * 2 * 190 / 1.0);
+            double swell = 0.6 + 0.4 * Math.sin(t * Math.PI * 2 * 3 / len + 0.7);
+            out[i] += (float) (haze[i] * am * swell * 0.25);
+        }
+        Synth.highPass(out, 2500);
+        Synth.reverb(out, 0.6, 0.6, 0.2, true);
+        Synth.normalize(out, 0.55f);
         return out;
     }
 

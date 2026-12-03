@@ -249,7 +249,12 @@ public class BattleState extends BaseAppState {
                 Vector2f cursor = getApplication().getInputManager().getCursorPosition();
                 if (minimap.contains(cursor.x, cursor.y)) {
                     Vector3f at = minimap.worldAt(cursor.x, cursor.y);
-                    commanded().orderMove(at.x, at.z);
+                    Warband to = commanded();
+                    dispatch(to, () -> {
+                        if (to.alive() && !to.dissolved) {
+                            to.orderMove(at.x, at.z);
+                        }
+                    });
                 } else {
                     order(pickAt(cursor));
                 }
@@ -809,6 +814,7 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]), panOf(at[0], at[1]));
         }
         settlements.advance(elapsed);
+        flyCouriers(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
         // Banners, flames and smoke move on real time; they are scenery, not
         // simulation, and should not freeze when the game is paused.
@@ -838,9 +844,9 @@ public class BattleState extends BaseAppState {
             arrowGeom.removeFromParent();
             arrowGeom = null;
         }
-        if (!regionState.conflict.arrows().isEmpty() || !regionState.diplomacy.pigeons().isEmpty()) {
+        if (!regionState.conflict.arrows().isEmpty() || !allPigeons().isEmpty()) {
             arrowGeom = ProjectileMesh.build(getApplication().getAssetManager(), map,
-                    regionState.conflict.arrows(), regionState.diplomacy.pigeons(), realTime);
+                    regionState.conflict.arrows(), allPigeons(), realTime);
             worldNode.attachChild(arrowGeom);
         }
         log.update(tpf);
@@ -953,7 +959,17 @@ public class BattleState extends BaseAppState {
      * the posture says, anything else is walked to.
      */
     private void order(Picker.Pick hit) {
-        Warband band = commanded();
+        Warband to = commanded();
+        if (hit.kind == Picker.Kind.NONE) {
+            return;
+        }
+        dispatch(to, () -> order(to, hit));
+    }
+
+    private void order(Warband band, Picker.Pick hit) {
+        if (!band.alive() || band.dissolved) {
+            return;
+        }
         switch (hit.kind) {
             case SHEEP:
                 band.orderHunt(hit.sheep);
@@ -966,7 +982,7 @@ public class BattleState extends BaseAppState {
                 return;
             case CAPTAIN:
             case SOLDIER:
-                if (hit.band != null && hit.band != band && hit.band.faction != band.faction
+                if (hit.band != null && hit.band.alive() && hit.band != band && hit.band.faction != band.faction
                         && (hit.soldier == null || !hit.soldier.deserted)) {
                     breakTruce(hit.band.faction);
                     band.orderAttack(hit.band);
@@ -1000,7 +1016,28 @@ public class BattleState extends BaseAppState {
         if (finished || band == null || !band.alive()) {
             return;
         }
-        Warband band = commanded();
+        Warband to = commanded();
+        switch (c) {
+            case CAMP:
+            case RECRUIT:
+            case FOOD:
+            case ARMS:
+            case PASSIVE:
+            case NEUTRAL:
+            case AGGRESSIVE:
+                // Orders a captain must carry out where he stands go by bird.
+                dispatch(to, () -> {
+                    if (to.alive() && !to.dissolved) {
+                        execute(c, to);
+                    }
+                });
+                return;
+            default:
+                execute(c, to);
+        }
+    }
+
+    private void execute(CommandBar.Command c, Warband band) {
         Settlement here = band.villageInReach(settlements);
         boolean ours = here != null && here.owner == band.faction;
         switch (c) {
@@ -1112,6 +1149,69 @@ public class BattleState extends BaseAppState {
             default:
                 break;
         }
+    }
+
+    // ------------------------------------------------------------ couriers
+
+    /**
+     * As in Powermonger, a lord's word reaches a distant captain only as fast
+     * as a pigeon can carry it. Orders to the lord's own band are instant;
+     * to a lieutenant beyond shouting distance they fly, and the captain acts
+     * when the bird lands - which is why a good lord keeps his captains near
+     * or gives them their orders early.
+     */
+    private static final class Courier {
+        final Warband to;
+        final Runnable order;
+        final com.crownandblade.world.Diplomacy.Pigeon bird;
+
+        Courier(Warband to, Runnable order, com.crownandblade.world.Diplomacy.Pigeon bird) {
+            this.to = to;
+            this.order = order;
+            this.bird = bird;
+        }
+    }
+
+    /** Within this distance of the lord a lieutenant hears him directly. */
+    private static final float SHOUT = 25f;
+    private final java.util.List<Courier> couriers = new java.util.ArrayList<>();
+
+    private void dispatch(Warband to, Runnable order) {
+        if (to == band || !band.alive() || band.captain.distanceTo(to.captain) < SHOUT) {
+            order.run();
+            return;
+        }
+        couriers.add(new Courier(to, order, com.crownandblade.world.Diplomacy.Pigeon.courier(band, to)));
+        Sfx.play(Sfx.Cue.COO, 0.5f);
+        log.post(I18n.get("msg.courier", to.captain.name), to.x(), to.z());
+    }
+
+    /** Flies the couriers on game time; each order is carried out on landing. */
+    private void flyCouriers(float days) {
+        for (int i = couriers.size() - 1; i >= 0; i--) {
+            Courier c = couriers.get(i);
+            if (!c.to.alive() || c.to.dissolved) {
+                couriers.remove(i);
+                continue;
+            }
+            if (c.bird.fly(days, c.to)) {
+                couriers.remove(i);
+                c.order.run();
+            }
+        }
+    }
+
+    /** Diplomatic birds and couriers together, for drawing. */
+    private java.util.List<com.crownandblade.world.Diplomacy.Pigeon> allPigeons() {
+        if (couriers.isEmpty()) {
+            return regionState.diplomacy.pigeons();
+        }
+        java.util.List<com.crownandblade.world.Diplomacy.Pigeon> all =
+                new java.util.ArrayList<>(regionState.diplomacy.pigeons());
+        for (Courier c : couriers) {
+            all.add(c.bird);
+        }
+        return all;
     }
 
     /** The band under command; falls back to the lord when it is gone. */

@@ -53,6 +53,25 @@ public final class Diplomacy implements java.io.Serializable {
         public float progress() {
             return Math.min(1f, age / duration);
         }
+
+        /** A bird carrying a lord's order to one of his own captains. */
+        public static Pigeon courier(Warband from, Warband to) {
+            return new Pigeon(from, to, 0f);
+        }
+
+        /**
+         * Moves the bird on, homing on its captain wherever he has gone.
+         *
+         * @return true when it has landed
+         */
+        public boolean fly(float days, Warband target) {
+            if (target.alive()) {
+                x1 = target.x();
+                z1 = target.z();
+            }
+            age += days;
+            return age >= duration;
+        }
     }
 
     private final List<Pigeon> pigeons = new ArrayList<>();
