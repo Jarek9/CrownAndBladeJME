@@ -10,6 +10,8 @@ uniform float m_Time;
 uniform float m_Snow;
 uniform float m_Zoom;
 uniform float m_Clouds;
+uniform float m_Wet;
+uniform float m_Rain;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
@@ -91,6 +93,18 @@ void main() {
         float sheen = smoothstep(0.60, 0.80, swell * 0.6 + ripple * 0.4);
         rgb += vec3(0.06, 0.07, 0.08) * sheen * deep;
 
+        // Rain on open water: rings spreading where drops land, each cell
+        // of the surface with its own drop on its own clock.
+        if (m_Rain > 0.0 && near > 0.0) {
+            vec2 rp = p * 1.4;
+            vec2 rc = floor(rp);
+            float rh = hash(rc + 3.7);
+            vec2 rf = fract(rp) - (vec2(hash(rc + 9.1), hash(rc + 5.3)) * 0.5 + 0.25);
+            float age = fract(t * 0.9 + rh);
+            float ring = 1.0 - smoothstep(0.0, 0.035, abs(length(rf) - age * 0.42));
+            ring *= (1.0 - age) * step(1.0 - m_Rain * 0.8, hash(rc + floor(t * 0.9 + rh)));
+            rgb += vec3(0.16, 0.18, 0.20) * ring * near;
+        }
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * breathe * 0.35);
@@ -159,9 +173,23 @@ void main() {
             float rut = smoothstep(0.75, 0.95, w) * (0.5 + 0.5 * cnoise(wp * 5.3));
             earth *= 1.0 - 0.10 * rut;
             rgb = mix(rgb, earth, path * 0.9);
+            // After rain the hollows of a busy path hold water: dull sky
+            // in the puddles, darker mud round their rims.
+            if (m_Wet > 0.0) {
+                float blob = cnoise(wp * 0.8 + 17.0) * 0.6 + cnoise(wp * 2.1) * 0.4;
+                float puddle = smoothstep(0.56, 0.66, w * 0.55 + blob * 0.55) * smoothstep(0.2, 0.7, m_Wet);
+                float rim = smoothstep(0.46, 0.56, w * 0.55 + blob * 0.55) * m_Wet * (1.0 - puddle);
+                rgb *= 1.0 - 0.18 * rim;
+                rgb = mix(rgb, vec3(0.56, 0.61, 0.67), puddle * 0.72);
+            }
         }
     }
 #endif
+    if (m_Wet > 0.0 && water <= 0.004) {
+        // Wet ground: darker and a touch richer, as soaked earth and grass are.
+        float lumW = dot(rgb, vec3(0.30, 0.59, 0.11));
+        rgb = mix(vec3(lumW), rgb, 1.0 + 0.18 * m_Wet) * (1.0 - 0.17 * m_Wet);
+    }
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;

@@ -887,6 +887,7 @@ public class BattleState extends BaseAppState {
         flyCouriers(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
         map.tracks().advance(elapsed);
+        soak(elapsed);
         trackTexture.update(tpf, map.tracks(), clock.isPaused());
         // Banners, flames and smoke move on real time; they are scenery, not
         // simulation, and should not freeze when the game is paused.
@@ -2067,6 +2068,28 @@ public class BattleState extends BaseAppState {
                 tradeNewsCooldown = 45f;
             }
         }
+    }
+
+    /** How wet the ground is: soaks under rain, dries over a couple of days. */
+    private float wetness;
+
+    private void soak(float days) {
+        boolean raining = weather.kind() == Weather.Kind.RAIN && weather.isFalling();
+        if (raining) {
+            float want = Math.min(1f, 0.35f + weather.intensity());
+            wetness += (want - wetness) * Math.min(1f, days * 2.5f);
+        } else {
+            // Summer sun dries it in a day; spring and autumn take longer.
+            float dry = clock.season() == GameClock.Season.SUMMER ? 1.2f : 0.5f;
+            wetness = Math.max(0f, wetness - days * dry);
+        }
+        if (clock.season() == GameClock.Season.WINTER) {
+            // Under snow the ground is frozen, not muddy.
+            wetness = Math.max(0f, wetness - days * 2f);
+        }
+        map.tracks().setWet(wetness);
+        terrain.getMaterial().setFloat("Wet", wetness);
+        terrain.getMaterial().setFloat("Rain", raining ? Math.min(1f, weather.intensity() + 0.3f) : 0f);
     }
 
     /** Wind for the chimney smoke: brisk under rain or snow, light otherwise. */

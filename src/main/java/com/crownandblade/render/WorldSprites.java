@@ -74,6 +74,9 @@ public final class WorldSprites {
         souls.add(new float[]{x, y, z, realTime});
     }
     private final ColorRGBA work = new ColorRGBA();
+    /** Reused every frame: one village's homespun at a time. */
+    private final ColorRGBA clothWork = new ColorRGBA();
+    private final float[] vent = new float[3];
 
     public WorldSprites(Sprites sprites, AssetManager assets, Node parent) {
         this.sprites = sprites;
@@ -436,7 +439,7 @@ public final class WorldSprites {
                 // Hearth smoke from the chimney itself: a thin wisp on a
                 // summer noon, a thick column over every roof in winter,
                 // laid flat in a gale.
-                float[] vent = chimney(s, h);
+                chimney(s, h, vent);
                 smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], realTime,
                         (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
@@ -466,7 +469,7 @@ public final class WorldSprites {
      * model puts it 0.75 to one side (by variant) and 0.25 back, turned to
      * the way the house faces.
      */
-    private static float[] chimney(Settlement s, Settlement.House h) {
+    private static void chimney(Settlement s, Settlement.House h, float[] out) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         double a = orientation * Math.PI / 4.0;
         // View.facing: the diagonal toward the viewer, turned by a.
@@ -474,7 +477,9 @@ public final class WorldSprites {
         double fz = Math.cos(a) * 0.70710678 - Math.sin(a) * 0.70710678;
         double lx = fz, lz = -fx;
         double cx = (h.variant & 3) % 2 == 0 ? 0.75 : -0.75;
-        return new float[]{(float) (lx * cx - fx * 0.25), 3.55f, (float) (lz * cx - fz * 0.25)};
+        out[0] = (float) (lx * cx - fx * 0.25);
+        out[1] = 3.55f;
+        out[2] = (float) (lz * cx - fz * 0.25);
     }
 
     // ------------------------------------------------------------- colour
@@ -486,7 +491,7 @@ public final class WorldSprites {
      */
     private ColorRGBA villagerCloth(Faction owner) {
         ColorRGBA f = owner.colour();
-        return new ColorRGBA(f.r * 0.45f + 0.30f, f.g * 0.45f + 0.24f, f.b * 0.45f + 0.16f, 1f);
+        return clothWork.set(f.r * 0.45f + 0.30f, f.g * 0.45f + 0.24f, f.b * 0.45f + 0.16f, 1f);
     }
 
     private ColorRGBA tint(ColorRGBA base, int variant) {

@@ -30,6 +30,13 @@ public final class Tracks implements java.io.Serializable {
     private final float[] wear = new float[SIZE * SIZE];
     private float regrowCarry;
     private transient int version;
+    /** How soaked the ground is, 0..1: mud takes the spring out of a path. */
+    private transient float wet;
+
+    public void setWet(float wet) {
+        this.wet = wet;
+    }
+
     /** Per cell, how much of the wear shows on the ground; null shows all. */
     private transient float[] shown;
 
@@ -92,15 +99,19 @@ public final class Tracks implements java.io.Serializable {
         }
     }
 
-    /** Pace multiplier for someone walking here. */
+    /** Pace multiplier for someone walking here: faster on a path, slower in mud. */
     public float pace(float x, float z) {
         int cx = (int) (x / CELL), cz = (int) (z / CELL);
         if (cx < 0 || cz < 0 || cx >= SIZE || cz >= SIZE) {
             return 1f;
         }
         float w = wear[cz * SIZE + cx];
+        // Soaked ground drags at every foot, and a beaten path turns to mud
+        // - the busier it was, the worse.
+        float mud = 1f - 0.12f * wet;
         // Only a real path helps; a few scuffs in the grass do not.
-        return w < 0.25f ? 1f : 1f + PATH_PACE * Math.min(1f, (w - 0.25f) / 0.5f);
+        return w < 0.25f ? mud
+                : mud * (1f + PATH_PACE * (1f - wet * 0.9f) * Math.min(1f, (w - 0.25f) / 0.5f));
     }
 
     public float wearAt(int cx, int cz) {

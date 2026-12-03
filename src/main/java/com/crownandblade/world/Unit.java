@@ -48,6 +48,8 @@ public abstract class Unit implements java.io.Serializable {
 
     /** Game days left running from a fight after losing heart. */
     public float fleeDays;
+    /** Game days an archer has spent stepping back from a swordsman lately. */
+    public float backedOff;
 
     /** Which way a walker is feeling along a shore: 1, -1, or 0 for not. */
     private byte slide;

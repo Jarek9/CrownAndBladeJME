@@ -8,6 +8,8 @@ MaterialDef CnbTerrain {
         Float Zoom
         Float Clouds
         Texture2D WearMap
+        Float Wet
+        Float Rain
     }
 
     Technique {

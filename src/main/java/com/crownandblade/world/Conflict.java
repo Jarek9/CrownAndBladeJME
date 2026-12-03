@@ -443,6 +443,11 @@ public final class Conflict implements java.io.Serializable {
         Unit t = u.target;
         float d = u.distanceTo(t);
         float reach = u.range();
+        if (u.weapon == Settlement.Weapon.BOW) {
+            if (giveGround(u, t, d, gameDays)) {
+                return;
+            }
+        }
         if (d > reach) {
             float speed = u instanceof Settlement.Villager ? MILITIA_RUN : SOLDIER_RUN;
             float moved = u.walkToward(map, t.x, t.z, speed, gameDays, reach * 0.85f, false);
@@ -494,6 +499,45 @@ public final class Conflict implements java.io.Serializable {
             return;
         }
         land(u, t, dmg);
+    }
+
+    /**
+     * An archer with a swordsman on top of him steps back toward his own
+     * men rather than trading blows with a bow - for a moment, long enough
+     * for a friend to come between them. He cannot outrun the man for ever,
+     * so the breathing space is short and comes back only once he has had
+     * some peace. A held line keeps its archers where they stand.
+     *
+     * @return true when he spent this tick giving ground
+     */
+    private boolean giveGround(Unit u, Unit t, float d, float gameDays) {
+        boolean pressed = d < 2.6f && t.target == u && t.weapon != Settlement.Weapon.BOW;
+        if (!pressed) {
+            u.backedOff = Math.max(0f, u.backedOff - gameDays * 0.5f);
+            return false;
+        }
+        Warband own = bandOf(u);
+        if (u.backedOff > 0.14f || (own != null && own.holding)) {
+            return false;
+        }
+        float ax = u.x - t.x, az = u.z - t.z;
+        float len = (float) Math.sqrt(ax * ax + az * az) + 1e-3f;
+        ax /= len;
+        az /= len;
+        if (own != null && own.captain.alive()) {
+            // Back toward the captain, where the band's spears are.
+            float cx = own.captain.x - u.x, cz = own.captain.z - u.z;
+            float cl = (float) Math.sqrt(cx * cx + cz * cz) + 1e-3f;
+            ax = ax * 0.6f + cx / cl * 0.4f;
+            az = az * 0.6f + cz / cl * 0.4f;
+        }
+        float moved = u.walkToward(map, u.x + ax * 6f, u.z + az * 6f, SOLDIER_RUN * 0.95f, gameDays, 0.2f, false);
+        if (moved <= 0f) {
+            return false;
+        }
+        u.backedOff += gameDays;
+        u.setAct(Unit.Act.WALK);
+        return true;
     }
 
     /** A blow or an arrow that connected. */
