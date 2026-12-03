@@ -436,6 +436,28 @@ public final class Synth {
         }
     }
 
+    /**
+     * A vowel: the source run through parallel resonances, the way a throat
+     * and mouth shape a buzz into "aa" or "eh". Animal calls stop sounding
+     * like synthesisers the moment their harmonics are shaped like this
+     * instead of filtered by a single band.
+     *
+     * @param formants centre frequencies in Hz
+     * @param gains    level of each resonance
+     * @param q        sharpness of the resonances
+     */
+    public static float[] formants(float[] source, double[] formants, double[] gains, double q) {
+        float[] out = new float[source.length];
+        for (int k = 0; k < formants.length; k++) {
+            float[] band = source.clone();
+            biquad(band, formants[k], q, 0);
+            for (int i = 0; i < out.length; i++) {
+                out[i] += (float) (band[i] * gains[k]);
+            }
+        }
+        return out;
+    }
+
     /** Adds src into dst at a time offset. */
     public static void mix(float[] dst, float[] src, double at, double gain) {
         int start = (int) (at * RATE);

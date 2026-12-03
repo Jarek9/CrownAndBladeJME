@@ -245,6 +245,17 @@ public final class Sprites {
         return sheets.get(front ? "boat:front" : "boat:back")[direction & 7];
     }
 
+    /**
+     * A bird on the wing or on the ground.
+     *
+     * @param time beat or peck counter; wraps
+     */
+    public Frame bird(boolean crow, boolean flying, int direction, int time) {
+        int frames = flying ? Animals.BIRD_FLY_FRAMES : Animals.BIRD_REST_FRAMES;
+        int f = Math.floorMod(time, frames);
+        return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * 8 + f];
+    }
+
     public Frame wolf(Animals.Anim anim, int direction, int time) {
         int frames = anim.frames;
         int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
@@ -475,6 +486,17 @@ public final class Sprites {
                     final int d = dir, fr = f;
                     jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * 8 + f, 1.1, 1.3, SCALE,
                             r -> Animals.wolf(r, anim, fr, d)));
+                }
+            }
+        }
+        for (int kind = 0; kind < 4; kind++) {
+            final boolean crow = kind >= 2, flying = (kind & 1) == 1;
+            int frames = flying ? Animals.BIRD_FLY_FRAMES : Animals.BIRD_REST_FRAMES;
+            for (int dir = 0; dir < 8; dir++) {
+                for (int f = 0; f < frames; f++) {
+                    final int d = dir, fr = f;
+                    jobs.add(new Job("bird", (kind * 8 + dir) * 8 + f, 0.7, 0.9, SCALE,
+                            r -> Animals.bird(r, crow, flying, fr, d)));
                 }
             }
         }

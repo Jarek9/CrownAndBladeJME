@@ -381,6 +381,49 @@ public final class Region implements java.io.Serializable {
         return true;
     }
 
+    /**
+     * Winter quarters, in any season: a band camped beside one of its own
+     * villages is fed from that village's store - a cart a day, as much as
+     * the village can spare without going hungry itself. Quartering is a
+     * burden, though, and a village that feeds an army grumbles a little.
+     */
+    private void quarters() {
+        for (Warband b : bands) {
+            if (!b.alive() || b.dissolved || !b.faction.isLord() || !b.isCamped()) {
+                continue;
+            }
+            float daily = (1 + b.strength()) * 0.16f;
+            float want = daily * 10f - b.food;
+            if (want <= 0f) {
+                continue;
+            }
+            Settlement best = null;
+            float bestD = Float.MAX_VALUE;
+            for (Settlement s : settlements.all()) {
+                if (s.owner != b.faction || s.population() == 0) {
+                    continue;
+                }
+                float d = b.captain.distanceTo(s.x, s.z);
+                if (d < s.radius + 22f && d < bestD) {
+                    bestD = d;
+                    best = s;
+                }
+            }
+            if (best == null) {
+                continue;
+            }
+            float spare = best.food - best.population() * 1.5f;
+            if (spare <= 0f) {
+                continue;
+            }
+            float give = Math.min(want, Math.max(daily, spare * 0.25f));
+            give = Math.min(give, spare);
+            best.food -= give;
+            b.food += give;
+            best.loyalty = Math.max(0f, best.loyalty - 0.004f);
+        }
+    }
+
     /** Once-a-day and twice-a-day decisions. */
     private double lastTalk = -1;
     private final Random talk = new Random();
@@ -395,6 +438,7 @@ public final class Region implements java.io.Serializable {
             successions(day);
             outlaws(day);
             petitions.daily(settlements, bands, fauna);
+            quarters();
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {

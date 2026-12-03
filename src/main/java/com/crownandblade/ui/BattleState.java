@@ -442,8 +442,6 @@ public class BattleState extends BaseAppState {
 
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         worldNode.attachChild(terrain);
-        birds = new com.crownandblade.render.Birds(app.getAssetManager(), map, campaign.regionSeed(region));
-        worldNode.attachChild(birds.node());
 
         surround = TerrainMesh.buildSurround(app.getAssetManager(), world, campaign, region);
         worldNode.attachChild(surround);
@@ -464,6 +462,9 @@ public class BattleState extends BaseAppState {
 
 
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
+        Sfx.setListener(app.getListener());
+        birds = new com.crownandblade.render.Birds(sprites, app.getAssetManager(), map, campaign.regionSeed(region));
+        worldNode.attachChild(birds.node());
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
 
@@ -794,18 +795,18 @@ public class BattleState extends BaseAppState {
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
             float near = earshot(r.x, r.z);
             if (near > 0.05f) {
-                Sfx.play(Sfx.Cue.WING, near * 0.9f);
+                Sfx.play(Sfx.Cue.WING, near * 0.9f, panOf(r.x, r.z));
             }
         }
         float[] caw = birds.caw(tpf);
         if (caw != null) {
             float near = earshot(caw[0], caw[1]);
             if (near > 0.05f) {
-                Sfx.play(Sfx.Cue.CAW, near);
+                Sfx.play(Sfx.Cue.CAW, near, panOf(caw[0], caw[1]));
             }
         }
         for (float[] at : fauna.drainSplashes()) {
-            Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]));
+            Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]), panOf(at[0], at[1]));
         }
         settlements.advance(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
@@ -1180,7 +1181,7 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.bandits", gang.captain.name), gang.x(), gang.z());
         }
         for (Warband lord : regionState.drainRisen()) {
-            Sfx.play(Sfx.Cue.HORN, earshot(lord.x(), lord.z()));
+            Sfx.play(Sfx.Cue.HORN, earshot(lord.x(), lord.z()), panOf(lord.x(), lord.z()));
             log.post(I18n.get("msg.newlord", lord.captain.name, I18n.get(lord.faction.key())),
                     lord.x(), lord.z());
         }
@@ -1234,6 +1235,16 @@ public class BattleState extends BaseAppState {
      * the view: zoomed out the whole region is audible but faint, zoomed in
      * only what is on screen, at full strength.
      */
+    /**
+     * Where a sound sits left to right: -1 at the left edge of the view, 1 at
+     * the right. A clash off to the right of the screen is heard on the right.
+     */
+    private float panOf(float x, float z) {
+        // Screen right in the world is (1, 0, -1) / sqrt 2.
+        float right = ((x - focus.x) - (z - focus.z)) * 0.70710678f;
+        return Math.max(-1f, Math.min(1f, right / Math.max(10f, zoom * 0.9f)));
+    }
+
     private float earshot(float x, float z) {
         float dx = x - focus.x, dz = z - focus.z;
         float d = (float) Math.sqrt(dx * dx + dz * dz);
@@ -1257,26 +1268,26 @@ public class BattleState extends BaseAppState {
                     // Separate beats per sound, so a volley of arrows does not
                     // drown out the swords.
                     if (e.armed && clashCooldown <= 0f && ear > 0f) {
-                        Sfx.play(Sfx.Cue.CLASH, ear);
+                        Sfx.play(Sfx.Cue.CLASH, ear, panOf(e.x, e.z));
                         clashCooldown = 0.09f;
                     } else if (!e.armed && punchCooldown <= 0f && ear > 0f) {
-                        Sfx.play(Sfx.Cue.PUNCH, ear);
+                        Sfx.play(Sfx.Cue.PUNCH, ear, panOf(e.x, e.z));
                         punchCooldown = 0.10f;
                     }
                     break;
                 case SHOT:
                     heat = Math.min(1f, heat + 0.02f * Math.max(0.3f, ear));
                     if (soundCooldown <= 0f && ear > 0f) {
-                        Sfx.play(Sfx.Cue.SHOT, ear);
+                        Sfx.play(Sfx.Cue.SHOT, ear, panOf(e.x, e.z));
                         soundCooldown = 0.08f;
                     }
                     break;
                 case DEATH:
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
-                    Sfx.play(Sfx.Cue.DEATH, ear);
+                    Sfx.play(Sfx.Cue.DEATH, ear, panOf(e.x, e.z));
                     break;
                 case BURN:
-                    Sfx.play(Sfx.Cue.FIRE, ear);
+                    Sfx.play(Sfx.Cue.FIRE, ear, panOf(e.x, e.z));
                     break;
                 case SURRENDER:
                     Sfx.play(Sfx.Cue.HORN);
@@ -1298,7 +1309,7 @@ public class BattleState extends BaseAppState {
                     log.post(I18n.get("msg.revolt", e.subject), e.x, e.z);
                     break;
                 case RAIDED:
-                    Sfx.play(Sfx.Cue.HORN, ear);
+                    Sfx.play(Sfx.Cue.HORN, ear, panOf(e.x, e.z));
                     log.post(I18n.get(e.faction == Faction.PLAYER ? "msg.raidedours" : "msg.raided",
                             e.subject, Math.round(e.amount)), e.x, e.z);
                     break;
@@ -1722,7 +1733,7 @@ public class BattleState extends BaseAppState {
     private void announceTrades(float tpf) {
         tradeNewsCooldown = Math.max(0f, tradeNewsCooldown - tpf);
         for (Settlements.Trade t : settlements.drainTrades()) {
-            Sfx.play(Sfx.Cue.TRADE, earshot(t.to.x, t.to.z));
+            Sfx.play(Sfx.Cue.TRADE, earshot(t.to.x, t.to.z), panOf(t.to.x, t.to.z));
             boolean ours = t.from.owner == Faction.PLAYER || t.to.owner == Faction.PLAYER;
             if (ours && tradeNewsCooldown <= 0f) {
                 log.post(I18n.get("msg.caravan", t.from.name, t.to.name, Math.round(t.food),
@@ -1747,7 +1758,7 @@ public class BattleState extends BaseAppState {
     /** New and rebuilt houses: heard where they go up, reported if ours. */
     private void announceBuilds() {
         for (Settlements.Build b : settlements.drainBuilds()) {
-            Sfx.play(Sfx.Cue.HAMMER, earshot(b.house.x, b.house.z));
+            Sfx.play(Sfx.Cue.HAMMER, earshot(b.house.x, b.house.z), panOf(b.house.x, b.house.z));
             if (b.village.owner == Faction.PLAYER) {
                 log.post(I18n.get(b.fresh ? "msg.built" : "msg.rebuilt", b.village.name),
                         b.house.x, b.house.z);
@@ -1759,7 +1770,7 @@ public class BattleState extends BaseAppState {
         for (float[] at : settlements.drainChopEvents()) {
             float ear = earshot(at[0], at[1]);
             if (ear > 0.05f) {
-                Sfx.play(Sfx.Cue.CHOP, ear);
+                Sfx.play(Sfx.Cue.CHOP, ear, panOf(at[0], at[1]));
                 return;
             }
         }

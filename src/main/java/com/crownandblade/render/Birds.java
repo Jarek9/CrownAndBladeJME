@@ -46,6 +46,9 @@ public final class Birds {
         float ox, oz, x, y, z, hx = 1f, hz;
         final float phase, rate;
         float peck;
+        /** Ground pose: 0 standing, 1-2 pecking, 3 mid-hop. */
+        int pose;
+        float poseLeft;
 
         Bird(Random r) {
             phase = r.nextFloat() * 6.2832f;
@@ -82,21 +85,23 @@ public final class Birds {
     private final List<Flock> flocks = new ArrayList<>();
     private final List<Rise> rises = new ArrayList<>();
     private final Node node = new Node("birds");
-    private final Geometry bodies, shadows;
-    private FloatBuffer pos, col, spos, scol;
+    private final Geometry shadows;
+    private final Sprites sprites;
+    private final FrameBatch batch;
+    private FloatBuffer spos, scol;
     private int capacity;
     private float spawnTimer;
     private float cawTimer = 6f;
     private Flock crowFlock;
 
-    public Birds(AssetManager assets, BattleMap map, long seed) {
+    public Birds(Sprites sprites, AssetManager assets, BattleMap map, long seed) {
         this.map = map;
+        this.sprites = sprites;
         this.rng = new Random(seed ^ 0xB1AD5L);
-        bodies = new Geometry("bird-bodies", new Mesh());
-        Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-        m.setBoolean("VertexColor", true);
-        m.getAdditionalRenderState().setFaceCullMode(RenderState.FaceCullMode.Off);
-        bodies.setMaterial(m);
+        // The birds themselves are baked sprites like every other creature;
+        // only the soft shadows of birds on the wing are drawn here, on the
+        // ground far below them.
+        batch = new FrameBatch(sprites, assets, node, "bird-sprites");
         shadows = new Geometry("bird-shadows", new Mesh());
         Material sm = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
         sm.setBoolean("VertexColor", true);
@@ -109,19 +114,12 @@ public final class Birds {
         // UI's mouse picking walks the whole scene and builds collision data
         // for each geometry it meets, and an empty mesh makes it throw.
         capacity = 16;
-        pos = BufferUtils.createFloatBuffer(capacity * 6 * 3);
-        col = BufferUtils.createFloatBuffer(capacity * 6 * 4);
-        spos = BufferUtils.createFloatBuffer(capacity * 6 * 3);
-        scol = BufferUtils.createFloatBuffer(capacity * 6 * 4);
-        for (FloatBuffer[] pc : new FloatBuffer[][]{{pos, col}, {spos, scol}}) {
-            pc[0].put(new float[9]).flip();
-            pc[1].put(new float[12]).flip();
-        }
-        upload(bodies.getMesh(), pos, col);
+        spos = BufferUtils.createFloatBuffer(capacity * SHADOW_VERTS * 3);
+        scol = BufferUtils.createFloatBuffer(capacity * SHADOW_VERTS * 4);
+        spos.put(new float[9]).flip();
+        scol.put(new float[12]).flip();
         upload(shadows.getMesh(), spos, scol);
         node.attachChild(shadows);
-        node.attachChild(bodies);
-        node.setCullHint(com.jme3.scene.Spatial.CullHint.Always);
     }
 
     public Node node() {
@@ -141,10 +139,12 @@ public final class Birds {
     /** True when a crow flock wants to be heard; one caw at most every few seconds. */
     public float[] caw(float tpf) {
         cawTimer -= tpf;
-        if (crowFlock == null || cawTimer > 0f) {
+        if (crowFlock == null || cawTimer > 0f || crowFlock.state == State.LEAVING) {
             return null;
         }
-        cawTimer = 3.5f + rng.nextFloat() * 6f;
+        // Crows call now and then, not all the time: a voice over the
+        // battlefield, not a clock.
+        cawTimer = 14f + rng.nextFloat() * 22f;
         return new float[]{crowFlock.cx, crowFlock.cz};
     }
 
@@ -423,8 +423,22 @@ public final class Birds {
             if (down) {
                 // Hopping and pecking: a short skip now and then.
                 b.peck -= tpf;
+                b.poseLeft -= tpf;
+                if (b.poseLeft <= 0f) {
+                    b.pose = 0;
+                }
                 if (b.peck <= 0f) {
                     b.peck = 0.6f + rng.nextFloat() * 2.5f;
+                    // Mostly pecking where it stands, sometimes a hop on.
+                    boolean hop = rng.nextFloat() < 0.35f;
+                    b.pose = hop ? 3 : 1 + rng.nextInt(2);
+                    b.poseLeft = hop ? 0.15f : 0.35f + rng.nextFloat() * 0.4f;
+                    if (!hop) {
+                        // Facing changes as it picks about.
+                        double turn = rng.nextFloat() * Math.PI * 2;
+                        b.hx = (float) Math.cos(turn);
+                        b.hz = (float) Math.sin(turn);
+                    }
                     b.ox += (rng.nextFloat() - 0.5f) * 0.5f;
                     b.oz += (rng.nextFloat() - 0.5f) * 0.5f;
                     float r = (float) Math.hypot(b.ox, b.oz);
@@ -460,73 +474,64 @@ public final class Birds {
 
     // ------------------------------------------------------------- drawing
 
+    /** A shadow is a little fan of triangles, dark at the centre, clear at the rim. */
+    private static final int SHADOW_SEGMENTS = 8;
+    private static final int SHADOW_VERTS = SHADOW_SEGMENTS * 3;
+    private static final float BIRD_SIZE = 1.1f;
+    private static final com.jme3.math.ColorRGBA PLAIN = com.jme3.math.ColorRGBA.White;
+
     private void rebuild() {
-        int n = count();
-        if (n == 0) {
-            node.setCullHint(com.jme3.scene.Spatial.CullHint.Always);
-            return;
+        batch.clear();
+        int flyingCount = 0;
+        for (Flock f : flocks) {
+            if (f.state != State.RESTING) {
+                flyingCount += f.birds.size();
+            }
         }
-        node.setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
-        if (n > capacity) {
-            capacity = Math.max(n, capacity * 2);
-            pos = BufferUtils.createFloatBuffer(capacity * 6 * 3);
-            col = BufferUtils.createFloatBuffer(capacity * 6 * 4);
-            spos = BufferUtils.createFloatBuffer(capacity * 6 * 3);
-            scol = BufferUtils.createFloatBuffer(capacity * 6 * 4);
+        if (flyingCount + 1 > capacity) {
+            capacity = Math.max(flyingCount + 1, capacity * 2);
+            spos = BufferUtils.createFloatBuffer(capacity * SHADOW_VERTS * 3);
+            scol = BufferUtils.createFloatBuffer(capacity * SHADOW_VERTS * 4);
         }
-        pos.clear();
-        col.clear();
         spos.clear();
         scol.clear();
+        // Always at least one (invisible) triangle, for the same picking reason.
+        spos.put(new float[9]);
+        scol.put(new float[12]);
+        float flyY = (float) com.crownandblade.render.bake.Animals.BIRD_FLY_Y * BIRD_SIZE;
         for (Flock f : flocks) {
-            float r = f.crows ? 0.05f : 0.20f, g = f.crows ? 0.05f : 0.17f, b = f.crows ? 0.07f : 0.14f;
             boolean flying = f.state != State.RESTING;
             for (Bird bird : f.birds) {
-                float hl = (float) Math.max(1e-3, Math.hypot(bird.hx, bird.hz));
-                float fx = bird.hx / hl, fz = bird.hz / hl;
-                float sx = -fz, sz = fx;
-                float span = flying ? SPAN : SPAN * 0.35f;
-                float flap = flying ? (float) Math.sin(f.timer * 11f * bird.rate + bird.phase) * 0.22f : 0.05f;
-                // Gliding phases: a flock flaps, then sails for a moment.
-                if (flying && Math.sin(f.timer * 0.7f + bird.phase) > 0.55) {
-                    flap = 0.04f;
-                }
-                float nx = bird.x + fx * BODY, nz = bird.z + fz * BODY;
-                float tx = bird.x - fx * BODY * 0.8f, tz = bird.z - fz * BODY * 0.8f;
-                float y = bird.y;
-                // Two wings, each a triangle from the body line to its tip.
-                for (int side = -1; side <= 1; side += 2) {
-                    float wx = bird.x + sx * span * side - fx * 0.08f;
-                    float wz = bird.z + sz * span * side - fz * 0.08f;
-                    pos.put(nx).put(y).put(nz);
-                    pos.put(tx).put(y).put(tz);
-                    pos.put(wx).put(y + flap).put(wz);
-                    for (int k = 0; k < 3; k++) {
-                        col.put(r).put(g).put(b).put(1f);
-                    }
-                }
-                // Its shadow on the ground below, fainter the higher it flies.
-                float gy = Math.max(map.elevationAt(bird.x, bird.z), 0f) + 0.05f;
-                float a = flying ? Math.max(0f, 0.32f - (y - gy) * 0.025f) : 0.25f;
-                float ss = flying ? 0.75f : 0.5f;
-                for (int side = -1; side <= 1; side += 2) {
-                    spos.put(bird.x + fx * BODY * ss).put(gy).put(bird.z + fz * BODY * ss);
-                    spos.put(bird.x - fx * BODY * ss).put(gy).put(bird.z - fz * BODY * ss);
-                    spos.put(bird.x + sx * span * ss * side).put(gy).put(bird.z + sz * span * ss * side);
-                    for (int k = 0; k < 3; k++) {
+                int dir = Unit.direction(bird.hx, bird.hz);
+                if (flying) {
+                    // Flap, then sail for a moment with the wings level.
+                    boolean glide = Math.sin(f.timer * 0.7f + bird.phase) > 0.55;
+                    int beat = glide ? 0 : (int) (f.timer * 13f * bird.rate + bird.phase * 3f);
+                    batch.add(sprites.bird(f.crows, true, dir, beat), bird.x, bird.y - flyY, bird.z,
+                            BIRD_SIZE, PLAIN, 0.3f);
+                    float gy = Math.max(map.elevationAt(bird.x, bird.z), 0f) + 0.06f;
+                    float a = Math.max(0f, 0.30f - (bird.y - gy) * 0.022f);
+                    float rad = f.crows ? 0.32f : 0.26f;
+                    for (int k = 0; k < SHADOW_SEGMENTS; k++) {
+                        double a0 = k * Math.PI * 2 / SHADOW_SEGMENTS, a1 = (k + 1) * Math.PI * 2 / SHADOW_SEGMENTS;
+                        spos.put(bird.x).put(gy).put(bird.z);
+                        spos.put(bird.x + (float) Math.cos(a0) * rad).put(gy).put(bird.z + (float) Math.sin(a0) * rad * 0.8f);
+                        spos.put(bird.x + (float) Math.cos(a1) * rad).put(gy).put(bird.z + (float) Math.sin(a1) * rad * 0.8f);
                         scol.put(0f).put(0f).put(0f).put(a);
+                        scol.put(0f).put(0f).put(0f).put(0f);
+                        scol.put(0f).put(0f).put(0f).put(0f);
                     }
+                } else {
+                    batch.add(sprites.bird(f.crows, false, dir, bird.pose), bird.x, bird.y - 0.12f, bird.z,
+                            BIRD_SIZE, PLAIN, 0.3f);
                 }
             }
         }
-        pos.flip();
-        col.flip();
         spos.flip();
         scol.flip();
-        upload(bodies.getMesh(), pos, col);
         upload(shadows.getMesh(), spos, scol);
-        bodies.updateModelBound();
         shadows.updateModelBound();
+        batch.flush();
     }
 
     private static void upload(Mesh m, FloatBuffer p, FloatBuffer c) {

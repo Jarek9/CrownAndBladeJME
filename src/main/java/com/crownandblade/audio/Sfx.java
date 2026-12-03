@@ -70,6 +70,71 @@ public final class Sfx {
         node.playInstance();
     }
 
+    private static com.jme3.audio.Listener listener;
+    private static final Map<Cue, AudioNode[]> PANNED = new EnumMap<>(Cue.class);
+
+    /** The ear the panned sounds are placed around; null turns panning off. */
+    public static void setListener(com.jme3.audio.Listener ear) {
+        listener = ear;
+    }
+
+    /**
+     * Plays a cue placed left or right of the listener.
+     *
+     * The source is set one unit away in the direction of the pan, with a
+     * reference distance so large that distance never quietens it: OpenAL
+     * does the stereo placement, the caller's gain does the loudness.
+     *
+     * @param pan -1 full left .. 1 full right
+     */
+    public static void play(Cue cue, float gain, float pan) {
+        com.jme3.audio.Listener ear = listener;
+        if (ear == null || Math.abs(pan) < 0.05f) {
+            play(cue, gain);
+            return;
+        }
+        if (muted || gain <= 0.01f || volume <= 0f) {
+            return;
+        }
+        AudioNode[] takes = pannedOf(cue);
+        AudioNode node = takes[RNG.nextInt(takes.length)];
+        // Never hard to one side: a sound at the screen's edge is still
+        // heard a little in the other ear, as it would be.
+        float p = Math.max(-1f, Math.min(1f, pan)) * 0.8f;
+        com.jme3.math.Vector3f at = ear.getLocation().clone()
+                .addLocal(ear.getLeft().mult(-p))
+                .addLocal(ear.getDirection().mult((float) Math.sqrt(1.0 - p * p)));
+        node.setLocalTranslation(at);
+        node.updateGeometricState();
+        float drift = drift(cue);
+        node.setPitch(1f + (RNG.nextFloat() * 2f - 1f) * drift);
+        node.setVolume(volume * gain(cue) * Math.min(1f, gain));
+        node.playInstance();
+    }
+
+    private static AudioNode[] pannedOf(Cue cue) {
+        synchronized (PANNED) {
+            AudioNode[] p = PANNED.get(cue);
+            if (p != null) {
+                return p;
+            }
+        }
+        AudioNode[] plain = takesOf(cue);
+        AudioNode[] p = new AudioNode[plain.length];
+        for (int i = 0; i < plain.length; i++) {
+            AudioNode n = plain[i].clone();
+            n.setPositional(true);
+            n.setReverbEnabled(false);
+            n.setRefDistance(100000f);
+            n.setMaxDistance(1000000f);
+            p[i] = n;
+        }
+        synchronized (PANNED) {
+            AudioNode[] had = PANNED.putIfAbsent(cue, p);
+            return had != null ? had : p;
+        }
+    }
+
     private static AudioNode[] takesOf(Cue cue) {
         AudioNode[] takes;
         synchronized (NODES) {
@@ -176,7 +241,7 @@ public final class Sfx {
             case TILE:
                 return 0.45f;
             case BLEAT:
-                return 0.45f;
+                return 0.20f;
             case CHIRP:
                 return 0.22f;
             case WING:
@@ -211,7 +276,7 @@ public final class Sfx {
             case HOWL:
                 return 0.28f;
             case CAW:
-                return 0.22f;
+                return 0.13f;
             case THUD:
             default:
                 return 0.35f;
@@ -252,18 +317,27 @@ public final class Sfx {
             }
 
             case BLEAT: {
-                s = Synth.buffer(0.45);
-                double f = take == 0 ? 1.0 : 0.86;
-                Synth.voiced(s, 0.00, 0.05, 520 * f, new double[]{1.0, 0.20, 0.10, 0.05},
-                        12.0, 0.015, 0.01, 22.0, 0.01, 0.85, 0.02, 0.10);
-                Synth.voiced(s, 0.03, 0.12, 470 * f, new double[]{1.0, 0.55, 0.30, 0.15},
-                        7.0, 0.030, 0.02, 12.0, 0.01, 0.75, 0.03, 0.20);
-                Synth.voiced(s, 0.12, 0.16, 330 * f, new double[]{1.0, 0.60, 0.30, 0.12},
-                        8.0, 0.045, 0.05, 15.0, 0.02, 0.65, 0.10, 0.06);
-                Synth.voiced(s, 0.24, 0.12, 360 * f, new double[]{1.0, 0.45, 0.22},
-                        11.0, 0.030, 0.04, 18.0, 0.02, 0.55, 0.06, 0.10);
-                Synth.bandPass(s, 1100, 0.7);
-                Synth.reverb(s, 0.5, 0.6, 0.18, false);
+                // A ewe's "meh": a low buzzing voice shaped into an open
+                // vowel, its pitch and loudness shaking in the quick tremble
+                // that makes a bleat a bleat, sagging a little at the end.
+                // Kept low and soft: it is a sound of the far meadow.
+                double len = take == 0 ? 0.62 : 0.78;
+                double f = take == 0 ? 250 : 215;
+                float[] buzz = Synth.buffer(len + 0.05);
+                Synth.voiced(buzz, 0.0, len, f,
+                        new double[]{1.0, 0.75, 0.6, 0.5, 0.42, 0.35, 0.28, 0.22, 0.17, 0.12},
+                        19.0, 0.035, 0.06, 6.0, 0.10, 0.45, 0.04, 1.0);
+                // The tremble is in the loudness too.
+                for (int i = 0; i < buzz.length; i++) {
+                    double t = i / (double) Synth.RATE;
+                    buzz[i] *= (float) (0.7 + 0.3 * Math.sin(t * Math.PI * 2 * 19.0));
+                }
+                float[] v = Synth.formants(buzz, new double[]{560, 1450, 2500},
+                        new double[]{1.0, 0.45, 0.12}, 5.0);
+                Synth.lowPass(v, 3000);
+                s = Synth.buffer(len + 0.6);
+                Synth.mix(s, v, 0, 1);
+                Synth.reverb(s, 0.7, 0.6, 0.22, false);
                 return s;
             }
 
@@ -514,21 +588,25 @@ public final class Sfx {
             }
 
             case CAW: {
-                // A crow: two or three harsh, nasal "kraa"s, each falling a
-                // little, the voice rough with odd harmonics.
-                s = Synth.buffer(1.2);
-                float[] v = Synth.buffer(1.2);
+                // A crow far off: two or three dry "kraa"s, each a short
+                // rasping vowel with a falling pitch. The rasp is a buzz
+                // roughened by noise, not distortion, and the whole call sits
+                // back in the landscape with plenty of air around it.
                 int calls = 2 + take;
-                double f = 520 + take * 45;
+                s = Synth.buffer(0.42 * calls + 0.7);
                 for (int i = 0; i < calls; i++) {
-                    Synth.voiced(v, i * 0.34, 0.24, f * (1.0 - i * 0.03),
-                            new double[]{1.0, 0.7, 0.9, 0.5, 0.6, 0.3, 0.35, 0.15}, 22.0, 0.02,
-                            0.12, 9.0, 0.08, 0.35, 0.25, 0.9);
+                    double len = 0.20 + 0.03 * ((i + take) % 2);
+                    float[] buzz = Synth.buffer(len + 0.02);
+                    double f = (430 - i * 18) * (take == 0 ? 1.0 : 0.92);
+                    Synth.voiced(buzz, 0.0, len, f,
+                            new double[]{0.6, 0.9, 1.0, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2},
+                            31.0, 0.05, 0.10, 14.0, 0.08, 0.35, 0.35, 1.0);
+                    float[] v = Synth.formants(buzz, new double[]{900, 1350, 2600},
+                            new double[]{1.0, 0.8, 0.25}, 4.0);
+                    Synth.mix(s, v, i * (0.36 + 0.04 * take), 1.0 - i * 0.12);
                 }
-                Synth.bandPass(v, 1300, 0.9);
-                Synth.saturate(v, 2.2f);
-                Synth.mix(s, v, 0, 1);
-                Synth.reverb(s, 0.6, 0.4, 0.3, false);
+                Synth.lowPass(s, 3400);
+                Synth.reverb(s, 0.75, 0.55, 0.25, false);
                 return s;
             }
 

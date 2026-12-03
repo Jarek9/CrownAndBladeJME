@@ -327,4 +327,116 @@ public final class Animals {
             r.sphere(w.apply(head.add(V.of(e * 0.045, 0.03, 0.06))), 0.012, EYE);
         }
     }
+
+    // ---------------------------------------------------------------- birds
+
+    /** Frames in a wingbeat, and in a bout of pecking on the ground. */
+    public static final int BIRD_FLY_FRAMES = 6;
+    public static final int BIRD_REST_FRAMES = 4;
+    /** Height of a flying bird's body above the sprite's anchor. */
+    public static final double BIRD_FLY_Y = 0.35;
+
+    private static final Mat STARLING = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Dark, oily plumage flecked with pale spots.
+        double fleck = Math.sin(x * 173 + Math.sin(z * 131) * 3) * Math.sin(y * 157 + Math.sin(x * 97) * 3);
+        double k = fleck > 0.82 ? 1.9 : 1.0;
+        out[0] = 0.16 * k;
+        out[1] = 0.15 * k;
+        out[2] = 0.17 * k;
+    });
+    private static final Mat STARLING_WING = Mat.of(0x2A2622);
+    private static final Mat CROW = Mat.of(0x22222A);
+    private static final Mat CROW_WING = Mat.of(0x101014);
+    private static final Mat BILL_YELLOW = Mat.of(0xC8A030);
+    private static final Mat BILL_BLACK = Mat.of(0x1A1A1A);
+    private static final Mat BIRD_LEG = Mat.of(0x5A4030);
+
+    /** One flat triangle of a wing, lit as if seen from its upper side. */
+    private static void blade(Raster r, java.util.function.Function<V, V> w, V a, V b, V c, Mat m) {
+        V p0 = w.apply(a), p1 = w.apply(b), p2 = w.apply(c);
+        V n = p1.sub(p0).cross(p2.sub(p0)).norm();
+        if (n.y < 0) {
+            n = n.mul(-1);
+        }
+        r.triangle(p0, p1, p2, n, n, n, m);
+    }
+
+    /**
+     * A small bird, a starling or a crow, either on the wing or on the
+     * ground. On the wing it is drawn high above its anchor and casts no
+     * shadow of its own: the flock's shadows are laid on the ground
+     * separately, where they belong.
+     */
+    public static void bird(Raster r, boolean crow, boolean flying, int frame, int direction) {
+        V fwd = View.facing(direction);
+        V left = V.UP.cross(fwd).norm();
+        double k = crow ? 1.35 : 1.0;
+        Mat body = crow ? CROW : STARLING;
+        Mat wing = crow ? CROW_WING : STARLING_WING;
+        java.util.function.Function<V, V> w = p -> left.mul(p.x * k).add(V.UP, p.y * k).add(fwd, p.z * k);
+        java.util.function.Function<V, V> d = p -> left.mul(p.x * k).add(V.UP, p.y * k).add(fwd, p.z * k);
+        if (flying) {
+            r.castShadow = false;
+            double ph = frame / (double) BIRD_FLY_FRAMES * 2 * Math.PI;
+            double y = BIRD_FLY_Y / k;
+            double flap = 0.85 * Math.sin(ph);
+            // Body bobs against the beat, as it does in life.
+            y -= 0.02 * Math.sin(ph);
+            r.ellipsoid(w.apply(V.of(0, y, 0)), d.apply(V.of(0.07, 0, 0)), d.apply(V.of(0, 0.06, 0)),
+                    d.apply(V.of(0, 0, 0.17)), body);
+            r.sphere(w.apply(V.of(0, y + 0.02, 0.16)), 0.06 * k, body);
+            r.capsule(w.apply(V.of(0, y + 0.015, 0.21)), w.apply(V.of(0, y, crow ? 0.30 : 0.27)),
+                    0.022 * k, 0.006 * k, crow ? BILL_BLACK : BILL_YELLOW);
+            // Tail: a short fan behind.
+            r.ellipsoid(w.apply(V.of(0, y, -0.20)), d.apply(V.of(crow ? 0.07 : 0.05, 0, 0)),
+                    d.apply(V.of(0, 0.012, 0)), d.apply(V.of(0, 0, 0.08)), wing);
+            for (int side = -1; side <= 1; side += 2) {
+                // Each wing a flat, swept blade in two panels, the outer one
+                // lagging the inner on the beat so the wing bends rather than
+                // flips like a board; a crow's tip is broad and fingered, a
+                // starling's narrow and pointed.
+                double a1 = flap;
+                double a2 = flap + 0.45 * Math.sin(ph - 0.9);
+                double span1 = 0.16, span2 = crow ? 0.20 : 0.18;
+                V shoulderF = V.of(side * 0.05, y + 0.025, 0.07);
+                V shoulderB = V.of(side * 0.05, y + 0.02, -0.06);
+                V out1 = V.of(side * Math.cos(a1), Math.sin(a1), 0).mul(span1);
+                V elbowF = shoulderF.add(out1).add(V.of(0, 0, 0.0));
+                V elbowB = shoulderB.add(out1).add(V.of(0, 0, crow ? -0.02 : 0.0));
+                V out2 = V.of(side * Math.cos(a2), Math.sin(a2), 0).mul(span2);
+                V tipF = elbowF.add(out2).add(V.of(0, 0, crow ? -0.04 : -0.07));
+                V tipB = elbowB.add(out2).add(V.of(0, 0, crow ? -0.02 : -0.02));
+                blade(r, w, shoulderF, elbowF, elbowB, wing);
+                blade(r, w, shoulderF, elbowB, shoulderB, wing);
+                blade(r, w, elbowF, tipF, tipB, wing);
+                blade(r, w, elbowF, tipB, elbowB, wing);
+            }
+            r.castShadow = true;
+            return;
+        }
+        // On the ground: hopping and pecking. Frames 1 and 2 have the head
+        // down at the soil, frame 3 a small hop.
+        double hop = frame == 3 ? 0.04 : 0.0;
+        double y = 0.11 + hop;
+        boolean peck = frame == 1 || frame == 2;
+        for (int side = -1; side <= 1; side += 2) {
+            r.capsule(w.apply(V.of(side * 0.025, y - 0.03, 0.0)), w.apply(V.of(side * 0.03, hop, 0.02)),
+                    0.008 * k, 0.006 * k, BIRD_LEG);
+        }
+        double tilt = peck ? 0.35 : 0.0;
+        r.ellipsoid(w.apply(V.of(0, y + 0.03, 0)), d.apply(V.of(0.06, 0, 0)),
+                d.apply(V.of(0, 0.055, -0.02 - tilt * 0.05)), d.apply(V.of(0, -tilt * 0.04, 0.12)), body);
+        for (int side = -1; side <= 1; side += 2) {
+            // Folded wings along the flanks.
+            r.ellipsoid(w.apply(V.of(side * 0.045, y + 0.04, -0.03)), d.apply(V.of(0.018, 0, 0)),
+                    d.apply(V.of(0, 0.035, 0)), d.apply(V.of(0, 0.01, 0.11)), wing);
+        }
+        r.ellipsoid(w.apply(V.of(0, y + 0.05 + tilt * 0.04, -0.15)), d.apply(V.of(0.035, 0, 0)),
+                d.apply(V.of(0, 0.01, 0)), d.apply(V.of(0, 0.02, 0.07)), wing);
+        V head = peck ? V.of(0, 0.07, 0.15) : V.of(0, y + 0.10, 0.11);
+        r.sphere(w.apply(head), 0.05 * k, body);
+        V bill = peck ? V.of(0, 0.015, 0.2) : head.add(V.of(0, -0.01, crow ? 0.1 : 0.08));
+        r.capsule(w.apply(head.add(V.of(0, 0, 0.03))), w.apply(bill), 0.018 * k, 0.005 * k,
+                crow ? BILL_BLACK : BILL_YELLOW);
+    }
 }
