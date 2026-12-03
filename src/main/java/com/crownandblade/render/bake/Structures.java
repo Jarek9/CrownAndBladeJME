@@ -30,6 +30,34 @@ public final class Structures {
     private final Raster r;
     private final V fwd, left;
 
+    /** Roofs carry snow when set. */
+    private boolean snow;
+
+    /**
+     * A roof surface under snow: white where it faces the sky, the material
+     * showing through at the steep edges and in a few thin patches.
+     */
+    private Mat snowy(Mat m) {
+        if (!snow) {
+            return m;
+        }
+        return Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            if (m.paint != null) {
+                m.paint.at(x, y, z, nx, ny, nz, out);
+            } else {
+                out[0] = m.r;
+                out[1] = m.g;
+                out[2] = m.b;
+            }
+            double patch = noise(x * 2.3, y * 2.3, z * 2.3);
+            double k = Math.max(0, Math.min(1, (ny - 0.25) * 2.6)) * (0.70 + 0.35 * patch);
+            k = Math.min(1, k);
+            out[0] += (0.93 - out[0]) * k;
+            out[1] += (0.95 - out[1]) * k;
+            out[2] += (0.99 - out[2]) * k;
+        });
+    }
+
     private Structures(Raster r, double yaw) {
         this.r = r;
         this.fwd = V.of(Math.sin(yaw), 0, Math.cos(yaw));
@@ -145,7 +173,14 @@ public final class Structures {
      * @param ruined  burnt shell instead of a standing house
      */
     public static void house(Raster r, Kind kind, int variant, int orientation, boolean ruined) {
+        house(r, kind, variant, orientation, ruined, false);
+    }
+
+    /** @param snowy winter: roofs under a layer of snow */
+    public static void house(Raster r, Kind kind, int variant, int orientation, boolean ruined,
+                             boolean snowy) {
         Structures s = new Structures(r, yaw(orientation));
+        s.snow = snowy;
         r.ink = 0.55;
         if (ruined) {
             s.ruin(kind, variant);
@@ -280,7 +315,8 @@ public final class Structures {
     }
 
     /** Hipped roof: four slopes up to a short ridge along x. */
-    private void roofHip(double hx, double hz, double eave, double height, double ridgeHalfFrac, Mat m) {
+    private void roofHip(double hx, double hz, double eave, double height, double ridgeHalfFrac, Mat roof) {
+        Mat m = snowy(roof);
         double rx = hx * ridgeHalfFrac * 0.6;
         V a = V.of(-hx, eave, hz), b = V.of(hx, eave, hz), c = V.of(hx, eave, -hz), d = V.of(-hx, eave, -hz);
         V ra = V.of(-rx, eave + height, 0), rb = V.of(rx, eave + height, 0);
@@ -297,7 +333,8 @@ public final class Structures {
     }
 
     /** Gable roof with the ridge along x; gable ends are walled. */
-    private void roofGable(double hx, double hz, double eave, double height, Mat m, boolean thick) {
+    private void roofGable(double hx, double hz, double eave, double height, Mat roof, boolean thick) {
+        Mat m = snowy(roof);
         V a = V.of(-hx, eave, hz), b = V.of(hx, eave, hz), c = V.of(hx, eave, -hz), d = V.of(-hx, eave, -hz);
         V ra = V.of(-hx, eave + height, 0), rb = V.of(hx, eave + height, 0);
         quad(a, b, rb, ra, m);

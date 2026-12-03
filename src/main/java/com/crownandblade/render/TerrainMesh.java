@@ -103,6 +103,7 @@ public final class TerrainMesh {
         mat.setTexture("ColorMap", texture);
         mat.setColor("Color", ColorRGBA.White);
         mat.setFloat("Time", 0f);
+        mat.setFloat("Snow", 0f);
         Geometry geom = new Geometry("terrain", mesh);
         geom.setMaterial(mat);
         return geom;

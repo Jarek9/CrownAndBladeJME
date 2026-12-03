@@ -4,6 +4,7 @@ MaterialDef CnbTerrain {
         Texture2D ColorMap
         Color Color
         Float Time
+        Float Snow
     }
 
     Technique {

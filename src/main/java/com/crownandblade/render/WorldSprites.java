@@ -117,9 +117,17 @@ public final class WorldSprites {
                 season.ordinal(), p.variant);
     }
 
+    /** Winter cover, 0..1; past the half the roofs are white. */
+    private float snow;
+
+    public void setSnow(float snow) {
+        this.snow = snow;
+    }
+
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
-        return sprites.house(Structures.Kind.valueOf(h.kind.name()), h.variant, orientation, h.ruined);
+        return sprites.house(Structures.Kind.valueOf(h.kind.name()), h.variant, orientation, h.ruined,
+                snow > 0.5f);
     }
 
     public Frame frameOf(Fauna.Sheep s, float realTime) {

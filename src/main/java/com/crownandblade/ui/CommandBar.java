@@ -21,32 +21,41 @@ import java.util.function.Consumer;
 public final class CommandBar {
 
     public enum Command {
-        CAMP("cmd.camp", "C"),
-        RECRUIT("cmd.recruit", "R"),
-        FOOD("cmd.food", "G"),
-        ARMS("cmd.arms", "E"),
-        TRADE("cmd.trade", "T"),
-        PASSIVE("cmd.passive", "1"),
-        NEUTRAL("cmd.neutral", "2"),
-        AGGRESSIVE("cmd.aggressive", "3"),
-        FIND("cmd.find", "H");
+        CAMP("cmd.camp", "C", 0),
+        RECRUIT("cmd.recruit", "R", 0),
+        FOOD("cmd.food", "G", 0),
+        ARMS("cmd.arms", "E", 0),
+        TRADE("cmd.trade", "T", 0),
+        PIGEON("cmd.pigeon", "O", 0),
+        PASSIVE("cmd.passive", "1", 1),
+        NEUTRAL("cmd.neutral", "2", 1),
+        AGGRESSIVE("cmd.aggressive", "3", 1),
+        PROMOTE("cmd.promote", "P", 1),
+        MERGE("cmd.merge", "J", 1),
+        NEXT("cmd.next", "Tab", 1),
+        FIND("cmd.find", "H", 1);
 
         final String key;
         final String hotkey;
+        /** Upper row: dealings; lower row: how the band behaves and who leads it. */
+        final int row;
 
-        Command(String key, String hotkey) {
+        Command(String key, String hotkey, int row) {
             this.key = key;
             this.hotkey = hotkey;
+            this.row = row;
         }
     }
 
     private final Container bar;
 
     public CommandBar(Node parent, float screenWidth, float y, float fontSize, Consumer<Command> action) {
-        bar = new Container(new SpringGridLayout(Axis.X, Axis.Y));
+        bar = new Container(new SpringGridLayout(Axis.Y, Axis.X));
         bar.setInsets(new Insets3f(4f, 4f, 4f, 4f));
+        int[] columns = new int[2];
         for (Command c : Command.values()) {
-            Button b = bar.addChild(new Button(I18n.get(c.key) + " [" + c.hotkey + "]"));
+            Button b = bar.addChild(new Button(I18n.get(c.key) + " [" + c.hotkey + "]"),
+                    c.row, columns[c.row]++);
             b.setFontSize(fontSize);
             b.setInsets(new Insets3f(6f, 12f, 6f, 12f));
             UiStyle.decorate(b);

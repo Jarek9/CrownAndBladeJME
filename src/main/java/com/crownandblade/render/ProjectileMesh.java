@@ -2,6 +2,7 @@ package com.crownandblade.render;
 
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Conflict;
+import com.crownandblade.world.Diplomacy;
 import com.jme3.asset.AssetManager;
 import com.jme3.math.ColorRGBA;
 import com.jme3.scene.Geometry;
@@ -19,6 +20,7 @@ public final class ProjectileMesh {
     private static final float LENGTH = 1.0f;
     private static final float BOW_HEIGHT = 1.35f;
     private static final ColorRGBA PLAIN = new ColorRGBA(1f, 1f, 1f, 1f);
+    private static final ColorRGBA PIGEON = new ColorRGBA(1.6f, 1.6f, 1.6f, 1f);
 
     /** Camera axes; must match the battle camera like everything billboarded. */
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
@@ -27,8 +29,20 @@ public final class ProjectileMesh {
     private ProjectileMesh() {
     }
 
-    public static Geometry build(AssetManager assets, BattleMap map, List<Conflict.Arrow> arrows) {
-        SpriteBatch batch = new SpriteBatch(arrows.size() * 16 + 16);
+    public static Geometry build(AssetManager assets, BattleMap map, List<Conflict.Arrow> arrows,
+                                 List<Diplomacy.Pigeon> pigeons, float realTime) {
+        SpriteBatch batch = new SpriteBatch(arrows.size() * 16 + pigeons.size() * 200 + 16);
+        for (Diplomacy.Pigeon p : pigeons) {
+            // A white bird climbing out of the camp, flying high, coming down
+            // at the other captain's tent.
+            float t = p.progress();
+            float x = p.x0 + (p.x1 - p.x0) * t, z = p.z0 + (p.z1 - p.z0) * t;
+            float height = 3f + 22f * (float) Math.sin(Math.PI * t);
+            float y = map.elevationAt(x, z) + height;
+            boolean left = (p.x1 - p.x0) * RX + (p.z1 - p.z0) * RZ < 0f;
+            int frame = (int) (realTime * 10f) & 3;
+            batch.add(SpriteFactory.bird(frame), x, y, z, 1.6f, PIGEON, left);
+        }
         for (Conflict.Arrow a : arrows) {
             float t = a.progress();
             float dx = a.x1 - a.x0, dz = a.z1 - a.z0;

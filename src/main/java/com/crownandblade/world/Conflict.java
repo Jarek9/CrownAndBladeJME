@@ -77,6 +77,12 @@ public final class Conflict {
         return arrows;
     }
 
+    private Diplomacy diplomacy;
+
+    public void setDiplomacy(Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
+    }
+
     public Conflict(BattleMap map, Settlements settlements, List<Warband> bands,
                     Remnants remnants, long seed) {
         this.map = map;
@@ -149,7 +155,7 @@ public final class Conflict {
             s.alarm = Math.max(0f, s.alarm - gameDays);
             s.sinceYield += gameDays;
             for (Warband b : bands) {
-                if (!b.alive() || b.targetVillage() != s) {
+                if (!b.alive() || b.targetVillage() != s || truceCovers(b.faction, s.owner)) {
                     continue;
                 }
                 if (b.captain.distanceTo(s.x, s.z) < s.radius + SIEGE_REACH) {
@@ -498,8 +504,15 @@ public final class Conflict {
     }
 
     /** Whether a would strike b, given who they are and what they were told. */
-    private static boolean hostile(Unit a, Unit b) {
-        if (!b.alive() || a.faction() == b.faction()) {
+    /** True when a truce forbids these two sides from fighting. */
+    private boolean truceCovers(Faction a, Faction b) {
+        return diplomacy != null && diplomacy.atPeace() && a != b
+                && (a == Faction.PLAYER || a == Faction.ENEMY)
+                && (b == Faction.PLAYER || b == Faction.ENEMY);
+    }
+
+    private boolean hostile(Unit a, Unit b) {
+        if (!b.alive() || a.faction() == b.faction() || truceCovers(a.faction(), b.faction())) {
             return false;
         }
         if (b instanceof Warband.Soldier && ((Warband.Soldier) b).deserted) {

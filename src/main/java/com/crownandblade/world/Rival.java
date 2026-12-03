@@ -20,7 +20,11 @@ public final class Rival {
     private final int cap;
     private double lastThought = -1;
 
-    public Rival(Warband band, Settlements settlements, Warband player, long seed, int difficulty) {
+    private final Diplomacy diplomacy;
+
+    public Rival(Warband band, Settlements settlements, Warband player, long seed, int difficulty,
+                 Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.cap = 6 + difficulty / 2;
         this.band = band;
         this.settlements = settlements;
@@ -50,8 +54,16 @@ public final class Rival {
             }
         }
 
+        if (diplomacy.atPeace() && band.enemy() != null && band.enemy().faction == Faction.PLAYER) {
+            band.orderCamp();
+        }
+        if (diplomacy.atPeace() && band.targetVillage() != null
+                && band.targetVillage().owner == Faction.PLAYER) {
+            band.orderCamp();
+        }
         float mine = band.might();
-        boolean playerUp = player != null && player.alive();
+        // Under a truce the player and his villages are simply off the board.
+        boolean playerUp = player != null && player.alive() && !diplomacy.atPeace();
         float theirs = playerUp ? player.might() : 0f;
         float distance = playerUp ? band.captain.distanceTo(player.captain) : Float.MAX_VALUE;
 
@@ -110,7 +122,7 @@ public final class Rival {
                 continue;
             }
             boolean playerOwned = s.owner == Faction.PLAYER;
-            if (playerOwned && (playerUp && mine < theirs * 1.25f)) {
+            if (playerOwned && (diplomacy.atPeace() || (playerUp && mine < theirs * 1.25f))) {
                 continue;
             }
             float d = band.captain.distanceTo(s.x, s.z) * (playerOwned ? 1.4f : 1f);

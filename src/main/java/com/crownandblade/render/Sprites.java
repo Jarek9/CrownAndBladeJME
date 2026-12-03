@@ -183,7 +183,13 @@ public final class Sprites {
     }
 
     public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined) {
-        return sheets.get("house:" + kind + ":" + ruined)[(variant & 3) * 8 + (orientation & 7)];
+        return house(kind, variant, orientation, ruined, false);
+    }
+
+    public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined,
+                       boolean snowy) {
+        String state = ruined ? "true" : (snowy ? "snow" : "false");
+        return sheets.get("house:" + kind + ":" + state)[(variant & 3) * 8 + (orientation & 7)];
     }
 
     public Frame well() {
@@ -363,12 +369,14 @@ public final class Sprites {
 
     private void planStructures(List<Job> jobs) {
         for (Structures.Kind kind : Structures.Kind.values()) {
-            for (boolean ruined : new boolean[]{false, true}) {
+            for (String state : new String[]{"false", "true", "snow"}) {
+                boolean ruined = state.equals("true");
+                boolean snowy = state.equals("snow");
                 for (int v = 0; v < 4; v++) {
                     for (int o = 0; o < 8; o++) {
                         final int vv = v, oo = o;
-                        jobs.add(new Job("house:" + kind + ":" + ruined, v * 8 + o, 3.5, 5.0, SCALE,
-                                r -> Structures.house(r, kind, vv, oo, ruined)));
+                        jobs.add(new Job("house:" + kind + ":" + state, v * 8 + o, 3.5, 5.0, SCALE,
+                                r -> Structures.house(r, kind, vv, oo, ruined, snowy)));
                     }
                 }
             }

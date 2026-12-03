@@ -243,6 +243,128 @@ public final class Warband {
         }
     }
 
+    // ----------------------------------------------------------- lieutenants
+
+    /** Health of a lieutenant: a veteran, less armoured than the lord. */
+    public static final int LIEUTENANT_HEALTH = 220;
+
+    /** Men a band needs before it can spare a lieutenant and his detachment. */
+    public static final int MIN_TO_SPLIT = 6;
+
+    /** True for a detachment under a lieutenant rather than the lord himself. */
+    public boolean lieutenant;
+
+    /** The band this lieutenant answers to; null for a lord. */
+    public Warband leader;
+
+    /** Set when a lieutenant's detachment has been folded back in. */
+    public boolean dissolved;
+
+    /**
+     * Promotes the best man to lieutenant and gives him half the band.
+     *
+     * Powermonger's answer to a map larger than one army can hold: a second
+     * captain who can take a village while the first one holds the field.
+     * The veteran with most health and years is the one chosen; he takes a
+     * fair share of the men and of the food.
+     *
+     * @return the new detachment, or null when the band is too small
+     */
+    public Warband split() {
+        int men = strength();
+        if (men < MIN_TO_SPLIT || !captain.alive()) {
+            return null;
+        }
+        Soldier best = null;
+        for (Soldier s : soldiers) {
+            if (!s.deserted && (best == null || s.health + s.ageDays / 160f > best.health + best.ageDays / 160f)) {
+                best = s;
+            }
+        }
+        soldiers.remove(best);
+        Warband d = new Warband(map, faction, best.x, best.z, rng.nextLong(), 0);
+        d.lieutenant = true;
+        d.leader = this;
+        d.captain.health = LIEUTENANT_HEALTH;
+        d.captain.maxHealth = LIEUTENANT_HEALTH;
+        d.captain.facing = best.facing;
+        d.campfireLit = false;
+        d.posture = posture;
+        d.paths = paths;
+        d.settlements = settlements;
+        int give = (men - 1) / 2;
+        for (int i = soldiers.size() - 1; i >= 0 && give > 0; i--) {
+            Soldier s = soldiers.get(i);
+            if (s.deserted || s.target != null) {
+                continue;
+            }
+            soldiers.remove(i);
+            d.adopt(s);
+            give--;
+        }
+        float share = food * d.strength() / Math.max(1f, strength() + d.strength() + 1f);
+        food -= share;
+        d.food = share;
+        renumber();
+        return d;
+    }
+
+    /**
+     * Folds a lieutenant's detachment back in. He returns to the ranks as the
+     * best-armed man in them; his men, food and spare arms come with him.
+     */
+    public void absorb(Warband d) {
+        if (d == this || d.dissolved) {
+            return;
+        }
+        for (Soldier s : new ArrayList<>(d.soldiers)) {
+            if (!s.deserted) {
+                d.soldiers.remove(s);
+                adopt(s);
+            }
+        }
+        if (d.captain.alive()) {
+            Soldier vet = new Soldier(this);
+            vet.x = d.captain.x;
+            vet.z = d.captain.z;
+            vet.health = Math.min(MAX_HEALTH, d.captain.health);
+            vet.weapon = Settlement.Weapon.SWORD;
+            vet.ageDays = 30f * 160f;
+            vet.facing = d.captain.facing;
+            soldiers.add(vet);
+        }
+        food += d.food;
+        for (int i = 0; i < stores.length; i++) {
+            stores[i] += d.stores[i];
+            d.stores[i] = 0;
+        }
+        d.food = 0f;
+        d.dissolved = true;
+        renumber();
+    }
+
+    /** Moves a man from another band into this one, keeping who he is. */
+    private void adopt(Soldier from) {
+        Soldier s = new Soldier(this);
+        s.x = from.x;
+        s.z = from.z;
+        s.health = from.health;
+        s.maxHealth = from.maxHealth;
+        s.weapon = from.weapon;
+        s.loyalty = from.loyalty;
+        s.ageDays = from.ageDays;
+        s.facing = from.facing;
+        s.act = from.act;
+        s.animTime = from.animTime;
+        soldiers.add(s);
+    }
+
+    private void renumber() {
+        for (int i = 0; i < soldiers.size(); i++) {
+            soldiers.get(i).rank = i;
+        }
+    }
+
     private Soldier addSoldier(float x, float z, Settlement.Weapon weapon, float ageDays) {
         Soldier s = new Soldier(this);
         s.rank = soldiers.size();

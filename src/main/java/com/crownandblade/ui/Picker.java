@@ -296,7 +296,8 @@ public final class Picker {
             case VILLAGE:
                 return I18n.get("stats.village");
             case CAPTAIN:
-                return I18n.get("stats.captain");
+                return pick.band != null && pick.band.lieutenant
+                        ? I18n.get("stats.lieutenant") : I18n.get("stats.captain");
             case SOLDIER:
                 return I18n.get("stats.soldier");
             default:

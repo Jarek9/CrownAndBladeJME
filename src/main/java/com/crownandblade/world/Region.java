@@ -27,6 +27,8 @@ public final class Region {
     public final Conflict conflict;
     public final int difficulty;
     public final Pathfinder paths;
+    public final Diplomacy diplomacy = new Diplomacy();
+    private final long seed;
 
     public Region(BattleMap map, Settlements settlements, Remnants remnants, long seed, int difficulty) {
         this.map = map;
@@ -100,7 +102,7 @@ public final class Region {
             }
             rival.food = 60f;
             bands.add(rival);
-            rivals.add(new Rival(rival, settlements, player, seed * 31 + r, difficulty));
+            rivals.add(new Rival(rival, settlements, player, seed * 31 + r, difficulty, diplomacy));
         }
 
         for (Warband b : bands) {
@@ -108,6 +110,9 @@ public final class Region {
             b.setSettlements(settlements);
         }
         conflict = new Conflict(map, settlements, bands, remnants, seed);
+        conflict.setDiplomacy(diplomacy);
+        diplomacy.setBands(bands);
+        this.seed = seed;
     }
 
     /** Villages on islets nobody can walk to do not count toward conquest. */
@@ -154,6 +159,55 @@ public final class Region {
             b.advance(gameDays, fauna, marchFactor);
         }
         conflict.advance(gameDays, day);
+        diplomacy.advance(gameDays);
+    }
+
+    // --------------------------------------------------------- lieutenants
+
+    /** Player lieutenants allowed at once, as in Powermonger. */
+    public static final int MAX_LIEUTENANTS = 3;
+
+    public int lieutenantsOf(Warband lord) {
+        int n = 0;
+        for (Warband b : bands) {
+            if (b.leader == lord && b.alive() && !b.dissolved) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Splits a band under a new lieutenant.
+     *
+     * @return the detachment, or null when the band is too small or the lord
+     *         already has as many lieutenants as he can keep
+     */
+    public Warband promote(Warband lord) {
+        Warband top = lord.lieutenant && lord.leader != null ? lord.leader : lord;
+        if (lieutenantsOf(top) >= MAX_LIEUTENANTS) {
+            return null;
+        }
+        Warband d = lord.split();
+        if (d == null) {
+            return null;
+        }
+        d.leader = top;
+        d.captain.name = Names.captain(new java.util.Random(seed + bands.size() * 7919L));
+        bands.add(d);
+        return d;
+    }
+
+    /** Folds a lieutenant back into his lord's band; they must be close. */
+    public boolean merge(Warband lieutenant) {
+        if (lieutenant == null || !lieutenant.lieutenant || lieutenant.leader == null
+                || !lieutenant.leader.alive()
+                || lieutenant.captain.distanceTo(lieutenant.leader.captain) > 16f) {
+            return false;
+        }
+        lieutenant.leader.absorb(lieutenant);
+        bands.remove(lieutenant);
+        return true;
     }
 
     /** Once-a-day and twice-a-day decisions. */
@@ -161,9 +215,23 @@ public final class Region {
         for (Warband b : bands) {
             b.simulate(day);
         }
+        java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {
             r.think(day);
+            // A rival grown strong sends a lieutenant off to take villages
+            // while he holds his ground.
+            Warband b = r.band();
+            if (b.alive() && !b.lieutenant && b.strength() >= 12 && lieutenantsOf(b) == 0) {
+                Warband d = promote(b);
+                if (d != null) {
+                    born.add(new Rival(d, settlements, player, seed + day2seed(day), difficulty, diplomacy));
+                }
+            }
         }
+        rivals.addAll(born);
+        rivals.removeIf(r -> r.band().dissolved || (!r.band().alive() && r.band().lieutenant));
+        bands.removeIf(b -> b.dissolved || (b.lieutenant && !b.alive() && b.soldiers().isEmpty()
+                && b.captainBuried && !conflict.corpses().contains(b.captain)));
         conflict.collectRevolts();
     }
 
@@ -217,6 +285,10 @@ public final class Region {
             }
         }
         return best;
+    }
+
+    private static long day2seed(double day) {
+        return (long) (day * 1000.0);
     }
 
     private static float sq(float v) {
