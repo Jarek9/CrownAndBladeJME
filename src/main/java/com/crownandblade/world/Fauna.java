@@ -503,18 +503,14 @@ public final class Fauna implements java.io.Serializable {
             breed(s, season);
         }
 
-        if (sheepCount() == 0 && rng.nextFloat() < 0.05f) {
-            // A wiped-out flock trickles back rather than leaving the region
-            // permanently empty; a dead map teaches the player nothing.
-            seedSheep();
-        }
-        // A handful of deer is not a herd that can breed back: when they
-        // are nearly gone, a few more wander in from beyond the map.
+        // A handful is not a herd that can breed back: when sheep or deer
+        // are nearly gone, a few more wander in from beyond the map - on
+        // foot, over the border, like the wolves.
         if (deerCount() < 4 && rng.nextFloat() < 0.03f) {
-            seedHerds(true, 4, 3, 4);
+            wanderIn(true, 3 + rng.nextInt(2));
         }
         if (sheepCount() < 10 && rng.nextFloat() < 0.03f) {
-            seedHerds(false, 6, 5, 6);
+            wanderIn(false, 5 + rng.nextInt(2));
         }
         // A pack drifts in from the wild when none is about - most often
         // with the cold, when the hills beyond are emptier still.
@@ -1034,6 +1030,30 @@ public final class Fauna implements java.io.Serializable {
     /** Small herds of three to five, out in the wilder country. */
     private void seedDeer() {
         seedHerds(true, START_DEER, 3, 5);
+    }
+
+    /** A small herd walking in over the border toward good grass. */
+    private void wanderIn(boolean deer, int n) {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            float along = rng.nextFloat() * (BattleMap.VERTS - 40) + 20;
+            int side = rng.nextInt(4);
+            float x = side == 0 ? 3 : side == 1 ? BattleMap.VERTS - 3 : along;
+            float z = side == 2 ? 3 : side == 3 ? BattleMap.VERTS - 3 : along;
+            if (!walkable(x, z)) {
+                continue;
+            }
+            float inX = BattleMap.VERTS / 2f - x, inZ = BattleMap.VERTS / 2f - z;
+            float len = (float) Math.max(1, Math.hypot(inX, inZ));
+            for (int k = 0; k < n; k++) {
+                Sheep a = addSheep(x + (rng.nextFloat() - 0.5f) * 3f, z + (rng.nextFloat() - 0.5f) * 3f,
+                        ADULT_AT_DAYS + rng.nextFloat() * 200f, deer);
+                if (a != null) {
+                    a.targetX = x + inX / len * 35f;
+                    a.targetZ = z + inZ / len * 35f;
+                }
+            }
+            return;
+        }
     }
 
     private void seedHerds(boolean deer, int total, int min, int max) {

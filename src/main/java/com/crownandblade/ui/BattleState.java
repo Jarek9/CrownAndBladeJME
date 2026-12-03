@@ -139,6 +139,8 @@ public class BattleState extends BaseAppState {
     private Weather weather = new Weather();
     private com.crownandblade.render.Birds birds;
     private com.crownandblade.render.Dust dust;
+    private com.crownandblade.render.OrderMarker markers;
+    private static final ColorRGBA ATTACK_MARK = new ColorRGBA(0.95f, 0.15f, 0.10f, 1f);
     private com.crownandblade.render.Leaves leaves;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
@@ -253,6 +255,7 @@ public class BattleState extends BaseAppState {
                 if (minimap.contains(cursor.x, cursor.y)) {
                     Vector3f at = minimap.worldAt(cursor.x, cursor.y);
                     Warband to = commanded();
+                    markers.mark(at.x, at.z, to.faction.colour());
                     dispatch(to, () -> {
                         if (to.alive() && !to.dissolved) {
                             to.orderMove(at.x, at.z);
@@ -478,6 +481,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(birds.node());
         dust = new com.crownandblade.render.Dust(app.getAssetManager(), map);
         worldNode.attachChild(dust.geometry());
+        markers = new com.crownandblade.render.OrderMarker(app.getAssetManager(), map);
+        worldNode.attachChild(markers.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
         worldNode.attachChild(leaves.geometry());
 
@@ -809,6 +814,7 @@ public class BattleState extends BaseAppState {
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
+        markers.update(tpf);
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused());
@@ -1003,6 +1009,12 @@ public class BattleState extends BaseAppState {
         if (hit.kind == Picker.Kind.NONE) {
             return;
         }
+        boolean hostile = (hit.band != null && hit.band.faction != to.faction)
+                || (hit.settlement != null && hit.settlement.owner != to.faction
+                && hit.settlement.population() > 0);
+        float mx = hit.band != null ? hit.band.x() : hit.settlement != null ? hit.settlement.x : hit.x;
+        float mz = hit.band != null ? hit.band.z() : hit.settlement != null ? hit.settlement.z : hit.z;
+        markers.mark(mx, mz, hostile ? ATTACK_MARK : to.faction.colour());
         dispatch(to, () -> order(to, hit));
     }
 

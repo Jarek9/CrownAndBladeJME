@@ -595,6 +595,10 @@ public final class Settlements implements java.io.Serializable {
         if (v.prey != null && v.prey.deer) {
             v.load *= 1.8f;
         }
+        if (v.prey != null && v.prey.wolf) {
+            // Lean meat; what the village gains is its flocks left in peace.
+            v.load *= 0.4f;
+        }
         if (v.prey != null && fauna.slaughter(v.prey)) {
             v.prey = null;
             return;
@@ -662,6 +666,29 @@ public final class Settlements implements java.io.Serializable {
             case HUNTER: {
                 Fauna.Sheep best = null;
                 float bestDist = WORK_RANGE * WORK_RANGE;
+                // An armed hunter goes after wolves prowling near the village
+                // before anything else: the flocks and the children come first.
+                if (fauna != null && v.weapon != null) {
+                    float wolfReach = (s.radius + 45f) * (s.radius + 45f);
+                    for (Fauna.Sheep w : fauna.sheep()) {
+                        if (!w.wolf || w.claimed) {
+                            continue;
+                        }
+                        float dv = (w.x - s.x) * (w.x - s.x) + (w.z - s.z) * (w.z - s.z);
+                        float dh = (w.x - v.x) * (w.x - v.x) + (w.z - v.z) * (w.z - v.z);
+                        if (dv < wolfReach && dh < bestDist) {
+                            bestDist = dh;
+                            best = w;
+                        }
+                    }
+                    if (best != null) {
+                        v.prey = best;
+                        best.claimed = true;
+                        v.targetX = best.x;
+                        v.targetZ = best.z;
+                        return true;
+                    }
+                }
                 if (fauna != null) {
                     // A thinned flock or herd is left to breed back.
                     int deerLeft = fauna.deerCount(), sheepLeft = fauna.sheepCount();
