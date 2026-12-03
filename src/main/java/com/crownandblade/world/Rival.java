@@ -106,6 +106,15 @@ public final class Rival {
             }
         }
 
+        // A friend fighting nearby is helped before anything else is done:
+        // two bands that fight one at a time lose one at a time.
+        Warband foe = allyInTrouble();
+        if (foe != null && band.condition() > 0.45f && !(diplomacy.atPeace() && foe.faction == Faction.PLAYER)) {
+            campSite = null;
+            attack(foe);
+            return;
+        }
+
         // Battered: fall back and camp until the wounds close. A rested band
         // heals three times as fast as one on the march.
         if (band.condition() < 0.55f && (distance > 60f || !playerUp)) {
@@ -149,7 +158,7 @@ public final class Rival {
         Settlement prey = null;
         float best = Float.MAX_VALUE;
         for (Settlement s : settlements.all()) {
-            if (s.owner == band.faction || !s.reachable) {
+            if (s.owner == band.faction || !s.reachable || claimedByFriend(s)) {
                 continue;
             }
             boolean playerOwned = s.owner == Faction.PLAYER;
@@ -257,6 +266,50 @@ public final class Rival {
     }
 
     private float[] campSite;
+
+    /** Every band in the region, to see where friends are and what they do. */
+    private java.util.List<Warband> bands = java.util.Collections.emptyList();
+
+    public void setBands(java.util.List<Warband> bands) {
+        this.bands = bands;
+    }
+
+    /** A friendly band in a fight close enough to reach; null if none. */
+    private Warband allyInTrouble() {
+        Warband best = null;
+        float bestD = 130f;
+        for (Warband f : bands) {
+            if (f == band || f.faction != band.faction || !f.alive() || f.captain.target == null) {
+                continue;
+            }
+            Warband foe = null;
+            Unit t = f.captain.target;
+            if (t instanceof Warband.Captain) {
+                foe = ((Warband.Captain) t).band;
+            } else if (t instanceof Warband.Soldier) {
+                foe = ((Warband.Soldier) t).band;
+            }
+            if (foe == null || foe.faction == band.faction) {
+                continue;
+            }
+            float d = band.captain.distanceTo(f.captain);
+            if (d < bestD) {
+                bestD = d;
+                best = foe;
+            }
+        }
+        return best;
+    }
+
+    /** True when another band of his side is already sent against it. */
+    private boolean claimedByFriend(Settlement s) {
+        for (Warband f : bands) {
+            if (f != band && f.faction == band.faction && f.alive() && f.targetVillage() == s) {
+                return true;
+            }
+        }
+        return false;
+    }
     private int want;
 
     /** Marches to open ground a little outside a village, to camp there. */

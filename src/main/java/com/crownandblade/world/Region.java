@@ -102,7 +102,9 @@ public final class Region {
             }
             rival.food = 60f;
             bands.add(rival);
-            rivals.add(new Rival(rival, settlements, player, seed * 31 + r, difficulty, diplomacy));
+            Rival ai = new Rival(rival, settlements, player, seed * 31 + r, difficulty, diplomacy);
+            ai.setBands(bands);
+            rivals.add(ai);
         }
 
         for (Warband b : bands) {
@@ -224,7 +226,9 @@ public final class Region {
             if (b.alive() && !b.lieutenant && b.strength() >= 12 && lieutenantsOf(b) == 0) {
                 Warband d = promote(b);
                 if (d != null) {
-                    born.add(new Rival(d, settlements, player, seed + day2seed(day), difficulty, diplomacy));
+                    Rival ai = new Rival(d, settlements, player, seed + day2seed(day), difficulty, diplomacy);
+                    ai.setBands(bands);
+                    born.add(ai);
                 }
             }
         }

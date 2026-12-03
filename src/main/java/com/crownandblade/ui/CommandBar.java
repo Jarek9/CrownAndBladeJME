@@ -2,21 +2,34 @@ package com.crownandblade.ui;
 
 import com.crownandblade.audio.Sfx;
 import com.crownandblade.core.I18n;
+import com.jme3.asset.AssetManager;
+import com.jme3.material.Material;
+import com.jme3.material.RenderState;
+import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
+import com.jme3.renderer.queue.RenderQueue;
+import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
-import com.simsilica.lemur.Axis;
+import com.jme3.scene.shape.Quad;
 import com.simsilica.lemur.Button;
-import com.simsilica.lemur.Container;
+import com.simsilica.lemur.HAlignment;
 import com.simsilica.lemur.Insets3f;
-import com.simsilica.lemur.component.SpringGridLayout;
+import com.simsilica.lemur.Label;
+import com.simsilica.lemur.VAlignment;
+import com.simsilica.lemur.component.QuadBackgroundComponent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * The captain's orders, as a row of buttons along the bottom of the screen.
+ * The command dock along the bottom of the battle screen.
  *
- * Every button has a key, and the key is printed on it: the mouse is for
- * pointing at the map, and a player who has to look down at a bar to issue a
- * routine order has stopped looking at the battle.
+ * One panel, one style, three parts: on the left a card for the band under
+ * command - who leads it, how hurt he is, how many men and how much food;
+ * in the middle the orders, each a button with its key in a cap in the
+ * corner; and across the top of the dock a single line that says what the
+ * button under the mouse does, or how the mouse works when it is over the
+ * map. Everything the old loose help line said now lives in that one place.
  */
 public final class CommandBar {
 
@@ -27,13 +40,13 @@ public final class CommandBar {
         ARMS("cmd.arms", "E", 0),
         TRADE("cmd.trade", "T", 0),
         PIGEON("cmd.pigeon", "O", 0),
+        FIND("cmd.find", "H", 0),
         PASSIVE("cmd.passive", "1", 1),
         NEUTRAL("cmd.neutral", "2", 1),
         AGGRESSIVE("cmd.aggressive", "3", 1),
         PROMOTE("cmd.promote", "P", 1),
         MERGE("cmd.merge", "J", 1),
-        NEXT("cmd.next", "Tab", 1),
-        FIND("cmd.find", "H", 1);
+        NEXT("cmd.next", "Tab", 1);
 
         final String key;
         final String hotkey;
@@ -47,48 +60,214 @@ public final class CommandBar {
         }
     }
 
-    private final Container bar;
-    private final Node parent;
+    // Palette shared with the top bar, so the two read as one interface.
+    static final ColorRGBA PANEL = new ColorRGBA(0.055f, 0.047f, 0.038f, 0.90f);
+    static final ColorRGBA RULE = new ColorRGBA(0.66f, 0.53f, 0.29f, 1f);
+    static final ColorRGBA DIM = new ColorRGBA(0.62f, 0.56f, 0.42f, 1f);
+    private static final ColorRGBA CAP = new ColorRGBA(0.20f, 0.16f, 0.10f, 0.95f);
+    private static final ColorRGBA ACTIVE = new ColorRGBA(0.34f, 0.25f, 0.10f, 0.95f);
+    private static final ColorRGBA BUTTON = new ColorRGBA(0.13f, 0.11f, 0.08f, 0.92f);
+    private static final ColorRGBA BUTTON_HOT = new ColorRGBA(0.27f, 0.21f, 0.11f, 0.96f);
 
-    public CommandBar(Node parent, float screenWidth, float y, float fontSize, Consumer<Command> action) {
+    private final Node root = new Node("command-dock");
+    private final Node parent;
+    private final AssetManager assets;
+    private final float height;
+    private final float pad;
+    private final Label tip;
+    private String defaultTip = "";
+    private final Label cardTitle, cardBody;
+    private final Geometry hpFill;
+    private final float hpWidth;
+    private final List<Button> postureButtons = new ArrayList<>();
+
+    /**
+     * @param reserveRight screen width kept clear on the right, for the minimap
+     */
+    public CommandBar(Node parent, AssetManager assets, float screenWidth, float fontSize,
+                      float reserveRight, Consumer<Command> action) {
         this.parent = parent;
-        bar = new Container(new SpringGridLayout(Axis.Y, Axis.X));
-        bar.setInsets(new Insets3f(4f, 4f, 4f, 4f));
-        int[] columns = new int[2];
+        this.assets = assets;
+        this.pad = Math.round(fontSize * 0.5f);
+        float buttonFont = fontSize * 0.78f;
+        float capFont = fontSize * 0.55f;
+        float buttonH = Math.round(buttonFont * 2.0f);
+        float gap = Math.round(fontSize * 0.25f);
+        float tipFont = fontSize * 0.72f;
+        float tipH = Math.round(tipFont * 1.7f);
+        height = pad + tipH + 2 * buttonH + gap + pad;
+
+        // Backing and the gold rule along its top edge.
+        root.attachChild(quad("dock-bg", 0, 0, screenWidth, height, PANEL));
+        root.attachChild(quad("dock-rule", 0, height, screenWidth, 2f, RULE));
+
+        // ---- card -------------------------------------------------------
+        float cardW = Math.round(screenWidth * 0.19f);
+        cardTitle = label("", fontSize * 0.86f, UiStyle.TEXT_HOT);
+        cardTitle.setLocalTranslation(pad, height - pad, 1f);
+        root.attachChild(cardTitle);
+        hpWidth = cardW - 2 * pad;
+        float hpY = height - pad - fontSize * 1.25f;
+        root.attachChild(quad("hp-back", pad, hpY, hpWidth, 5f, new ColorRGBA(0.25f, 0.05f, 0.04f, 1f)));
+        hpFill = quad("hp-fill", pad, hpY, hpWidth, 5f, new ColorRGBA(0.80f, 0.20f, 0.14f, 1f));
+        root.attachChild(hpFill);
+        cardBody = label("", fontSize * 0.66f, UiStyle.TEXT);
+        cardBody.setLocalTranslation(pad, hpY - gap, 1f);
+        root.attachChild(cardBody);
+        root.attachChild(quad("card-rule", cardW, pad, 1f, height - 2 * pad, new ColorRGBA(0.40f, 0.32f, 0.18f, 1f)));
+
+        // ---- orders -----------------------------------------------------
+        float left = cardW + pad * 2;
+        float right = screenWidth - reserveRight - pad;
+        int perRow = 7;
+        float buttonW = Math.round((right - left - gap * (perRow - 1)) / perRow);
+        tip = label("", tipFont, DIM);
+        tip.setLocalTranslation(left, height - pad + 2f, 1f);
+        root.attachChild(tip);
+
+        int[] column = new int[2];
         for (Command c : Command.values()) {
-            Button b = bar.addChild(new Button(I18n.get(c.key) + " [" + c.hotkey + "]"),
-                    c.row, columns[c.row]++);
-            b.setFontSize(fontSize);
-            b.setInsets(new Insets3f(6f, 12f, 6f, 12f));
-            UiStyle.decorate(b);
+            Button b = new Button(I18n.get(c.key));
+            b.setFontSize(buttonFont);
+            b.setTextHAlignment(HAlignment.Center);
+            b.setTextVAlignment(VAlignment.Center);
+            b.setInsets(new Insets3f(0f, 0f, 0f, 0f));
+            b.setBackground(new QuadBackgroundComponent(BUTTON));
+            b.setColor(UiStyle.TEXT);
+            b.setPreferredSize(new Vector3f(buttonW, buttonH, 0f));
+            float x = left + column[c.row]++ * (buttonW + gap);
+            float y = height - pad - tipH - c.row * (buttonH + gap);
+            b.setLocalTranslation(x, y, 2f);
+
+            // The key in a small dark cap in the top right corner.
+            Label cap = label(c.hotkey, capFont, DIM);
+            cap.setBackground(new QuadBackgroundComponent(CAP));
+            cap.setInsets(new Insets3f(1f, 4f, 1f, 4f));
+            Vector3f cs = cap.getPreferredSize();
+            cap.setLocalTranslation(buttonW - cs.x - 3f, -3f, 1f);
+            b.attachChild(cap);
+
+            String help = I18n.get("tip." + c.name().toLowerCase(java.util.Locale.ROOT));
+            String name = I18n.get(c.key);
+            b.addCommands(Button.ButtonAction.HighlightOn, src -> {
+                if (!isActive(src)) {
+                    src.setBackground(new QuadBackgroundComponent(BUTTON_HOT));
+                }
+                src.setColor(UiStyle.TEXT_HOT);
+                tip.setText(name + " [" + c.hotkey + "]  -  " + help);
+                tip.setColor(UiStyle.TEXT);
+            });
+            b.addCommands(Button.ButtonAction.HighlightOff, src -> {
+                if (!isActive(src)) {
+                    src.setBackground(new QuadBackgroundComponent(BUTTON));
+                }
+                src.setColor(UiStyle.TEXT);
+                tip.setText(defaultTip);
+                tip.setColor(DIM);
+            });
             b.addClickCommands(src -> {
                 Sfx.play(Sfx.Cue.CLICK);
                 action.accept(c);
             });
+            if (c.row == 1 && c.ordinal() <= Command.AGGRESSIVE.ordinal()) {
+                postureButtons.add(b);
+            }
+            root.attachChild(b);
         }
-        Vector3f size = bar.getPreferredSize();
-        bar.setLocalTranslation((screenWidth - size.x) * 0.5f, y + size.y, 8f);
-        parent.attachChild(bar);
+
+        root.setLocalTranslation(0f, 0f, 8f);
+        parent.attachChild(root);
+    }
+
+    private final java.util.Set<Button> active = new java.util.HashSet<>();
+
+    private boolean isActive(Button b) {
+        return active.contains(b);
+    }
+
+    /** Lights the button of the band's current posture. */
+    public void showPosture(int ordinal) {
+        active.clear();
+        for (int i = 0; i < postureButtons.size(); i++) {
+            Button b = postureButtons.get(i);
+            boolean on = i == ordinal;
+            if (on) {
+                active.add(b);
+            }
+            b.setBackground(new QuadBackgroundComponent(on ? ACTIVE : BUTTON));
+        }
+    }
+
+    /** The line shown when the mouse is not over a button. */
+    public void setDefaultTip(String text) {
+        boolean showing = tip.getText().equals(defaultTip);
+        defaultTip = text;
+        if (showing) {
+            tip.setText(text);
+        }
+    }
+
+    /**
+     * The commanded band at a glance.
+     *
+     * @param health 0..1 of the captain's health
+     */
+    public void showBand(String title, ColorRGBA colour, float health, String body) {
+        cardTitle.setText(title);
+        cardTitle.setColor(colour.clone().interpolateLocal(ColorRGBA.White, 0.45f));
+        float h = Math.max(0f, Math.min(1f, health));
+        hpFill.setLocalScale(Math.max(0.001f, h), 1f, 1f);
+        hpFill.setLocalTranslation(pad, hpFill.getLocalTranslation().y, 1.5f);
+        cardBody.setText(body);
     }
 
     public float height() {
-        return bar.getPreferredSize().y;
+        return height;
     }
 
-    /** Shows or hides the buttons; the hotkeys work either way. */
+    /** Shows or hides the dock; the hotkeys work either way. */
     public void setVisible(boolean visible) {
-        if (visible && bar.getParent() == null) {
-            parent.attachChild(bar);
+        if (visible && root.getParent() == null) {
+            parent.attachChild(root);
         } else if (!visible) {
-            bar.removeFromParent();
+            root.removeFromParent();
         }
     }
 
     public boolean isVisible() {
-        return bar.getParent() != null;
+        return root.getParent() != null;
     }
 
     public void detach() {
-        bar.removeFromParent();
+        root.removeFromParent();
+    }
+
+    // -------------------------------------------------------------- helpers
+
+    private static Label label(String text, float size, ColorRGBA colour) {
+        Label l = new Label(text);
+        l.setFontSize(size);
+        l.setColor(colour);
+        l.setBackground(null);
+        return l;
+    }
+
+    private Geometry quad(String name, float x, float y, float w, float h, ColorRGBA colour) {
+        return flat(assets, name, x, y, w, h, colour);
+    }
+
+    /** A flat coloured rectangle in screen space. */
+    static Geometry flat(AssetManager assets, String name, float x, float y, float w, float h,
+                         ColorRGBA colour) {
+        Geometry g = new Geometry(name, new Quad(w, h));
+        Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+        m.setColor("Color", colour);
+        if (colour.a < 1f) {
+            m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
+            g.setQueueBucket(RenderQueue.Bucket.Gui);
+        }
+        g.setMaterial(m);
+        g.setLocalTranslation(x, y, 0f);
+        return g;
     }
 }

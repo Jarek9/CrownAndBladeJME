@@ -144,7 +144,9 @@ public class BattleState extends BaseAppState {
     private Geometry terrain, surround, animals;
     private VegetationMesh forest;
     private GameClock.Season builtSeason;
-    private HudText header, clockLabel, hint;
+    private TopBar topBar;
+    private float tipTimer;
+    private int tipIndex;
     private Minimap minimap;
     private StatsPanel stats;
     private Picker.Pick selection;
@@ -159,7 +161,6 @@ public class BattleState extends BaseAppState {
     private float width, height, fontSize;
 
     private GameClock.Season shownSeason;
-    private String shownClockText = "";
     private long shownClockKey = Long.MIN_VALUE;
 
     private Region regionState;
@@ -264,7 +265,6 @@ public class BattleState extends BaseAppState {
                     // the choice is remembered between games.
                     boolean show = !commandBar.isVisible();
                     commandBar.setVisible(show);
-                    hint.setVisible(show);
                     Config.set(KEY_MENU, Boolean.toString(show));
                     Config.save();
                     break;
@@ -280,9 +280,6 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_FONT:
                     UiStyle.cycleHud();
-                    header.refreshColour();
-                    clockLabel.refreshColour();
-                    hint.refreshColour();
                     log.refreshColour();
                     outcome.refreshColour();
                     outcomeHint.refreshColour();
@@ -397,23 +394,23 @@ public class BattleState extends BaseAppState {
         ui = new Node("battle-ui");
         ((SimpleApplication) app).getGuiNode().attachChild(ui);
 
-        header = new HudText(ui, fontSize, 5f);
-        header.setText(I18n.get("battle.region", Campaign.label(region)));
-        header.setPosition(width * 0.03f, height * 0.97f);
+        // One interface, one style: a strip across the top for the region and
+        // the time, a dock along the bottom for the band and its orders, the
+        // map in the corner, messages and selection in the open space between.
+        topBar = new TopBar(ui, app.getAssetManager(), width, height, fontSize,
+                Region.VICTORY_SHARE, Faction.PLAYER.colour());
+        topBar.setRegion(I18n.get("battle.region", Campaign.label(region)));
 
-        clockLabel = new HudText(ui, fontSize * 0.9f, 5f);
-        clockLabel.setPosition(width * 0.03f, height * 0.93f);
-
-        commandBar = new CommandBar(ui, width, 8f, fontSize * 0.70f, this::command);
-
-        hint = new HudText(ui, fontSize * 0.62f, 5f);
-        hint.setText(I18n.get("battle.hint") + "   F1: " + I18n.get("hint.menu"));
-        hint.setPosition(width * 0.03f, commandBar.height() + 30f);
+        float mapSize = height * 0.24f;
+        float margin = height * 0.02f;
+        commandBar = new CommandBar(ui, app.getAssetManager(), width, fontSize,
+                mapSize + margin * 2f, this::command);
+        commandBar.setDefaultTip(I18n.get("tip.map"));
         boolean menu = Boolean.parseBoolean(Config.get(KEY_MENU, "true"));
         commandBar.setVisible(menu);
-        hint.setVisible(menu);
 
-        log = new MessageLog(ui, width * 0.03f, commandBar.height() + 30f + fontSize * 1.2f, fontSize * 0.78f);
+        // HudText hangs down from its position, so the log starts a line up.
+        log = new MessageLog(ui, width * 0.02f, commandBar.height() + margin + fontSize * 1.1f, fontSize * 0.74f);
 
         trade = new TradePanel(ui, width, height, fontSize * 0.8f, text -> log.post(text));
         outcome = new HudText(ui, fontSize * 2.2f, 20f);
@@ -422,14 +419,12 @@ public class BattleState extends BaseAppState {
         log.post(I18n.get("msg.start", regionState.rivals.isEmpty() ? ""
                 : regionState.rivals.get(0).band().captain.name));
 
-        float mapSize = height * 0.24f;
-        float margin = height * 0.03f;
         minimap = new Minimap(app.getAssetManager(), map,
-                width - mapSize - margin, margin + commandBar.height() + 8f, mapSize);
+                width - mapSize - margin, margin, mapSize);
         minimap.node().setLocalTranslation(0f, 0f, 10f);
         ui.attachChild(minimap.node());
 
-        stats = new StatsPanel(ui, width * 0.03f, height * 0.86f, fontSize * 0.8f);
+        stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
     }
 
     private Label label(String text, float size, ColorRGBA colour, float y) {
@@ -551,31 +546,32 @@ public class BattleState extends BaseAppState {
                 + (long) (regionState.conquest() * 1000) * 31 + commanded().strength() * 7919L
                 + (long) commanded().food * 104729L + commanded().boats * 7L + commanded().posture.ordinal() * 15485863L
                 + System.identityHashCode(commanded()) * 31L
-                + (long) regionState.diplomacy.truceLeft() * 999983L;
+                + (long) regionState.diplomacy.truceLeft() * 999983L
+                + commanded().captain.health * 1000003L;
         if (key == shownClockKey) {
             return;
         }
         shownClockKey = key;
 
-        String text = I18n.get("hud.clock", clock.year(),
+        Warband b = commanded();
+        String clockText = I18n.get("hud.clock", clock.year(),
                 I18n.get(clock.season().key()), clock.dayOfSeason())
-                + "   " + I18n.get("hud.speed", clock.speed())
-                + "   " + I18n.get("hud.conquest", Math.round(regionState.conquest() * 100f),
-                        Math.round(Region.VICTORY_SHARE * 100f))
-                + "   " + (commanded().lieutenant ? commanded().captain.name + ": " : "")
-                + I18n.get("hud.army", commanded().strength(), Math.round(commanded().food))
-                + (commanded().boats > 0 ? "   " + I18n.get("hud.boats", commanded().boats,
-                        commanded().boatsNeeded()) : "")
-                + "   " + I18n.get("hud.posture", I18n.get("posture."
-                        + commanded().posture.name().toLowerCase(java.util.Locale.ROOT)))
-                + (regionState.diplomacy.atPeace() ? "   " + I18n.get("hud.truce",
-                        Math.round(regionState.diplomacy.truceLeft())) : "")
-                + (clock.isPaused() ? "   " + I18n.get("hud.paused") : "");
-        if (!text.equals(shownClockText)) {
-            shownClockText = text;
-            clockLabel.setText(text);
-            clockLabel.setPosition(width * 0.03f, height * 0.93f);
-        }
+                + "    " + I18n.get("hud.speed", clock.speed());
+        String warn = clock.isPaused() ? I18n.get("hud.paused")
+                : (regionState.diplomacy.atPeace() ? I18n.get("hud.truce",
+                        Math.round(regionState.diplomacy.truceLeft())) : "");
+        topBar.update(clockText, regionState.conquest() / 1f,
+                I18n.get("hud.conquest", Math.round(regionState.conquest() * 100f),
+                        Math.round(Region.VICTORY_SHARE * 100f)), warn);
+
+        String who = b.captain.name.isEmpty() ? I18n.get(b.lieutenant ? "stats.lieutenant" : "stats.captain")
+                : b.captain.name;
+        String body = I18n.get("hud.army", b.strength(), Math.round(b.food))
+                + "\n" + I18n.get("stats.posture", I18n.get("posture."
+                        + b.posture.name().toLowerCase(java.util.Locale.ROOT)))
+                + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "");
+        commandBar.showBand(who, b.faction.colour(), b.captain.health / (float) b.captain.maxHealth, body);
+        commandBar.showPosture(b.posture.ordinal());
     }
 
     // ---------------------------------------------------------------- input
@@ -693,6 +689,7 @@ public class BattleState extends BaseAppState {
         // simulation, and should not freeze when the game is paused.
         realTime += tpf;
         terrain.getMaterial().setFloat("Time", realTime);
+        terrain.getMaterial().setFloat("Zoom", zoom);
         float snow = snowCover();
         terrain.getMaterial().setFloat("Snow", snow);
         worldSprites.setSnow(snow);
@@ -754,6 +751,14 @@ public class BattleState extends BaseAppState {
         playNearbyWork();
         announceBuilds();
         wolves(tpf);
+        // The dock's idle line takes turns between the two halves of the
+        // controls, so neither has to be squeezed to fit.
+        tipTimer += tpf;
+        if (tipTimer > 9f) {
+            tipTimer = 0f;
+            tipIndex = (tipIndex + 1) % 2;
+            commandBar.setDefaultTip(I18n.get(tipIndex == 0 ? "tip.map" : "tip.keys"));
+        }
         for (int i = 0; i < ticks; i++) {
             // The biome, settlements and armies step here. Every one of them
             // advances by GameClock.TICK_DAYS, never by tpf.
@@ -1253,9 +1258,7 @@ public class BattleState extends BaseAppState {
         Camera cam = app.getCamera();
         cam.setParallelProjection(false);
         cam.setFrustumPerspective(45f, cam.getWidth() / (float) cam.getHeight(), 1f, 4000f);
-        header = null;
-        clockLabel = null;
-        hint = null;
+        topBar = null;
         minimap = null;
         stats = null;
         selection = null;
