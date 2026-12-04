@@ -666,7 +666,8 @@ public final class Settlements implements java.io.Serializable {
                         continue;
                     }
                     // Work has its own beat, independent of ground covered.
-                    v.setAct(Unit.Act.WORK);
+                    // A shepherd's work is watching: he leans on his crook.
+                    v.setAct(v.job == Settlement.Job.SHEPHERD ? Unit.Act.IDLE : Unit.Act.WORK);
                     if (v.prey != null) {
                         v.face(v.prey.x - v.x, v.prey.z - v.z);
                         if (v.weapon == Settlement.Weapon.BOW) {
@@ -722,6 +723,7 @@ public final class Settlements implements java.io.Serializable {
         vegetationRef = vegetation;
         faunaRef = fauna;
         plague(day);
+        shepherds(fauna);
         bridge();
         if (season != GameClock.Season.WINTER) {
             // Nothing is farmed under snow; a winter's tally would make
@@ -842,6 +844,14 @@ public final class Settlements implements java.io.Serializable {
                 s.wood += v.load;
             } else {
                 s.food += v.load;
+            }
+            if (v.job == Settlement.Job.SHEPHERD) {
+                // Shearing is a spring job; a little wool comes in all
+                // summer from the fleeces caught on the gorse.
+                float fleece = season == GameClock.Season.SPRING ? 1.4f
+                        : season == GameClock.Season.SUMMER ? 0.6f
+                        : season == GameClock.Season.AUTUMN ? 0.25f : 0f;
+                s.wool = Math.min(Settlement.WOOL_CAP, s.wool + fleece * s.skill(v.job));
             }
             s.credit(Settlement.Craft.of(v.job), v.load);
             v.carrying = false;
@@ -1009,6 +1019,20 @@ public final class Settlements implements java.io.Serializable {
                 v.targetZ = f.z;
                 return true;
             }
+            case SHEPHERD: {
+                float[] flock = flockNear(s, fauna, SHEPHERD_RANGE);
+                if (flock == null) {
+                    idle(s, v);
+                    return false;
+                }
+                // He stands on the village side of the flock, where he can
+                // see it and the way home.
+                float dx = s.x - flock[0], dz = s.z - flock[1];
+                float d = Math.max(1f, (float) Math.hypot(dx, dz));
+                v.targetX = flock[0] + dx / d * 4f;
+                v.targetZ = flock[1] + dz / d * 4f;
+                return true;
+            }
             case FISHER:
                 if (s.hasShore()) {
                     if (!v.hasBoat && s.boats > 0) {
@@ -1065,7 +1089,9 @@ public final class Settlements implements java.io.Serializable {
                     for (Fauna.Sheep sheep : fauna.sheep()) {
                         // A few deer left are a herd's last breeding stock;
                         // hunters leave them be until it has grown back.
-                        if (sheep.claimed || sheep.wolf || (sheep.deer ? deerLeft < 8 : sheepLeft < 25)) {
+                        if (sheep.claimed || sheep.wolf || (sheep.deer ? deerLeft < 8 : sheepLeft < 25)
+                                || (!sheep.deer && fauna.guarded(sheep.x, sheep.z)
+                                    && s.food > s.population() * 3f)) {
                             continue;
                         }
                         float dx = sheep.x - v.x;
@@ -1138,6 +1164,9 @@ public final class Settlements implements java.io.Serializable {
                 return 1.3f;
             case HUNTER:
                 return 2.1f;
+            case SHEPHERD:
+                // Milk and cheese, a day's watch at a time.
+                return 0.9f;
             case LUMBERJACK:
             default:
                 // Timber is not food; the woodcutter's load is handled apart.
@@ -1162,6 +1191,106 @@ public final class Settlements implements java.io.Serializable {
 
     private float seasonConsumption() {
         return season == GameClock.Season.WINTER ? 1.5f * winterHunger : 1f;
+    }
+
+    // ---------------------------------------------------------------- shepherds
+
+    /** How far out a village will send someone to watch a flock. */
+    private static final float SHEPHERD_RANGE = 110f;
+
+    /**
+     * The centre of the nearest flock of wild sheep within reach of a
+     * village - the sheep close round the one nearest to it - or null when
+     * there are too few to be worth a shepherd.
+     */
+    private float[] flockNear(Settlement s, Fauna fauna, float reach) {
+        if (fauna == null) {
+            return null;
+        }
+        Fauna.Sheep nearest = null;
+        float best = reach * reach;
+        for (Fauna.Sheep o : fauna.sheep()) {
+            if (o.deer || o.wolf) {
+                continue;
+            }
+            float dx = o.x - s.x, dz = o.z - s.z;
+            float d = dx * dx + dz * dz;
+            if (d < best) {
+                best = d;
+                nearest = o;
+            }
+        }
+        if (nearest == null) {
+            return null;
+        }
+        float sx = 0f, sz = 0f;
+        int n = 0;
+        for (Fauna.Sheep o : fauna.sheep()) {
+            if (o.deer || o.wolf) {
+                continue;
+            }
+            if (Math.abs(o.x - nearest.x) < 25f && Math.abs(o.z - nearest.z) < 25f) {
+                sx += o.x;
+                sz += o.z;
+                n++;
+            }
+        }
+        return n < 4 ? null : new float[]{sx / n, sz / n};
+    }
+
+    /**
+     * Each morning: a village with a flock of wild sheep grazing near it puts
+     * one of its people to watching them - for the milk and the wool, and so
+     * the wolves keep off and the village's own hunters leave that flock
+     * alone to breed. When the flock is gone he goes back to other work.
+     */
+    private void shepherds(Fauna fauna) {
+        if (fauna == null) {
+            return;
+        }
+        List<float[]> guards = new ArrayList<>();
+        for (Settlement s : settlements) {
+            Settlement.Villager shepherd = null;
+            for (Settlement.Villager v : s.villagers) {
+                if (v.alive() && v.job == Settlement.Job.SHEPHERD) {
+                    shepherd = v;
+                    break;
+                }
+            }
+            float[] flock = s.population() >= 5 ? flockNear(s, fauna, SHEPHERD_RANGE) : null;
+            if (shepherd != null) {
+                if (flock == null) {
+                    shepherd.job = Settlement.Job.FARMER;
+                    s.retrain(shepherd, true, true, rng);
+                    continue;
+                }
+                if (shepherd.working || shepherd.hasWorkSite) {
+                    guards.add(flock);
+                }
+                continue;
+            }
+            if (flock == null || s.alarm > 0f) {
+                continue;
+            }
+            // Someone who can be spared: a woodcutter or hunter, not a
+            // farmer with a field to keep.
+            for (Settlement.Villager v : s.villagers) {
+                if (v.alive() && !v.militia && v.tradeTo == null && !v.carrying && !v.working
+                        && v.prey == null && !v.hasBoat
+                        && (v.job == Settlement.Job.LUMBERJACK || v.job == Settlement.Job.HUNTER)) {
+                    if (!Float.isNaN(v.claimX) && vegetationRef != null) {
+                        vegetationRef.release(v.claimX, v.claimZ);
+                    }
+                    v.claimX = Float.NaN;
+                    v.claimZ = Float.NaN;
+                    v.job = Settlement.Job.SHEPHERD;
+                    v.fieldIndex = -1;
+                    v.hasWorkSite = false;
+                    break;
+                }
+            }
+        }
+        fauna.setGuards(guards);
     }
 
     // ---------------------------------------------------------------- bridges

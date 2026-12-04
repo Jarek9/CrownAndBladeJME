@@ -849,6 +849,30 @@ public final class Fauna implements java.io.Serializable {
         this.paths = paths;
     }
 
+    /** Where shepherds watch their flocks today: {x, z}. Set by the villages. */
+    private transient List<float[]> guards;
+
+    public void setGuards(List<float[]> guards) {
+        this.guards = guards;
+    }
+
+    /** Whether a shepherd watches the flock at this point. */
+    public boolean guarded(float x, float z) {
+        if (guards == null) {
+            return false;
+        }
+        for (float[] g : guards) {
+            float dx = g[0] - x, dz = g[1] - z;
+            if (dx * dx + dz * dz < SHEPHERD_WATCH * SHEPHERD_WATCH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** How far from his post a shepherd's watch reaches. */
+    public static final float SHEPHERD_WATCH = 30f;
+
     private void wolfDay(Sheep w, GameClock.Season season) {
         boolean winter = season == GameClock.Season.WINTER;
         if (w.chasing == null && w.hunger > (winter ? 0.35f : 0.5f)) {
@@ -863,6 +887,11 @@ public final class Fauna implements java.io.Serializable {
             boolean sheepThin = sheepCount() < 20, deerThin = deerCount() < 6;
             for (Sheep o : sheep) {
                 if (o.wolf || o.hunted) {
+                    continue;
+                }
+                // A flock with its shepherd standing by: not worth the risk
+                // unless the pack is starving.
+                if (!starving && !o.deer && guarded(o.x, o.z)) {
                     continue;
                 }
                 if (!starving && (o.deer ? deerThin : sheepThin)) {

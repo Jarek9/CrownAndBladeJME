@@ -117,6 +117,9 @@ public final class WorldSprites {
                 return Figure.Item.AXE;
             case HUNTER:
                 return Figure.Item.BOW;
+            case SHEPHERD:
+                // His crook: a long staff, drawn as the spear shaft.
+                return Figure.Item.SPEAR;
             case FISHER:
             default:
                 return Figure.Item.ROD;

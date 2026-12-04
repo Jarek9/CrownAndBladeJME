@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update54** (2026-12-04)
+Ostatnia aktualizacja: **update55** (2026-12-04)
 
 ---
 
@@ -44,6 +44,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
 - Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
 - Działa handel, rekrutacja i oddawanie broni.
+- Pasterze (update55).
+  - Wieś (od 5 mieszkańców), koło której pasie się stado dzikich owiec (co najmniej 4 sztuki w promieniu 110), wysyła jednego drwala lub myśliwego do pilnowania stada.
+  - Pasterz przynosi mleko i ser (0.9 żywności na wyprawę). Daje też wełnę: wiosną przy strzyży najwięcej, latem mniej, jesienią mało.
+  - Wilki omijają pilnowane stado, a myśliwi go nie ruszają, chyba że wieś głoduje.
+  - Gdy stada zabraknie, pasterz wraca do innej pracy.
+- Wełniane płaszcze (update55): rekrut z wioski z wełną dostaje płaszcz, a przycisk „Broń” rozdaje płaszcze z magazynu wioski. Żołnierz w płaszczu traci zimą połowę zdrowia i jedną trzecią lojalności w porównaniu z resztą. Rywale korzystają z tego tak samo.
 - Specjalizacja wiosek (update50): rolnicza, rybacka, myśliwska, drwali, górnicza. Wynika z tego, co wieś faktycznie wytwarza (pamięć ok. 2 miesięcy) na tle całego regionu. Wieś w swoim fachu ma +20% plonu (górnicza +25% rudy), chętniej obsadza ten zawód i wysyła nadwyżki drewna lub żelaza do sąsiadów za żywność. Gdy wieś przestaje się wyróżniać, specjalizacja wygasa.
 - Fach wpływa na pobór (update51). Myśliwi z wioski myśliwskiej przychodzą z łukami, a rybacy z rybackiej z oszczepami. Wioska drwali robi włócznie z zapasu drewna, a górnicza miecze z żelaza. Wieś rolnicza może oddać więcej ludzi. Zasada działa tak samo dla gracza i rywali.
 - Losowe zdarzenia: zaraza, napady band, wilki.
@@ -109,7 +115,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Grobla: wieś buduje drogę przez bagno, gdy nie ma innej drogi.
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
-- [ ] Wypas owiec przez wieśniaków na wrzosowiskach (pasterze jako zawód, wełna jako towar).
+- [x] Pasterze i wełna (update55).
+- [ ] Wełna w handlu karawan (wioski bez stad kupują od pasterskich).
 
 **Osady i ekonomia**
 - [x] Specjalizacja wiosek: rybacka, górnicza, rolnicza, myśliwska, drwali, z wpływem na handel (update50).
@@ -146,7 +153,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update54** | Wrzosowiska i głazy: generator `Moors`, tekstura, roślinność, pastwiska, wolniejsze pola, sprite'y głazów, minimapa, komunikat startowy. |
+| **update55** | Pasterze (`Job.SHEPHERD`): wybór pasterza, stróżowanie stada przed wilkami i myśliwymi, mleko i wełna. Wełniane płaszcze żołnierzy (`Soldier.cloak`) łagodzą zimę. Na karcie wioski jest wełna, na karcie armii płaszcze, a karta terenu pokazuje mokradło i wrzosowisko. |
+| update54 | Wrzosowiska i głazy: generator `Moors`, tekstura, roślinność, pastwiska, wolniejsze pola, sprite'y głazów, minimapa, komunikat startowy. |
 | update53 | Dawne miejsca (`Landmarks`): ruiny, kamienne kręgi i kapliczki z rozmieszczeniem, efektami w walce, morale i lojalności, AI broniącym się w ruinach, duszkami, kartą w `Picker`, komunikatami i minimapą. |
 | update52 | Mokradła: generator `Marshes`, spowolnienie marszu, koszty w `Pathfinder` i `Roads`, trzcina (`Vegetation.Species.REED` i sprite w `Trees`), gorączka bagienna, tańsze domy dzięki trzcinie, kara w walce w bagnie, tekstura terenu, minimapa, komunikat startowy. |
 | update51 | Pobór zależny od fachu (`Warband.tradeWeapon`), wyższy limit poboru w wioskach rolniczych, opis na karcie wioski, tabliczki fachu w `VillageMarkers`. |
@@ -200,6 +208,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `ShepDbg -Ddays=N <regiony>` (update55): liczba pasterzy, zapasy wełny i liczebność owiec w czasie.
 - `MoorPic` (update54): obrazek PNG wrzosowisk i głazów w 6 regionach.
 - `LandPic -Dregion=N` (update53): obrazek PNG z rozmieszczeniem dawnych miejsc.
 - `RuinTest -Dregion=N`: słabszy rywal zajmuje ruiny i trzyma szyk.

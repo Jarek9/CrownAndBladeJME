@@ -61,6 +61,8 @@ public final class Warband implements java.io.Serializable {
 
 
         public final Warband band;
+        /** A wool cloak: winter marching bites him far less. */
+        public boolean cloak;
         /** Game days he has been held up mid-march, to tell a check from a halt. */
         public float stillDays;
         public float ageDays;
@@ -966,6 +968,11 @@ public final class Warband implements java.io.Serializable {
                 w = tradeWeapon(s, v);
             }
             Soldier sol = addSoldier(v.x, v.z, w, v.ageDays);
+            if (s.wool >= 1f) {
+                // He goes to war in a cloak from the village's own wool.
+                s.wool -= 1f;
+                sol.cloak = true;
+            }
             sol.x = v.x;
             sol.z = v.z;
             sol.health = Math.max(40, v.health);
@@ -1137,6 +1144,7 @@ public final class Warband implements java.io.Serializable {
             sol.weapon = w;
         }
         distributeArms();
+        lastCloaks = issueCloaks(s);
         while (storedArms() < spareLimit()) {
             Settlement.Weapon w = takeBest(s.weapons);
             if (w == null) {
@@ -1146,6 +1154,37 @@ public final class Warband implements java.io.Serializable {
         }
         shedSurplus(s);
         return Math.max(0, storedArms() + armedMen() - before);
+    }
+
+    /** Cloaks handed out at the last visit to a village store. */
+    public transient int lastCloaks;
+
+    /** Cloaks from the village's wool for every man still without one. */
+    private int issueCloaks(Settlement s) {
+        int n = 0;
+        for (Soldier sol : soldiers) {
+            if (sol.deserted || sol.cloak) {
+                continue;
+            }
+            if (s.wool < 1f) {
+                break;
+            }
+            s.wool -= 1f;
+            sol.cloak = true;
+            n++;
+        }
+        return n;
+    }
+
+    /** Men in the ranks with a cloak against the winter. */
+    public int cloaked() {
+        int n = 0;
+        for (Soldier sol : soldiers) {
+            if (!sol.deserted && sol.alive() && sol.cloak) {
+                n++;
+            }
+        }
+        return n;
     }
 
     /**
@@ -1782,9 +1821,16 @@ public final class Warband implements java.io.Serializable {
             if (cold) {
                 // Frost bites the weakest first; nobody dies of it outright,
                 // but a long winter march leaves a band fit for little - and
-                // in a land of hard winters it bites twice as deep.
-                s.health = Math.max(20, s.health - (harshWinters ? 4 : 2));
-                s.loyalty -= harshWinters ? 0.045f : 0.025f;
+                // in a land of hard winters it bites twice as deep. A man in
+                // a good wool cloak feels a fraction of it.
+                int bite = harshWinters ? 4 : 2;
+                float sour = harshWinters ? 0.045f : 0.025f;
+                if (s.cloak) {
+                    bite = Math.max(1, bite / 2);
+                    sour /= 3f;
+                }
+                s.health = Math.max(20, s.health - bite);
+                s.loyalty -= sour;
                 if (s.loyalty <= 0f) {
                     s.loyalty = 0f;
                     s.deserted = true;

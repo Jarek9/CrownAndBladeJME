@@ -23,7 +23,9 @@ public final class Settlement implements java.io.Serializable {
 
 
     public enum Job {
-        FARMER, LUMBERJACK, HUNTER, FISHER
+        FARMER, LUMBERJACK, HUNTER, FISHER,
+        /** Watches a flock on the hills: milk and cheese, and wool at shearing. */
+        SHEPHERD
     }
 
     /**
@@ -214,6 +216,10 @@ public final class Settlement implements java.io.Serializable {
     public float loyalty = 0.75f;
 
     public float wood;
+    /** Fleeces from the village's flock: spun for cloaks against the winter. */
+    public float wool;
+    /** Most wool a village keeps in its lofts. */
+    public static final float WOOL_CAP = 40f;
     /** Timber set aside for a bridge over the river nearby. */
     public float bridgeTimber;
     /** Game days the warning bell keeps ringing: an army is on its way. */

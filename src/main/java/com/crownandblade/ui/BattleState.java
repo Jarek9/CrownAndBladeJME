@@ -1359,6 +1359,9 @@ public class BattleState extends BaseAppState {
                 if (hulls > 0) {
                     log.post(I18n.get("msg.boats", hulls, band.boats, band.boatsNeeded()));
                 }
+                if (band.lastCloaks > 0) {
+                    log.post(I18n.get("msg.cloaks", band.lastCloaks, here.name, band.cloaked(), band.strength()));
+                }
                 break;
             }
             case TRADE: {

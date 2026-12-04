@@ -390,6 +390,7 @@ public final class Picker {
                 + I18n.get("stats.equipment", band.storedArms() == 0
                         ? I18n.get("equip.none")
                         : I18n.get("stats.weapons", band.storedArms() + "/" + band.spareLimit()))
+                + (band.cloaked() > 0 ? "\n" + I18n.get("stats.cloaks", band.cloaked(), band.strength()) : "")
                 + (band.starving ? "\n" + I18n.get("stats.starving") : "");
     }
 
@@ -401,6 +402,7 @@ public final class Picker {
                 + I18n.get("stats.equipment", s.weapon == null
                         ? I18n.get("equip.none")
                         : I18n.get("loot." + s.weapon.name().toLowerCase(Locale.ROOT)))
+                + (s.cloak ? ", " + I18n.get("equip.cloak") : "")
                 + (s.deserted ? "" : "\n" + I18n.get("stats.morale", Math.round(s.morale * 100f))
                         + (s.veterancy() > 0 ? ", " + I18n.get("stats.vet" + s.veterancy(), s.kills) : ""))
                 + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
@@ -435,7 +437,10 @@ public final class Picker {
         int iz = Math.round(z);
         WorldMap.Terrain t = map.terrain(clamp(ix), clamp(iz));
         float altitude = map.height(clamp(ix), clamp(iz)) - map.waterLine();
-        return I18n.get("terrain." + t.name().toLowerCase(Locale.ROOT)) + "\n"
+        String ground = map.marshAt(x, z) > 0.4f ? I18n.get("ground.marsh")
+                : map.moorAt(x, z) > 0.4f ? I18n.get("ground.moor")
+                : I18n.get("terrain." + t.name().toLowerCase(Locale.ROOT));
+        return ground + "\n"
                 + I18n.get("stats.altitude", Math.round(Math.max(0f, altitude) * 1000f)) + "\n"
                 + I18n.get("stats.grass", percent(fauna.grassAt(x, z)));
     }
@@ -471,6 +476,7 @@ public final class Picker {
                         + I18n.get(s.craft.key() + ".levy") + "\n" : "")
                 + I18n.get("stats.food", Math.round(s.food)) + "\n"
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
+                + (s.wool >= 1f ? I18n.get("stats.wool", Math.round(s.wool)) + "\n" : "")
                 + I18n.get("stats.boats", s.boats) + "\n"
                 + (s.palisade > 0f ? I18n.get("stats.palisade", percent(s.palisade)) + "\n" : "")
                 + (s.sickDays > 0f ? I18n.get("stats.sick", Math.round(s.sickDays)) + "\n" : "")
