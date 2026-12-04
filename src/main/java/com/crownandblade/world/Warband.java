@@ -1722,6 +1722,16 @@ public final class Warband implements java.io.Serializable {
 
         food -= needed;
         captain.health = Math.min(captain.maxHealth, captain.health + (camped ? 14 : cold ? 0 : 4));
+        if (nearSickness()) {
+            // Camped by a village with fever in it: the men sicken too. Nobody
+            // dies of it here, but a band that lingers is fit for nothing.
+            for (Soldier s : soldiers) {
+                if (!s.deserted) {
+                    s.health = Math.max(15, s.health - 9);
+                }
+            }
+            return;
+        }
         for (Soldier s : soldiers) {
             s.ageDays += 1f;
             if (s.deserted) {
@@ -1729,9 +1739,10 @@ public final class Warband implements java.io.Serializable {
             }
             if (cold) {
                 // Frost bites the weakest first; nobody dies of it outright,
-                // but a long winter march leaves a band fit for little.
-                s.health = Math.max(20, s.health - 2);
-                s.loyalty -= 0.025f;
+                // but a long winter march leaves a band fit for little - and
+                // in a land of hard winters it bites twice as deep.
+                s.health = Math.max(20, s.health - (harshWinters ? 4 : 2));
+                s.loyalty -= harshWinters ? 0.045f : 0.025f;
                 if (s.loyalty <= 0f) {
                     s.loyalty = 0f;
                     s.deserted = true;
@@ -1742,6 +1753,25 @@ public final class Warband implements java.io.Serializable {
             s.health = Math.min(s.maxHealth, s.health + (camped ? 9 : 3));
             s.loyalty = Math.min(1f, s.loyalty + 0.03f);
         }
+    }
+
+    /** The region has hard winters: marching in the snow costs double. */
+    private transient boolean harshWinters;
+
+    public void setHarshWinters(boolean harsh) {
+        harshWinters = harsh;
+    }
+
+    private boolean nearSickness() {
+        if (settlements == null) {
+            return false;
+        }
+        for (Settlement v : settlements.all()) {
+            if (v.sickDays > 0f && captain.distanceTo(v.x, v.z) < v.radius + 18f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void settleDeserters() {

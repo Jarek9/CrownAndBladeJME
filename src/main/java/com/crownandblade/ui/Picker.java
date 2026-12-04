@@ -451,6 +451,7 @@ public final class Picker {
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
                 + I18n.get("stats.boats", s.boats) + "\n"
                 + (s.palisade > 0f ? I18n.get("stats.palisade", percent(s.palisade)) + "\n" : "")
+                + (s.sickDays > 0f ? I18n.get("stats.sick", Math.round(s.sickDays)) + "\n" : "")
                 + (s.request != null ? I18n.get("stats.request", I18n.get("request."
                         + s.request.name().toLowerCase(Locale.ROOT))) + "\n" : "")
                 + (s.mine || s.iron > 0.5f ? I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron)) + "\n" : "")

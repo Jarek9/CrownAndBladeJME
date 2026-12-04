@@ -22,6 +22,8 @@ import java.util.Random;
  * it owes nobody loyalty and when the band at its gate is large.
  */
 public final class Conflict implements java.io.Serializable {
+    /** Men of the player's armies fallen, and enemies his men brought down. */
+    public int playerLost, playerSlain;
     private static final long serialVersionUID = 1L;
 
 
@@ -560,6 +562,12 @@ public final class Conflict implements java.io.Serializable {
             }
             if (u instanceof Warband.Soldier) {
                 ((Warband.Soldier) u).kills++;
+            }
+            // The tally for the end of the campaign in this region.
+            if (t.faction() == Faction.PLAYER && !(t instanceof Settlement.Villager)) {
+                playerLost++;
+            } else if (u.faction() == Faction.PLAYER) {
+                playerSlain++;
             }
             events.add(new Event(t instanceof Warband.Captain ? EventKind.CAPTAIN_FELL : EventKind.DEATH,
                     t.x, t.z, t.faction(), t instanceof Warband.Captain ? ((Warband.Captain) t).name : null));

@@ -502,6 +502,18 @@ public final class Vegetation implements java.io.Serializable {
         return false;
     }
 
+    /**
+     * Fire has been through: the plant stands dead from today, a blackened
+     * snag that falls in its time like any other.
+     */
+    public void scorch(Plant p, double day) {
+        p.lifespan = Math.max(0.01f, (float) (day - p.birthDay) - 0.01f);
+        p.stage = 2;
+        p.claimed = false;
+        dirty[chunkOf(p.x, p.z)] = true;
+        revision++;
+    }
+
     /** Removes every plant within a radius, for a building plot. */
     public void clearAround(float x, float z, float radius) {
         for (int i = plants.size() - 1; i >= 0; i--) {

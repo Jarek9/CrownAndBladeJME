@@ -516,6 +516,7 @@ public class BattleState extends BaseAppState {
 
         vegetation = resume != null ? resume.vegetation
                 : new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
+        wildfire = new com.crownandblade.world.Wildfire(vegetation, settlements, campaign.regionSeed(region));
         forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
         for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS; i++) {
             rebuildPlantChunk(i);
@@ -538,6 +539,7 @@ public class BattleState extends BaseAppState {
         com.crownandblade.render.Glow glow = new com.crownandblade.render.Glow(app.getAssetManager());
         worldNode.attachChild(glow.geometry());
         worldSprites.setGlow(glow);
+        worldSprites.setFires(wildfire.burning());
         Sfx.setListener(app.getListener());
         birds = new com.crownandblade.render.Birds(sprites, app.getAssetManager(), map, campaign.regionSeed(region));
         worldNode.attachChild(birds.node());
@@ -941,8 +943,10 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]), panOf(at[0], at[1]));
         }
         settlements.setFocus(focus.x, focus.z, zoom * 1.4f);
-        settlements.setDownpour(weather.kind() == Weather.Kind.RAIN && weather.isFalling()
-                && weather.intensity() > 0.7f);
+        boolean downpour = weather.kind() == Weather.Kind.RAIN && weather.isFalling()
+                && weather.intensity() > 0.7f;
+        settlements.setDownpour(downpour);
+        regionState.setDownpour(downpour);
         regionState.conflict.setRain(weather.kind() == Weather.Kind.RAIN && weather.isFalling());
         fauna.setFocus(focus.x, focus.z, zoom * 1.4f);
         settlements.advance(elapsed);
@@ -1064,6 +1068,7 @@ public class BattleState extends BaseAppState {
         announceBuilds();
         wolves(tpf);
         announceTrades(tpf);
+        announceDisasters();
         announcePalisades();
         // The dock's idle line takes turns between the parts of the
         // controls, so none has to be squeezed to fit.
@@ -1793,7 +1798,19 @@ public class BattleState extends BaseAppState {
             // The battle is over; its save, if any, is spent.
             Campaign.battleFile(campaign.slot()).delete();
             Sfx.play(Sfx.Cue.FANFARE);
-            outcome.setText(I18n.get("battle.victory", Campaign.label(region)));
+            int held = 0, total = 0;
+            for (Settlement s : settlements.all()) {
+                total++;
+                if (s.owner == Faction.PLAYER) {
+                    held++;
+                }
+            }
+            new VictorySummary(ui, getApplication().getAssetManager(), width, height, fontSize,
+                    Campaign.label(region), (int) clock.days(), held, total,
+                    regionState.conflict.playerSlain, regionState.conflict.playerLost,
+                    campaign.retinue(), Math.min(4, campaign.conqueredCount() / 2));
+            outcomeHint.setText("");
+            return;
         } else {
             Sfx.play(Sfx.Cue.DIRGE);
             // The men who followed him fell or scattered with him.
@@ -1909,6 +1926,72 @@ public class BattleState extends BaseAppState {
         remnants.simulate(clock.days());
         weather.simulate(clock.days(), clock.season());
         regionState.simulate(clock.days());
+        boolean raining = weather.kind() == Weather.Kind.RAIN && weather.isFalling();
+        int today = (int) clock.days();
+        if (today != dryCheckedDay) {
+            dryCheckedDay = today;
+            drought(raining, today);
+        }
+        wildfire.advance(com.crownandblade.core.GameClock.TICK_DAYS, clock.days(), raining);
+    }
+
+    /** Forest fires and sickness, as they start and end. */
+    private void announceDisasters() {
+        float[] fire = wildfire.drainStarted();
+        if (fire != null) {
+            Settlement near = nearestVillage(fire[0], fire[1]);
+            log.post(I18n.get("msg.wildfire", near == null ? "-" : near.name), fire[0], fire[1]);
+            minimap.ping(fire[0], fire[1], new ColorRGBA(1f, 0.45f, 0.1f, 1f));
+            Sfx.play(Sfx.Cue.FIRE, 0.6f);
+        }
+        int burnt = wildfire.drainOut();
+        if (burnt >= 0) {
+            log.post(I18n.get("msg.wildfireout", burnt));
+        }
+        for (Settlements.Outbreak o : settlements.drainOutbreaks()) {
+            Settlement v = o.village;
+            String key = o.kind == 0 ? "msg.plague" : o.kind == 1 ? "msg.plaguespread" : "msg.plagueover";
+            if (o.kind == 2) {
+                log.post(I18n.get(key, v.name, o.dead), v.x, v.z);
+            } else {
+                log.post(I18n.get(key, v.name), v.x, v.z);
+                minimap.ping(v.x, v.z, new ColorRGBA(0.6f, 0.8f, 0.2f, 1f));
+            }
+        }
+    }
+
+    private Settlement nearestVillage(float x, float z) {
+        Settlement best = null;
+        float bd = Float.MAX_VALUE;
+        for (Settlement s : settlements.all()) {
+            float d = (float) Math.hypot(s.x - x, s.z - z);
+            if (d < bd) {
+                bd = d;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    /** Days without rain; a long dry spell in summer is when woods catch fire. */
+    private int dryDays, dryCheckedDay = -1;
+    private com.crownandblade.world.Wildfire wildfire;
+
+    private void drought(boolean raining, int today) {
+        if (raining || weather.kind() == Weather.Kind.SNOW) {
+            dryDays = 0;
+            return;
+        }
+        dryDays++;
+        if (clock.season() != com.crownandblade.core.GameClock.Season.SUMMER || dryDays < 10) {
+            return;
+        }
+        // The longer the drought, the likelier a spark catches; a wet land
+        // rarely gets that dry in the first place.
+        float chance = 0.025f * Math.min(3f, (dryDays - 9) / 4f);
+        if (new java.util.Random(campaign.regionSeed(region) ^ today * 31L).nextFloat() < chance) {
+            wildfire.spark(clock.days());
+        }
     }
 
     @Override

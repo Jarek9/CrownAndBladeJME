@@ -94,7 +94,8 @@ public final class Weather implements java.io.Serializable {
         if (kind != Kind.CLEAR) {
             kind = Kind.CLEAR;
             target = 0f;
-            spellEndsDay = day + 2 + rng.nextInt(8);
+            // A wet land gets shorter breaks between its rains.
+            spellEndsDay = day + (2 + rng.nextInt(8)) / rainfall;
             return;
         }
 

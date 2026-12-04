@@ -186,6 +186,12 @@ public final class Settlement implements java.io.Serializable {
     public float wood;
     /** Game days the warning bell keeps ringing: an army is on its way. */
     public float warning;
+    /** Days of sickness left; 0 when the village is well. */
+    public float sickDays;
+    /** Days the survivors of a sickness are spared another. */
+    public float immuneDays;
+    /** Dead in the current sickness, for the news when it passes. */
+    public int plagueDead;
     /** Whether the village was huddled in its square last frame. */
     public transient boolean wasAlarmed;
     public int boats;
@@ -439,6 +445,11 @@ public final class Settlement implements java.io.Serializable {
     /**
      * Daily upkeep, mood, births and smithing; true when the store ran dry.
      */
+    /** What the village can keep before it spoils. */
+    public float granary() {
+        return 40f + 9f * population();
+    }
+
     boolean consume(Random rng, float consumptionModifier) {
         boolean starving = false;
         food -= population() * EAT_PER_DAY * consumptionModifier;
@@ -456,6 +467,15 @@ public final class Settlement implements java.io.Serializable {
                 dead.wound(dead.health + 1);
                 fallen.add(dead);
             }
+        }
+
+        // A village has only so much storage - barns, cellars, a smokehouse.
+        // Grain over what it can keep spoils a little every day, so a store
+        // reflects the last seasons' work rather than growing into the
+        // thousands, and a lean year or a hard winter can actually bite.
+        float barn = granary();
+        if (food > barn) {
+            food -= (food - barn) * 0.15f;
         }
 
         // Mood follows the larder, and falls faster than it rises: a village

@@ -347,6 +347,7 @@ public final class WorldSprites {
                     ColorRGBA.White, LIFT_FIGURE * size);
         }
 
+        treeFires(map, realTime);
         batch.flush();
         if (smoke != null) {
             smoke.end();
@@ -460,6 +461,37 @@ public final class WorldSprites {
                         (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
                         0.38f + 0.37f * hearth, 0.84f);
+            }
+        }
+    }
+
+    /** Trees alight in a forest fire; null or empty when there is none. */
+    private List<com.crownandblade.world.Vegetation.Plant> fires;
+
+    public void setFires(List<com.crownandblade.world.Vegetation.Plant> fires) {
+        this.fires = fires;
+    }
+
+    /** A burning tree: flames up the trunk, a glow on the ground, dark smoke. */
+    private void treeFires(BattleMap map, float realTime) {
+        if (fires == null) {
+            return;
+        }
+        for (int i = 0; i < fires.size(); i++) {
+            com.crownandblade.world.Vegetation.Plant p = fires.get(i);
+            float ground = map.elevationAt(p.x, p.z);
+            int seed = (int) (p.x * 13 + p.z * 7);
+            // Flames up the whole tree, the crown burning hardest.
+            for (int k = 0; k < 3; k++) {
+                batch.add(sprites.fire((int) (realTime * 12f) + seed + k * 5),
+                        p.x + (float) Math.cos(seed + k * 2.1) * 0.45f, ground + 0.5f + k * 1.25f,
+                        p.z + (float) Math.sin(seed + k * 2.1) * 0.35f, 1.5f + 0.35f * k, ColorRGBA.White, LIFT_HOUSE);
+            }
+            if (glow != null) {
+                glow.pool(p.x, ground, p.z, 6.5f, 0.38f, realTime, (p.x * 0.07f) % 1f);
+            }
+            if (smoke != null && i < 60) {
+                smoke.column(p.x, ground + 4f, p.z, realTime * 1.4f, (p.x * 0.07f) % 1f, 4, 1.2f, 0.5f, 0.25f);
             }
         }
     }

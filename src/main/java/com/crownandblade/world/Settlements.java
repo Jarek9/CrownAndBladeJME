@@ -609,6 +609,7 @@ public final class Settlements implements java.io.Serializable {
 
         vegetationRef = vegetation;
         faunaRef = fauna;
+        plague(day);
         for (Settlement s : settlements) {
             migrate(s);
             fetchLoot(s);
@@ -1034,6 +1035,104 @@ public final class Settlements implements java.io.Serializable {
         return season == GameClock.Season.WINTER ? 1.5f * winterHunger : 1f;
     }
 
+    // ---------------------------------------------------------------- plague
+
+    /** How prone the region is to sickness; a wet land breeds fevers. */
+    private transient float plagueRisk = 1f;
+
+    /** A village fell sick, spread it, or got over it: for the news. */
+    public static final class Outbreak {
+        public final Settlement village;
+        /** 0 broke out, 1 spread here from a neighbour, 2 passed. */
+        public final int kind;
+        public final int dead;
+
+        Outbreak(Settlement village, int kind, int dead) {
+            this.village = village;
+            this.kind = kind;
+            this.dead = dead;
+        }
+    }
+
+    private transient List<Outbreak> outbreaks;
+
+    public List<Outbreak> drainOutbreaks() {
+        if (outbreaks == null || outbreaks.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Outbreak> out = new ArrayList<>(outbreaks);
+        outbreaks.clear();
+        return out;
+    }
+
+    private void tell(Settlement s, int kind, int dead) {
+        if (outbreaks == null) {
+            outbreaks = new ArrayList<>();
+        }
+        outbreaks.add(new Outbreak(s, kind, dead));
+    }
+
+    /**
+     * Sickness, once a day. A crowded village in the damp seasons can fall
+     * ill; while it is sick its people weaken, some die, nobody trusts the
+     * lord who lets it happen, and the fever creeps to neighbouring villages
+     * along the roads. After a couple of weeks it passes and the survivors
+     * are spared for a season. Armies do well to keep away (see Warband).
+     */
+    private void plague(double day) {
+        boolean damp = season == GameClock.Season.SPRING || season == GameClock.Season.AUTUMN;
+        for (Settlement s : settlements) {
+            if (s.immuneDays > 0f) {
+                s.immuneDays -= 1f;
+            }
+            if (s.sickDays > 0f) {
+                s.sickDays -= 1f;
+                for (Settlement.Villager v : s.villagers) {
+                    v.health = Math.max(8, v.health - 7);
+                }
+                if (!s.villagers.isEmpty() && rng.nextFloat() < 0.18f) {
+                    Settlement.Villager dead = s.villagers.remove(rng.nextInt(s.villagers.size()));
+                    if (dead.prey != null) {
+                        dead.prey.claimed = false;
+                        dead.prey.hunted = false;
+                    }
+                    dead.wound(dead.health + 1);
+                    s.fallen.add(dead);
+                    s.plagueDead++;
+                }
+                s.loyalty = Math.max(0f, s.loyalty - 0.012f);
+                if (s.sickDays <= 0f) {
+                    s.sickDays = 0f;
+                    s.immuneDays = 80f;
+                    tell(s, 2, s.plagueDead);
+                    s.plagueDead = 0;
+                }
+                continue;
+            }
+            if (s.immuneDays > 0f || s.population() < 6) {
+                continue;
+            }
+            // Catching it from a sick neighbour down the road.
+            for (Settlement o : settlements) {
+                if (o != s && o.sickDays > 1f && Math.hypot(o.x - s.x, o.z - s.z) < 120f
+                        && rng.nextFloat() < 0.035f) {
+                    s.sickDays = 9f + rng.nextInt(6);
+                    tell(s, 1, 0);
+                    break;
+                }
+            }
+            if (s.sickDays > 0f) {
+                continue;
+            }
+            float crowd = s.capacity > 0 ? s.population() / (float) s.capacity : 1f;
+            float chance = 0.0007f * plagueRisk * (damp ? 1.6f : 1f) * (crowd > 0.9f ? 2f : 1f);
+            if (rng.nextFloat() < chance) {
+                s.sickDays = 10f + rng.nextInt(6);
+                tell(s, 0, 0);
+            }
+        }
+    }
+
     /** The region's soil and winters, from its traits. */
     private transient float fertility = 1f, winterHunger = 1f;
     /** Extra ore outcrops to place, if they have not been placed yet. */
@@ -1043,6 +1142,7 @@ public final class Settlements implements java.io.Serializable {
         fertility = traits.fertility();
         winterHunger = traits.winterHunger();
         extraDeposits = traits.extraDeposits();
+        plagueRisk = traits.has(RegionTraits.Trait.WET) ? 2.2f : 1f;
     }
 
     /**

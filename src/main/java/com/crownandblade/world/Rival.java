@@ -249,6 +249,11 @@ public final class Rival implements java.io.Serializable {
             }
         }
 
+        // The land itself: a lord who knows his region acts on it.
+        if (regionSense(day, mine)) {
+            return;
+        }
+
         // Expand: unclaimed villages first, then the player's if he is weak.
         // Each candidate is weighed by distance, by how many men would stand
         // against him there, and by what it is worth - a big, rich village
@@ -274,7 +279,8 @@ public final class Rival implements java.io.Serializable {
             orderHulls();
         }
         for (Settlement s : settlements.all()) {
-            if (s.owner == band.faction || claimedByFriend(s)) {
+            if (s.owner == band.faction || claimedByFriend(s) || s.sickDays > 0f) {
+                // Nobody marches his army into a fever.
                 continue;
             }
             if (!s.reachable && !band.canSail() && mainlandLeft) {
@@ -732,6 +738,101 @@ public final class Rival implements java.io.Serializable {
     private int want;
 
     /** Marches to open ground a little outside a village, to camp there. */
+    // ------------------------------------------------------- the region
+
+    /** The region's character and today's sky, given by the region each day. */
+    private transient RegionTraits traits;
+    private transient boolean downpour;
+
+    public void setConditions(RegionTraits traits, boolean downpour) {
+        this.traits = traits;
+        this.downpour = downpour;
+    }
+
+    /**
+     * What a lord who knows this land does that a stranger would not:
+     * in outlaw country he rides out to meet a gang before it reaches his
+     * villages; in wolf country he hunts the packs that prowl his flocks;
+     * where winters are hard he is in quarters by a full larder before the
+     * snow; in a wet land he does not lead a company of archers out into a
+     * downpour.
+     *
+     * @return true when the region gave him something to do
+     */
+    private boolean regionSense(double day, float mine) {
+        if (traits == null) {
+            return false;
+        }
+        if (traits.has(RegionTraits.Trait.OUTLAWS) && bands != null) {
+            for (Warband gang : bands) {
+                if (gang.faction != Faction.BANDIT || !gang.alive() || gang.dissolved
+                        || mine < gang.might() * 0.9f) {
+                    continue;
+                }
+                for (Settlement s : settlements.all()) {
+                    if (s.owner == band.faction && gang.captain.distanceTo(s.x, s.z) < s.radius + 60f) {
+                        campSite = null;
+                        attack(gang);
+                        return true;
+                    }
+                }
+            }
+        }
+        if (traits.has(RegionTraits.Trait.WOLVES) && fauna != null
+                && band.food < (band.strength() + 1) * 4f && band.order() != Warband.Order.HUNT) {
+            for (Fauna.Sheep w : fauna.sheep()) {
+                if (!w.wolf || w.claimed || band.captain.distanceTo(w.x, w.z) > 70f) {
+                    continue;
+                }
+                for (Settlement s : settlements.all()) {
+                    if (s.owner == band.faction && Math.hypot(w.x - s.x, w.z - s.z) < s.radius + 50f) {
+                        campSite = null;
+                        band.orderHunt(w);
+                        return true;
+                    }
+                }
+            }
+        }
+        int dayOfYear = (int) (day % 160.0);
+        if (traits.has(RegionTraits.Trait.HARSH) && dayOfYear >= 130 && dayOfYear < 140) {
+            // The last days of autumn: into winter quarters by the best larder.
+            Settlement larder = richestOwn();
+            if (larder != null) {
+                if (band.isCamped() && band.captain.distanceTo(larder.x, larder.z) < larder.radius + 25f) {
+                    return true;
+                }
+                if (campSite == null) {
+                    goCamp(larder);
+                } else if (band.arrived() || band.order() == Warband.Order.CAMP) {
+                    band.pitchCamp();
+                }
+                return true;
+            }
+        }
+        if (downpour && archerShare() > 0.4f && band.targetVillage() == null && band.enemy() == null) {
+            // Bowstrings soak and arrows fly short: he waits it out.
+            if (!band.isCamped()) {
+                band.pitchCamp();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private float archerShare() {
+        int bows = 0, men = 0;
+        for (Warband.Soldier s : band.soldiers()) {
+            if (s.deserted || !s.alive()) {
+                continue;
+            }
+            men++;
+            if (s.weapon == Settlement.Weapon.BOW) {
+                bows++;
+            }
+        }
+        return men == 0 ? 0f : bows / (float) men;
+    }
+
     private void goCamp(Settlement s) {
         float away = player != null && player.alive()
                 ? (float) Math.atan2(s.z - player.z(), s.x - player.x())
@@ -841,7 +942,8 @@ public final class Rival implements java.io.Serializable {
     private Settlement richestOwn() {
         Settlement best = null;
         for (Settlement s : settlements.all()) {
-            if (s.owner == band.faction && (best == null || s.food > best.food)) {
+            // A larder with fever in the village is no place to quarter men.
+            if (s.owner == band.faction && s.sickDays <= 0f && (best == null || s.food > best.food)) {
                 best = s;
             }
         }

@@ -152,9 +152,22 @@ public final class Region implements java.io.Serializable {
     private transient float outlawWait = 1f;
     private transient int outlawMen;
 
+    private transient RegionTraits traits;
+    private transient boolean downpour;
+
     public void setTraits(RegionTraits traits) {
+        this.traits = traits;
         outlawWait = traits.outlawWait();
         outlawMen = traits.outlawMen();
+    }
+
+    public RegionTraits traits() {
+        return traits;
+    }
+
+    /** Heavy rain falling now; the rivals' judgement takes it in. */
+    public void setDownpour(boolean downpour) {
+        this.downpour = downpour;
     }
 
     /** Gangs that formed since the last call, for the news. */
@@ -184,7 +197,8 @@ public final class Region implements java.io.Serializable {
         }
         outlaws.removeIf(b -> b.band().dissolved
                 || (!b.band().alive() && b.band().soldiers().isEmpty()));
-        if (!outlaws.isEmpty()) {
+        // Outlaw country can carry two gangs at once; elsewhere one is plenty.
+        if (outlaws.size() >= (outlawMen > 0 ? 2 : 1)) {
             return;
         }
         banditTimer -= 1f;
@@ -464,7 +478,9 @@ public final class Region implements java.io.Serializable {
     private final Random talk = new Random();
 
     public void simulate(double day) {
+        boolean harsh = traits != null && traits.has(RegionTraits.Trait.HARSH);
         for (Warband b : bands) {
+            b.setHarshWinters(harsh);
             b.simulate(day);
         }
         if (day - lastTalk >= 1.0) {
@@ -479,6 +495,7 @@ public final class Region implements java.io.Serializable {
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {
             r.setFauna(fauna);
+            r.setConditions(traits, downpour);
             r.think(day);
             // A rival grown strong sends a lieutenant off to take villages
             // while he holds his ground.
