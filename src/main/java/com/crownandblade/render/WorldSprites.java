@@ -171,6 +171,13 @@ public final class WorldSprites {
     /** Soft smoke drawn as blended puffs; null draws none. */
     private Smoke smoke;
 
+    /** Firelight pools on the ground; null draws none. */
+    private Glow glow;
+
+    public void setGlow(Glow glow) {
+        this.glow = glow;
+    }
+
     public void setSmoke(Smoke smoke) {
         this.smoke = smoke;
         smoke.setWind(wind);
@@ -220,6 +227,9 @@ public final class WorldSprites {
         if (smoke != null) {
             smoke.begin();
         }
+        if (glow != null) {
+            glow.begin();
+        }
 
         for (float[] d : settlements.deposits()) {
             batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, ColorRGBA.White, LIFT_HOUSE);
@@ -252,6 +262,9 @@ public final class WorldSprites {
                 float gy = map.elevationAt(b.rallyX, b.rallyZ);
                 batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
                         gy, b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
+                if (glow != null) {
+                    glow.pool(b.rallyX, gy, b.rallyZ, 4.4f, 0.40f, realTime, (b.rallyX * 0.05f) % 1f);
+                }
                 if (smoke != null) {
                     smoke.column(b.rallyX, gy + 1.2f, b.rallyZ, realTime, (b.rallyX * 0.05f) % 1f,
                             4, 0.35f, 0.30f, 0.80f);
@@ -337,6 +350,9 @@ public final class WorldSprites {
         batch.flush();
         if (smoke != null) {
             smoke.end();
+        }
+        if (glow != null) {
+            glow.end();
         }
     }
 
@@ -457,6 +473,9 @@ public final class WorldSprites {
             float size = 1.1f + 0.3f * (k % 3);
             batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
                     size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
+        }
+        if (glow != null) {
+            glow.pool(h.x, ground, h.z, 8f, 0.42f, realTime, (h.x * 0.07f) % 1f);
         }
         if (smoke != null) {
             // A burning roof throws up a thick, dark column.

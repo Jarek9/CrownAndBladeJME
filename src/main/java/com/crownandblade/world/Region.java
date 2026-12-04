@@ -394,6 +394,26 @@ public final class Region implements java.io.Serializable {
      * the village can spare without going hungry itself. Quartering is a
      * burden, though, and a village that feeds an army grumbles a little.
      */
+    /**
+     * A village with its lord's army close by sleeps easier: loyalty creeps
+     * up for every day the banner stands near it. Holding a region is then
+     * also a matter of being seen in it, not only of having taken it once.
+     */
+    private void garrisons() {
+        for (Settlement s : settlements.all()) {
+            if (s.population() == 0 || s.alarm > 0f) {
+                continue;
+            }
+            for (Warband b : bands) {
+                if (b.alive() && !b.dissolved && b.faction == s.owner
+                        && b.captain.distanceTo(s.x, s.z) < s.radius + 28f) {
+                    s.loyalty = Math.min(1f, s.loyalty + 0.02f);
+                    break;
+                }
+            }
+        }
+    }
+
     private void quarters() {
         for (Warband b : bands) {
             if (!b.alive() || b.dissolved || !b.faction.isLord() || !b.isCamped()) {
@@ -446,6 +466,7 @@ public final class Region implements java.io.Serializable {
             outlaws(day);
             petitions.daily(settlements, bands, fauna);
             quarters();
+            garrisons();
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {
