@@ -1157,6 +1157,16 @@ public class BattleState extends BaseAppState {
         announceTrades(tpf);
         announceDisasters();
         refreshBridges();
+        for (Object[] f : regionState.drainFortNews()) {
+            com.crownandblade.world.Landmarks.Site site = (com.crownandblade.world.Landmarks.Site) f[0];
+            Faction who = (Faction) f[1];
+            boolean taken = (Boolean) f[2];
+            log.post(I18n.get(taken ? "msg.fort.taken" : "msg.fort.built", I18n.get(who.key()), site.name),
+                    site.x, site.z);
+            if (who == band.faction) {
+                Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
+            }
+        }
         for (Settlement s : settlements.drainCrafts()) {
             if (s.craft == null) {
                 continue;
@@ -2505,7 +2515,9 @@ public class BattleState extends BaseAppState {
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             // The old places as small stone-grey marks, under everything else.
             dots.add(new float[]{l.x, l.z, 0.12f, 0.10f, 0.08f, 3.4f});
-            dots.add(new float[]{l.x, l.z, 0.80f, 0.78f, 0.70f, 2.4f});
+            ColorRGBA held = l.owner == null ? null : l.owner.colour();
+            dots.add(held == null ? new float[]{l.x, l.z, 0.80f, 0.78f, 0.70f, 2.4f}
+                    : new float[]{l.x, l.z, held.r, held.g, held.b, l.fortified() ? 3.0f : 2.4f});
         }
         for (Settlement s : settlements.all()) {
             // A village in trouble wears a frame in the trouble's colour

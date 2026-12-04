@@ -105,6 +105,10 @@ public final class Rival implements java.io.Serializable {
         if (holdRuin(threat, mine, theirs)) {
             return;
         }
+        // An enemy's fort left with nobody in it is there for the taking.
+        if ((threat == null || band.captain.distanceTo(threat.captain) > 90f) && seizeFort()) {
+            return;
+        }
 
         // Beaten, or bleeding: he breaks off and rides for his own land before
         // the fight takes him and his house with it. Living to fight again is
@@ -857,6 +861,45 @@ public final class Rival implements java.io.Serializable {
 
     private transient Landmarks.Site heldRuin;
 
+    private boolean seizeFort() {
+        BattleMap map = band.map();
+        if (map == null || band.strength() < 4) {
+            return false;
+        }
+        Landmarks.Site best = null;
+        float bestD = 140f;
+        for (Landmarks.Site site : map.landmarks().all()) {
+            if (!site.fortified() || site.owner == band.faction
+                    || diplomacy.atPeace(band.faction, site.owner)) {
+                continue;
+            }
+            boolean manned = false;
+            for (Warband b : bands) {
+                if (b.alive() && b.faction == site.owner && b.captain.distanceTo(site.x, site.z) < 40f) {
+                    manned = true;
+                    break;
+                }
+            }
+            float d = site.distanceTo(band.x(), band.z());
+            if (!manned && d < bestD) {
+                bestD = d;
+                best = site;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        campSite = null;
+        if (bestD < 3f) {
+            if (!band.isCamped()) {
+                band.pitchCamp();
+            }
+        } else if (band.order() != Warband.Order.MOVE) {
+            band.orderMove(best.x, best.z);
+        }
+        return true;
+    }
+
     private boolean holdRuin(Warband threat, float mine, float theirs) {
         BattleMap map = band.map();
         Landmarks.Site fort = map == null || threat == null ? null
@@ -985,6 +1028,14 @@ public final class Rival implements java.io.Serializable {
     }
 
     private void goCamp(Settlement s) {
+        // A fort of his own within reach is the best camp there is.
+        BattleMap map = band.map();
+        Landmarks.Site fort = map == null ? null : map.landmarks().fortOf(band.faction, s.x, s.z, 100f);
+        if (fort != null) {
+            campSite = new float[]{fort.x, fort.z};
+            band.orderMove(fort.x, fort.z);
+            return;
+        }
         float away = player != null && player.alive()
                 ? (float) Math.atan2(s.z - player.z(), s.x - player.x())
                 : rng.nextFloat() * (float) Math.PI * 2f;

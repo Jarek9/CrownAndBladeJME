@@ -31,6 +31,15 @@ public final class Landmarks implements java.io.Serializable {
         public final String name;
         /** Facing of the sprite, 0..7. */
         public final int orientation;
+        /** A ruin made good: who holds it, or null while it lies empty. */
+        public Faction owner;
+        /** Rebuilding done, 0 a bare ruin .. 1 a fort with a palisade. */
+        public float work;
+
+        /** Rebuilt and garrisoned by someone. */
+        public boolean fortified() {
+            return kind == Kind.RUIN && owner != null && work >= 1f;
+        }
 
         Site(Kind kind, float x, float z, String name, int orientation) {
             this.kind = kind;
@@ -73,6 +82,16 @@ public final class Landmarks implements java.io.Serializable {
             }
         }
         return best;
+    }
+
+    /** A fort of a faction within {@code reach} of a point, or null. */
+    public Site fortOf(Faction faction, float x, float z, float reach) {
+        for (Site s : sites) {
+            if (s.fortified() && s.owner == faction && s.distanceTo(x, z) < reach) {
+                return s;
+            }
+        }
+        return null;
     }
 
     /** Whether nothing should grow or be built here: the site itself. */

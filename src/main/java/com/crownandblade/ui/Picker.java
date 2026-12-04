@@ -111,7 +111,7 @@ public final class Picker {
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
             float depth = frameDepth(cam, cursor, l.x, map.elevationAt(l.x, l.z), l.z,
-                    sprites.landmarkFrame(l.kind), size);
+                    sprites.landmarkFrame(l), size);
             if (depth < bestDepth) {
                 bestDepth = depth;
                 best = new Pick();
@@ -337,7 +337,7 @@ public final class Picker {
             case LOOT:
                 return I18n.get("loot." + pick.loot.kind.name().toLowerCase(Locale.ROOT));
             case LANDMARK:
-                return I18n.get(pick.landmark.kind.key());
+                return I18n.get(pick.landmark.fortified() ? "landmark.fort" : pick.landmark.kind.key());
             default:
                 return I18n.get("stats.title");
         }
@@ -359,9 +359,20 @@ public final class Picker {
                 return describeVillage(pick.settlement);
             case CAPTAIN:
                 return describeCaptain(pick.band);
-            case LANDMARK:
-                return I18n.get(pick.landmark.kind.key() + ".named", pick.landmark.name) + "\n"
-                        + I18n.get(pick.landmark.kind.key() + ".desc");
+            case LANDMARK: {
+                com.crownandblade.world.Landmarks.Site l = pick.landmark;
+                String text = I18n.get(l.fortified() ? "landmark.fort.named" : l.kind.key() + ".named", l.name) + "\n"
+                        + I18n.get(l.fortified() ? "landmark.fort.desc" : l.kind.key() + ".desc");
+                if (l.owner != null) {
+                    text += "\n" + I18n.get("stats.owner", I18n.get(l.owner.key()));
+                    if (!l.fortified()) {
+                        text += "\n" + I18n.get("landmark.work", Math.round(l.work * 100f));
+                    }
+                } else if (l.kind == com.crownandblade.world.Landmarks.Kind.RUIN) {
+                    text += "\n" + I18n.get("landmark.ruin.hint");
+                }
+                return text;
+            }
             case SOLDIER:
                 return describeSoldier(pick.soldier);
             case LOOT: {

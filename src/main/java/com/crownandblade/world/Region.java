@@ -492,6 +492,87 @@ public final class Region implements java.io.Serializable {
     private double lastTalk = -1;
     private final Random talk = new Random();
 
+    // ---------------------------------------------------------------- forts
+
+    /** Days of work for eight men to make a ruin a fort. */
+    private static final float FORT_DAYS = 6f;
+
+    /** Forts raised or taken since the last call: {site, faction, taken?}. */
+    private transient List<Object[]> fortNews;
+
+    public List<Object[]> drainFortNews() {
+        if (fortNews == null || fortNews.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = new ArrayList<>(fortNews);
+        fortNews.clear();
+        return out;
+    }
+
+    /**
+     * A band that camps or holds in a ruin and has it to itself puts its men
+     * to work: the walls are made good and a palisade goes up along the gaps.
+     * Eight men take about six days. A fort with nobody of its own in it
+     * passes to whoever camps in it next.
+     */
+    private void fortify() {
+        for (Landmarks.Site site : map.landmarks().all()) {
+            if (site.kind != Landmarks.Kind.RUIN) {
+                continue;
+            }
+            Warband here = null;
+            boolean contested = false;
+            boolean ownerPresent = false;
+            for (Warband b : bands) {
+                if (!b.alive() || b.captain.distanceTo(site.x, site.z) > Landmarks.RUIN_REACH + 2f) {
+                    continue;
+                }
+                if (b.faction == site.owner) {
+                    ownerPresent = true;
+                }
+                if (b.faction == Faction.BANDIT || !(b.isCamped() || b.holding)) {
+                    continue;
+                }
+                if (here != null && here.faction != b.faction) {
+                    contested = true;
+                }
+                here = b;
+            }
+            if (here == null || contested) {
+                continue;
+            }
+            if (site.owner != null && site.owner != here.faction) {
+                if (ownerPresent) {
+                    continue;
+                }
+                // Walls with nobody on them change hands without a blow.
+                boolean wasFort = site.fortified();
+                site.owner = here.faction;
+                if (wasFort) {
+                    news(site, here.faction, true);
+                }
+                continue;
+            }
+            site.owner = here.faction;
+            if (site.work < 1f) {
+                float men = Math.max(1, here.strength());
+                site.work = Math.min(1f, site.work + men / (8f * FORT_DAYS));
+                // Hungry work: the men eat more while they dig and haul.
+                here.food = Math.max(0f, here.food - men * 0.15f);
+                if (site.work >= 1f) {
+                    news(site, here.faction, false);
+                }
+            }
+        }
+    }
+
+    private void news(Landmarks.Site site, Faction faction, boolean taken) {
+        if (fortNews == null) {
+            fortNews = new ArrayList<>();
+        }
+        fortNews.add(new Object[]{site, faction, taken});
+    }
+
     public void simulate(double day) {
         boolean harsh = traits != null && traits.has(RegionTraits.Trait.HARSH);
         for (Warband b : bands) {
@@ -506,6 +587,7 @@ public final class Region implements java.io.Serializable {
             petitions.daily(settlements, bands, fauna);
             quarters();
             garrisons();
+            fortify();
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {

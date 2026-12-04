@@ -478,6 +478,64 @@ public final class Structures {
         }
     }
 
+    /**
+     * The ruin made good: the curtain wall built back up, its old breaches
+     * stopped with a timber palisade, a gate of new planks, and the keep
+     * roofed again. The same footprint as the ruin.
+     */
+    public static void fort(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.5;
+        Mat wall = stone(0x8A8478, 0.30);
+        Mat timber = Mat.of(0x6E4C2C);
+        Mat stake = Mat.of(0x7A5634);
+        int segs = 16;
+        double rad = 5.2;
+        for (int i = 0; i < segs; i++) {
+            double a0 = 2 * Math.PI * i / segs + 0.1, a1 = 2 * Math.PI * (i + 1) / segs + 0.1;
+            double am = (a0 + a1) / 2;
+            double len = rad * Math.sin((a1 - a0) / 2) * 1.02;
+            V along = V.of(-Math.sin(am), 0, Math.cos(am)).mul(len);
+            V out = V.of(Math.cos(am), 0, Math.sin(am)).mul(0.32);
+            double gap = hash(i * 13 + 7);
+            if (i == 4) {
+                // The gate: two timber posts and a plank door between them.
+                V c = V.of(Math.cos(am) * rad, 1.1, Math.sin(am) * rad);
+                r.box(s.w(c), s.wd(along.x * 0.9, 0, along.z * 0.9), s.wd(0, 1.1, 0), s.wd(out.x * 0.5, 0, out.z * 0.5), timber);
+                for (int k = -1; k <= 1; k += 2) {
+                    V p = c.add(along.mul(k * 1.05));
+                    r.box(s.w(p.x, 1.4, p.z), s.wd(0.22, 0, 0), s.wd(0, 1.4, 0), s.wd(0, 0, 0.22), stake);
+                }
+                continue;
+            }
+            // Stone where the old wall stood; where it had fallen, a palisade.
+            double stoneH = gap < 0.4 ? 0.5 : 1.7;
+            V c = V.of(Math.cos(am) * rad, stoneH / 2, Math.sin(am) * rad);
+            r.box(s.w(c), s.wd(along.x, 0, along.z), s.wd(0, stoneH / 2, 0), s.wd(out.x, 0, out.z), wall);
+            int stakes = 5;
+            for (int k = 0; k < stakes; k++) {
+                double t = (k + 0.5) / stakes * 2 - 1;
+                V p = c.add(along.mul(t));
+                double top = stoneH + (gap < 0.4 ? 1.5 : 0.55) + hash(i * 31 + k) * 0.15;
+                r.capsule(s.w(p.x, stoneH, p.z), s.w(p.x, top, p.z), 0.12, 0.06, stake);
+            }
+        }
+        // The keep, its walls whole again under a new roof.
+        double k = 1.6;
+        s.box(0, 1.6, -k, k + 0.3, 1.6, 0.3, wall);
+        s.box(k, 1.6, 0, 0.3, 1.6, k + 0.3, wall);
+        s.box(0, 1.6, k, k + 0.3, 1.6, 0.3, wall);
+        s.box(-k, 1.6, 0, 0.3, 1.6, k + 0.3, wall);
+        s.box(0, 0.75, -k - 0.31, 0.45, 0.75, 0.02, DARK);
+        s.box(-0.7, 2.4, -k - 0.31, 0.16, 0.3, 0.02, DARK);
+        s.box(0.7, 2.4, -k - 0.31, 0.16, 0.3, 0.02, DARK);
+        s.roofGable(k + 0.5, k + 0.5, 3.2, 1.6, thatch(0x7A6040, 0), true);
+        // Timber and firewood stacked in the yard.
+        for (int i = 0; i < 4; i++) {
+            r.capsule(s.w(3.0, 0.18 + i * 0.05, -1.5 + i * 0.35), s.w(4.3, 0.18 + i * 0.05, -1.2 + i * 0.35), 0.16, timber);
+        }
+    }
+
     /** A ring of standing stones, some leaning, one fallen, and a flat altar stone. */
     public static void stones(Raster r) {
         Structures s = new Structures(r, yaw(1));

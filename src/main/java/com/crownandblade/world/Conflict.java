@@ -498,8 +498,14 @@ public final class Conflict implements java.io.Serializable {
         // arrows from anyone outside them.
         Landmarks.Site fort = map.landmarks().near(Landmarks.Kind.RUIN, t.x, t.z, Landmarks.RUIN_REACH);
         if (fort != null && fort.distanceTo(u.x, u.z) > Landmarks.RUIN_REACH) {
-            chance *= 0.8f;
-            edge *= 0.85f;
+            if (fort.fortified() && fort.owner == t.faction()) {
+                // Made good and palisaded: it holds like a castle.
+                chance *= 0.65f;
+                edge *= 0.7f;
+            } else {
+                chance *= 0.8f;
+                edge *= 0.85f;
+            }
         }
         // The woods: arrows lose themselves in the branches, and men who
         // come out of the trees at someone in the open catch him unready.

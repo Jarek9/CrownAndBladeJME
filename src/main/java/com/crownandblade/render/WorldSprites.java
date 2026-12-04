@@ -186,8 +186,8 @@ public final class WorldSprites {
         smoke.setWind(wind);
     }
 
-    public Frame landmarkFrame(com.crownandblade.world.Landmarks.Kind kind) {
-        return sprites.landmark(kind);
+    public Frame landmarkFrame(com.crownandblade.world.Landmarks.Site site) {
+        return site.fortified() ? sprites.fort() : sprites.landmark(site.kind);
     }
 
     public Frame houseFrame(Settlement s, Settlement.House h) {
@@ -247,7 +247,13 @@ public final class WorldSprites {
         }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
-            batch.add(sprites.landmark(l.kind), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
+            if (l.owner != null) {
+                // The holder's standard over the gate, rebuilt or not.
+                batch.add(sprites.banner((int) (realTime * 9f) + (int) l.x), l.x + 0.5f,
+                        map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
+                        l.owner.colour(), LIFT_HOUSE + 0.5f);
+            }
+            batch.add(l.fortified() ? sprites.fort() : sprites.landmark(l.kind), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
                     LIFT_HOUSE);
         }
         for (Settlement s : settlements.all()) {

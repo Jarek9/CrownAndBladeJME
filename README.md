@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update57** (2026-12-04)
+Ostatnia aktualizacja: **update58** (2026-12-04)
 
 ---
 
@@ -35,6 +35,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Kto atakuje wręcz z lasu wroga na otwartym terenie, ma +8% do trafienia.
   - Rywal wybiera na zasadzkę najgęstszy las przy wiosce, a bandyci zakładają kryjówki w najgęstszym lesie.
   - Karta terenu pokazuje „Gęsty las” i procent osłony.
+- Gródki (update58). Armia, która rozbije obóz lub trzyma szyk w ruinach i ma je tylko dla siebie, odbudowuje je w gródek. Ośmiu ludzi potrzebuje ok. 6 dni i zjada przy tym więcej.
+  - Gródek ma mury i palisadę: obrońcy właściciela są trafiani o 35% rzadziej i dostają o 30% mniejsze obrażenia.
+  - Ranni w obozie w gródku zdrowieją o 55% szybciej.
+  - Wioski właściciela w promieniu 100 są wierniejsze.
+  - Gródek bez załogi przechodzi bez walki na tego, kto rozbije w nim obóz.
+  - Rywale zajmują puste gródki wroga i obozują we własnych.
+  - Nad gródkiem powiewa sztandar właściciela, a na minimapie gródek ma kolor frakcji. Gra ogłasza budowę i zdobycie gródka komunikatem.
 - Ukrycie w lesie (`Concealment`, update57).
   - Obcy żołnierz w gęstym lesie (osłona ≥ 0.55) znika z widoku gracza: nie ma go na ekranie, na minimapie, nie ma paska zdrowia i nie da się go kliknąć.
   - Widać go dopiero, gdy ktoś gracza (wódz, żołnierz albo jego wioska) podejdzie na 14–19 jednostek, zależnie od gęstości lasu, albo gdy sam zacznie walczyć.
@@ -147,7 +154,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Naprawić P1 (zawieszone oblężenie).
 
 **Opcje gracza**
-- [ ] Odbudowa ruin przez gracza na własny gródek (koszt drewna i ludzi).
+- [x] Odbudowa ruin przez gracza na własny gródek (update58).
 - [ ] Rozkaz „Spal most” / „Broń przeprawy” dla gracza.
 - [ ] Zlecenie wiosce budowy mostu w zamian za drewno lub żywność.
 
@@ -164,7 +171,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update57** | Ukrycie w lesie: `Concealment`, flaga `Unit.hidden`, pomijanie ukrytych w renderze, minimapie, paskach zdrowia i `Picker`, ostrzeżenie „wróg w lesie”, rywale nie widzą ukrytego gracza. |
+| **update58** | Gródki: odbudowa ruin (`Region.fortify`), `Landmarks.Site.owner/work`, premie w obronie, leczenie i lojalności, AI rywali `seizeFort` i obóz w gródku, duszek `Structures.fort`, sztandar, karta, minimapa i komunikaty. |
+| update57 | Ukrycie w lesie: `Concealment`, flaga `Unit.hidden`, pomijanie ukrytych w renderze, minimapie, paskach zdrowia i `Picker`, ostrzeżenie „wróg w lesie”, rywale nie widzą ukrytego gracza. |
 | update56 | Osłona lasu (`Vegetation.coverAt`, `BattleMap.coverAt/going`): spowolnienie, koszt tras, łuki, atak z lasu, zasadzki rywala i kryjówki band w lesie, karta terenu. |
 | update55 | Pasterze (`Job.SHEPHERD`): wybór pasterza, stróżowanie stada przed wilkami i myśliwymi, mleko i wełna. Wełniane płaszcze żołnierzy (`Soldier.cloak`) łagodzą zimę. Na karcie wioski jest wełna, na karcie armii płaszcze, a karta terenu pokazuje mokradło i wrzosowisko. |
 | update54 | Wrzosowiska i głazy: generator `Moors`, tekstura, roślinność, pastwiska, wolniejsze pola, sprite'y głazów, minimapa, komunikat startowy. |
@@ -221,6 +229,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `FortTest` (update58): gracz odbudowuje ruiny w gródek, a rywal zajmuje go, gdy gracz odejdzie.
 - `HideTest` (update57): kto jest ukryty przy różnych odległościach gracza od lasu.
 - `CoverTest` (update56): rozkład osłony lasu w regionach i czas liczenia tras.
 - `ShepDbg -Ddays=N <regiony>` (update55): liczba pasterzy, zapasy wełny i liczebność owiec w czasie.

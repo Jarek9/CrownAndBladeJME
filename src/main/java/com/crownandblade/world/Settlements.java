@@ -148,6 +148,9 @@ public final class Settlements implements java.io.Serializable {
         }
     }
 
+    /** Villages this close to their lord's fort keep faith more easily. */
+    private static final float FORT_SWAY = 100f;
+
     /** Cargo of a food carrier turned back before he sold it. */
     private static final int UNSOLD_FOOD = -3;
     /** Timber a woodcutters' village keeps for itself before it sells. */
@@ -731,6 +734,11 @@ public final class Settlements implements java.io.Serializable {
             reckonCrafts();
         }
         for (Settlement s : settlements) {
+            if (s.population() > 0 && s.owner.isLord()
+                    && map.landmarks().fortOf(s.owner, s.x, s.z, FORT_SWAY) != null) {
+                // A fort of their lord's within sight: the village feels held.
+                s.loyalty = Math.min(1f, s.loyalty + 0.004f);
+            }
             if (s.population() > 0 && map.landmarks().near(Landmarks.Kind.SHRINE, s.x, s.z,
                     Landmarks.SHRINE_REACH) != null) {
                 // Prayers at the shrine on the road: a little more patience

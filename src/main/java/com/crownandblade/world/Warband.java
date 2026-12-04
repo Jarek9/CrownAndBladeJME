@@ -1838,7 +1838,10 @@ public final class Warband implements java.io.Serializable {
                 }
                 continue;
             }
-            s.health = Math.min(s.maxHealth, s.health + (camped ? 9 : 3));
+            // In a fort of their own the wounded lie under a roof, by a fire.
+            boolean fort = camped && map != null
+                    && map.landmarks().fortOf(faction, captain.x, captain.z, Landmarks.RUIN_REACH + 2f) != null;
+            s.health = Math.min(s.maxHealth, s.health + (fort ? 14 : camped ? 9 : 3));
             s.loyalty = Math.min(1f, s.loyalty + 0.03f);
         }
     }
