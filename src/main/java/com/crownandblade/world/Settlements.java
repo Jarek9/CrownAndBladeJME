@@ -612,6 +612,7 @@ public final class Settlements implements java.io.Serializable {
         vegetationRef = vegetation;
         faunaRef = fauna;
         plague(day);
+        bridge();
         for (Settlement s : settlements) {
             migrate(s);
             fetchLoot(s);
@@ -1037,6 +1038,62 @@ public final class Settlements implements java.io.Serializable {
 
     private float seasonConsumption() {
         return season == GameClock.Season.WINTER ? 1.5f * winterHunger : 1f;
+    }
+
+    // ---------------------------------------------------------------- bridges
+
+    /** Timber a bridge takes, laid by a little at a time. */
+    private static final float BRIDGE_WOOD = 20f;
+    /** Timber a village can spare for the bridge in a day. */
+    private static final float BRIDGE_DAILY = 1.5f;
+
+    /** Bridges finished since the last call, for the news: village, site. */
+    private transient List<Object[]> builtBridges;
+
+    public List<Object[]> drainBridges() {
+        if (builtBridges == null || builtBridges.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = new ArrayList<>(builtBridges);
+        builtBridges.clear();
+        return out;
+    }
+
+    /**
+     * A village beside a river, grown big enough and at peace, bridges it -
+     * so its people can reach the fields and woods on the far bank, and so
+     * the land gets a crossing that was not there before. Timber is laid by
+     * for it a little each day, between the houses and the weapons that also
+     * want it, and the bridge goes up when there is enough. None is built
+     * close to a ford or another bridge.
+     */
+    private void bridge() {
+        for (Settlement s : settlements) {
+            if (s.population() < 8 || s.alarm > 0f || s.sickDays > 0f || s.wood < 1f) {
+                continue;
+            }
+            float[] site = map.bridgeSite(s.x, s.z, s.radius + 55f);
+            if (site == null) {
+                s.bridgeTimber = 0f;
+                continue;
+            }
+            float laid = Math.min(s.wood, BRIDGE_DAILY);
+            s.wood -= laid;
+            s.bridgeTimber += laid;
+            if (s.bridgeTimber < BRIDGE_WOOD) {
+                continue;
+            }
+            s.bridgeTimber = 0f;
+            map.buildBridge(site);
+            if (paths != null) {
+                paths.refresh();
+            }
+            if (builtBridges == null) {
+                builtBridges = new ArrayList<>();
+            }
+            builtBridges.add(new Object[]{s, site});
+            return;
+        }
     }
 
     // ---------------------------------------------------------------- plague

@@ -184,6 +184,8 @@ public final class Settlement implements java.io.Serializable {
     public float loyalty = 0.75f;
 
     public float wood;
+    /** Timber set aside for a bridge over the river nearby. */
+    public float bridgeTimber;
     /** Game days the warning bell keeps ringing: an army is on its way. */
     public float warning;
     /** Days of sickness left; 0 when the village is well. */

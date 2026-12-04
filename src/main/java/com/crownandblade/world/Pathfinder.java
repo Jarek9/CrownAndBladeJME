@@ -50,6 +50,20 @@ public final class Pathfinder implements java.io.Serializable {
         labelComponents();
     }
 
+    /**
+     * Looks at the ground again after it changed - a bridge laid, say - and
+     * re-labels the land masses, so routes start using it at once.
+     */
+    public void refresh() {
+        for (int cz = 0; cz < size; cz++) {
+            for (int cx = 0; cx < size; cx++) {
+                open[cz * size + cx] = walkable(cx, cz);
+            }
+        }
+        java.util.Arrays.fill(label, 0);
+        labelComponents();
+    }
+
     // ---------------------------------------------------------- components
 
     /** Connected land masses: 0 for water, otherwise a component number. */

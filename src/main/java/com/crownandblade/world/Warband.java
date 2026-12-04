@@ -679,6 +679,10 @@ public final class Warband implements java.io.Serializable {
         }
     }
 
+    public BattleMap map() {
+        return map;
+    }
+
     /** Halts where it stands and holds: no camp, no chasing. */
     public void orderHold() {
         orderMove(captain.x, captain.z);

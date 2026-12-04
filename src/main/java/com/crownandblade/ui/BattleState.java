@@ -1134,6 +1134,7 @@ public class BattleState extends BaseAppState {
         wolves(tpf);
         announceTrades(tpf);
         announceDisasters();
+        refreshBridges();
         announcePalisades();
         // The dock's idle line takes turns between the parts of the
         // controls, so none has to be squeezed to fit.
@@ -2000,6 +2001,30 @@ public class BattleState extends BaseAppState {
             drought(raining, today);
         }
         wildfire.advance(com.crownandblade.core.GameClock.TICK_DAYS, clock.days(), raining);
+    }
+
+    /** The bridges' mesh, rebuilt when the villagers have built one more. */
+    private Geometry bridgeGeom;
+    private int builtBridges = -1;
+
+    private void refreshBridges() {
+        for (Object[] b : settlements.drainBridges()) {
+            Settlement s = (Settlement) b[0];
+            float[] site = (float[]) b[1];
+            log.post(I18n.get("msg.bridge", s.name), site[0], site[1]);
+            minimap.ping(site[0], site[1], new ColorRGBA(0.85f, 0.65f, 0.4f, 1f));
+            Sfx.play(Sfx.Cue.HAMMER, earshot(site[0], site[1]));
+        }
+        int n = map.bridges().size();
+        if (n == builtBridges) {
+            return;
+        }
+        builtBridges = n;
+        if (bridgeGeom != null) {
+            bridgeGeom.removeFromParent();
+        }
+        bridgeGeom = com.crownandblade.render.BridgeMesh.build(getApplication().getAssetManager(), map);
+        worldNode.attachChild(bridgeGeom);
     }
 
     /** Forest fires and sickness, as they start and end. */

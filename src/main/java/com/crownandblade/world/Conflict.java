@@ -482,8 +482,20 @@ public final class Conflict implements java.io.Serializable {
         boolean bow = u.weapon == Settlement.Weapon.BOW;
         // Wet strings and driving rain: arrows go wide.
         float chance = bow ? (rain ? 0.44f : 0.62f) : 0.72f;
+        // A crossing is a bad place to fight from: a man wading a ford or
+        // crowding a bridge strikes poorly and is struck easily by those
+        // waiting on the dry bank. A handful can hold a ford against many.
+        boolean uCrossing = map.isCrossing(u.x, u.z), tCrossing = map.isCrossing(t.x, t.z);
+        float edge = 1f;
+        if (tCrossing && !uCrossing) {
+            chance = Math.min(0.95f, chance + 0.12f);
+            edge = 1.35f;
+        } else if (uCrossing && !tCrossing) {
+            chance *= 0.75f;
+            edge = 0.8f;
+        }
         boolean hit = rng.nextFloat() < chance;
-        int dmg = hit ? Math.round(u.damage() * (0.8f + 0.4f * rng.nextFloat())) : 0;
+        int dmg = hit ? Math.round(u.damage() * edge * (0.8f + 0.4f * rng.nextFloat())) : 0;
         if (bow) {
             // The arrow is in the air for a moment, and only lands when it
             // arrives - a target that moves on in the meantime is missed.

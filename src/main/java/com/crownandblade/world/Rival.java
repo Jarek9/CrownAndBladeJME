@@ -94,6 +94,13 @@ public final class Rival implements java.io.Serializable {
         float theirs = playerUp ? threat.might() : 0f;
         float distance = playerUp ? band.captain.distanceTo(threat.captain) : Float.MAX_VALUE;
 
+        // Outnumbered, with a river between him and the enemy: he does not
+        // meet them in the open but waits on his own bank of the crossing,
+        // where every man who comes over has to come over wet and in file.
+        if (holdCrossing(threat, mine, theirs)) {
+            return;
+        }
+
         // Beaten, or bleeding: he breaks off and rides for his own land before
         // the fight takes him and his house with it. Living to fight again is
         // how a rival stays a rival.
@@ -738,6 +745,70 @@ public final class Rival implements java.io.Serializable {
     private int want;
 
     /** Marches to open ground a little outside a village, to camp there. */
+    // ------------------------------------------------------- crossings
+
+    /** The crossing he is holding, as its own-bank point; null when none. */
+    private transient float[] heldBank;
+
+    private boolean holdCrossing(Warband threat, float mine, float theirs) {
+        BattleMap map = band.map();
+        if (threat == null || map == null || theirs < mine * 0.9f || mine < theirs * 0.35f
+                || band.captain.distanceTo(threat.captain) > 130f) {
+            if (heldBank != null) {
+                heldBank = null;
+                band.holding = false;
+            }
+            return false;
+        }
+        java.util.List<float[]> crossings = new java.util.ArrayList<>(map.allFords());
+        crossings.addAll(map.bridges());
+        float[] best = null;
+        float bestD = Float.MAX_VALUE;
+        for (Settlement s : settlements.all()) {
+            if (s.owner != band.faction) {
+                continue;
+            }
+            float tv = (float) Math.hypot(threat.x() - s.x, threat.z() - s.z);
+            for (float[] c : crossings) {
+                float cv = (float) Math.hypot(c[0] - s.x, c[1] - s.z);
+                float tc = (float) Math.hypot(threat.x() - c[0], threat.z() - c[1]);
+                // The crossing has to lie between the enemy and the village,
+                // and close enough to both to be the way he would come.
+                if (cv > 90f || tc > 100f || cv >= tv || tc >= tv
+                        || !map.riverBetween(threat.x(), threat.z(), s.x, s.z)) {
+                    continue;
+                }
+                float nx = (s.x - c[0]) / cv, nz = (s.z - c[1]) / cv;
+                float bx = c[0] + nx * 6f, bz = c[1] + nz * 6f;
+                if (map.isWater(Math.round(bx), Math.round(bz))) {
+                    continue;
+                }
+                if (tc < bestD) {
+                    bestD = tc;
+                    best = new float[]{bx, bz};
+                }
+            }
+        }
+        if (best == null) {
+            if (heldBank != null) {
+                heldBank = null;
+                band.holding = false;
+            }
+            return false;
+        }
+        campSite = null;
+        if (band.captain.distanceTo(best[0], best[1]) < 3f) {
+            if (!band.holding) {
+                band.orderHold();
+            }
+        } else if (heldBank == null || Math.hypot(heldBank[0] - best[0], heldBank[1] - best[1]) > 1f
+                || band.order() != Warband.Order.MOVE) {
+            band.orderMove(best[0], best[1]);
+        }
+        heldBank = best;
+        return true;
+    }
+
     // ------------------------------------------------------- the region
 
     /** The region's character and today's sky, given by the region each day. */

@@ -69,6 +69,7 @@ public final class BattleMap implements java.io.Serializable {
         riverDepth = new float[VERTS * VERTS];
         rivers = Rivers.carve(height, moisture, ford, riverDepth, VERTS, waterLine, world.waterFloor(),
                 world.hillsFloor(), detailSeed);
+        crossing = ford;
         for (int i = 0; i < terrain.length; i++) {
             // A ford stands dry but reads as the sand shoal it is; a river's
             // channel is too deep to wade.
@@ -78,12 +79,156 @@ public final class BattleMap implements java.io.Serializable {
         }
     }
 
+    /** Fords and bridges: the only dry ways over a river. Null in old saves. */
+    private boolean[] crossing;
+    /** Bridges built by villagers: {x, z, across-x, across-z, half-length}. */
+    private List<float[]> bridges;
+
+    /** Whether a point is on a ford or a bridge. */
+    public boolean isCrossing(float x, float z) {
+        if (crossing == null) {
+            return false;
+        }
+        int ix = Math.round(x), iz = Math.round(z);
+        if (ix < 0 || iz < 0 || ix >= VERTS || iz >= VERTS) {
+            return false;
+        }
+        return crossing[iz * VERTS + ix];
+    }
+
+    public List<float[]> bridges() {
+        return bridges == null ? java.util.Collections.emptyList() : bridges;
+    }
+
+    /**
+     * Where a bridge would serve: a point on a river, the river's heading
+     * there, and how wide the water is. Null when no river runs within
+     * {@code reach} of (x, z), or when a crossing is already close by.
+     *
+     * @return {x, z, across-x, across-z, half-length}
+     */
+    public float[] bridgeSite(float x, float z, float reach) {
+        if (rivers == null) {
+            return null;
+        }
+        float[] best = null;
+        float bestD = reach * reach;
+        for (Rivers.River r : rivers) {
+            int n = r.xs.length;
+            // Not at the spring, where it is a brook, nor where it meets the sea.
+            for (int i = n / 6; i < n - n / 8; i++) {
+                float dx = r.xs[i] - x, dz = r.zs[i] - z;
+                float d = dx * dx + dz * dz;
+                if (d >= bestD) {
+                    continue;
+                }
+                float tx = r.xs[Math.min(n - 1, i + 2)] - r.xs[Math.max(0, i - 2)];
+                float tz = r.zs[Math.min(n - 1, i + 2)] - r.zs[Math.max(0, i - 2)];
+                float tl = (float) Math.hypot(tx, tz) + 1e-4f;
+                bestD = d;
+                best = new float[]{r.xs[i], r.zs[i], -tz / tl, tx / tl, 0f};
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        for (float[] f : allFords()) {
+            if (Math.hypot(f[0] - best[0], f[1] - best[1]) < 45f) {
+                return null;
+            }
+        }
+        for (float[] b : bridges()) {
+            if (Math.hypot(b[0] - best[0], b[1] - best[1]) < 45f) {
+                return null;
+            }
+        }
+        // Long enough to reach dry ground on both sides.
+        float half = 2f;
+        while (half < 9f && (riverDepthAt(best[0] + best[2] * half, best[1] + best[3] * half) > 0.05f
+                || riverDepthAt(best[0] - best[2] * half, best[1] - best[3] * half) > 0.05f)) {
+            half += 0.5f;
+        }
+        best[4] = half + 1f;
+        return best;
+    }
+
+    /**
+     * Lays a bridge: the water under the deck becomes a dry way across. The
+     * deck itself is drawn by the renderer from {@link #bridges()}.
+     */
+    public void buildBridge(float[] site) {
+        if (bridges == null) {
+            bridges = new java.util.ArrayList<>();
+        }
+        if (crossing == null) {
+            crossing = new boolean[VERTS * VERTS];
+        }
+        // The deck's level, worked out before the bridge is there: the
+        // higher bank, a hand above it. The ground under it is left as it
+        // was - the river still runs below - and walkers cross at the deck.
+        float level = deckHeight(site);
+        float[] kept = java.util.Arrays.copyOf(site, 6);
+        kept[5] = level;
+        bridges.add(kept);
+        if (deck == null) {
+            deck = new float[VERTS * VERTS];
+        }
+        float cx = site[0], cz = site[1], ax = site[2], az = site[3], half = site[4];
+        int r = (int) Math.ceil(half) + 2;
+        for (int z = (int) cz - r; z <= cz + r; z++) {
+            for (int x = (int) cx - r; x <= cx + r; x++) {
+                if (x < 0 || z < 0 || x >= VERTS || z >= VERTS) {
+                    continue;
+                }
+                float rx = x - cx, rz = z - cz;
+                float across = rx * ax + rz * az;
+                float along = -rx * az + rz * ax;
+                if (Math.abs(across) <= half + 0.5f && Math.abs(along) <= 1.6f) {
+                    int v = z * VERTS + x;
+                    crossing[v] = true;
+                    deck[v] = Math.max(deck[v], level);
+                }
+            }
+        }
+    }
+
+    /** Rendered height of bridge decks over each vertex, 0 where none; null without bridges. */
+    private float[] deck;
+
+    /** Height a bridge's deck is at: the stored level, or for a site, the higher bank. */
+    public float deckLevel(float[] bridge) {
+        return bridge.length > 5 ? bridge[5] : deckHeight(bridge);
+    }
+
+    /** Height a bridge deck rests at: the higher of its two banks. */
+    public float deckHeight(float[] site) {
+        float a = elevationAt(site[0] + site[2] * site[4], site[1] + site[3] * site[4]);
+        float b = elevationAt(site[0] - site[2] * site[4], site[1] - site[3] * site[4]);
+        return Math.max(a, b) + 0.15f;
+    }
+
     /** Depth of river water over each vertex, in elevation units; null in old saves. */
     private float[] riverDepth;
     /** River water deeper than this is water to walk round, not ground. */
     private static final float RIVER_WATER = 0.3f;
 
     /** River water depth here, bilinear; 0 off any river. */
+    /** Whether a river runs across the straight line between two points. */
+    public boolean riverBetween(float x0, float z0, float x1, float z1) {
+        if (riverDepth == null) {
+            return false;
+        }
+        float len = (float) Math.hypot(x1 - x0, z1 - z0);
+        int steps = Math.max(1, (int) (len / 1.5f));
+        for (int k = 1; k < steps; k++) {
+            float t = k / (float) steps;
+            if (riverDepthAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) > 0.3f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public float riverDepthAt(float x, float z) {
         if (riverDepth == null) {
             return 0f;
@@ -173,6 +318,9 @@ public final class BattleMap implements java.io.Serializable {
 
     public boolean isWater(int x, int y) {
         int i = y * VERTS + x;
+        if (deck != null && deck[i] > 0f) {
+            return false;
+        }
         return height[i] < waterLine || (riverDepth != null && riverDepth[i] > RIVER_WATER);
     }
 
@@ -207,7 +355,14 @@ public final class BattleMap implements java.io.Serializable {
 
         float top = elevation(x0, z0) + (elevation(x1, z0) - elevation(x0, z0)) * fx;
         float bottom = elevation(x0, z1) + (elevation(x1, z1) - elevation(x0, z1)) * fx;
-        return top + (bottom - top) * fz;
+        float ground = top + (bottom - top) * fz;
+        if (deck != null) {
+            float d = deck[Math.round(cz) * VERTS + Math.round(cx)];
+            if (d > ground) {
+                return d;
+            }
+        }
+        return ground;
     }
 
     /**
