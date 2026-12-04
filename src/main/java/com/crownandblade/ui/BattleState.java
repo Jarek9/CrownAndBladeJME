@@ -622,6 +622,7 @@ public class BattleState extends BaseAppState {
         stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
 
         help = new KeysHelp(ui, app.getAssetManager(), width, height, fontSize);
+        troubles = new VillageMarkers(ui, app.getAssetManager(), height);
         menu = new GameMenu(ui, app.getAssetManager(), width, height, fontSize,
                 this::closeMenu, this::saveBattle, () -> {
                     closeMenu();
@@ -921,6 +922,7 @@ public class BattleState extends BaseAppState {
         markers.update(tpf);
         sparks.update(tpf);
         healthBars.update(regionState.bands, settlements, focus.x, focus.z, zoom * 1.4f);
+        troubles.update(tpf, settlements, map, getApplication().getCamera());
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused());
@@ -1842,6 +1844,8 @@ public class BattleState extends BaseAppState {
     }
 
     private KeysHelp help;
+    /** Trouble badges over the villages: siege, fire, fever, hunger, unrest. */
+    private VillageMarkers troubles;
     /** What sets this region apart; see {@link RegionTraits}. */
     private RegionTraits traits;
     /** Veterans and volunteers who joined at the start, for the opening news. */

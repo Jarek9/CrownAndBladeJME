@@ -1,0 +1,247 @@
+package com.crownandblade.ui;
+
+import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.Settlement;
+import com.crownandblade.world.Settlements;
+import com.jme3.asset.AssetManager;
+import com.jme3.material.Material;
+import com.jme3.material.RenderState;
+import com.jme3.math.ColorRGBA;
+import com.jme3.math.Vector3f;
+import com.jme3.renderer.Camera;
+import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
+import com.jme3.scene.Spatial;
+import com.jme3.scene.shape.Quad;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.GeneralPath;
+import java.awt.geom.Line2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Badges over a village's square for what is wrong there: an army at the
+ * gates, roofs on fire, fever, an empty larder, a village about to rise
+ * against its lord. Until now all of that was only a line in the news; a
+ * lord looking over his land should see at a glance which village needs
+ * him. Every village shows them, his rivals' too - it is all to be seen
+ * from a hilltop.
+ *
+ * Drawn on the screen over the square's projected position, so they stay
+ * the same readable size at every zoom. The urgent ones - a siege, a fire -
+ * pulse.
+ */
+public final class VillageMarkers {
+
+    /** What a badge says, in order of urgency (most urgent first). */
+    enum Trouble {
+        SIEGE(new Color(200, 60, 45), true),
+        FIRE(new Color(235, 130, 40), true),
+        PLAGUE(new Color(120, 170, 60), false),
+        HUNGER(new Color(205, 165, 70), false),
+        UNREST(new Color(160, 80, 150), false);
+
+        final Color rim;
+        final boolean urgent;
+
+        Trouble(Color rim, boolean urgent) {
+            this.rim = rim;
+            this.urgent = urgent;
+        }
+    }
+
+    private static final int TEX = 64;
+    private static final int MAX = 48;
+
+    private final Node root = new Node("village-markers");
+    private final Material[] materials = new Material[Trouble.values().length];
+    private final List<Geometry> pool = new ArrayList<>();
+    private final Vector3f scratch = new Vector3f();
+    /** At most three badges a village, most urgent first. */
+    private final Trouble[] shown = new Trouble[3];
+    private final float size;
+    private float time;
+
+    public VillageMarkers(Node parent, AssetManager assets, float screenHeight) {
+        size = Math.max(24f, Math.round(screenHeight * 0.044f));
+        for (Trouble t : Trouble.values()) {
+            Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+            m.setTexture("ColorMap", TitleBackdrop.texture(paint(t)));
+            m.setColor("Color", new ColorRGBA(1f, 1f, 1f, 1f));
+            m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
+            materials[t.ordinal()] = m;
+        }
+        root.setLocalTranslation(0f, 0f, 2f);
+        parent.attachChild(root);
+    }
+
+    public void update(float tpf, Settlements settlements, BattleMap map, Camera cam) {
+        time += tpf;
+        int used = 0;
+        float pulse = 0.82f + 0.18f * (float) Math.sin(time * 6.0);
+        for (Settlement s : settlements.all()) {
+            if (used >= MAX) {
+                break;
+            }
+            int troubles = 0;
+            for (Trouble t : Trouble.values()) {
+                if (troubles < shown.length && has(s, t)) {
+                    shown[troubles++] = t;
+                }
+            }
+            if (troubles == 0) {
+                continue;
+            }
+            scratch.set(s.x, Math.max(0f, map.elevationAt(s.x, s.z)) + 7f, s.z);
+            Vector3f sp = cam.getScreenCoordinates(scratch);
+            if (sp.z < 0f || sp.z > 1f || sp.x < -size || sp.y < -size
+                    || sp.x > cam.getWidth() + size || sp.y > cam.getHeight() + size) {
+                continue;
+            }
+            float row = troubles * size + (troubles - 1) * 4f;
+            for (int k = 0; k < troubles && used < MAX; k++) {
+                Geometry g = marker(used++);
+                Trouble t = shown[k];
+                g.setMaterial(materials[t.ordinal()]);
+                float scale = t.urgent ? pulse : 1f;
+                g.setLocalScale(scale);
+                float x = sp.x - row * 0.5f + k * (size + 4f) + size * (1f - scale) * 0.5f;
+                g.setLocalTranslation(Math.round(x), Math.round(sp.y + size * (1f - scale) * 0.5f), 0f);
+                g.setCullHint(Spatial.CullHint.Inherit);
+            }
+        }
+        for (int i = used; i < pool.size(); i++) {
+            pool.get(i).setCullHint(Spatial.CullHint.Always);
+        }
+    }
+
+    private static boolean has(Settlement s, Trouble t) {
+        if (s.population() == 0 && t != Trouble.FIRE) {
+            return false;
+        }
+        switch (t) {
+            case SIEGE:
+                // Under attack, or the bell rung for an army on its way.
+                return s.alarm > 0f || s.warning > 0f;
+            case FIRE:
+                for (Settlement.House h : s.houses) {
+                    if (h.burning > 0f && !h.ruined) {
+                        return true;
+                    }
+                }
+                return false;
+            case PLAGUE:
+                return s.sickDays > 0f;
+            case HUNGER:
+                return s.food < s.population() * 0.4f;
+            case UNREST:
+            default:
+                // Loyalty this low and the next lean week brings a revolt.
+                return s.loyalty < 0.22f;
+        }
+    }
+
+    private Geometry marker(int i) {
+        while (pool.size() <= i) {
+            Geometry g = new Geometry("village-marker", new Quad(size, size));
+            g.setMaterial(materials[0]);
+            root.attachChild(g);
+            pool.add(g);
+        }
+        return pool.get(i);
+    }
+
+    // ------------------------------------------------------------ painting
+
+    /** A round badge: dark disc, coloured rim, the sign in pale ink. */
+    private static BufferedImage paint(Trouble t) {
+        BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(new Color(0, 0, 0, 90));
+        g.fill(new Ellipse2D.Float(4, 6, 58, 58));
+        g.setColor(new Color(38, 30, 24, 235));
+        g.fill(new Ellipse2D.Float(3, 3, 56, 56));
+        g.setStroke(new BasicStroke(5f));
+        g.setColor(t.rim);
+        g.draw(new Ellipse2D.Float(5.5f, 5.5f, 51, 51));
+        Color ink = new Color(245, 232, 205);
+        g.setColor(ink);
+        g.setStroke(new BasicStroke(4.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        float c = 31f;
+        switch (t) {
+            case SIEGE:
+                // Crossed swords.
+                sword(g, c - 12, c + 12, c + 12, c - 12);
+                sword(g, c + 12, c + 12, c - 12, c - 12);
+                break;
+            case FIRE: {
+                GeneralPath f = new GeneralPath();
+                f.moveTo(c, c - 17);
+                f.curveTo(c + 15, c - 2, c + 12, c + 15, c, c + 15);
+                f.curveTo(c - 12, c + 15, c - 15, c - 1, c - 4, c - 8);
+                f.curveTo(c - 3, c - 2, c - 1, c + 1, c + 2, c + 2);
+                f.curveTo(c + 3, c - 5, c + 1, c - 10, c, c - 17);
+                f.closePath();
+                g.setColor(t.rim);
+                g.fill(f);
+                g.setColor(ink);
+                g.setStroke(new BasicStroke(2.4f));
+                g.draw(f);
+                break;
+            }
+            case PLAGUE:
+                // A skull.
+                g.fill(new Ellipse2D.Float(c - 12, c - 15, 24, 22));
+                g.fill(new RoundRectangle2D.Float(c - 8, c + 3, 16, 10, 4, 4));
+                g.setColor(new Color(38, 30, 24));
+                g.fill(new Ellipse2D.Float(c - 8, c - 7, 6.5f, 7));
+                g.fill(new Ellipse2D.Float(c + 1.5f, c - 7, 6.5f, 7));
+                g.setStroke(new BasicStroke(1.8f));
+                g.draw(new Line2D.Float(c - 3, c + 6, c - 3, c + 12));
+                g.draw(new Line2D.Float(c + 3, c + 6, c + 3, c + 12));
+                break;
+            case HUNGER: {
+                // An empty bowl.
+                GeneralPath bowl = new GeneralPath();
+                bowl.moveTo(c - 16, c - 2);
+                bowl.curveTo(c - 14, c + 14, c + 14, c + 14, c + 16, c - 2);
+                bowl.closePath();
+                g.fill(bowl);
+                g.setColor(new Color(38, 30, 24));
+                g.fill(new Ellipse2D.Float(c - 13, c - 5, 26, 6));
+                g.setColor(ink);
+                g.draw(new Line2D.Float(c + 6, c - 4, c + 15, c - 16));
+                break;
+            }
+            case UNREST:
+            default:
+                // A pitchfork: the village is ready to rise.
+                g.draw(new Line2D.Float(c, c + 18, c, c - 6));
+                g.draw(new Line2D.Float(c - 10, c - 6, c + 10, c - 6));
+                g.draw(new Line2D.Float(c - 10, c - 6, c - 10, c - 17));
+                g.draw(new Line2D.Float(c, c - 6, c, c - 18));
+                g.draw(new Line2D.Float(c + 10, c - 6, c + 10, c - 17));
+                break;
+        }
+        g.dispose();
+        return img;
+    }
+
+    private static void sword(Graphics2D g, float x0, float y0, float x1, float y1) {
+        g.draw(new Line2D.Float(x0, y0, x1, y1));
+        float dx = x1 - x0, dy = y1 - y0;
+        float len = (float) Math.hypot(dx, dy);
+        float ux = dx / len, uy = dy / len;
+        // Crossguard a quarter of the way up from the hilt.
+        float gx = x0 + dx * 0.25f, gy = y0 + dy * 0.25f;
+        g.draw(new Line2D.Float(gx - uy * 6, gy + ux * 6, gx + uy * 6, gy - ux * 6));
+    }
+}
