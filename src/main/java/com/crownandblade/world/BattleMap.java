@@ -70,7 +70,10 @@ public final class BattleMap implements java.io.Serializable {
         rivers = Rivers.carve(height, moisture, ford, riverDepth, VERTS, waterLine, world.waterFloor(),
                 world.hillsFloor(), detailSeed);
         crossing = ford;
+        // Fens first, from the sea and the rivers: lakes in the hills are
+        // clear tarns, not the heart of a bog.
         marsh = Marshes.grow(height, moisture, riverDepth, ford, VERTS, waterLine, RELIEF, detailSeed);
+        lakes = Lakes.fill(height, riverDepth, VERTS, waterLine, RELIEF, detailSeed);
         moor = Moors.grow(height, moisture, marsh, VERTS, world.hillsFloor(), world.mountainFloor(), RELIEF, detailSeed);
         for (int i = 0; i < terrain.length; i++) {
             // A ford stands dry but reads as the sand shoal it is; a river's
@@ -79,6 +82,22 @@ public final class BattleMap implements java.io.Serializable {
                     : riverDepth[i] > RIVER_WATER ? WorldMap.Terrain.DEEP
                     : world.classify(height[i], moisture[i]);
         }
+    }
+
+    /** The region's lakes; null in old saves. */
+    private List<Lakes.Lake> lakes;
+
+    public int lakeCount() {
+        return lakes == null ? 0 : lakes.size();
+    }
+
+    public String lakeName(int i) {
+        return lakes.get(i).name;
+    }
+
+    /** {x, z} of a lake's middle. */
+    public float[] lakeAt(int i) {
+        return new float[]{lakes.get(i).x, lakes.get(i).z};
     }
 
     /** Fords and bridges: the only dry ways over a river. Null in old saves. */

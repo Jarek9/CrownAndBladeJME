@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update62** (2026-12-04)
+Ostatnia aktualizacja: **update63** (2026-12-04)
 
 ---
 
@@ -16,6 +16,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Rzeki (`Rivers`) spływają z gór do morza. Płyną na własnym poziomie, z łagodnymi brzegami i 1–2 brodami na rzekę.
 - Przy rzekach są łąki, a pola nad rzeką rodzą ×1.25.
 - Wieśniacy budują mosty przez rzeki, odkładając drewno przez kilkadziesiąt dni (update48).
+- Jeziora (`Lakes`, update63). W głębokich zagłębieniach terenu z dala od morza jest 1–2 jezior na region. Mają lustro wody na własnym poziomie i płaskie dno.
+  - Wsie nad jeziorem mają tam łowiska.
+  - Armie muszą je obchodzić, a wylewy podnoszą też poziom jezior.
+  - Na początku gry dziennik wymienia każde jezioro z nazwą.
 - Mokradła (`Marshes`, update52) powstają na niskim, płaskim i wilgotnym terenie przy morzu i wzdłuż rzek. Rzeka jest punktem odniesienia na swoim własnym poziomie. Pokrycie zależy od regionu: od 0% do ok. 16% lądu.
   - Na mokradłach marsz jest do 50% wolniejszy, chyba że prowadzi przez nie droga.
   - Trasy omijają bagna (koszt do ×2), a drogi tym bardziej (×4).
@@ -149,6 +153,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Grobla: wieś buduje drogę przez bagno, gdy nie ma innej drogi.
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
+- [x] Jeziora śródlądowe (update63).
+- [ ] Ryby i łodzie na jeziorach (dziś ryby są tylko w morzu, a rybacy łowią z brzegu).
 - [x] Pasterze i wełna (update55).
 - [x] Wełna w handlu karawan (update60).
 
@@ -192,7 +198,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update62** | Zachowania mieszkańców: kryjówka przy napadzie (`Settlements.chooseRefuge`, `Settlement.refuge*`), mniejsze łupy band, dożynki (`Settlements.feasts`, ognisko w `WorldSprites`), komunikaty. |
+| **update63** | Jeziora: wypełnianie zagłębień algorytmem priority-flood, wybór głębokich i dużych zagłębień w głębi lądu, płaskie dno, woda w `riverDepth`, komunikat startowy. Mokradła liczone przed jeziorami. |
+| update62 | Zachowania mieszkańców: kryjówka przy napadzie (`Settlements.chooseRefuge`, `Settlement.refuge*`), mniejsze łupy band, dożynki (`Settlements.feasts`, ognisko w `WorldSprites`), komunikaty. |
 | update61 | Optymalizacja: koszt kroku w `Pathfinder` liczony raz dla całej siatki i odświeżany tylko po zmianie lasu, wody, dróg lub mostów, przez co trasy liczą się ok. 2× szybciej. Szczątki rysowane najwyżej raz na sekundę. Szybsza podłoga w szumie tekstury terenu. Poprawki: płonący most odliczał czas o połowę za wolno, a gracz mógł zaczynać grę w ruinach i dostawać gródek za darmo. |
 | update60 | Palenie mostów: `BattleMap.bridgeNear/burnBridge`, `Region.burnBridge`, `Rival.burnBehind`, klawisz X, dym i ogień, komunikaty. Wełna w karawanach (ładunek 4) i zakup płaszczy w `TradePanel`. |
 | update59 | Wylewy rzek: `Floods`, `BattleMap.floodPlain/floodAt/fordDrowned/onBridge`, koszt tras, spowolnienie, gnicie pól, `FloodTexture` i `HAS_FLOOD` w `Terrain.frag`, komunikaty. |
@@ -254,6 +261,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `LakePic` (update63): jeziora we wszystkich 25 regionach z czasem budowy mapy i obrazkiem PNG 6 regionów.
 - `FeastTest -Dregion=N` (update62): dożynki jesienią i wybór kryjówki przy alarmie.
 - `PaintTime -Dregion=N` (update61): czas budowy mapy, regionu, roślinności i tekstury terenu.
 - `RivalTest4`: RivalTest3 z wypisaniem właścicieli dawnych miejsc i wiosek.

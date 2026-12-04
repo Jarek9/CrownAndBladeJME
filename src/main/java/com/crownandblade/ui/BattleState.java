@@ -630,6 +630,11 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.river", map.riverName(i), fords.size(), near == null ? "-" : near.name),
                     fords.isEmpty() ? -1f : fords.get(0)[0], fords.isEmpty() ? -1f : fords.get(0)[1]);
         }
+        for (int i = 0; i < map.lakeCount(); i++) {
+            float[] at = map.lakeAt(i);
+            Settlement near = nearestVillage(at[0], at[1]);
+            log.post(I18n.get("msg.lake", map.lakeName(i), near == null ? "-" : near.name), at[0], at[1]);
+        }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             // The old places: worth knowing before the first march.
             Settlement near = nearestVillage(l.x, l.z);
