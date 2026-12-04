@@ -109,6 +109,10 @@ public final class Rival implements java.io.Serializable {
         if ((threat == null || band.captain.distanceTo(threat.captain) > 90f) && seizeFort()) {
             return;
         }
+        // Short of food with a merchant on the road nearby: he takes the packs.
+        if ((threat == null || distance > 70f) && robPedlar()) {
+            return;
+        }
 
         // Beaten, or bleeding: he breaks off and rides for his own land before
         // the fight takes him and his house with it. Living to fight again is
@@ -476,6 +480,31 @@ public final class Rival implements java.io.Serializable {
     private boolean winter;
     /** How far a rival will march in winter for a village. */
     private static final float WINTER_REACH = 40f;
+
+    /**
+     * A lord with empty packs does not ask a passing merchant twice: he rides
+     * him down. Only when hungry, and only close by - it costs him the good
+     * word of his villages.
+     */
+    private boolean robPedlar() {
+        if (!Pedlars.hungry(band) || band.lieutenant) {
+            return false;
+        }
+        Pedlars.Pedlar p = null;
+        float best = winter ? 40f : 80f;
+        for (Pedlars.Pedlar q : settlements.pedlars().all()) {
+            float d = band.captain.distanceTo(q);
+            if (Pedlars.easyPrey(q) && d < best) {
+                best = d;
+                p = q;
+            }
+        }
+        if (p == null) {
+            return false;
+        }
+        band.orderMove(p.x, p.z);
+        return true;
+    }
 
     /** The nearest army of a side he is at war with, or null. */
     private Warband nearestHostile() {

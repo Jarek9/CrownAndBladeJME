@@ -1199,6 +1199,28 @@ public class BattleState extends BaseAppState {
         announceTrades(tpf);
         announceDisasters();
         refreshBridges();
+        for (com.crownandblade.world.Pedlars.News n : settlements.pedlars().drainNews()) {
+            com.crownandblade.world.Pedlars.Pedlar p = n.pedlar;
+            switch (n.kind) {
+                case ARRIVED:
+                    log.post(I18n.get("msg.pedlar.arrived", p.name, n.village.name), p.x, p.z);
+                    minimap.ping(p.x, p.z, new ColorRGBA(0.62f, 0.22f, 0.18f, 1f));
+                    break;
+                case ROBBED:
+                    log.post(I18n.get("msg.pedlar.robbed", p.name, n.village == null ? "-" : n.village.name,
+                            I18n.get(n.by.key())), p.x, p.z);
+                    minimap.ping(p.x, p.z, new ColorRGBA(0.9f, 0.2f, 0.1f, 1f));
+                    Sfx.play(Sfx.Cue.HORN, earshot(p.x, p.z));
+                    break;
+                case PRAISED:
+                    log.post(I18n.get("msg.pedlar.praised", p.name, n.village.name), n.village.x, n.village.z);
+                    break;
+                case LEFT:
+                default:
+                    log.post(I18n.get("msg.pedlar.left", p.name));
+                    break;
+            }
+        }
         for (Settlement s : settlements.drainMills()) {
             log.post(I18n.get("msg.mill", s.name), s.mill[0], s.mill[1]);
             Sfx.play(Sfx.Cue.HAMMER, earshot(s.mill[0], s.mill[1]));
@@ -1445,6 +1467,20 @@ public class BattleState extends BaseAppState {
                 break;
             }
             case TRADE: {
+                com.crownandblade.world.Pedlars.Pedlar pedlar = settlements.pedlars().near(
+                        band.captain.x, band.captain.z, com.crownandblade.world.Pedlars.REACH);
+                if (pedlar != null && !pedlar.robbed
+                        && (here == null || pedlar.distanceTo(band.captain) < band.captain.distanceTo(here.x, here.z))) {
+                    int n = settlements.pedlars().sellArms(pedlar, band);
+                    if (n > 0) {
+                        Sfx.play(Sfx.Cue.TRADE);
+                        log.post(I18n.get("msg.pedlar.bought", n, pedlar.name, band.unarmed()));
+                    } else {
+                        log.post(I18n.get("msg.pedlar.nothing", pedlar.name, pedlar.arms,
+                                com.crownandblade.world.Pedlars.ARMS_PRICE));
+                    }
+                    break;
+                }
                 if (here == null) {
                     log.post(I18n.get("msg.notrade"));
                 } else if (!band.canTrade(here)) {
@@ -2323,7 +2359,9 @@ public class BattleState extends BaseAppState {
                 || (selection.kind == Picker.Kind.SOLDIER && selection.band != null
                 && !selection.band.soldiers().contains(selection.soldier))
                 || (selection.kind == Picker.Kind.VILLAGER && selection.villager != null
-                && !selection.settlement.villagers.contains(selection.villager));
+                && !selection.settlement.villagers.contains(selection.villager))
+                || (selection.kind == Picker.Kind.PEDLAR && selection.pedlar != null
+                && (selection.pedlar.gone || !settlements.pedlars().all().contains(selection.pedlar)));
         if (gone) {
             // The subject died while selected; the panel must not keep
             // reporting an animal that is no longer in the world.
@@ -2620,6 +2658,12 @@ public class BattleState extends BaseAppState {
             }
             ColorRGBA c = s.owner.colour();
             dots.add(new float[]{s.x, s.z, c.r, c.g, c.b, 4.5f});
+        }
+        for (com.crownandblade.world.Pedlars.Pedlar p : settlements.pedlars().all()) {
+            if (!p.gone) {
+                dots.add(new float[]{p.x, p.z, 0.05f, 0.04f, 0.03f, 4.2f});
+                dots.add(new float[]{p.x, p.z, 0.85f, 0.32f, 0.22f, 3.2f});
+            }
         }
         for (Settlement s : settlements.all()) {
             ColorRGBA c = s.owner.colour();

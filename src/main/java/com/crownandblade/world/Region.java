@@ -377,6 +377,7 @@ public final class Region implements java.io.Serializable {
         }
         conflict.advance(gameDays, day);
         diplomacy.advance(gameDays);
+        settlements.pedlars().advance(gameDays, settlements, map, paths, bands, player);
     }
 
     // --------------------------------------------------------- lieutenants
@@ -635,6 +636,7 @@ public final class Region implements java.io.Serializable {
             diplomacy.rivalsTalk(talk, conquest());
             successions(day);
             outlaws(day);
+            settlements.pedlars().simulate(day, settlements, map, paths);
             petitions.daily(settlements, bands, fauna);
             quarters();
             garrisons();

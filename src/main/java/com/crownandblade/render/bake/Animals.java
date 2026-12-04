@@ -231,6 +231,106 @@ public final class Animals {
         }
     }
 
+    private static final Mat MULE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Mouse-grey coat, pale muzzle and belly, a dark stripe down the back.
+        double belly = Math.max(0, -ny) * 0.22;
+        double stripe = Math.max(0, ny) > 0.85 ? -0.10 : 0;
+        double k = 0.46 + belly + stripe + 0.03 * Math.sin(x * 29 + z * 13);
+        out[0] = k * 1.05;
+        out[1] = k * 0.98;
+        out[2] = k * 0.90;
+    });
+    private static final Mat PANNIER = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Wicker: a weave of light and dark bands.
+        double weave = 0.5 + 0.5 * Math.sin(y * 90) * Math.sin(z * 70 + x * 40);
+        double k = 0.82 + 0.18 * weave;
+        out[0] = 0.62 * k;
+        out[1] = 0.47 * k;
+        out[2] = 0.26 * k;
+    });
+    private static final Mat BALE = Mat.of(0x8C7A58);
+    private static final Mat STRAP = Mat.of(0x3C2A1C);
+
+    /**
+     * A pedlar's pack mule: a stocky little horse with long ears, straight
+     * legs and a wicker pannier slung on either side, a bale roped on top.
+     */
+    public static void mule(Raster r, Anim anim, int frame, int direction) {
+        V fwd = View.facing(direction);
+        V left = V.UP.cross(fwd).norm();
+        double t = frame / (double) anim.frames;
+        double ph = t * 2 * Math.PI;
+        double fall = 0;
+        double bodyY = 0.70;
+        double headDown = 0;
+        double stride = 0;
+        switch (anim) {
+            case WALK:
+                stride = 0.16;
+                bodyY = 0.70 + 0.02 * Math.cos(2 * ph);
+                break;
+            case GRAZE:
+                headDown = 1;
+                break;
+            case DEATH:
+                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
+                bodyY = 0.70 - 0.30 * Math.min(1, t * 1.6);
+                break;
+            default:
+                break;
+        }
+        final double cf = Math.cos(fall), sf = Math.sin(fall);
+        final V fw = fwd, lf = left;
+        java.util.function.Function<V, V> w = p -> {
+            double x = p.x * cf - p.y * sf;
+            double y = p.x * sf + p.y * cf;
+            return lf.mul(x).add(V.UP, Math.max(y, 0.02)).add(fw, p.z);
+        };
+        java.util.function.Function<V, V> wd = p -> {
+            double x = p.x * cf - p.y * sf;
+            double y = p.x * sf + p.y * cf;
+            return lf.mul(x).add(V.UP, y).add(fw, p.z);
+        };
+        // Legs: a steady walk, diagonal pairs together.
+        double[][] hips = {{0.11, 0.26}, {-0.11, 0.26}, {0.11, -0.30}, {-0.11, -0.30}};
+        double[] legPhase = {0, Math.PI, Math.PI, 0};
+        for (int i = 0; i < 4; i++) {
+            double lp = ph + legPhase[i];
+            double z = hips[i][1] + stride * Math.sin(lp);
+            double lift = stride > 0 ? 0.08 * Math.max(0, Math.cos(lp)) : 0;
+            V hip = V.of(hips[i][0], bodyY - 0.05, hips[i][1]);
+            V foot = V.of(hips[i][0], 0.03 + lift, z);
+            r.capsule(w.apply(hip), w.apply(foot), 0.055, 0.035, MULE);
+            r.sphere(w.apply(foot), 0.035, HOOF);
+        }
+        // Barrel of a body.
+        r.ellipsoid(w.apply(V.of(0, bodyY + 0.10, -0.02)), wd.apply(V.of(0.19, 0, 0)),
+                wd.apply(V.of(0, 0.19, 0)), wd.apply(V.of(0, 0, 0.42)), MULE);
+        // Neck carried low and forward, a big head with long ears.
+        V neck = V.of(0, bodyY + 0.18, 0.32);
+        V head = headDown > 0 ? V.of(0, 0.16 + 0.02 * Math.sin(ph * 2), 0.64)
+                : V.of(0, bodyY + 0.40, 0.56);
+        r.capsule(w.apply(neck), w.apply(head), 0.11, 0.08, MULE);
+        V hd = headDown > 0 ? V.of(0, -0.7, 0.7).norm() : V.of(0, -0.35, 1).norm();
+        r.capsule(w.apply(head), w.apply(head.add(hd.mul(0.20))), 0.08, 0.065, MULE);
+        r.sphere(w.apply(head.add(hd.mul(0.22))), 0.06, RUMP);
+        for (int e = -1; e <= 1; e += 2) {
+            V ear = head.add(V.of(e * 0.05, 0.05, -0.04));
+            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.06, 0.20, -0.06))), 0.03, 0.018, MULE);
+        }
+        r.capsule(w.apply(V.of(0, bodyY + 0.12, -0.42)), w.apply(V.of(0, bodyY - 0.18, -0.50)), 0.025, 0.04, MUZZLE);
+        // Panniers either side, the bale between them, a strap round the girth.
+        for (int e = -1; e <= 1; e += 2) {
+            V c = V.of(e * 0.27, bodyY + 0.02, -0.02);
+            r.box(w.apply(c), wd.apply(V.of(0.07, 0, 0)),
+                    wd.apply(V.of(0, 0.14, 0)),
+                    wd.apply(V.of(0, 0, 0.17)), PANNIER);
+        }
+        r.ellipsoid(w.apply(V.of(0, bodyY + 0.33, -0.02)), wd.apply(V.of(0.15, 0, 0)),
+                wd.apply(V.of(0, 0.09, 0)), wd.apply(V.of(0, 0, 0.20)), BALE);
+        r.capsule(w.apply(V.of(0.2, bodyY + 0.12, 0.10)), w.apply(V.of(-0.2, bodyY + 0.12, 0.10)), 0.02, STRAP);
+    }
+
     private static final Mat PELT = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         // Grey with a darker saddle and a pale belly and throat.
         double saddle = Math.max(0, ny) * 0.25;

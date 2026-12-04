@@ -338,6 +338,12 @@ public final class Sprites {
         return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * 8 + f];
     }
 
+    public Frame mule(Animals.Anim anim, int direction, int time) {
+        int frames = anim.frames;
+        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
+        return sheets.get("mule")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
+    }
+
     public Frame wolf(Animals.Anim anim, int direction, int time) {
         int frames = anim.frames;
         int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
@@ -605,6 +611,15 @@ public final class Sprites {
                     final int d = dir, fr = f;
                     jobs.add(new Job("bird", (kind * 8 + dir) * 8 + f, 0.7, 0.9, SCALE,
                             r -> Animals.bird(r, crow, flying, fr, d)));
+                }
+            }
+        }
+        for (Animals.Anim anim : Animals.Anim.values()) {
+            for (int dir = 0; dir < 8; dir++) {
+                for (int f = 0; f < anim.frames; f++) {
+                    final int d = dir, fr = f;
+                    jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * 8 + f, 1.2, 1.6, SCALE,
+                            r -> Animals.mule(r, anim, fr, d)));
                 }
             }
         }

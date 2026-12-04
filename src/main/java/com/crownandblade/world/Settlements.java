@@ -56,6 +56,16 @@ public final class Settlements implements java.io.Serializable {
                 || (peace != null && peace.test(a, b));
     }
 
+    /** Travelling merchants on the roads; null in old saves until first asked for. */
+    private Pedlars pedlars;
+
+    public Pedlars pedlars() {
+        if (pedlars == null) {
+            pedlars = new Pedlars(rng.nextLong());
+        }
+        return pedlars;
+    }
+
     /** A caravan that reached its market since the last call. */
     public static final class Trade implements java.io.Serializable {
         private static final long serialVersionUID = 1L;

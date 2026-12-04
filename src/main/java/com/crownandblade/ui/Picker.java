@@ -46,7 +46,7 @@ public final class Picker {
     private static final float RAY_STEP = 6f;
 
     public enum Kind {
-        NONE, SHEEP, PLANT, VILLAGER, VILLAGE, CAPTAIN, SOLDIER, GROUND, LOOT, LANDMARK
+        NONE, SHEEP, PLANT, VILLAGER, VILLAGE, CAPTAIN, SOLDIER, GROUND, LOOT, LANDMARK, PEDLAR
     }
 
     public static final class Pick {
@@ -60,6 +60,7 @@ public final class Picker {
         public Warband band;
         public com.crownandblade.world.Remnants.Loot loot;
         public com.crownandblade.world.Landmarks.Site landmark;
+        public com.crownandblade.world.Pedlars.Pedlar pedlar;
         public float x, z;
 
         public boolean isEmpty() {
@@ -148,6 +149,22 @@ public final class Picker {
                 best.sheep = s;
                 best.x = s.x;
                 best.z = s.z;
+            }
+        }
+
+        for (com.crownandblade.world.Pedlars.Pedlar p : settlements.pedlars().all()) {
+            if (p.gone) {
+                continue;
+            }
+            float depth = frameDepth(cam, cursor, p.x, map.elevationAt(p.x, p.z), p.z,
+                    sprites.frameOf(p), WorldSprites.FIGURE_SCALE);
+            if (depth < bestDepth) {
+                bestDepth = depth;
+                best = new Pick();
+                best.kind = Kind.PEDLAR;
+                best.pedlar = p;
+                best.x = p.x;
+                best.z = p.z;
             }
         }
 
@@ -338,6 +355,8 @@ public final class Picker {
                 return I18n.get("loot." + pick.loot.kind.name().toLowerCase(Locale.ROOT));
             case LANDMARK:
                 return I18n.get(pick.landmark.fortified() ? "landmark.fort" : pick.landmark.kind.key());
+            case PEDLAR:
+                return I18n.get("stats.pedlar");
             default:
                 return I18n.get("stats.title");
         }
@@ -375,6 +394,19 @@ public final class Picker {
             }
             case SOLDIER:
                 return describeSoldier(pick.soldier);
+            case PEDLAR: {
+                com.crownandblade.world.Pedlars.Pedlar p = pick.pedlar;
+                if (p.robbed) {
+                    return p.name + "\n" + I18n.get("pedlar.robbed");
+                }
+                Settlement next = p.next();
+                return p.name + "\n"
+                        + I18n.get("pedlar.arms", p.arms, com.crownandblade.world.Pedlars.ARMS_PRICE) + "\n"
+                        + I18n.get("pedlar.iron", Math.round(p.iron)) + "\n"
+                        + (next != null ? I18n.get("pedlar.next", next.name) : I18n.get("pedlar.leaving")) + "\n"
+                        + (p.guarded ? I18n.get("pedlar.guarded") + "\n" : "")
+                        + I18n.get("pedlar.hint");
+            }
             case LOOT: {
                 com.crownandblade.world.Remnants.Loot l = pick.loot;
                 String what = I18n.get("loot." + l.kind.name().toLowerCase(Locale.ROOT));

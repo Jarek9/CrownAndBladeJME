@@ -1305,6 +1305,12 @@ public final class Warband implements java.io.Serializable {
         return true;
     }
 
+    /** Weapons come into the pack from elsewhere - a merchant's - and go to bare hands. */
+    public void receiveArms(Settlement.Weapon w, int n) {
+        stores[w.ordinal()] += n;
+        distributeArms();
+    }
+
     /** Sells a spare weapon from the pack for food. */
     public boolean sellArms(Settlement s) {
         if (!canTrade(s) || s.food < ARMS_RESALE + s.population()) {

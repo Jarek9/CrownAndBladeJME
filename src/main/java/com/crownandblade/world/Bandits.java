@@ -115,6 +115,20 @@ public final class Bandits implements java.io.Serializable {
                 }
             }
         }
+        // A pedlar with a laden mule is worth more than any carrier.
+        Pedlars.Pedlar rich = null;
+        float richD = winter ? 80f : 170f;
+        for (Pedlars.Pedlar p : settlements.pedlars().all()) {
+            float d = gang.captain.distanceTo(p);
+            if (Pedlars.easyPrey(p) && d < richD) {
+                richD = d;
+                rich = p;
+            }
+        }
+        if (rich != null) {
+            gang.orderMove(rich.x, rich.z);
+            return;
+        }
         if (mark != null) {
             gang.orderMove(mark.x, mark.z);
             return;

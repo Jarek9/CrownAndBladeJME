@@ -126,6 +126,9 @@ public final class WorldSprites {
         }
     }
 
+    /** A merchant from beyond the region dresses like nobody in it: a dyed madder red. */
+    public static final ColorRGBA PEDLAR_CLOTH = new ColorRGBA(0.62f, 0.22f, 0.18f, 1f);
+
     /** The frame a unit shows right now. */
     public Frame frameOf(Unit u) {
         Figure.Body body;
@@ -135,6 +138,10 @@ public final class WorldSprites {
             body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
             item = v.militia ? itemOf(v.weapon)
                     : v.job == Settlement.Job.HUNTER ? huntingItem(v.weapon) : toolOf(v.job);
+        } else if (u instanceof com.crownandblade.world.Pedlars.Pedlar) {
+            // A pedlar: a man with a belt knife and a bundle on his back.
+            body = Figure.Body.MAN;
+            item = Figure.Item.KNIFE;
         } else if (u instanceof Warband.Captain) {
             body = Figure.Body.CAPTAIN;
             item = Figure.Item.SWORD;
@@ -339,6 +346,18 @@ public final class WorldSprites {
                 batch.add(sprites.banner((int) (realTime * 9f) + b.rank()), b.captain.x - 0.5f, g,
                         b.captain.z - 0.5f, size, colour, LIFT_FIGURE - 0.2f);
             }
+        }
+
+        for (com.crownandblade.world.Pedlars.Pedlar p : settlements.pedlars().all()) {
+            if (p.gone) {
+                continue;
+            }
+            Frame mule = p.muleMoving
+                    ? sprites.mule(Animals.Anim.WALK, p.muleFacing, (int) (p.muleWalk * 6f))
+                    : sprites.mule(Animals.Anim.GRAZE, p.muleFacing, ((int) (realTime * 3f) / 4) % 2 == 0 ? 0 : (int) (realTime * 3f));
+            batch.add(mule, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, FIGURE_SCALE * 1.1f,
+                    ColorRGBA.White, LIFT_FIGURE);
+            figure(p, map.elevationAt(p.x, p.z), PEDLAR_CLOTH, 1f);
         }
 
         for (Unit c : corpses) {
