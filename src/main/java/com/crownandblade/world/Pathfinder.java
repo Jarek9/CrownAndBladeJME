@@ -121,6 +121,29 @@ public final class Pathfinder implements java.io.Serializable {
     /** The cheapest a step can be, so the estimate never overshoots. */
     private static final float ROAD_EASE = 0.72f;
 
+    /**
+     * Per cell, how much dearer a step is for the mire: 1 on firm ground, up
+     * to twice as dear in deep bog - so routes skirt a fen unless going round
+     * is much longer. Worked out on first use; old saves have none.
+     */
+    private transient float[] bogCost;
+
+    private float bog(int cell) {
+        float[] b = bogCost;
+        if (b == null) {
+            b = new float[size * size];
+            for (int cz = 0; cz < size; cz++) {
+                for (int cx = 0; cx < size; cx++) {
+                    float m = map.marshAt(cx * CELL + CELL * 0.5f, cz * CELL + CELL * 0.5f);
+                    b[cz * size + cx] = 1f + m;
+                }
+            }
+            bogCost = b;
+        }
+        // A road laid over the bog takes the drag away.
+        return ease != null && ease[cell] <= ROAD_EASE + 1e-3f ? 1f : b[cell];
+    }
+
     /** Reads where the roads run, after they were laid or extended. */
     public void setRoads(Tracks tracks) {
         if (!tracks.hasRoads()) {
@@ -247,7 +270,7 @@ public final class Pathfinder implements java.io.Serializable {
                     // No cutting corners across a shoreline.
                     continue;
                 }
-                float nc = cost[c] + (d >= 4 ? 1.4142f : 1f) * (ease == null ? 1f : ease[n]);
+                float nc = cost[c] + (d >= 4 ? 1.4142f : 1f) * (ease == null ? 1f : ease[n]) * bog(n);
                 if (stamp[n] == search && nc >= cost[n]) {
                     continue;
                 }

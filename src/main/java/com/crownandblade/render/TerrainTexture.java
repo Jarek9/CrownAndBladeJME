@@ -145,6 +145,32 @@ public final class TerrainTexture {
                 c[1] = mix(c[1], 0.95f, snow * 0.9f);
                 c[2] = mix(c[2], 0.99f, snow * 0.9f);
             }
+            // Fen: dark sedge in tussocks, and in the wettest hollows small
+            // still pools of peaty water with the sky caught in them.
+            float bog = map.marshAt(x, z);
+            if (bog > 0.02f) {
+                float tussock = noise(x * 1.1f + 5f, z * 1.1f - 3f) * 0.6f + grain * 0.4f;
+                float k = smooth(0.02f, 0.45f, bog);
+                c[0] = mix(c[0], 0.25f + 0.07f * tussock, k * 0.85f);
+                c[1] = mix(c[1], 0.27f + 0.06f * tussock, k * 0.85f);
+                c[2] = mix(c[2], 0.14f + 0.03f * tussock, k * 0.85f);
+                float hollow = fbm(x * 0.24f + 71f, z * 0.24f - 29f, 3);
+                float deep = smooth(0.5f, 0.85f, bog);
+                float rim = smooth(0.60f, 0.63f, hollow) * deep;
+                float pool = smooth(0.63f, 0.66f, hollow) * deep;
+                if (rim > 0f) {
+                    // Black mud round the water's edge.
+                    c[0] = mix(c[0], 0.17f, rim * 0.8f);
+                    c[1] = mix(c[1], 0.16f, rim * 0.8f);
+                    c[2] = mix(c[2], 0.10f, rim * 0.8f);
+                }
+                if (pool > 0f) {
+                    float sky = noise(x * 0.5f + 11f, z * 0.5f) * 0.5f + 0.25f;
+                    c[0] = mix(c[0], 0.13f + 0.08f * sky, pool);
+                    c[1] = mix(c[1], 0.17f + 0.10f * sky, pool);
+                    c[2] = mix(c[2], 0.17f + 0.13f * sky, pool);
+                }
+            }
             // A dark wet band along every shore.
             float height = map.elevationAt(x, z);
             if (height < 0.6f) {

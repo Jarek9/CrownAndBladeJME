@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update51** (2026-12-04)
+Ostatnia aktualizacja: **update52** (2026-12-04)
 
 ---
 
@@ -16,6 +16,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Rzeki (`Rivers`) spływają z gór do morza. Płyną na własnym poziomie, z łagodnymi brzegami i 1–2 brodami na rzekę.
 - Przy rzekach są łąki, a pola nad rzeką rodzą ×1.25.
 - Wieśniacy budują mosty przez rzeki, odkładając drewno przez kilkadziesiąt dni (update48).
+- Mokradła (`Marshes`, update52) powstają na niskim, płaskim i wilgotnym terenie przy morzu i wzdłuż rzek. Rzeka jest punktem odniesienia na swoim własnym poziomie. Pokrycie zależy od regionu: od 0% do ok. 16% lądu.
+  - Na mokradłach marsz jest do 50% wolniejszy, chyba że prowadzi przez nie droga.
+  - Trasy omijają bagna (koszt do ×2), a drogi tym bardziej (×4).
+  - Nie rosną tam drzewa, a krzaków jest mniej. Rośnie trzcina, nowy gatunek roślinności z 6 stanami sezonowymi.
+  - Wioski, domy i pola nie powstają na bagnie.
+  - Wieś obok mokradeł latem częściej łapie gorączkę (do ×4), ale ma trzcinę na dachy: dom kosztuje o 35% mniej drewna.
+  - Walczący w wodzie po kolana trafia rzadziej i łatwiej obrywa (dotyczy tylko walki wręcz).
+  - Na początku gry dziennik podaje, jaką część krainy zajmują mokradła.
 - Pogoda: deszcz, błoto, susza, pożary (`Wildfire`).
 - Pory roku: rok ma 160 dni, w tym 20 dni zimy.
 - Ścieżki wydeptują się same (`Tracks`).
@@ -50,6 +58,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Animowane figury: 16 klatek na 8 kierunków.
 - Mosty są modelem 3D (`BridgeMesh`).
 - Drogi widać na terenie (z kałużami po deszczu) i na minimapie.
+- Mokradła w teksturze terenu: oliwkowa turzyca w kępach, ciemne torfowe oczka z odbiciem nieba i obwódką błota. Na minimapie mają osobny kolor (update52).
 - Tabliczka z symbolem fachu (snop, ryba, łuk, topór, kilof) wisi nad każdą wyspecjalizowaną wioską, pod znacznikami kłopotów (update51).
 - Proceduralne dźwięki (`Sfx`) i ambient.
 
@@ -68,6 +77,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 | P2 | Mosty: tylko 11 osad na 25 regionów ma dogodne miejsce (rzeka w zasięgu promień+55, z dala od brodów). `BalanceTest` za 200 dni: C1 1 most, G1 3, E1 2, B2 0. | niska | ok, obserwować |
 | P3 | Most nie jest rysowany na minimapie osobno, ale od update49 widać na niej drogę, która przez niego prowadzi. | niska | częściowo |
 | P7 | Drzewa stojące na trasie drogi poprowadzonej później (po moście) nie znikają. Roślinność omija drogi tylko przy sadzeniu. | niska | otwarty |
+| P9 | Regiony z dużą ilością mokradeł (np. G1, ok. 16%) mają mniej wiosek (7 zamiast 9), bo osady nie powstają na bagnie. | niska | do obserwacji |
 | P8 | Długie trasy (>60 jednostek) zawsze liczą A*, nawet gdy prosta jest wolna, żeby móc wybrać drogę. Koszt ok. 0.1–14 ms na trasę, w testach bez odczuwalnego spowolnienia. | niska | do obserwacji |
 | P4 | `BalanceTest`: w regionach OUTLAWS (G1, E1) minimalna lojalność spada do 0.00–0.18. Bandy mogą być za silne. | średnia | do obserwacji |
 | P5 | Zapasy żywności w dużych regionach (G1) przekraczają 2000, mimo limitu spichlerza dla osady (sumarycznie). | niska | do obserwacji |
@@ -80,7 +90,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 opcje gracza, 6 grafika, 7 optymalizacja.
 
 **Świat**
-- [ ] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby.
+- [x] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby (update52).
+- [ ] Zasadzki w trzcinie: rywal i bandy chowają się w szuwarach.
+- [ ] Grobla: wieś buduje drogę przez bagno, gdy nie ma innej drogi.
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
 
@@ -118,7 +130,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update51** | Pobór zależny od fachu (`Warband.tradeWeapon`), wyższy limit poboru w wioskach rolniczych, opis na karcie wioski, tabliczki fachu w `VillageMarkers`. |
+| **update52** | Mokradła: generator `Marshes`, spowolnienie marszu, koszty w `Pathfinder` i `Roads`, trzcina (`Vegetation.Species.REED` i sprite w `Trees`), gorączka bagienna, tańsze domy dzięki trzcinie, kara w walce w bagnie, tekstura terenu, minimapa, komunikat startowy. |
+| update51 | Pobór zależny od fachu (`Warband.tradeWeapon`), wyższy limit poboru w wioskach rolniczych, opis na karcie wioski, tabliczki fachu w `VillageMarkers`. |
 | update50 | Specjalizacja wiosek (`Settlement.Craft`): rejestr produkcji, wybór fachu względem regionu z histerezą i wygasaniem, +20% plonu, preferencje zawodów, karawany drewna i żelaza za żywność, nowe komunikaty. Rywale cenią wioski górnicze. Poprawka: nosiciel żywności zawrócony przez wojnę oddawał ładunek jako drewno. |
 | update49 | Sieć dróg (`Roads`): drzewo rozpinające wiosek z dodatkowymi połączeniami, A* z kosztem wzniesień i rabatem za istniejącą drogę (powstają trakty), wygładzone łuki. Drogi to trwałe zużycie w `Tracks`. `Pathfinder` preferuje drogi i trzyma się ich na zakrętach. Nowy most dostaje drogę wieś–most–druga strona. Roślinność omija drogi, a minimapa je rysuje. Plan rozwoju przeniesiony do `README.md`. |
 | update48 | Brody jako teren obronny (modyfikatory trafienia i obrażeń). Wieśniacy budują mosty: odkładają 1.5 drewna dziennie do puli 20. Most to model 3D z pomostem nad niezmienionym terenem, komunikatem, pingiem na minimapie i dźwiękiem młotka. Pathfinder odświeża się po moście. AI rywala broni przeprawy, gdy jest słabszy. |
@@ -151,7 +164,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 1. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
 2. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
 3. **Naprawa P1** (zawieszone oblężenie rywala).
-4. Opcjonalnie mokradła jako nowy typ terenu.
+4. Zasadzki w trzcinie oraz grobla przez bagno.
 
 ---
 
@@ -169,6 +182,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `MarshPic` (update52): obrazek PNG mokradeł w 6 regionach z ich udziałem w lądzie.
+- `FenInfo <regiony>`: mokradła wokół wiosek i pól.
 - `LevyTest` (update51): uzbrojenie rekrutów według fachu wioski.
 - `CraftIcons`: podgląd tabliczek fachów w pliku PNG.
 - `CraftDbg -Ddays=N <regiony>` (update50): specjalizacje wiosek, rejestr produkcji i liczba karawan według towaru.

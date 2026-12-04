@@ -23,7 +23,12 @@ public final class Vegetation implements java.io.Serializable {
 
 
     public enum Species {
-        CONIFER, BROADLEAF, SHRUB
+        CONIFER, BROADLEAF, SHRUB, REED;
+
+        /** A tree: timber to fell, a trunk that falls when it dies. */
+        public boolean woody() {
+            return this == CONIFER || this == BROADLEAF;
+        }
     }
 
     public static final class Plant implements java.io.Serializable {
@@ -164,7 +169,7 @@ public final class Vegetation implements java.io.Serializable {
                 dirty[chunkOf(p.x, p.z)] = true;
             }
             if (day - p.birthDay >= p.lifespan + SNAG_DAYS) {
-                if (p.species != Species.SHRUB) {
+                if (p.species.woody()) {
                     // The snag comes down; its stump stays a while longer.
                     if (fallen == null) {
                         fallen = new ArrayList<>();
@@ -193,7 +198,7 @@ public final class Vegetation implements java.io.Serializable {
             if (day - parent.birthDay < parent.lifespan * 0.35f || parent.stage != 0) {
                 continue;
             }
-            float reach = parent.species == Species.SHRUB ? 9f : 22f;
+            float reach = parent.species.woody() ? 22f : 9f;
             float nx = parent.x + (rng.nextFloat() - 0.5f) * 2f * reach;
             float nz = parent.z + (rng.nextFloat() - 0.5f) * 2f * reach;
             tryPlant(parent.species, nx, nz, (float) day);
@@ -308,6 +313,13 @@ public final class Vegetation implements java.io.Serializable {
             return 0f;
         }
         canopy *= free;
+        // A fen carries reeds and sedge; trees drown in it and bushes thin out.
+        float bog = map.marshAt(x, z);
+        if (species == Species.REED) {
+            return bog < 0.2f ? 0f : Math.min(1f, (bog - 0.2f) * 1.6f) * free * 0.55f;
+        }
+        canopy *= Math.max(0f, 1f - bog * 2.2f);
+        free *= Math.max(0f, 1f - bog * 1.4f);
 
         switch (species) {
             case CONIFER:
@@ -347,6 +359,8 @@ public final class Vegetation implements java.io.Serializable {
                 return 420f + rng.nextFloat() * 480f;
             case BROADLEAF:
                 return 320f + rng.nextFloat() * 380f;
+            case REED:
+                return 140f + rng.nextFloat() * 120f;
             case SHRUB:
             default:
                 return 90f + rng.nextFloat() * 120f;
@@ -401,7 +415,7 @@ public final class Vegetation implements java.io.Serializable {
         float bestDistance = radius * radius;
         for (int i = 0; i < plants.size(); i++) {
             Plant p = plants.get(i);
-            if (p.species == Species.SHRUB) {
+            if (!p.species.woody()) {
                 continue;
             }
             float dx = p.x - x;
@@ -432,7 +446,7 @@ public final class Vegetation implements java.io.Serializable {
         float[] at = null;
         float bestDistance = radius * radius;
         for (Plant p : plants) {
-            if (p.species == Species.SHRUB) {
+            if (!p.species.woody()) {
                 continue;
             }
             float dx = p.x - x;
@@ -455,7 +469,7 @@ public final class Vegetation implements java.io.Serializable {
         Plant best = null;
         float bestDistance = radius * radius;
         for (Plant p : plants) {
-            if (p.species == Species.SHRUB || p.claimed) {
+            if (!p.species.woody() || p.claimed) {
                 continue;
             }
             float dx = p.x - x;

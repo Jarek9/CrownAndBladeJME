@@ -792,6 +792,16 @@ public final class Settlement implements java.io.Serializable {
     /** Timber a new house takes. */
     public static final float BUILD_WOOD = 12f;
 
+    /**
+     * A village by a fen cuts reeds for its roofs and wattle for its walls,
+     * and needs less timber for a house. Set when the village is laid out.
+     */
+    public boolean reedBeds;
+
+    private float thatchSaving() {
+        return reedBeds ? 0.65f : 1f;
+    }
+
     /** Most houses a village grows to. */
     private static final int MAX_HOUSES = 14;
 
@@ -808,14 +818,14 @@ public final class Settlement implements java.io.Serializable {
             return null;
         }
         for (House h : houses) {
-            if (h.ruined && h.burning <= 0f && wood >= REBUILD_WOOD) {
+            if (h.ruined && h.burning <= 0f && wood >= REBUILD_WOOD * thatchSaving()) {
                 h.ruined = false;
-                wood -= REBUILD_WOOD;
+                wood -= REBUILD_WOOD * thatchSaving();
                 capacity = standingHouses() * 3;
                 return h;
             }
         }
-        if (houses.size() >= MAX_HOUSES || wood < BUILD_WOOD || population() < capacity - 1
+        if (houses.size() >= MAX_HOUSES || wood < BUILD_WOOD * thatchSaving() || population() < capacity - 1
                 || food < population() * 2f) {
             return null;
         }
@@ -875,7 +885,7 @@ public final class Settlement implements java.io.Serializable {
             if (room) {
                 fields.add(f);
             }
-            wood -= BUILD_WOOD;
+            wood -= BUILD_WOOD * thatchSaving();
             capacity = standingHouses() * 3;
             return h;
         }
@@ -886,7 +896,9 @@ public final class Settlement implements java.io.Serializable {
         int max = BattleMap.VERTS - 1;
         int ix = Math.round(x);
         int iz = Math.round(z);
-        return ix >= 0 && iz >= 0 && ix <= max && iz <= max && !map.isWater(ix, iz);
+        // Neither a house nor a field goes into the bog.
+        return ix >= 0 && iz >= 0 && ix <= max && iz <= max && !map.isWater(ix, iz)
+                && map.marshAt(x, z) < 0.3f;
     }
 
     private static boolean cornersUsable(BattleMap map, Field f) {

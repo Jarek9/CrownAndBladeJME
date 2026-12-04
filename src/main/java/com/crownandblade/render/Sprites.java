@@ -512,7 +512,7 @@ public final class Sprites {
             }
         }
         for (Trees.Species sp : Trees.Species.values()) {
-            boolean shrub = sp == Trees.Species.SHRUB;
+            boolean shrub = sp == Trees.Species.SHRUB || sp == Trees.Species.REED;
             for (int season = 0; season < Trees.STATES; season++) {
                 for (int v = 0; v < Trees.VARIANTS; v++) {
                     final int ss = season, vv = v;

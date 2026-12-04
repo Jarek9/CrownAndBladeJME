@@ -21,6 +21,8 @@ public final class Roads {
 
     /** Steepness penalty: rising one unit costs this many units of level road. */
     private static final float CLIMB = 6f;
+    /** How much dearer the deepest bog is to lay a road through. */
+    private static final float BOG = 3f;
     /** Following an existing road costs this share of fresh ground. */
     private static final float ALONG_ROAD = 0.45f;
     /** Villages farther apart than this are not joined directly. */
@@ -232,7 +234,9 @@ public final class Roads {
                 float rise = Math.abs(elev[nIdx] - elev[c]);
                 float x = nx * cell + cell * 0.5f, z = nz * cell + cell * 0.5f;
                 float onRoad = tracks.roadAt(x, z) >= Tracks.ROAD_CROWN ? ALONG_ROAD : 1f;
-                float nc = cost[c] + (step + rise * CLIMB) * onRoad;
+                // Round a fen if at all possible: a causeway is a last resort.
+                float bog = 1f + map.marshAt(x, z) * BOG;
+                float nc = cost[c] + (step + rise * CLIMB) * onRoad * bog;
                 if (nc >= cost[nIdx]) {
                     continue;
                 }

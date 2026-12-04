@@ -616,6 +616,11 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.river", map.riverName(i), fords.size(), near == null ? "-" : near.name),
                     fords.isEmpty() ? -1f : fords.get(0)[0], fords.isEmpty() ? -1f : fords.get(0)[1]);
         }
+        int fens = Math.round(map.marshShare() * 100f);
+        if (fens >= 2) {
+            // Bogs: where an army slows, roads bend round, and summers bring fever.
+            log.post(I18n.get("msg.marsh", fens));
+        }
         for (RegionTraits.Trait t : traits.list()) {
             log.post(I18n.get("msg.trait", I18n.get(t.key()), I18n.get(t.key() + ".desc")));
         }

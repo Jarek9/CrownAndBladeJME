@@ -15,7 +15,7 @@ package com.crownandblade.render.bake;
 public final class Trees {
 
     public enum Species {
-        CONIFER, BROADLEAF, SHRUB
+        CONIFER, BROADLEAF, SHRUB, REED
     }
 
     public static final int SEASONS = 4;
@@ -59,6 +59,10 @@ public final class Trees {
     public static void draw(Raster r, Species species, int season, int variant) {
         Trees t = new Trees(r, 0x9E3779B97F4A7C15L * (variant + 1) + species.ordinal() * 7919L);
         r.ink = 0.45;
+        if (species == Species.REED) {
+            t.reeds(season, variant);
+            return;
+        }
         if (season == DEAD) {
             t.snag(species);
             return;
@@ -393,6 +397,65 @@ public final class Trees {
             for (int i = 0; i < 7; i++) {
                 double a = rnd(260 + i) * Math.PI * 2;
                 r.sphere(V.of(Math.cos(a) * 0.42, 0.45 + rnd(270 + i) * 0.35, Math.sin(a) * 0.42), 0.05, berry);
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- reeds
+
+    /**
+     * A clump of reeds: a fan of tall thin blades and a few brown seed
+     * heads. Green in spring and summer, straw-gold in autumn, pale and
+     * broken in winter; withered and dead clumps are short, grey stubble.
+     */
+    private void reeds(int season, int variant) {
+        double[] base;
+        if (season == SPRING) {
+            base = new double[]{0.40, 0.56, 0.24};
+        } else if (season == SUMMER) {
+            base = new double[]{0.33, 0.48, 0.20};
+        } else if (season == AUTUMN) {
+            base = new double[]{0.66, 0.54, 0.26};
+        } else if (season == WINTER) {
+            base = new double[]{0.72, 0.66, 0.50};
+        } else {
+            base = new double[]{0.55, 0.50, 0.40};
+        }
+        final double[] tone = base;
+        Mat blade = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double k = 0.70 + 0.30 * y / 1.6 + 0.12 * noise(x * 9, y * 3, z * 9);
+            out[0] = tone[0] * k;
+            out[1] = tone[1] * k;
+            out[2] = tone[2] * k;
+        });
+        boolean stubble = season == WITHERED || season == DEAD;
+        int blades = stubble ? 9 : 16 + variant * 2;
+        for (int i = 0; i < blades; i++) {
+            double a = rnd(500 + i) * Math.PI * 2;
+            double d = Math.sqrt(rnd(510 + i)) * 0.42;
+            V root = V.of(Math.cos(a) * d, 0, Math.sin(a) * d);
+            double tall = stubble ? 0.35 + rnd(520 + i) * 0.3
+                    : (season == WINTER ? 0.8 : 1.05) + rnd(520 + i) * 0.55;
+            // Leaning out from the clump, a little more the taller.
+            double lean = 0.12 + rnd(530 + i) * 0.22;
+            V tip = root.add(V.of(Math.cos(a) * lean * tall, tall, Math.sin(a) * lean * tall));
+            if (season == WINTER && rnd(540 + i) < 0.3) {
+                // Snapped by the frost: bent over half way up.
+                V knee = root.add(V.of(Math.cos(a) * lean * 0.5, tall * 0.55, Math.sin(a) * lean * 0.5));
+                r.capsule(root, knee, 0.028, 0.02, blade);
+                r.capsule(knee, knee.add(V.of(Math.cos(a) * 0.4, -0.15, Math.sin(a) * 0.4)), 0.02, 0.01, blade);
+                continue;
+            }
+            r.capsule(root, tip, 0.03, 0.008, blade);
+        }
+        if (!stubble && season != SPRING) {
+            Mat head = Mat.of(season == WINTER ? 0x6A5A48 : 0x5A3A22);
+            for (int i = 0; i < 4 + variant; i++) {
+                double a = rnd(560 + i) * Math.PI * 2;
+                double d = rnd(570 + i) * 0.3;
+                double y = 1.25 + rnd(580 + i) * 0.4;
+                V c0 = V.of(Math.cos(a) * (d + 0.12), y, Math.sin(a) * (d + 0.12));
+                r.capsule(c0, c0.add(V.of(0, 0.22, 0)), 0.055, 0.05, head);
             }
         }
     }

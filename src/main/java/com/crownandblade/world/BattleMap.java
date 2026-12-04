@@ -70,6 +70,7 @@ public final class BattleMap implements java.io.Serializable {
         rivers = Rivers.carve(height, moisture, ford, riverDepth, VERTS, waterLine, world.waterFloor(),
                 world.hillsFloor(), detailSeed);
         crossing = ford;
+        marsh = Marshes.grow(height, moisture, riverDepth, ford, VERTS, waterLine, RELIEF, detailSeed);
         for (int i = 0; i < terrain.length; i++) {
             // A ford stands dry but reads as the sand shoal it is; a river's
             // channel is too deep to wade.
@@ -205,6 +206,48 @@ public final class BattleMap implements java.io.Serializable {
         float a = elevationAt(site[0] + site[2] * site[4], site[1] + site[3] * site[4]);
         float b = elevationAt(site[0] - site[2] * site[4], site[1] - site[3] * site[4]);
         return Math.max(a, b) + 0.15f;
+    }
+
+    /** How boggy each vertex is, 0 firm ground .. 1 open bog; null in old saves. */
+    private float[] marsh;
+
+    /** How boggy the ground is at a point, 0..1. */
+    public float marshAt(float x, float z) {
+        if (marsh == null) {
+            return 0f;
+        }
+        int max = VERTS - 1;
+        float cx = Math.max(0f, Math.min(max, x)), cz = Math.max(0f, Math.min(max, z));
+        int x0 = (int) cx, z0 = (int) cz;
+        int x1 = Math.min(max, x0 + 1), z1 = Math.min(max, z0 + 1);
+        float fx = cx - x0, fz = cz - z0;
+        float top = marsh[z0 * VERTS + x0] + (marsh[z0 * VERTS + x1] - marsh[z0 * VERTS + x0]) * fx;
+        float bot = marsh[z1 * VERTS + x0] + (marsh[z1 * VERTS + x1] - marsh[z1 * VERTS + x0]) * fx;
+        return top + (bot - top) * fz;
+    }
+
+    /** Share of the dry land that is bog, 0..1: for the region's description. */
+    public float marshShare() {
+        if (marsh == null) {
+            return 0f;
+        }
+        int land = 0;
+        float bog = 0f;
+        for (int i = 0; i < marsh.length; i += 3) {
+            if (height[i] >= waterLine) {
+                land++;
+                bog += marsh[i] > 0.4f ? 1f : 0f;
+            }
+        }
+        return land == 0 ? 0f : bog / land;
+    }
+
+    /**
+     * How freely someone walks here: bog drags at every step. 1 on firm
+     * ground, down to about half in the deepest mire.
+     */
+    public float going(float x, float z) {
+        return marsh == null ? 1f : 1f - 0.5f * marshAt(x, z);
     }
 
     /** Depth of river water over each vertex, in elevation units; null in old saves. */

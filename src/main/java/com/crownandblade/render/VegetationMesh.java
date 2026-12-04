@@ -64,7 +64,7 @@ public final class VegetationMesh {
     }
 
     private static float lift(Vegetation.Species species) {
-        return species == Vegetation.Species.SHRUB ? 0.5f : 1.2f;
+        return species.woody() ? 1.2f : 0.5f;
     }
 
     public static float heightOf(Vegetation.Species species) {

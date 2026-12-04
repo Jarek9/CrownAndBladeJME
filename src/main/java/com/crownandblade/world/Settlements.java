@@ -448,6 +448,7 @@ public final class Settlements implements java.io.Serializable {
                 continue;
             }
             findShore(s);
+            s.reedBeds = fenNear(s) > 0.12f;
             s.populate(rng);
             settlements.add(s);
         }
@@ -490,7 +491,9 @@ public final class Settlements implements java.io.Serializable {
             return 0f;
         }
         float roughness = flat / dry;
-        return Math.max(0f, 1f - roughness / 14f);
+        // Nobody builds in a bog; a village stands on the firm ground beside it.
+        float bog = map.marshAt(x, z);
+        return Math.max(0f, 1f - roughness / 14f) * Math.max(0f, 1f - bog * 2.5f);
     }
 
     private void findShore(Settlement s) {
@@ -1381,12 +1384,27 @@ public final class Settlements implements java.io.Serializable {
                 continue;
             }
             float crowd = s.capacity > 0 ? s.population() / (float) s.capacity : 1f;
-            float chance = 0.0007f * plagueRisk * (damp ? 1.6f : 1f) * (crowd > 0.9f ? 2f : 1f);
+            // Marsh fever: a village beside a fen breathes its summer air.
+            float fen = fenNear(s);
+            boolean warm = season != GameClock.Season.WINTER;
+            float chance = 0.0007f * plagueRisk * (damp ? 1.6f : 1f) * (crowd > 0.9f ? 2f : 1f)
+                    * (warm ? 1f + 3f * fen : 1f);
             if (rng.nextFloat() < chance) {
                 s.sickDays = 10f + rng.nextInt(6);
                 tell(s, 0, 0);
             }
         }
+    }
+
+    /** How much fen lies round a village, 0..1, from a ring just outside its houses. */
+    public float fenNear(Settlement s) {
+        float sum = 0f;
+        for (int k = 0; k < 12; k++) {
+            double a = k * Math.PI / 6;
+            float r = s.radius + (k % 2 == 0 ? 12f : 30f);
+            sum += map.marshAt(s.x + (float) Math.cos(a) * r, s.z + (float) Math.sin(a) * r);
+        }
+        return Math.min(1f, sum / 12f * 1.5f);
     }
 
     /** The region's soil and winters, from its traits. */

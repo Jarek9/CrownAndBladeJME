@@ -77,7 +77,7 @@ public final class Wildfire {
         }
         for (int attempt = 0; attempt < 40; attempt++) {
             Vegetation.Plant p = plants.get(rng.nextInt(plants.size()));
-            if (p.stage != 0 || p.species == Vegetation.Species.SHRUB) {
+            if (p.stage != 0 || !p.species.woody()) {
                 continue;
             }
             int near = 0;

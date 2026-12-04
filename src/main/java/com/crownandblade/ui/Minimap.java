@@ -184,6 +184,13 @@ public final class Minimap {
                 for (int k = 0; k < 4; k++) {
                     road = Math.max(road, map.tracks().roadAt(mx + 1f + (k & 1) * 2f, mz + 1f + (k >> 1) * 2f));
                 }
+                float bog = map.marshAt(mx, mz);
+                if (bog > 0.1f && !map.isWater(mx, mz)) {
+                    float k = Math.min(1f, bog) * 0.7f;
+                    r += (96f - r) * k;
+                    g += (102f - g) * k;
+                    b += (58f - b) * k;
+                }
                 if (road >= Tracks.ROAD_CROWN && !map.isWater(mx, mz)) {
                     r += (ROAD_R - r) * 0.75f;
                     g += (ROAD_G - g) * 0.75f;

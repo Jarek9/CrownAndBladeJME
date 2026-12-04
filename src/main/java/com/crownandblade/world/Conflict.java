@@ -494,6 +494,15 @@ public final class Conflict implements java.io.Serializable {
             chance *= 0.75f;
             edge = 0.8f;
         }
+        // Knee-deep in a fen a man cannot set his feet: he swings wild and
+        // is struck while he flounders.
+        float bogU = map.marshAt(u.x, u.z), bogT = map.marshAt(t.x, t.z);
+        if (bogU > 0.35f && !bow) {
+            chance *= 1f - 0.3f * Math.min(1f, bogU);
+        }
+        if (bogT > 0.35f && !bow) {
+            chance = Math.min(0.95f, chance + 0.08f * Math.min(1f, bogT));
+        }
         boolean hit = rng.nextFloat() < chance;
         int dmg = hit ? Math.round(u.damage() * edge * (0.8f + 0.4f * rng.nextFloat())) : 0;
         if (bow) {
