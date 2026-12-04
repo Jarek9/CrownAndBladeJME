@@ -261,6 +261,91 @@ public final class Minimap {
         node.attachChild(markers);
     }
 
+    // ------------------------------------------------------------- captains
+
+    private Geometry captains;
+    private Material captainMat;
+
+    /**
+     * Captains as little standing figures in their faction's colour - a head
+     * and a cloaked body - rather than squares, so a lord reads as a person
+     * among the dots of villages and soldiers. A dark outline keeps him
+     * visible on any ground; the player's own wear a pale one.
+     *
+     * @param figures x, z, red, green, blue, height in pixels, 1 for the player's own
+     */
+    public void updateCaptains(java.util.List<float[]> figures) {
+        if (captains != null) {
+            captains.removeFromParent();
+            captains = null;
+        }
+        if (figures.isEmpty()) {
+            return;
+        }
+        float span = BattleMap.span();
+        // Per figure: outline and fill, each a head (8 triangles) and a body
+        // (2 triangles) - 20 triangles, 60 vertices.
+        float[] pos = new float[figures.size() * 60 * 3];
+        float[] col = new float[figures.size() * 60 * 4];
+        int[] v = {0};
+        for (float[] f : figures) {
+            float cx = x + clamp01(f[0] / span) * size;
+            float cy = y + (1f - clamp01(f[1] / span)) * size;
+            float h = f[5];
+            boolean own = f[6] > 0.5f;
+            float or = own ? 1f : 0.06f, og = own ? 0.95f : 0.05f, ob = own ? 0.75f : 0.04f;
+            figure(pos, col, v, cx, cy, h, 1.6f, or, og, ob);
+            figure(pos, col, v, cx, cy, h, 0f, f[2], f[3], f[4]);
+        }
+        Mesh mesh = new Mesh();
+        mesh.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(pos));
+        mesh.setBuffer(VertexBuffer.Type.Color, 4, BufferUtils.createFloatBuffer(col));
+        mesh.updateBound();
+        if (captainMat == null) {
+            captainMat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+            captainMat.setBoolean("VertexColor", true);
+            captainMat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        }
+        captains = new Geometry("minimap-captains", mesh);
+        captains.setMaterial(captainMat);
+        captains.setLocalTranslation(0f, 0f, 3.5f);
+        node.attachChild(captains);
+    }
+
+    /**
+     * One figure standing on (cx, cy): a cloak widening to the hem, and a
+     * round head over it. {@code grow} pads it out for the outline pass.
+     */
+    private static void figure(float[] pos, float[] col, int[] v, float cx, float cy, float h,
+                               float grow, float r, float g, float b) {
+        float base = cy - h * 0.5f - grow;
+        float shoulders = cy + h * 0.12f + grow * 0.5f;
+        float hem = h * 0.30f + grow, top = h * 0.17f + grow;
+        tri(pos, col, v, cx - hem, base, cx + hem, base, cx + top, shoulders, r, g, b);
+        tri(pos, col, v, cx - hem, base, cx + top, shoulders, cx - top, shoulders, r, g, b);
+        float hx = cx, hy = cy + h * 0.30f, hr = h * 0.19f + grow;
+        for (int k = 0; k < 8; k++) {
+            double a0 = Math.PI * 2 * k / 8, a1 = Math.PI * 2 * (k + 1) / 8;
+            tri(pos, col, v, hx, hy, hx + (float) Math.cos(a0) * hr, hy + (float) Math.sin(a0) * hr,
+                    hx + (float) Math.cos(a1) * hr, hy + (float) Math.sin(a1) * hr, r, g, b);
+        }
+    }
+
+    private static void tri(float[] pos, float[] col, int[] v, float x0, float y0, float x1, float y1,
+                            float x2, float y2, float r, float g, float b) {
+        float[] xs = {x0, x1, x2}, ys = {y0, y1, y2};
+        for (int k = 0; k < 3; k++) {
+            int i = v[0]++;
+            pos[i * 3] = xs[k];
+            pos[i * 3 + 1] = ys[k];
+            pos[i * 3 + 2] = 0f;
+            col[i * 4] = r;
+            col[i * 4 + 1] = g;
+            col[i * 4 + 2] = b;
+            col[i * 4 + 3] = 1f;
+        }
+    }
+
     // ---------------------------------------------------------------- pings
 
     /** Seconds a ping pulses for. */

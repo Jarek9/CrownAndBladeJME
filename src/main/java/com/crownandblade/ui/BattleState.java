@@ -2354,6 +2354,7 @@ public class BattleState extends BaseAppState {
      */
     private void refreshMinimapMarkers() {
         java.util.List<float[]> dots = new java.util.ArrayList<>();
+        java.util.List<float[]> figures = new java.util.ArrayList<>();
 
         for (Settlement s : settlements.all()) {
             // A village in trouble wears a frame in the trouble's colour
@@ -2385,11 +2386,13 @@ public class BattleState extends BaseAppState {
                 }
             }
             if (b.alive()) {
-                boolean mine = b.faction == band.faction;
-                dots.add(new float[]{b.x(), b.z(), mine ? 1.0f : 1.0f, mine ? 0.88f : 0.35f,
-                    mine ? 0.22f : 0.25f, b.lieutenant ? 3.0f : 4.0f});
+                // Lords as figures in their faction's colour, over everything else.
+                ColorRGBA c = b.faction.colour();
+                figures.add(new float[]{b.x(), b.z(), c.r, c.g, c.b, b.lieutenant ? 9f : 12f,
+                    b.faction == band.faction ? 1f : 0f});
             }
         }
         minimap.updateMarkers(dots);
+        minimap.updateCaptains(figures);
     }
 }
