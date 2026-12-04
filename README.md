@@ -1,0 +1,155 @@
+# Crown and Blade – plan rozwoju
+
+Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
+
+Ostatnia aktualizacja: **update48** (2026-12-04)
+
+---
+
+## 1. Aktualny stan gry
+
+Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.1 i Lemur UI, z izometryczną kamerą ortograficzną i figurami z wypiekanego atlasu sprite'ów.
+
+**Świat i mapa**
+- Kampania to siatka regionów (mapa świata). Każdy region jest wyspą 513×513 z wysokościami, wilgotnością, biomami i roślinnością.
+- Region ma cechy (`RegionTraits`): GAME, WET, OUTLAWS, IRON, HARSH. Zmieniają one pogodę, faunę, bandy i surowce.
+- Rzeki (`Rivers`) spływają z gór do morza. Płyną na własnym poziomie, z łagodnymi brzegami i 1–2 brodami na rzekę.
+- Przy rzekach są łąki, a pola nad rzeką rodzą ×1.25.
+- Wieśniacy budują mosty przez rzeki, odkładając drewno przez kilkadziesiąt dni (update48).
+- Pogoda: deszcz, błoto, susza, pożary (`Wildfire`).
+- Pory roku: rok ma 160 dni, w tym 20 dni zimy.
+- Ścieżki wydeptują się same (`Tracks`).
+
+**Osady i ekonomia**
+- Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
+- Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
+- Działa handel, rekrutacja i oddawanie broni.
+- Losowe zdarzenia: zaraza, napady band, wilki.
+- Osady mają kolorowe znaczniki stanu na mapie i minimapie (głód, zaraza, napad, bunt).
+
+**Armie i walka**
+- `Warband`: wódz, żołnierze, porucznicy, marsz w kolumnie i marsz forsowny.
+- Postawy armii: pokojowa, neutralna, agresywna.
+- Jest broń, morale, oblężenie osad i zasadzki.
+- Bród daje przewagę obrońcy (update48): atakujący stoi w wodzie i ma ×0.8 obrażeń i niższe trafienie, a obrońca na brzegu ma ×1.35.
+
+**AI**
+- Rywale (`Rival`): zdobywanie wiosek, zwiadowcy i zasadzki.
+- Rywale robią odwrót, leczenie w obozie, rozejmy i koalicje.
+- Rywale wykorzystują cechy regionu.
+- Słabszy rywal broni przeprawy na swoim brzegu (update48).
+- Bandy (`Bandits`), zwierzęta (`Fauna`) i porucznicy.
+
+**Grafika i dźwięk**
+- Teren jest wypiekany do tekstury z shaderem: mokro, deszcz, ślady.
+- Dym, iskry, poświata i pył.
+- Animowane figury: 16 klatek na 8 kierunków.
+- Mosty są modelem 3D (`BridgeMesh`).
+- Proceduralne dźwięki (`Sfx`) i ambient.
+
+**UI**
+- Panel rozkazów, karta armii z uzbrojeniem i minimapa z ikonami wodzów.
+- Pomoc klawiszy (F2) i ekran podsumowania zwycięstwa.
+- Tłumaczenia w 10 językach: en, pl, de, fr, es, cs, sv, it, hu, pt. Pliki są w ASCII.
+
+---
+
+## 2. Zidentyfikowane problemy
+
+| # | Problem | Waga | Status |
+|---|---------|------|--------|
+| P1 | `RivalTest3` (przed update48): rywal potrafił przez 20+ dni oblegać tę samą wioskę i słabnąć (cond 1.00 → 0.64). Po zmianach w update48 przebieg jest inny (rywale zajmują 2/6 wiosek), ale przyczyna nie została zbadana. | średnia | do obserwacji |
+| P2 | Mosty: tylko 11 osad na 25 regionów ma dogodne miejsce (rzeka w zasięgu promień+55, z dala od brodów). `BalanceTest` za 200 dni: C1 1 most, G1 3, E1 2, B2 0. | niska | ok, obserwować |
+| P3 | Most nie jest rysowany na minimapie. Przy budowie pojawia się tylko ping. | niska | otwarty |
+| P4 | `BalanceTest`: w regionach OUTLAWS (G1, E1) minimalna lojalność spada do 0.00–0.18. Bandy mogą być za silne. | średnia | do obserwacji |
+| P5 | Zapasy żywności w dużych regionach (G1) przekraczają 2000, mimo limitu spichlerza dla osady (sumarycznie). | niska | do obserwacji |
+| P6 | Ostrzeżenie `inStream parameter is null` w testach bez dźwięku jest nieszkodliwe. | – | znane |
+
+---
+
+## 3. Planowane funkcjonalności (backlog)
+
+Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 opcje gracza, 6 grafika, 7 optymalizacja.
+
+**Świat**
+- [ ] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby.
+- [ ] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty.
+- [ ] Wyspy na rzekach i rozlewiska.
+
+**Osady i ekonomia**
+- [ ] Specjalizacja wiosek: rybacka, górnicza, rolnicza. Specjalizacja wpływa na handel i rekrutację.
+- [ ] Ryby w rzekach, nie tylko w morzu, i łodzie rzeczne.
+- [ ] Młyn wodny przy rzece jako bonus do żywności.
+
+**NPC**
+- [ ] Wieśniacy przechodzą mostem na pola i do lasów po drugiej stronie rzeki (widoczne codzienne przeprawy).
+- [ ] Rybacy na brzegu rzeki.
+
+**Frakcje i AI**
+- [ ] Palenie mostów przez wycofującą się armię i odbudowa przez wieś.
+- [ ] Rywal wybiera bród do natarcia, unika ataku przez bród na broniony brzeg i szuka innej przeprawy.
+- [ ] Naprawić P1 (zawieszone oblężenie).
+
+**Opcje gracza**
+- [ ] Rozkaz „Spal most” / „Broń przeprawy” dla gracza.
+- [ ] Zlecenie wiosce budowy mostu w zamian za drewno lub żywność.
+
+**Grafika**
+- [ ] Odbicia i piana przy brodach, przepływ wody w shaderze.
+- [ ] Most na minimapie.
+
+**Optymalizacja**
+- [ ] `Pathfinder.refresh()` przelicza całą siatkę. Wystarczyłoby przeliczać tylko okno wokół mostu.
+
+---
+
+## 4. Zrealizowane etapy
+
+| Iteracja | Zakres |
+|----------|--------|
+| **update48** | Brody jako teren obronny (modyfikatory trafienia i obrażeń). Wieśniacy budują mosty: odkładają 1.5 drewna dziennie do puli 20, a most jest nakładką z pomostem, więc teren pod nim się nie zmienia z modelem 3D, komunikatem, pingiem na minimapie i dźwiękiem młotka. Pathfinder odświeża się po moście. AI rywala broni przeprawy, gdy jest słabszy. Powstał `DEVELOPMENT_ROADMAP.md`. |
+| update47 | Rzeki z nazwami, brodami, łąkami nadrzecznymi i płytkim korytem na własnym poziomie. |
+| update46 | Karta armii z informacją o uzbrojeniu. |
+| update45 | Ikony wodzów na minimapie jako postacie w kolorze frakcji. |
+| update44 | Obwódki stanu wiosek na minimapie. |
+| update43 | Znaczniki stanu wiosek na mapie (`VillageMarkers`). |
+| update42 | Pożary (`Wildfire`), podsumowanie zwycięstwa, rywale wykorzystujący cechy regionu, balans. |
+| update41 | Cechy regionów (`RegionTraits`): wpływ na pogodę, faunę, bandy i surowce. |
+| update40 | Wieśniacy zabijający zwierzęta nożem podchodzą blisko i robią to szybciej. |
+| update39 | Ekran klawiszologii (`KeysHelp`). |
+| update38 | Bardziej szczegółowe figury i 16 klatek animacji. |
+| update37 | Poświata ognisk i okien (`Glow`). |
+| update36 | Ekonomia osad: broń, handel. |
+| update35 | Pogoda w shaderze terenu, AI rywala. |
+| update34 | Maska wioski (bruk, pola) w shaderze. |
+| update33 | Ambient dźwiękowy, poprawa zachowań wieśniaków przy ognisku. |
+| update32 | Ślady i wydeptane ścieżki w terenie, chód żołnierzy w kolumnie. |
+| update31 | Miękki dym (`Smoke`), nowe dźwięki walki. |
+| update30 | Ścieżki (`Tracks`), znaczniki rozkazów, dźwięki kliknięć. |
+| update29 | Poprawki mapy świata i ekonomii wiosek. |
+| update28 | Grafika tytułowa, chmury, pył, iskry, paski zdrowia. |
+| update9–27 | Fundamenty: mapa świata, regiony, osady, armie, walka, rywale, zapis gry, tłumaczenia. |
+
+---
+
+## 5. Kolejne zadania rozwojowe (następna iteracja)
+
+1. **Drogi między osadami.** Pathfinder wyznacza trasy wieś–wieś, które z czasem stają się wydeptanymi drogami. Drogi prowadzą przez brody i mosty. Wieśniacy i handel korzystają z nich, a armie dostają bonus do tempa.
+2. **Specjalizacja wiosek.** Wieś nad rzeką lub morzem staje się rybacka, wieś przy złożach górnicza, a wieś na łąkach rolnicza. Różne towary dają sens handlu.
+3. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
+4. **Naprawa P1** (zawieszone oblężenie rywala).
+5. Opcjonalnie mokradła jako nowy typ terenu.
+
+---
+
+## Testy (headless, katalog `build/test`)
+
+- `SaveTest`: zapis i odczyt stanu.
+- `HeadlessAudio`: pełna symulacja bez dźwięku.
+- `RivalTest3`: postęp rywala.
+- `BalanceTest -Ddays=N <regiony>`: balans ekonomii, zdarzeń i mostów.
+- `FordTest`: trasy przez bród.
+- `HoldTest -Dregion=N` (update48): słabszy rywal zajmuje własny brzeg przeprawy.
+- `SiteCount`: ile osad ma miejsce na most.
+- `BridgeRoute`: trasa przez rzekę przed mostem i po nim (116 → 26 jednostek).
+- `BridgeDbg -Ddays=N <region>`: drewno i postęp mostu w osadach.
