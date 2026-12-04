@@ -759,6 +759,7 @@ public final class Settlements implements java.io.Serializable {
         feasts(day);
         shepherds(fauna);
         bridge();
+        mills();
         if (season != GameClock.Season.WINTER) {
             // Nothing is farmed under snow; a winter's tally would make
             // every village look like woodcutters.
@@ -864,6 +865,10 @@ public final class Settlements implements java.io.Serializable {
             v.carrying = true;
             v.load = (v.job == Settlement.Job.LUMBERJACK
                     ? 1.4f : yieldOf(v.job) * seasonYield(v.job)) * s.skill(v.job);
+            if (v.job == Settlement.Job.FARMER && s.mill != null) {
+                // Ground at the mill, the grain goes further.
+                v.load *= Settlement.MILL_YIELD;
+            }
             harvest(s, v, vegetation, fauna, day);
             v.targetX = s.x;
             v.targetZ = s.z;
@@ -1238,6 +1243,97 @@ public final class Settlements implements java.io.Serializable {
         return season == GameClock.Season.WINTER ? 1.5f * winterHunger : 1f;
     }
 
+    // ---------------------------------------------------------------- mills
+
+    /** Timber a mill takes, laid by a little at a time. */
+    private static final float MILL_WOOD = 14f;
+
+    /** Villages that finished a mill since the last call. */
+    private transient List<Settlement> builtMills;
+
+    public List<Settlement> drainMills() {
+        if (builtMills == null || builtMills.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Settlement> out = new ArrayList<>(builtMills);
+        builtMills.clear();
+        return out;
+    }
+
+    /**
+     * A farming village by a river puts up a water mill: timber is laid by
+     * for it over some weeks, and when it is done the village's grain goes
+     * further. The mill stands on the bank nearest the village with its
+     * wheel in the stream.
+     */
+    private void mills() {
+        for (Settlement s : settlements) {
+            if (s.mill != null || s.population() < 8 || s.fields.size() < 2 || s.alarm > 0f
+                    || s.sickDays > 0f || s.wood < 1f) {
+                continue;
+            }
+            float[] site = millSite(s);
+            if (site == null) {
+                continue;
+            }
+            float laid = Math.min(s.wood, 1.2f);
+            s.wood -= laid;
+            s.millTimber += laid;
+            if (s.millTimber < MILL_WOOD) {
+                continue;
+            }
+            s.millTimber = 0f;
+            s.mill = site;
+            if (vegetationRef != null) {
+                vegetationRef.clearAround(site[0], site[1], 3f);
+            }
+            if (builtMills == null) {
+                builtMills = new ArrayList<>();
+            }
+            builtMills.add(s);
+        }
+    }
+
+    private float[] millSite(Settlement s) {
+        float[] river = map.riverPointNear(s.x, s.z, s.radius + 45f);
+        if (river == null) {
+            return null;
+        }
+        float dx = s.x - river[0], dz = s.z - river[1];
+        float d = Math.max(1f, (float) Math.hypot(dx, dz));
+        // Step back from the channel until the ground is dry, firm and free.
+        for (float back = 2f; back <= 14f; back += 0.5f) {
+            float x = river[0] + dx / d * back, z = river[1] + dz / d * back;
+            // Up on the bank: no river water under the house or just round it.
+            boolean dry = true;
+            for (int k = 0; k < 8 && dry; k++) {
+                double a = k * Math.PI / 4;
+                dry = map.riverDepthAt(x + (float) Math.cos(a) * 1.8f, z + (float) Math.sin(a) * 1.8f) <= 0f;
+            }
+            if (!dry || map.isWater(clamp(x), clamp(z)) || map.marshAt(x, z) > 0.3f || map.isCrossing(x, z)
+                    || map.bridgeNear(x, z, 8f) != null) {
+                continue;
+            }
+            // The wheel faces the nearest water, not the middle of the stream.
+            float[] edge = {river[0], river[1]};
+            for (float t = back; t >= 0f; t -= 0.5f) {
+                float ex = river[0] + dx / d * t, ez = river[1] + dz / d * t;
+                if (map.riverDepthAt(ex, ez) > 0.2f) {
+                    edge = new float[]{ex, ez};
+                    break;
+                }
+            }
+            river = edge;
+            for (Settlement.House h : s.houses) {
+                if (Math.hypot(h.x - x, h.z - z) < 4.5f) {
+                    return null;
+                }
+            }
+            return new float[]{x, z, river[0], river[1]};
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- refuge
 
     /** Villages whose people fled the square since the last call. */
@@ -1497,7 +1593,7 @@ public final class Settlements implements java.io.Serializable {
             s.bridgeTimber = 0f;
             map.buildBridge(site);
             if (paths != null) {
-                paths.refresh();
+                paths.refresh(site[0], site[1], site[4] + 8f);
                 // A road comes over the new bridge to the nearest village
                 // on the far bank.
                 Roads.connectAcross(map, paths, s, site, settlements);

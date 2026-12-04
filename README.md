@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update64** (2026-12-04)
+Ostatnia aktualizacja: **update65** (2026-12-04)
 
 ---
 
@@ -16,6 +16,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Rzeki (`Rivers`) spływają z gór do morza. Płyną na własnym poziomie, z łagodnymi brzegami i 1–2 brodami na rzekę.
 - Przy rzekach są łąki, a pola nad rzeką rodzą ×1.25.
 - Wieśniacy budują mosty przez rzeki, odkładając drewno przez kilkadziesiąt dni (update48).
+- Młyny wodne (update65). Duża wieś (min. 8 mieszkańców, 2 pola) z rzeką w zasięgu odkłada 1.2 drewna dziennie do 14 i stawia młyn na brzegu, kołem do wody.
+  - Zbiory rolników z młynem są o 20% większe.
+  - Młyn ma własny sprite (kamienna podmurówka, strzecha, koło łopatkowe), wiersz na karcie wsi i komunikat z dźwiękiem młotka.
 - Jeziora (`Lakes`, update63). W głębokich zagłębieniach terenu z dala od morza jest 1–2 jezior na region. Mają lustro wody na własnym poziomie i płaskie dno.
   - Wsie nad jeziorem mają tam łowiska.
   - Armie muszą je obchodzić, a wylewy podnoszą też poziom jezior.
@@ -63,6 +66,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Widać go dopiero, gdy ktoś gracza (wódz, żołnierz albo jego wioska) podejdzie na 14–19 jednostek, zależnie od gęstości lasu, albo gdy sam zacznie walczyć.
   - Gdy wcześniej niewidoczny oddział wyłoni się w pobliżu, gra ostrzega komunikatem i rogiem.
   - Rywale nie zauważają gracza ukrytego w lesie dalej niż 30 jednostek, chyba że walczy.
+  - Od update65 kryje też gęsta trzcina na mokradłach (`Concealment.cover`): rywale szukają tam zasadzek, a bandy zakładają kryjówki.
 - Dawne miejsca (`Landmarks`, update53), 3–5 na region:
   - ruiny warowni na najbardziej wybitnym wzgórzu: obrońcy w murach są trafiani o 20% rzadziej i dostają o 15% mniejsze obrażenia;
   - kamienne kręgi na otwartych wyżynach: oddział w obozie lub szyku ma wyższe morale;
@@ -134,7 +138,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 |---|---------|------|--------|
 | P1 | `RivalTest3` (przed update48): rywal potrafił przez 20+ dni oblegać tę samą wioskę i słabnąć (cond 1.00 → 0.64). Po zmianach w update48 przebieg jest inny (rywale zajmują 2/6 wiosek), ale przyczyna nie została zbadana. | średnia | do obserwacji |
 | P2 | Mosty: tylko 11 osad na 25 regionów ma dogodne miejsce (rzeka w zasięgu promień+55, z dala od brodów). `BalanceTest` za 200 dni: C1 1 most, G1 3, E1 2, B2 0. | niska | ok, obserwować |
-| P3 | Most nie jest rysowany na minimapie osobno, ale od update49 widać na niej drogę, która przez niego prowadzi. | niska | częściowo |
+| P3 | Most nie był rysowany na minimapie. Od update65 jest rysowany jako ciemne deski wzdłuż przęsła. | niska | naprawione |
 | P7 | Drzewa stojące na trasie drogi poprowadzonej później (po moście) nie znikają. Roślinność omija drogi tylko przy sadzeniu. | niska | otwarty |
 | P9 | Regiony z dużą ilością mokradeł (np. G1, ok. 16%) mają mniej wiosek (7 zamiast 9), bo osady nie powstają na bagnie. | niska | do obserwacji |
 | P8 | Długie trasy (>60 jednostek) zawsze liczą A*, nawet gdy prosta jest wolna, żeby móc wybrać drogę. Koszt ok. 0.1–14 ms na trasę, w testach bez odczuwalnego spowolnienia. | niska | do obserwacji |
@@ -150,7 +154,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 **Świat**
 - [x] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby (update52).
-- [ ] Zasadzki w trzcinie: rywal i bandy chowają się w szuwarach.
+- [x] Zasadzki w trzcinie: rywal i bandy chowają się w szuwarach (update65).
 - [ ] Grobla: wieś buduje drogę przez bagno, gdy nie ma innej drogi.
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
@@ -165,7 +169,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Ikona specjalizacji przy wiosce na mapie (update51).
 - [ ] Ikona specjalizacji na minimapie.
 - [ ] Ryby w rzekach, nie tylko w morzu, i łodzie rzeczne.
-- [ ] Młyn wodny przy rzece jako bonus do żywności.
+- [x] Młyn wodny przy rzece jako bonus do żywności (update65).
 
 **NPC**
 - [ ] Wieśniacy przechodzą mostem na pola i do lasów po drugiej stronie rzeki (widoczne codzienne przeprawy).
@@ -186,10 +190,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 **Grafika**
 - [ ] Odbicia i piana przy brodach, przepływ wody w shaderze.
-- [ ] Most na minimapie.
+- [x] Most na minimapie (update65).
 
 **Optymalizacja**
-- [ ] `Pathfinder.refresh()` przelicza całą siatkę. Wystarczyłoby przeliczać tylko okno wokół mostu.
+- [x] `Pathfinder.refresh(x, z, r)` przelicza tylko okno wokół mostu przy budowie i spaleniu (update65).
 - [x] Koszt terenu w `Pathfinder` jest liczony raz dla całej siatki (update61).
 - [x] Tekstura terenu: wolne szumy na rzadszej siatce, 1.6 s → 1.3 s na 2 rdzeniach (update64). Dalszy zysk dałoby przeniesienie szumu przesunięcia granic.
 
@@ -199,7 +203,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update64** | Życie na jeziorach: `BattleMap.isLake/isFishingWater`, łodzie rybackie i wyskakujące ryby na jeziorach. Optymalizacja tekstury terenu: wolne szumy liczone na siatce co pół jednostki, ok. 20% szybciej. |
+| **update65** | Młyny wodne (`Settlements.mills`, `millSite`, `BattleMap.riverPointNear`, `Structures.mill`, karta, komunikat), zbiory ×1.2. Zasadzki i kryjówki band w trzcinie (`Concealment.cover`). Mosty na minimapie. Okienkowe `Pathfinder.refresh` przy mostach. |
+| update64 | Życie na jeziorach: `BattleMap.isLake/isFishingWater`, łodzie rybackie i wyskakujące ryby na jeziorach. Optymalizacja tekstury terenu: wolne szumy liczone na siatce co pół jednostki, ok. 20% szybciej. |
 | update63 | Jeziora: wypełnianie zagłębień algorytmem priority-flood, wybór głębokich i dużych zagłębień w głębi lądu, płaskie dno, woda w `riverDepth`, komunikat startowy. Mokradła liczone przed jeziorami. |
 | update62 | Zachowania mieszkańców: kryjówka przy napadzie (`Settlements.chooseRefuge`, `Settlement.refuge*`), mniejsze łupy band, dożynki (`Settlements.feasts`, ognisko w `WorldSprites`), komunikaty. |
 | update61 | Optymalizacja: koszt kroku w `Pathfinder` liczony raz dla całej siatki i odświeżany tylko po zmianie lasu, wody, dróg lub mostów, przez co trasy liczą się ok. 2× szybciej. Szczątki rysowane najwyżej raz na sekundę. Szybsza podłoga w szumie tekstury terenu. Poprawki: płonący most odliczał czas o połowę za wolno, a gracz mógł zaczynać grę w ruinach i dostawać gródek za darmo. |
@@ -245,7 +250,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 1. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
 2. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
 3. **Naprawa P1** (zawieszone oblężenie rywala).
-4. Zasadzki w trzcinie oraz grobla przez bagno.
+4. Grobla przez bagno budowana przez wieśniaków.
 
 ---
 
@@ -263,6 +268,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `MillDbg -Ddays=N` (update65): młyny powstałe w regionach i ich położenie względem rzeki.
 - `LakeFish` (update64): wioski nad jeziorami i miejsca połowu z łodzi na jeziorze.
 - `LakePic` (update63): jeziora we wszystkich 25 regionach z czasem budowy mapy i obrazkiem PNG 6 regionów.
 - `FeastTest -Dregion=N` (update62): dożynki jesienią i wybór kryjówki przy alarmie.

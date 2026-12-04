@@ -262,6 +262,11 @@ public final class WorldSprites {
         for (Settlement s : settlements.all()) {
             fields(map, s);
             structures(map, s, realTime);
+            if (s.mill != null) {
+                int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
+                batch.add(sprites.mill(o), s.mill[0], map.elevationAt(s.mill[0], s.mill[1]), s.mill[1], 1f,
+                        ColorRGBA.White, LIFT_HOUSE);
+            }
             if (s.feastLeft > 0f && s.alarm <= 0f) {
                 // The harvest bonfire, bigger than any camp fire.
                 float fx = s.x + Settlement.FEAST_OFFSET, fz = s.z + Settlement.FEAST_OFFSET;

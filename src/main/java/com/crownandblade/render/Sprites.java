@@ -238,6 +238,11 @@ public final class Sprites {
     }
 
     /** The sprite of an old site: a ruined fort, standing stones, a shrine. */
+    /** A water mill, its wheel toward {@code orientation}. */
+    public Frame mill(int orientation) {
+        return sheets.get("mill")[orientation & 7];
+    }
+
     /** A ruin rebuilt as a fort. */
     public Frame fort() {
         return sheets.get("fort")[0];
@@ -515,6 +520,10 @@ public final class Sprites {
         jobs.add(new Job("well", 0, 1.6, 2.6, SCALE, Structures::well));
         jobs.add(new Job("mine", 0, 2.4, 2.6, SCALE, Structures::mine));
         jobs.add(new Job("ruin", 0, 7.4, 4.2, SCALE, Structures::ruin));
+        for (int o = 0; o < 8; o++) {
+            final int oo = o;
+            jobs.add(new Job("mill", o, 3.0, 3.6, SCALE, r -> Structures.mill(r, oo)));
+        }
         jobs.add(new Job("fort", 0, 7.4, 5.4, SCALE, Structures::fort));
         for (int v = 0; v < 4; v++) {
             final int vv = v;

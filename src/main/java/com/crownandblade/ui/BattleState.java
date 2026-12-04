@@ -1198,6 +1198,10 @@ public class BattleState extends BaseAppState {
         announceTrades(tpf);
         announceDisasters();
         refreshBridges();
+        for (Settlement s : settlements.drainMills()) {
+            log.post(I18n.get("msg.mill", s.name), s.mill[0], s.mill[1]);
+            Sfx.play(Sfx.Cue.HAMMER, earshot(s.mill[0], s.mill[1]));
+        }
         for (Settlement s : settlements.drainFeasts()) {
             if (s.owner == band.faction || earshot(s.x, s.z) > 0.05f) {
                 log.post(I18n.get("msg.feast", s.name), s.x, s.z);

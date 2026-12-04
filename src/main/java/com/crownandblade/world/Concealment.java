@@ -24,7 +24,17 @@ public final class Concealment {
 
     /** Whether a man is in wood thick enough to vanish into. */
     public static boolean inHiding(BattleMap map, Unit u) {
-        return map.coverAt(u.x, u.z) >= HIDING_COVER;
+        return cover(map, u.x, u.z) >= HIDING_COVER;
+    }
+
+    /**
+     * How well a man can hide here: in close wood, or down among the reeds
+     * of a fen, which hide a crouching man as well as any thicket.
+     */
+    public static float cover(BattleMap map, float x, float z) {
+        float bog = map.marshAt(x, z);
+        float reeds = bog > 0.35f ? Math.min(1f, bog * 1.3f) : 0f;
+        return Math.max(map.coverAt(x, z), reeds);
     }
 
     /**
@@ -46,7 +56,7 @@ public final class Concealment {
         if (!u.alive() || u.target != null) {
             return false;
         }
-        float cover = map.coverAt(u.x, u.z);
+        float cover = cover(map, u.x, u.z);
         if (cover < HIDING_COVER) {
             return false;
         }

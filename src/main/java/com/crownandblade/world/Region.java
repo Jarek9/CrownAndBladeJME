@@ -216,10 +216,10 @@ public final class Region implements java.io.Serializable {
         // Outlaws den up where the wood is thickest: a dozen likely spots,
         // the most hidden one taken.
         float[] den = Warband.findCamp(map, settlements, rng, 80f, Float.NaN, Float.NaN, paths);
-        float denCover = map.coverAt(den[0], den[1]);
+        float denCover = Concealment.cover(map, den[0], den[1]);
         for (int k = 0; k < 12; k++) {
             float[] other = Warband.findCamp(map, settlements, rng, 80f, Float.NaN, Float.NaN, paths);
-            float c = map.coverAt(other[0], other[1]);
+            float c = Concealment.cover(map, other[0], other[1]);
             if (c > denCover) {
                 denCover = c;
                 den = other;
@@ -520,7 +520,7 @@ public final class Region implements java.io.Serializable {
             return null;
         }
         map.burnBridge(bridge);
-        paths.refresh();
+        paths.refresh(bridge[0], bridge[1], bridge[4] + 8f);
         if (burnt == null) {
             burnt = new ArrayList<>();
         }

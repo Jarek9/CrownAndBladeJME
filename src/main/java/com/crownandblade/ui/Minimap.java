@@ -209,6 +209,22 @@ public final class Minimap {
                 rgba[p + 3] = (byte) 255;
             }
         }
+        // Bridges: a dark timber stroke across the river.
+        if (map.bridges() != null) {
+            for (float[] br : map.bridges()) {
+                float half = br[4];
+                for (float t = -half; t <= half; t += step * 0.5f) {
+                    int i = Math.round((br[0] + br[2] * t) / step), j = Math.round((br[1] + br[3] * t) / step);
+                    if (i < 0 || j < 0 || i >= RES || j >= RES) {
+                        continue;
+                    }
+                    int p = ((RES - 1 - j) * RES + i) * 4;
+                    rgba[p] = (byte) 92;
+                    rgba[p + 1] = (byte) 64;
+                    rgba[p + 2] = (byte) 38;
+                }
+            }
+        }
 
         Image image = new Image(Image.Format.RGBA8, RES, RES,
                 BufferUtils.createByteBuffer(rgba), ColorSpace.sRGB);

@@ -419,6 +419,55 @@ public final class Structures {
     }
 
     /**
+     * A water mill on a river bank: a timber mill house under a thatched
+     * roof, and on the side facing the river a big undershot wheel of
+     * spokes and paddles, its bottom in the stream.
+     */
+    public static void mill(Raster r, int orientation) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.5;
+        Mat plank = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double grain = 0.88 + 0.12 * Math.sin(y * 31 + Math.sin(x * 3 + z * 3) * 2);
+            out[0] = 0.47 * grain;
+            out[1] = 0.33 * grain;
+            out[2] = 0.20 * grain;
+        });
+        Mat dark = Mat.of(0x3A2818);
+        Mat st = stone(0x8E877C, 0.28);
+        // Stone footing, timber house.
+        s.box(0, 0.25, 0, 1.25, 0.25, 1.05, st);
+        s.box(0, 1.2, -0.1, 1.15, 0.75, 0.9, plank);
+        s.box(0, 0.75, -1.01, 0.32, 0.55, 0.02, dark);
+        s.box(0.7, 1.45, -1.01, 0.18, 0.2, 0.02, dark);
+        s.roofGable(1.4, 1.15, 1.95, 1.05, thatch(0xA88A50, 0), true);
+        // The wheel stands out over the water on the river side, its axle
+        // through the wall.
+        double cz = 1.6, cy = 1.05, rad = 1.2;
+        r.capsule(s.w(0, cy, 0.7), s.w(0, cy, cz + 0.25), 0.07, dark);
+        int spokes = 8, rim = 16;
+        for (int i = 0; i < spokes; i++) {
+            double a = 2 * Math.PI * i / spokes;
+            double y = cy + Math.sin(a) * rad, xo = Math.cos(a) * rad;
+            // The wheel turns about the axle, which runs along local z;
+            // spokes and paddles lie in the x-y plane round it.
+            V hub = V.of(0, cy, cz);
+            V tip = V.of(xo, y, cz);
+            r.capsule(s.w(hub), s.w(tip), 0.04, plank);
+            r.box(s.w(tip), s.wd(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0), s.wd(-Math.sin(a) * 0.22, Math.cos(a) * 0.22, 0),
+                    s.wd(0, 0, 0.36), plank);
+        }
+        // A rim at front and back of the paddles.
+        for (int k = -1; k <= 1; k += 2) {
+            double zz = cz + k * 0.32;
+            for (int i = 0; i < rim; i++) {
+                double a0 = 2 * Math.PI * i / rim, a1 = 2 * Math.PI * (i + 1) / rim;
+                r.capsule(s.w(Math.cos(a0) * rad, cy + Math.sin(a0) * rad, zz),
+                        s.w(Math.cos(a1) * rad, cy + Math.sin(a1) * rad, zz), 0.045, plank);
+            }
+        }
+    }
+
+    /**
      * The ruin of an old hill fort: the stumps of a square keep and of a
      * curtain wall round it, broken to different heights, a fallen tower
      * and rubble in the grass. About twelve units across.

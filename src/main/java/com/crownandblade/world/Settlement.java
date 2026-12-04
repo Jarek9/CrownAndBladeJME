@@ -220,6 +220,12 @@ public final class Settlement implements java.io.Serializable {
     public float wool;
     /** Most wool a village keeps in its lofts. */
     public static final float WOOL_CAP = 40f;
+    /** The village's water mill: {x, z, river x, river z}, or null without one. */
+    public float[] mill;
+    /** Timber set aside for the mill. */
+    public float millTimber;
+    /** How much more a farmer brings home with a mill to grind the grain. */
+    public static final float MILL_YIELD = 1.2f;
     /** Timber set aside for a bridge over the river nearby. */
     public float bridgeTimber;
     /** Game days the warning bell keeps ringing: an army is on its way. */

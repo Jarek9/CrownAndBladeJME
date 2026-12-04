@@ -549,6 +549,26 @@ public final class BattleMap implements java.io.Serializable {
         return top + (bot - top) * fz;
     }
 
+    /** The point of a river's course nearest to (x, z) within {@code reach}, or null. */
+    public float[] riverPointNear(float x, float z, float reach) {
+        if (rivers == null) {
+            return null;
+        }
+        float[] best = null;
+        float bestD = reach * reach;
+        for (Rivers.River r : rivers) {
+            for (int i = 0; i < r.xs.length; i++) {
+                float dx = r.xs[i] - x, dz = r.zs[i] - z;
+                float d = dx * dx + dz * dz;
+                if (d < bestD) {
+                    bestD = d;
+                    best = new float[]{r.xs[i], r.zs[i]};
+                }
+            }
+        }
+        return best;
+    }
+
     /** The region's rivers; empty for a map saved before rivers existed. */
     private List<Rivers.River> rivers;
 

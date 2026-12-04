@@ -678,7 +678,7 @@ public final class Rival implements java.io.Serializable {
             float pz = s.z + (ax / len) * side * (s.radius + 14f);
             BattleMap map = band.map();
             if (map != null && ambushAt == null) {
-                float bestCover = map.coverAt(px, pz) + 0.05f;
+                float bestCover = Concealment.cover(map, px, pz) + 0.05f;
                 for (int k = 0; k < 2; k++) {
                     float sd = k == 0 ? 1f : -1f;
                     for (float r = s.radius + 10f; r <= s.radius + 26f; r += 8f) {
@@ -688,7 +688,7 @@ public final class Rival implements java.io.Serializable {
                             if (map.isWater(Math.round(cx), Math.round(cz))) {
                                 continue;
                             }
-                            float c = map.coverAt(cx, cz);
+                            float c = Concealment.cover(map, cx, cz);
                             if (c > bestCover) {
                                 bestCover = c;
                                 px = cx;

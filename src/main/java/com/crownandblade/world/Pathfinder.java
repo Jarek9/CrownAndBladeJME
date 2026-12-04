@@ -65,6 +65,24 @@ public final class Pathfinder implements java.io.Serializable {
         labelComponents();
     }
 
+    /**
+     * Re-reads only the cells round one spot - a bridge built or burnt -
+     * instead of the whole map; the land masses are relabelled, which is
+     * cheap, since a bridge can join two of them.
+     */
+    public void refresh(float x, float z, float radius) {
+        stepCost = null;
+        int x0 = Math.max(0, (int) ((x - radius) / CELL)), x1 = Math.min(size - 1, (int) ((x + radius) / CELL));
+        int z0 = Math.max(0, (int) ((z - radius) / CELL)), z1 = Math.min(size - 1, (int) ((z + radius) / CELL));
+        for (int cz = z0; cz <= z1; cz++) {
+            for (int cx = x0; cx <= x1; cx++) {
+                open[cz * size + cx] = walkable(cx, cz);
+            }
+        }
+        java.util.Arrays.fill(label, 0);
+        labelComponents();
+    }
+
     // ---------------------------------------------------------- components
 
     /** Connected land masses: 0 for water, otherwise a component number. */
