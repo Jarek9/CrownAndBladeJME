@@ -484,6 +484,10 @@ public final class Settlements implements java.io.Serializable {
             }
             lodCarry[si] = 0f;
             boolean alarmed = s.alarm > 0f || s.warning > 0f;
+            if (!alarmed && s.wasAlarmed) {
+                backToWork(s);
+            }
+            s.wasAlarmed = alarmed;
             int huddle = 0;
             for (Settlement.Villager v : s.villagers) {
                 if (v.militia) {
@@ -703,6 +707,28 @@ public final class Settlements implements java.io.Serializable {
     }
 
     /**
+     * The danger has passed: everyone sent back to the fields, the woods and
+     * the boats at once. Waiting for the next morning's round of jobs left
+     * the whole village standing in its square for most of a day after an
+     * army had gone by.
+     */
+    private void backToWork(Settlement s) {
+        if (vegetationRef == null || faunaRef == null) {
+            return;
+        }
+        for (Settlement.Villager v : s.villagers) {
+            if (v.militia || !v.alive() || v.carrying || v.tradeTo != null || v.fetching != null) {
+                continue;
+            }
+            v.working = false;
+            v.hasWorkSite = sendToWork(s, v, vegetationRef, faunaRef);
+            if (v.hasWorkSite) {
+                v.idleDays = 0;
+            }
+        }
+    }
+
+    /**
      * In a downpour nobody hoes a field or fells a tree: whoever is not
      * already on the way home with a load leaves the work where it is and
      * waits it out under the eaves of a house. Fishers fish on - they are
@@ -726,13 +752,27 @@ public final class Settlements implements java.io.Serializable {
             v.claimX = Float.NaN;
             v.claimZ = Float.NaN;
         }
-        Settlement.House h = s.houses.get(Math.floorMod(s.villagers.indexOf(v), s.houses.size()));
         // By the wall facing the square, out of the worst of it.
+        toDoor(s, v);
+        return true;
+    }
+
+    /** Sends a villager to the door of his own house, the one facing the square. */
+    private void toDoor(Settlement s, Settlement.Villager v) {
+        if (s.houses.isEmpty()) {
+            v.targetX = s.x;
+            v.targetZ = s.z;
+            return;
+        }
+        int i = Math.max(0, s.villagers.indexOf(v));
+        Settlement.House h = s.houses.get(i % s.houses.size());
         float dx = s.x - h.x, dz = s.z - h.z;
         float d = (float) Math.max(1e-3, Math.hypot(dx, dz));
-        v.targetX = h.x + dx / d * 2.2f;
-        v.targetZ = h.z + dz / d * 2.2f;
-        return true;
+        // A little to one side or the other, so a household does not stand
+        // in one spot.
+        float side = ((i / s.houses.size()) % 3 - 1) * 1.1f;
+        v.targetX = h.x + dx / d * 2.2f - dz / d * side;
+        v.targetZ = h.z + dz / d * 2.2f + dx / d * side;
     }
 
     /**
@@ -792,8 +832,9 @@ public final class Settlements implements java.io.Serializable {
                 if (s.fields.isEmpty() || season == GameClock.Season.WINTER) {
                     // Nothing grows under snow. Idle farmers eating the store
                     // through winter is the pressure, not a bug to paper over.
-                    v.targetX = s.x;
-                    v.targetZ = s.z;
+                    // They see to chores at their own door - mending, wood
+                    // to split - rather than all standing in the square.
+                    toDoor(s, v);
                     return true;
                 }
                 // Each farmer keeps his own plot for life. Drawing at random

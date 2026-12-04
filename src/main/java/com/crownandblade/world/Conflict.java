@@ -190,7 +190,10 @@ public final class Conflict implements java.io.Serializable {
             s.sinceYield += gameDays;
             s.raidedDays += gameDays;
             for (Warband b : bands) {
-                if (!b.alive() || b.targetVillage() != s
+                // A lord riding into his own village to recruit or fetch
+                // food is no siege: it neither rings the bell nor calls out
+                // the militia.
+                if (!b.alive() || b.targetVillage() != s || b.faction == s.owner
                         || (truceCovers(b.faction, s.owner) && s.population() > 0)) {
                     continue;
                 }

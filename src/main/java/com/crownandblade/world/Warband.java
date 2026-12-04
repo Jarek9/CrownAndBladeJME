@@ -282,6 +282,13 @@ public final class Warband implements java.io.Serializable {
         captain.maxHealth = CAPTAIN_HEALTH;
         captain.weapon = Settlement.Weapon.SWORD;
         captain.facing = rng.nextInt(8);
+        // The first camp's fire burns a couple of strides from the captain,
+        // as every later one does - not under him, which sat him in the
+        // flames until the player struck camp again.
+        V2 spot = fireSpot();
+        rallyX = spot.x;
+        rallyZ = spot.z;
+        captain.face(rallyX - captain.x, rallyZ - captain.z);
         for (int i = 0; i < soldierCount; i++) {
             addSoldier(campX, campZ, null, (18 + rng.nextInt(20)) * 160f);
         }
