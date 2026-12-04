@@ -2020,6 +2020,7 @@ public class BattleState extends BaseAppState {
             return;
         }
         builtBridges = n;
+        minimap.redraw(map);
         if (bridgeGeom != null) {
             bridgeGeom.removeFromParent();
         }

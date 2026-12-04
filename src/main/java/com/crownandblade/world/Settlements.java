@@ -1087,6 +1087,9 @@ public final class Settlements implements java.io.Serializable {
             map.buildBridge(site);
             if (paths != null) {
                 paths.refresh();
+                // A road comes over the new bridge to the nearest village
+                // on the far bank.
+                Roads.connectAcross(map, paths, s, site, settlements);
             }
             if (builtBridges == null) {
                 builtBridges = new ArrayList<>();

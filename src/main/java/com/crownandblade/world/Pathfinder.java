@@ -113,6 +113,35 @@ public final class Pathfinder implements java.io.Serializable {
         return open[cellOf(z) * size + cellOf(x)];
     }
 
+    /**
+     * Per cell, the share of a step's cost left on a road: the network the
+     * villages wore is the way people go. Null without roads.
+     */
+    private float[] ease;
+    /** The cheapest a step can be, so the estimate never overshoots. */
+    private static final float ROAD_EASE = 0.72f;
+
+    /** Reads where the roads run, after they were laid or extended. */
+    public void setRoads(Tracks tracks) {
+        if (!tracks.hasRoads()) {
+            ease = null;
+            return;
+        }
+        if (ease == null) {
+            ease = new float[size * size];
+        }
+        for (int cz = 0; cz < size; cz++) {
+            for (int cx = 0; cx < size; cx++) {
+                float best = 0f;
+                for (int k = 0; k < 4; k++) {
+                    float x = cx * CELL + 1f + (k & 1) * 2f, z = cz * CELL + 1f + (k >> 1) * 2f;
+                    best = Math.max(best, tracks.roadAt(x, z));
+                }
+                ease[cz * size + cx] = best >= Tracks.ROAD_CROWN ? ROAD_EASE : 1f - (1f - ROAD_EASE) * best * 0.5f;
+            }
+        }
+    }
+
     /** The land mass a point belongs to, or 0 when it is water. */
     public int componentAt(float x, float z) {
         int c = nearestOpen(cellOf(x), cellOf(z));
@@ -169,7 +198,9 @@ public final class Pathfinder implements java.io.Serializable {
      */
     public List<float[]> route(float sx, float sz, float gx, float gz) {
         List<float[]> out = new ArrayList<>();
-        if (clear(sx, sz, gx, gz)) {
+        // A short walk goes straight; a long one looks for the road first.
+        boolean longWay = ease != null && Math.hypot(gx - sx, gz - sz) > 60f;
+        if (!longWay && clear(sx, sz, gx, gz)) {
             out.add(new float[]{gx, gz});
             return out;
         }
@@ -216,7 +247,7 @@ public final class Pathfinder implements java.io.Serializable {
                     // No cutting corners across a shoreline.
                     continue;
                 }
-                float nc = cost[c] + (d >= 4 ? 1.4142f : 1f);
+                float nc = cost[c] + (d >= 4 ? 1.4142f : 1f) * (ease == null ? 1f : ease[n]);
                 if (stamp[n] == search && nc >= cost[n]) {
                     continue;
                 }
@@ -236,12 +267,23 @@ public final class Pathfinder implements java.io.Serializable {
         if (best == goal) {
             cells.set(cells.size() - 1, new float[]{gx, gz});
         }
-        // Pull the path taut.
+        // Pull the path taut - but not off a road it found: a stretch on the
+        // road and a stretch across country are pulled straight separately.
+        int[] runEnd = new int[cells.size()];
+        for (int k = cells.size() - 1; k >= 0; k--) {
+            boolean road = onRoad(cells.get(k));
+            runEnd[k] = k + 1 < cells.size() && onRoad(cells.get(k + 1)) == road ? runEnd[k + 1] : k;
+        }
         float px = sx, pz = sz;
         int i = 0;
         while (i < cells.size()) {
             int far = i;
-            for (int j = cells.size() - 1; j > i; j--) {
+            int reach = ease == null ? cells.size() - 1 : Math.min(cells.size() - 1, runEnd[i] + 1);
+            if (onRoad(cells.get(i))) {
+                // A road bends; a few cells at a time keeps to it.
+                reach = Math.min(reach, i + 4);
+            }
+            for (int j = reach; j > i; j--) {
                 if (clear(px, pz, cells.get(j)[0], cells.get(j)[1])) {
                     far = j;
                     break;
@@ -261,7 +303,12 @@ public final class Pathfinder implements java.io.Serializable {
 
     private float heuristic(int c, int gcx, int gcz) {
         float dx = Math.abs(c % size - gcx), dz = Math.abs(c / size - gcz);
-        return Math.max(dx, dz) + 0.4142f * Math.min(dx, dz);
+        float h = Math.max(dx, dz) + 0.4142f * Math.min(dx, dz);
+        return ease == null ? h : h * ROAD_EASE;
+    }
+
+    private boolean onRoad(float[] p) {
+        return ease != null && ease[cellOf(p[1]) * size + cellOf(p[0])] <= ROAD_EASE + 1e-3f;
     }
 
     private static long key(float f) {

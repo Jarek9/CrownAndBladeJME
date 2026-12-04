@@ -25,9 +25,14 @@ public final class Tracks implements java.io.Serializable {
     /** Days for untrodden wear to fall to about a third. */
     private static final float REGROW_DAYS = 10f;
     /** How much faster the going is on a fully worn path. */
-    private static final float PATH_PACE = 0.25f;
+    private static final float PATH_PACE = 0.35f;
 
     private final float[] wear = new float[SIZE * SIZE];
+    /**
+     * Roads between the villages: wear that never grows over, because
+     * somebody walks them every day of the year. Null in old saves.
+     */
+    private float[] road;
     private float regrowCarry;
     private transient int version;
     /** How soaked the ground is, 0..1: mud takes the spring out of a path. */
@@ -114,6 +119,56 @@ public final class Tracks implements java.io.Serializable {
                 : mud * (1f + PATH_PACE * (1f - wet * 0.9f) * Math.min(1f, (w - 0.25f) / 0.5f));
     }
 
+    /**
+     * Lays a stretch of road from (x0, z0) to (x1, z1): a beaten crown about
+     * two units wide with softer verges, worn at once and kept worn.
+     */
+    public void layRoad(float x0, float z0, float x1, float z1) {
+        if (road == null) {
+            road = new float[SIZE * SIZE];
+        }
+        float dx = x1 - x0, dz = z1 - z0;
+        float len = (float) Math.sqrt(dx * dx + dz * dz);
+        int parts = Math.max(1, (int) Math.ceil(len / (CELL * 0.5f)));
+        for (int k = 0; k <= parts; k++) {
+            float t = k / (float) parts;
+            int cx = (int) ((x0 + dx * t) / CELL), cz = (int) ((z0 + dz * t) / CELL);
+            for (int oz = -1; oz <= 1; oz++) {
+                for (int ox = -1; ox <= 1; ox++) {
+                    int x = cx + ox, z = cz + oz;
+                    if (x < 0 || z < 0 || x >= SIZE || z >= SIZE) {
+                        continue;
+                    }
+                    float level = ox == 0 && oz == 0 ? ROAD_CROWN : (ox == 0 || oz == 0) ? ROAD_VERGE : 0f;
+                    int i = z * SIZE + x;
+                    road[i] = Math.max(road[i], level);
+                    wear[i] = Math.max(wear[i], level);
+                }
+            }
+        }
+        version++;
+    }
+
+    /** How much road there is under a point, 0 none .. ROAD_CROWN on the crown. */
+    public float roadAt(float x, float z) {
+        if (road == null) {
+            return 0f;
+        }
+        int cx = (int) (x / CELL), cz = (int) (z / CELL);
+        if (cx < 0 || cz < 0 || cx >= SIZE || cz >= SIZE) {
+            return 0f;
+        }
+        return road[cz * SIZE + cx];
+    }
+
+    public boolean hasRoads() {
+        return road != null;
+    }
+
+    /** Wear of a road's crown: a well-trodden path, not yet bare earth. */
+    public static final float ROAD_CROWN = 0.8f;
+    private static final float ROAD_VERGE = 0.2f;
+
     public float wearAt(int cx, int cz) {
         return wear[cz * SIZE + cx];
     }
@@ -133,7 +188,8 @@ public final class Tracks implements java.io.Serializable {
             float w = wear[i];
             if (w > 0f) {
                 w *= keep;
-                wear[i] = w < 0.004f ? 0f : w;
+                w = w < 0.004f ? 0f : w;
+                wear[i] = road != null && road[i] > w ? road[i] : w;
             }
         }
         version++;

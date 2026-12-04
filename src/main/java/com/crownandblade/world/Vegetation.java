@@ -297,6 +297,13 @@ public final class Vegetation implements java.io.Serializable {
         // to shrubs as well - a bush in the middle of the market is the same
         // mistake as a pine in it.
         float free = 1f - mask.cleared(x, z);
+        // Nor on the roads between the villages, nor right at their edge.
+        float road = Math.max(map.tracks().roadAt(x, z),
+                Math.max(map.tracks().roadAt(x + 1.5f, z), map.tracks().roadAt(x - 1.5f, z)));
+        road = Math.max(road, Math.max(map.tracks().roadAt(x, z + 1.5f), map.tracks().roadAt(x, z - 1.5f)));
+        if (road > 0.1f) {
+            free = 0f;
+        }
         if (free <= 0.02f) {
             return 0f;
         }

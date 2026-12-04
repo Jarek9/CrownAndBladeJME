@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update48** (2026-12-04)
+Ostatnia aktualizacja: **update49** (2026-12-04)
 
 ---
 
@@ -19,6 +19,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Pogoda: deszcz, błoto, susza, pożary (`Wildfire`).
 - Pory roku: rok ma 160 dni, w tym 20 dni zimy.
 - Ścieżki wydeptują się same (`Tracks`).
+- Drogi między wioskami (`Roads`, update49) powstają przy tworzeniu regionu. Omijają strome zbocza, przechodzą przez rzeki brodami, łączą się w trakty i nie zarastają. Na drodze nie rosną drzewa, idzie się po niej o 35% szybciej, a trasy armii i wieśniaków się jej trzymają. Nowy most dostaje własną drogę na drugi brzeg.
 
 **Osady i ekonomia**
 - Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
@@ -45,6 +46,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Dym, iskry, poświata i pył.
 - Animowane figury: 16 klatek na 8 kierunków.
 - Mosty są modelem 3D (`BridgeMesh`).
+- Drogi widać na terenie (z kałużami po deszczu) i na minimapie.
 - Proceduralne dźwięki (`Sfx`) i ambient.
 
 **UI**
@@ -60,7 +62,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 |---|---------|------|--------|
 | P1 | `RivalTest3` (przed update48): rywal potrafił przez 20+ dni oblegać tę samą wioskę i słabnąć (cond 1.00 → 0.64). Po zmianach w update48 przebieg jest inny (rywale zajmują 2/6 wiosek), ale przyczyna nie została zbadana. | średnia | do obserwacji |
 | P2 | Mosty: tylko 11 osad na 25 regionów ma dogodne miejsce (rzeka w zasięgu promień+55, z dala od brodów). `BalanceTest` za 200 dni: C1 1 most, G1 3, E1 2, B2 0. | niska | ok, obserwować |
-| P3 | Most nie jest rysowany na minimapie. Przy budowie pojawia się tylko ping. | niska | otwarty |
+| P3 | Most nie jest rysowany na minimapie osobno, ale od update49 widać na niej drogę, która przez niego prowadzi. | niska | częściowo |
+| P7 | Drzewa stojące na trasie drogi poprowadzonej później (po moście) nie znikają. Roślinność omija drogi tylko przy sadzeniu. | niska | otwarty |
+| P8 | Długie trasy (>60 jednostek) zawsze liczą A*, nawet gdy prosta jest wolna, żeby móc wybrać drogę. Koszt ok. 0.1–14 ms na trasę, w testach bez odczuwalnego spowolnienia. | niska | do obserwacji |
 | P4 | `BalanceTest`: w regionach OUTLAWS (G1, E1) minimalna lojalność spada do 0.00–0.18. Bandy mogą być za silne. | średnia | do obserwacji |
 | P5 | Zapasy żywności w dużych regionach (G1) przekraczają 2000, mimo limitu spichlerza dla osady (sumarycznie). | niska | do obserwacji |
 | P6 | Ostrzeżenie `inStream parameter is null` w testach bez dźwięku jest nieszkodliwe. | – | znane |
@@ -73,7 +77,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 **Świat**
 - [ ] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby.
-- [ ] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty.
+- [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
 
 **Osady i ekonomia**
@@ -107,7 +111,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update48** | Brody jako teren obronny (modyfikatory trafienia i obrażeń). Wieśniacy budują mosty: odkładają 1.5 drewna dziennie do puli 20, a most jest nakładką z pomostem, więc teren pod nim się nie zmienia z modelem 3D, komunikatem, pingiem na minimapie i dźwiękiem młotka. Pathfinder odświeża się po moście. AI rywala broni przeprawy, gdy jest słabszy. Powstał `DEVELOPMENT_ROADMAP.md`. |
+| **update49** | Sieć dróg (`Roads`): drzewo rozpinające wiosek z dodatkowymi połączeniami, A* z kosztem wzniesień i rabatem za istniejącą drogę (powstają trakty), wygładzone łuki. Drogi to trwałe zużycie w `Tracks`. `Pathfinder` preferuje drogi i trzyma się ich na zakrętach. Nowy most dostaje drogę wieś–most–druga strona. Roślinność omija drogi, a minimapa je rysuje. Plan rozwoju przeniesiony do `README.md`. |
+| update48 | Brody jako teren obronny (modyfikatory trafienia i obrażeń). Wieśniacy budują mosty: odkładają 1.5 drewna dziennie do puli 20. Most to model 3D z pomostem nad niezmienionym terenem, komunikatem, pingiem na minimapie i dźwiękiem młotka. Pathfinder odświeża się po moście. AI rywala broni przeprawy, gdy jest słabszy. |
 | update47 | Rzeki z nazwami, brodami, łąkami nadrzecznymi i płytkim korytem na własnym poziomie. |
 | update46 | Karta armii z informacją o uzbrojeniu. |
 | update45 | Ikony wodzów na minimapie jako postacie w kolorze frakcji. |
@@ -134,8 +139,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 ## 5. Kolejne zadania rozwojowe (następna iteracja)
 
-1. **Drogi między osadami.** Pathfinder wyznacza trasy wieś–wieś, które z czasem stają się wydeptanymi drogami. Drogi prowadzą przez brody i mosty. Wieśniacy i handel korzystają z nich, a armie dostają bonus do tempa.
-2. **Specjalizacja wiosek.** Wieś nad rzeką lub morzem staje się rybacka, wieś przy złożach górnicza, a wieś na łąkach rolnicza. Różne towary dają sens handlu.
+1. **Specjalizacja wiosek.** Wieś nad rzeką lub morzem staje się rybacka, wieś przy złożach górnicza, a wieś na łąkach rolnicza. Różne towary dają sens handlu.
+2. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
 3. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
 4. **Naprawa P1** (zawieszone oblężenie rywala).
 5. Opcjonalnie mokradła jako nowy typ terenu.
@@ -153,3 +158,6 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `SiteCount`: ile osad ma miejsce na most.
 - `BridgeRoute`: trasa przez rzekę przed mostem i po nim (116 → 26 jednostek).
 - `BridgeDbg -Ddays=N <region>`: drewno i postęp mostu w osadach.
+- `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
+- `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
+- `BridgeRoad -Dregion=N`: droga przez nowy most.

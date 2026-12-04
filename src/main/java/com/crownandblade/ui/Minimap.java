@@ -3,6 +3,7 @@ package com.crownandblade.ui;
 import com.crownandblade.render.SpriteBatch;
 import com.crownandblade.render.SpriteFactory;
 import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.Tracks;
 import com.crownandblade.world.WorldMap;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
@@ -71,6 +72,7 @@ public final class Minimap {
         Geometry surface = new Geometry("minimap-surface", new Quad(size, size));
         Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
         mat.setTexture("ColorMap", texture(map));
+        surfaceMat = mat;
         surface.setMaterial(mat);
         surface.setLocalTranslation(x, y, 1f);
         node.attachChild(surface);
@@ -153,6 +155,16 @@ public final class Minimap {
         return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
+    private Material surfaceMat;
+
+    /** Draws the ground again - after a bridge and its road changed it. */
+    public void redraw(BattleMap map) {
+        surfaceMat.setTexture("ColorMap", texture(map));
+    }
+
+    /** Colour of a road on the minimap: packed earth. */
+    private static final float ROAD_R = 150f, ROAD_G = 118f, ROAD_B = 78f;
+
     private static Texture2D texture(BattleMap map) {
         int step = (BattleMap.VERTS - 1) / RES;
         byte[] rgba = new byte[RES * RES * 4];
@@ -167,9 +179,19 @@ public final class Minimap {
 
                 // Flip vertically so map row 0 shows at the top, as on the world map.
                 int p = ((RES - 1 - j) * RES + i) * 4;
-                rgba[p] = channel(t.r * shade);
-                rgba[p + 1] = channel(t.g * shade);
-                rgba[p + 2] = channel(t.b * shade);
+                float r = t.r, g = t.g, b = t.b;
+                float road = 0f;
+                for (int k = 0; k < 4; k++) {
+                    road = Math.max(road, map.tracks().roadAt(mx + 1f + (k & 1) * 2f, mz + 1f + (k >> 1) * 2f));
+                }
+                if (road >= Tracks.ROAD_CROWN && !map.isWater(mx, mz)) {
+                    r += (ROAD_R - r) * 0.75f;
+                    g += (ROAD_G - g) * 0.75f;
+                    b += (ROAD_B - b) * 0.75f;
+                }
+                rgba[p] = channel(r * shade);
+                rgba[p + 1] = channel(g * shade);
+                rgba[p + 2] = channel(b * shade);
                 rgba[p + 3] = (byte) 255;
             }
         }
