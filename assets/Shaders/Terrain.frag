@@ -105,6 +105,17 @@ void main() {
             ring *= (1.0 - age) * step(1.0 - m_Rain * 0.8, hash(rc + floor(t * 0.9 + rh)));
             rgb += vec3(0.16, 0.18, 0.20) * ring * near;
         }
+        // Shallows over sand: sunlight focused by the ripples into a
+        // drifting net of bright lines on the bottom - the caustics that
+        // make clear water read as clear rather than as a painted tint.
+        float shallow = smoothstep(0.18, 0.6, c.a) * (1.0 - smoothstep(0.86, 0.99, c.a));
+        if (shallow > 0.0 && near > 0.0) {
+            vec2 cp = p * 0.9 + vec2(swell, ripple) * 0.6;
+            float n1 = noise(cp + vec2(t * 0.35, t * 0.22));
+            float n2 = noise(rot(cp) * 1.1 - vec2(t * 0.27, -t * 0.31));
+            float caustic = 1.0 - smoothstep(0.0, 0.08, abs(n1 - n2));
+            rgb += vec3(0.10, 0.12, 0.09) * caustic * shallow * near;
+        }
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * breathe * 0.35);

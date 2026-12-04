@@ -691,7 +691,23 @@ public final class Warband implements java.io.Serializable {
         return n == 0 ? 1f : sum / n;
     }
 
+    /**
+     * A forced march: forty per cent faster, at a price. The men eat half as
+     * much again while it lasts, their spirits sag with every hour of it,
+     * and stragglers drop out of the column's stride in the wounded. It is
+     * for reaching a threatened village before the enemy does, not for
+     * every journey.
+     */
+    public boolean forced;
+    public static final float FORCED_PACE = 1.4f;
+
+    public void orderForcedMove(float tx, float tz) {
+        orderMove(tx, tz);
+        forced = true;
+    }
+
     public void orderMove(float tx, float tz) {
+        forced = false;
         retreating = false;
         holding = false;
         forgetRoute();
@@ -803,7 +819,14 @@ public final class Warband implements java.io.Serializable {
         campfireLit = false;
     }
 
+    /** Rides to the relief of something at a forced march, then fights. */
+    public void orderForcedAttack(Warband other) {
+        orderAttack(other);
+        forced = other != null && other != this;
+    }
+
     public void orderAttack(Warband other) {
+        forced = false;
         retreating = false;
         holding = false;
         if (other == null || other == this) {
@@ -1198,6 +1221,13 @@ public final class Warband implements java.io.Serializable {
             followTrail(gameDays);
             return;
         }
+        if (forced && (order == Order.MOVE ? false
+                : order != Order.ATTACK_BAND || enemy == null
+                || captain.distanceTo(enemy.captain) < 18f)) {
+            // Arrived, turned to something else, or in sight of the enemy:
+            // the march is over and the men catch their breath to fight.
+            forced = false;
+        }
         resolveOrderTarget(fauna);
 
         float stopAt;
@@ -1270,6 +1300,9 @@ public final class Warband implements java.io.Serializable {
                     // A wounded captain spurs his horse: retreat has to be
                     // possible, or every lost skirmish ends the campaign.
                     float spur = captain.health < captain.maxHealth * 0.6f ? 1.5f : 1f;
+                    if (forced) {
+                        spur = Math.max(spur, FORCED_PACE);
+                    }
                     moved = captain.walkToward(map, w[0], w[1], MARCH_SPEED * speedFactor * spur,
                             gameDays, last ? stopAt : 0f, canSail());
                 }
@@ -1310,7 +1343,23 @@ public final class Warband implements java.io.Serializable {
             }
             captain.tick(gameDays);
         }
+        if (forced && marching) {
+            strain(gameDays);
+        }
         followTrail(gameDays * speedFactor);
+    }
+
+    /** What a forced march takes out of the men while it goes on. */
+    private void strain(float gameDays) {
+        // Half as much food again as a day's ration, eaten on the move.
+        food = Math.max(0f, food - (1 + strength()) * FOOD_PER_MAN_PER_DAY * 0.5f * gameDays);
+        for (Soldier s : soldiers) {
+            if (s.deserted || !s.alive()) {
+                continue;
+            }
+            // Spirits sag hour by hour; a night's rest gives them back.
+            s.morale = Math.max(0.35f, s.morale - 0.45f * gameDays);
+        }
     }
 
     private void resolveOrderTarget(Fauna fauna) {
@@ -1544,7 +1593,8 @@ public final class Warband implements java.io.Serializable {
             boolean inColumn = !s.deserted && marching && !ring;
             float moved = s.deserted
                     ? s.walkRouted(map, paths, tx, tz, MARCH_SPEED * 1.15f, gameDays, 0.7f, false)
-                    : s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f, gameDays, inColumn ? 0.08f : 0.7f, canSail());
+                    : s.walkToward(map, tx, tz, MARCH_SPEED * 1.15f * (forced ? FORCED_PACE : 1f), gameDays,
+                            inColumn ? 0.08f : 0.7f, canSail());
             if (moved > 0f) {
                 s.stillDays = 0f;
                 s.setAct(Unit.Act.WALK);

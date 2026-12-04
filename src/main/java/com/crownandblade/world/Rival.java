@@ -145,7 +145,17 @@ public final class Rival implements java.io.Serializable {
                     && raider.faction != band.faction
                     && !diplomacy.atPeace(band.faction, raider.faction)
                     && mine >= raider.might() * 0.8f) {
-                attack(raider);
+                // Far off, he comes at a forced march: a village does not
+                // hold out for long, and he would rather arrive tired than
+                // arrive to ashes.
+                if (band.enemy() != raider) {
+                    band.posture = Warband.Posture.NEUTRAL;
+                    if (band.captain.distanceTo(raider.captain) > 60f && band.food > band.strength() * 2f) {
+                        band.orderForcedAttack(raider);
+                    } else {
+                        band.orderAttack(raider);
+                    }
+                }
                 return;
             }
         }

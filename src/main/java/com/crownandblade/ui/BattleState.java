@@ -204,10 +204,17 @@ public class BattleState extends BaseAppState {
     private boolean finished;
     private float soundCooldown, clashCooldown, punchCooldown;
     private static final String IN_ORDER = "cnb-battle-order";
+    private static final String IN_SHIFT = "cnb-battle-shift";
+    /** Shift held: a right-click move becomes a forced march. */
+    private boolean shiftHeld;
 
     private final ActionListener actions = new ActionListener() {
         @Override
         public void onAction(String name, boolean pressed, float tpf) {
+            if (IN_SHIFT.equals(name)) {
+                shiftHeld = pressed;
+                return;
+            }
             // While the menu is up, the map behind it does not take clicks;
             // nor does it under the dock or the top bar.
             if ((IN_MINIMAP.equals(name) || IN_ORDER.equals(name)) && pressed && overInterface()) {
@@ -706,6 +713,7 @@ public class BattleState extends BaseAppState {
                 + (regionState.diplomacy.coalition() ? 104723L : 0L)
                 + commanded().captain.health * 1000003L + Math.round(commanded().morale() * 20f) * 7907L
                 + (commanded().holding ? 15731L : 0L) + (commanded().cold ? 7919L : 0L)
+                + (commanded().forced ? 6271L : 0L)
                 + groundState().hashCode() * 31L;
         if (key == shownClockKey) {
             return;
@@ -737,6 +745,7 @@ public class BattleState extends BaseAppState {
                         + b.posture.name().toLowerCase(java.util.Locale.ROOT)))
                 + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "")
                 + (b.cold ? "\n" + I18n.get("hud.cold") : "")
+                + (b.forced ? "\n" + I18n.get("hud.forced") : "")
                 + "\n" + I18n.get("hud.morale", Math.round(b.morale() * 100f))
                 + (b.holding ? "  " + I18n.get("hud.holding") : "");
         commandBar.showBand(who, b.faction.colour(), b.captain.health / (float) b.captain.maxHealth, body);
@@ -777,6 +786,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NEWS, new KeyTrigger(KeyInput.KEY_L));
         im.addMapping(IN_HOLD, new KeyTrigger(KeyInput.KEY_K));
         im.addMapping(IN_RETREAT, new KeyTrigger(KeyInput.KEY_B));
+        im.addMapping(IN_SHIFT, new KeyTrigger(KeyInput.KEY_LSHIFT), new KeyTrigger(KeyInput.KEY_RSHIFT));
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
         im.addMapping(IN_MENU, new KeyTrigger(KeyInput.KEY_F1));
@@ -786,7 +796,7 @@ public class BattleState extends BaseAppState {
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -800,7 +810,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -1010,13 +1020,13 @@ public class BattleState extends BaseAppState {
         wolves(tpf);
         announceTrades(tpf);
         announcePalisades();
-        // The dock's idle line takes turns between the two halves of the
-        // controls, so neither has to be squeezed to fit.
+        // The dock's idle line takes turns between the parts of the
+        // controls, so none has to be squeezed to fit.
         tipTimer += tpf;
         if (tipTimer > 9f) {
             tipTimer = 0f;
-            tipIndex = (tipIndex + 1) % 2;
-            commandBar.setDefaultTip(I18n.get(tipIndex == 0 ? "tip.map" : "tip.keys"));
+            tipIndex = (tipIndex + 1) % 3;
+            commandBar.setDefaultTip(I18n.get(tipIndex == 0 ? "tip.map" : tipIndex == 1 ? "tip.keys" : "tip.forced"));
         }
         for (int i = 0; i < ticks; i++) {
             // The biome, settlements and armies step here. Every one of them
@@ -1085,10 +1095,11 @@ public class BattleState extends BaseAppState {
         float mx = hit.band != null ? hit.band.x() : hit.settlement != null ? hit.settlement.x : hit.x;
         float mz = hit.band != null ? hit.band.z() : hit.settlement != null ? hit.settlement.z : hit.z;
         markers.mark(mx, mz, hostile ? ATTACK_MARK : to.faction.colour());
-        dispatch(to, () -> order(to, hit));
+        boolean forced = shiftHeld;
+        dispatch(to, () -> order(to, hit, forced));
     }
 
-    private void order(Warband band, Picker.Pick hit) {
+    private void order(Warband band, Picker.Pick hit, boolean forced) {
         if (!band.alive() || band.dissolved) {
             return;
         }
@@ -1130,7 +1141,12 @@ public class BattleState extends BaseAppState {
                 break;
         }
         if (hit.kind != Picker.Kind.NONE) {
-            band.orderMove(hit.x, hit.z);
+            if (forced) {
+                band.orderForcedMove(hit.x, hit.z);
+                log.post(I18n.get("msg.forced"));
+            } else {
+                band.orderMove(hit.x, hit.z);
+            }
         }
     }
 
