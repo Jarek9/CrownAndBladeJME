@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update61** (2026-12-04)
+Ostatnia aktualizacja: **update62** (2026-12-04)
 
 ---
 
@@ -73,6 +73,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
 - Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
 - Działa handel, rekrutacja i oddawanie broni.
+- Ucieczka przed napadem (update62). Na alarm wszyscy, którzy nie walczą, uciekają do gródka swojego pana (do 90 jednostek), a gdy go nie ma, do gęstego lasu po stronie przeciwnej niż napastnik. Dopiero gdy nie ma ani jednego, ani drugiego, zostają na placu. Bandyci zabierają wtedy 35% żywności zamiast 60%. Gracz dostaje komunikat o ucieczce ze swojej wioski.
+- Dożynki (update62). Późną jesienią (dni 118–140 roku) wieś z pełnymi spichrzami, bez alarmu i zarazy, raz w roku urządza święto.
+  - Wszyscy stają w kręgu wokół dużego ogniska na placu, z poświatą i dymem.
+  - Lojalność rośnie o 0.08, a święto zjada 0.6 żywności na mieszkańca.
 - Pasterze (update55).
   - Wieś (od 5 mieszkańców), koło której pasie się stado dzikich owiec (co najmniej 4 sztuki w promieniu 110), wysyła jednego drwala lub myśliwego do pilnowania stada.
   - Pasterz przynosi mleko i ser (0.9 żywności na wyprawę). Daje też wełnę: wiosną przy strzyży najwięcej, latem mniej, jesienią mało.
@@ -159,6 +163,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 **NPC**
 - [ ] Wieśniacy przechodzą mostem na pola i do lasów po drugiej stronie rzeki (widoczne codzienne przeprawy).
 - [ ] Rybacy na brzegu rzeki.
+- [x] Mieszkańcy uciekają do gródka lub lasu przy napadzie (update62).
+- [x] Dożynki we wsi jesienią (update62).
 
 **Frakcje i AI**
 - [x] Palenie mostów przez wycofującą się armię i odbudowa przez wieś (update60).
@@ -186,7 +192,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update61** | Optymalizacja: koszt kroku w `Pathfinder` liczony raz dla całej siatki i odświeżany tylko po zmianie lasu, wody, dróg lub mostów, przez co trasy liczą się ok. 2× szybciej. Szczątki rysowane najwyżej raz na sekundę. Szybsza podłoga w szumie tekstury terenu. Poprawki: płonący most odliczał czas o połowę za wolno, a gracz mógł zaczynać grę w ruinach i dostawać gródek za darmo. |
+| **update62** | Zachowania mieszkańców: kryjówka przy napadzie (`Settlements.chooseRefuge`, `Settlement.refuge*`), mniejsze łupy band, dożynki (`Settlements.feasts`, ognisko w `WorldSprites`), komunikaty. |
+| update61 | Optymalizacja: koszt kroku w `Pathfinder` liczony raz dla całej siatki i odświeżany tylko po zmianie lasu, wody, dróg lub mostów, przez co trasy liczą się ok. 2× szybciej. Szczątki rysowane najwyżej raz na sekundę. Szybsza podłoga w szumie tekstury terenu. Poprawki: płonący most odliczał czas o połowę za wolno, a gracz mógł zaczynać grę w ruinach i dostawać gródek za darmo. |
 | update60 | Palenie mostów: `BattleMap.bridgeNear/burnBridge`, `Region.burnBridge`, `Rival.burnBehind`, klawisz X, dym i ogień, komunikaty. Wełna w karawanach (ładunek 4) i zakup płaszczy w `TradePanel`. |
 | update59 | Wylewy rzek: `Floods`, `BattleMap.floodPlain/floodAt/fordDrowned/onBridge`, koszt tras, spowolnienie, gnicie pól, `FloodTexture` i `HAS_FLOOD` w `Terrain.frag`, komunikaty. |
 | update58 | Gródki: odbudowa ruin (`Region.fortify`), `Landmarks.Site.owner/work`, premie w obronie, leczenie i lojalności, AI rywali `seizeFort` i obóz w gródku, duszek `Structures.fort`, sztandar, karta, minimapa i komunikaty. |
@@ -247,6 +254,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `FeastTest -Dregion=N` (update62): dożynki jesienią i wybór kryjówki przy alarmie.
 - `PaintTime -Dregion=N` (update61): czas budowy mapy, regionu, roślinności i tekstury terenu.
 - `RivalTest4`: RivalTest3 z wypisaniem właścicieli dawnych miejsc i wiosek.
 - `BurnTest` (update60): most skraca trasę z 314 do 26 jednostek, a po spaleniu wraca ona do 314.

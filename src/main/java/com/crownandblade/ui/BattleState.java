@@ -1193,6 +1193,16 @@ public class BattleState extends BaseAppState {
         announceTrades(tpf);
         announceDisasters();
         refreshBridges();
+        for (Settlement s : settlements.drainFeasts()) {
+            if (s.owner == band.faction || earshot(s.x, s.z) > 0.05f) {
+                log.post(I18n.get("msg.feast", s.name), s.x, s.z);
+            }
+        }
+        for (Settlement s : settlements.drainFled()) {
+            if (s.owner == band.faction) {
+                log.post(I18n.get(s.refugeIsFort ? "msg.fled.fort" : "msg.fled.woods", s.name), s.x, s.z);
+            }
+        }
         for (Object[] f : regionState.drainBurnt()) {
             float[] site = (float[]) f[0];
             Faction who = (Faction) f[1];

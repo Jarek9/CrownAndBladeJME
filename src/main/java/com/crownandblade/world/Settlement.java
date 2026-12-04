@@ -232,6 +232,25 @@ public final class Settlement implements java.io.Serializable {
     public int plagueDead;
     /** Whether the village was huddled in its square last frame. */
     public transient boolean wasAlarmed;
+    /**
+     * Where the old, the women and the children run when the alarm rings:
+     * their lord's fort, or the thick of the woods. NaN while not chosen;
+     * the square when there is nowhere better.
+     */
+    public transient float refugeX = Float.NaN, refugeZ = Float.NaN;
+    /** The refuge is the lord's fort rather than the woods. */
+    public transient boolean refugeIsFort;
+    /** The feast bonfire stands this far off the centre of the square, clear of the well. */
+    public static final float FEAST_OFFSET = 2.2f;
+    /** Game year of the last harvest feast. */
+    public int feastYear = -1;
+    /** Days of feasting left; the village gathers round a bonfire on its square. */
+    public float feastLeft;
+
+    /** Whether the village's people got away from the square when the alarm rang. */
+    public boolean fled() {
+        return !Float.isNaN(refugeX) && (refugeX != x || refugeZ != z);
+    }
     public int boats;
 
     /** Villagers who died since the last collection, for the corpse list. */

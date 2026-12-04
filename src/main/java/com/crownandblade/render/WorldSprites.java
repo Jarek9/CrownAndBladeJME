@@ -262,6 +262,18 @@ public final class WorldSprites {
         for (Settlement s : settlements.all()) {
             fields(map, s);
             structures(map, s, realTime);
+            if (s.feastLeft > 0f && s.alarm <= 0f) {
+                // The harvest bonfire, bigger than any camp fire.
+                float fx = s.x + Settlement.FEAST_OFFSET, fz = s.z + Settlement.FEAST_OFFSET;
+                float gy = map.elevationAt(fx, fz);
+                batch.add(sprites.fire((int) (realTime * 11f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
+                if (glow != null) {
+                    glow.pool(fx, gy, fz, 7.5f, 0.55f, realTime, (fx * 0.05f) % 1f);
+                }
+                if (smoke != null) {
+                    smoke.column(fx, gy + 2f, fz, realTime, (fx * 0.05f) % 1f, 6, 0.6f, 0.4f, 0.75f);
+                }
+            }
             ColorRGBA cloth = villagerCloth(s.owner);
             for (Settlement.Villager v : s.villagers) {
                 if (v.hasBoat && SettlementMesh.afloat(map, v.x, v.z)) {

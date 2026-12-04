@@ -617,30 +617,45 @@ public final class Settlements implements java.io.Serializable {
             lodCarry[si] = 0f;
             boolean alarmed = s.alarm > 0f || s.warning > 0f;
             if (!alarmed && s.wasAlarmed) {
+                s.refugeX = Float.NaN;
                 backToWork(s);
             }
+            if (alarmed && Float.isNaN(s.refugeX)) {
+                chooseRefuge(s);
+            }
             s.wasAlarmed = alarmed;
+            boolean feasting = !alarmed && s.feastLeft > 0f;
+            if (feasting) {
+                s.feastLeft = Math.max(0f, s.feastLeft - gameDays);
+                if (s.feastLeft <= 0f) {
+                    backToWork(s);
+                }
+            }
             int huddle = 0;
             for (Settlement.Villager v : s.villagers) {
                 if (v.militia) {
                     // Under arms: the fighting moves them, not the work cycle.
                     continue;
                 }
-                if (alarmed) {
-                    // Everyone who is not fighting runs for the square and
-                    // keeps close there, which is also what makes a village
-                    // under attack read as one at a glance.
+                if (alarmed || (feasting && v.tradeTo == null && v.fetching == null)) {
+                    // Everyone who is not fighting runs for the refuge - the
+                    // lord's fort, the woods, or else the square - and keeps
+                    // close there. On a feast day the same crowd gathers in a
+                    // wider ring round the bonfire on the square.
                     v.working = false;
+                    float cx = alarmed ? s.refugeX : s.x + Settlement.FEAST_OFFSET;
+                    float cz = alarmed ? s.refugeZ : s.z + Settlement.FEAST_OFFSET;
                     double a = huddle++ * 2.399;
-                    float r = 1.5f + (huddle % 3) * 1.1f;
-                    float hx = s.x + (float) Math.cos(a) * r;
-                    float hz = s.z + (float) Math.sin(a) * r;
-                    float moved = v.walkRouted(map, paths, hx, hz, WALK_SPEED * 1.7f, gameDays, 0.6f, v.hasBoat);
+                    float r = alarmed ? 1.5f + (huddle % 3) * 1.1f : 3.2f + (huddle % 2) * 1.3f;
+                    float hx = cx + (float) Math.cos(a) * r;
+                    float hz = cz + (float) Math.sin(a) * r;
+                    float moved = v.walkRouted(map, paths, hx, hz, WALK_SPEED * (alarmed ? 1.7f : 1f),
+                            gameDays, 0.6f, v.hasBoat);
                     if (moved > 0f) {
                         v.setAct(Unit.Act.WALK);
                     } else {
                         v.setAct(Unit.Act.IDLE);
-                        v.face(s.x - v.x, s.z - v.z);
+                        v.face(cx - v.x, cz - v.z);
                         v.tick(gameDays);
                     }
                     continue;
@@ -741,6 +756,7 @@ public final class Settlements implements java.io.Serializable {
         vegetationRef = vegetation;
         faunaRef = fauna;
         plague(day);
+        feasts(day);
         shepherds(fauna);
         bridge();
         if (season != GameClock.Season.WINTER) {
@@ -1220,6 +1236,119 @@ public final class Settlements implements java.io.Serializable {
 
     private float seasonConsumption() {
         return season == GameClock.Season.WINTER ? 1.5f * winterHunger : 1f;
+    }
+
+    // ---------------------------------------------------------------- refuge
+
+    /** Villages whose people fled the square since the last call. */
+    private transient List<Settlement> fledNews;
+
+    public List<Settlement> drainFled() {
+        if (fledNews == null || fledNews.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Settlement> out = new ArrayList<>(fledNews);
+        fledNews.clear();
+        return out;
+    }
+
+    /**
+     * When the alarm rings, where the people who cannot fight should run: a
+     * fort of their own lord close by, then the thick woods on the side away
+     * from the attackers, and only failing both the square, as before.
+     */
+    private void chooseRefuge(Settlement s) {
+        s.refugeX = s.x;
+        s.refugeZ = s.z;
+        s.refugeIsFort = false;
+        if (s.owner.isLord()) {
+            Landmarks.Site fort = map.landmarks().fortOf(s.owner, s.x, s.z, 90f);
+            if (fort != null) {
+                s.refugeX = fort.x;
+                s.refugeZ = fort.z;
+                s.refugeIsFort = true;
+                news(s);
+                return;
+            }
+        }
+        float ax = 0f, az = 0f;
+        if (s.attacker != null && s.attacker.alive()) {
+            float dx = s.attacker.x() - s.x, dz = s.attacker.z() - s.z;
+            float d = Math.max(1f, (float) Math.hypot(dx, dz));
+            ax = dx / d;
+            az = dz / d;
+        }
+        float best = 0.55f;
+        for (int k = 0; k < 16; k++) {
+            double a = k * Math.PI / 8;
+            for (float r = s.radius + 14f; r <= s.radius + 40f; r += 13f) {
+                float px = s.x + (float) Math.cos(a) * r, pz = s.z + (float) Math.sin(a) * r;
+                if (!onMap(px, pz) || map.isWater(clamp(px), clamp(pz)) || !paths.openAt(px, pz)) {
+                    continue;
+                }
+                // Into the trees, and not toward the men coming in.
+                float toward = (float) (Math.cos(a) * ax + Math.sin(a) * az);
+                float score = map.coverAt(px, pz) - 0.35f * Math.max(0f, toward);
+                if (score > best) {
+                    best = score;
+                    s.refugeX = px;
+                    s.refugeZ = pz;
+                }
+            }
+        }
+        if (s.fled()) {
+            news(s);
+        }
+    }
+
+    private void news(Settlement s) {
+        if (fledNews == null) {
+            fledNews = new ArrayList<>();
+        }
+        fledNews.add(s);
+    }
+
+    // ---------------------------------------------------------------- feasts
+
+    /** Villages that began their harvest feast since the last call. */
+    private transient List<Settlement> feastNews;
+
+    public List<Settlement> drainFeasts() {
+        if (feastNews == null || feastNews.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Settlement> out = new ArrayList<>(feastNews);
+        feastNews.clear();
+        return out;
+    }
+
+    /**
+     * The harvest home: once a year, late in autumn, a village with its
+     * barns full and nobody at the gate lights a bonfire on the square and
+     * keeps the evening. It eats well into the store and leaves the village
+     * a good deal fonder of the lord who let it keep its harvest.
+     */
+    private void feasts(double day) {
+        int year = (int) (day / 160.0);
+        double doy = day - year * 160.0;
+        if (doy < 118.0 || doy >= 140.0) {
+            return;
+        }
+        for (Settlement s : settlements) {
+            int pop = s.population();
+            if (s.feastYear == year || pop < 4 || s.alarm > 0f || s.sickDays > 0f
+                    || s.food < pop * 8f || rng.nextFloat() > 0.18f) {
+                continue;
+            }
+            s.feastYear = year;
+            s.feastLeft = 0.45f;
+            s.food -= pop * 0.6f;
+            s.loyalty = Math.min(1f, s.loyalty + 0.08f);
+            if (feastNews == null) {
+                feastNews = new ArrayList<>();
+            }
+            feastNews.add(s);
+        }
     }
 
     // ---------------------------------------------------------------- shepherds

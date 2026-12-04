@@ -320,7 +320,9 @@ public final class Conflict implements java.io.Serializable {
         if (b.faction == Faction.BANDIT) {
             // Outlaws do not rule; they strip the store and go. The lord who
             // failed to protect the village pays for it in its loyalty.
-            float taken = s.food * 0.6f;
+            // What the people carried off to the woods or the fort when they
+            // ran, the gang never finds.
+            float taken = s.food * (s.fled() ? 0.35f : 0.6f);
             s.food -= taken;
             b.food += taken;
             s.loyalty = Math.max(0f, s.loyalty - 0.25f);
