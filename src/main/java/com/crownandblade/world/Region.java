@@ -90,7 +90,9 @@ public final class Region implements java.io.Serializable {
         float[] camp = null;
         for (float min : new float[]{150f, 120f, 90f, 60f}) {
             camp = Warband.findCamp(map, settlements, rng, min, Float.NaN, Float.NaN, paths);
-            if (farFromAll(camp, min)) {
+            // Not inside an old fort: the player should choose to take it,
+            // not wake up in it.
+            if (farFromAll(camp, min) && map.landmarks().near(Landmarks.Kind.RUIN, camp[0], camp[1], 30f) == null) {
                 break;
             }
         }

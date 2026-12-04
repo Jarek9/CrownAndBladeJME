@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update60** (2026-12-04)
+Ostatnia aktualizacja: **update61** (2026-12-04)
 
 ---
 
@@ -177,6 +177,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 **Optymalizacja**
 - [ ] `Pathfinder.refresh()` przelicza całą siatkę. Wystarczyłoby przeliczać tylko okno wokół mostu.
+- [x] Koszt terenu w `Pathfinder` jest liczony raz dla całej siatki (update61).
+- [ ] Tekstura terenu przy wejściu do regionu: 1.6 s na 2 rdzeniach (2048×2048 tekseli). Można liczyć niskoczęstotliwościowe szumy na rzadszej siatce.
 
 ---
 
@@ -184,7 +186,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update60** | Palenie mostów: `BattleMap.bridgeNear/burnBridge`, `Region.burnBridge`, `Rival.burnBehind`, klawisz X, dym i ogień, komunikaty. Wełna w karawanach (ładunek 4) i zakup płaszczy w `TradePanel`. |
+| **update61** | Optymalizacja: koszt kroku w `Pathfinder` liczony raz dla całej siatki i odświeżany tylko po zmianie lasu, wody, dróg lub mostów, przez co trasy liczą się ok. 2× szybciej. Szczątki rysowane najwyżej raz na sekundę. Szybsza podłoga w szumie tekstury terenu. Poprawki: płonący most odliczał czas o połowę za wolno, a gracz mógł zaczynać grę w ruinach i dostawać gródek za darmo. |
+| update60 | Palenie mostów: `BattleMap.bridgeNear/burnBridge`, `Region.burnBridge`, `Rival.burnBehind`, klawisz X, dym i ogień, komunikaty. Wełna w karawanach (ładunek 4) i zakup płaszczy w `TradePanel`. |
 | update59 | Wylewy rzek: `Floods`, `BattleMap.floodPlain/floodAt/fordDrowned/onBridge`, koszt tras, spowolnienie, gnicie pól, `FloodTexture` i `HAS_FLOOD` w `Terrain.frag`, komunikaty. |
 | update58 | Gródki: odbudowa ruin (`Region.fortify`), `Landmarks.Site.owner/work`, premie w obronie, leczenie i lojalności, AI rywali `seizeFort` i obóz w gródku, duszek `Structures.fort`, sztandar, karta, minimapa i komunikaty. |
 | update57 | Ukrycie w lesie: `Concealment`, flaga `Unit.hidden`, pomijanie ukrytych w renderze, minimapie, paskach zdrowia i `Picker`, ostrzeżenie „wróg w lesie”, rywale nie widzą ukrytego gracza. |
@@ -244,6 +247,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `PaintTime -Dregion=N` (update61): czas budowy mapy, regionu, roślinności i tekstury terenu.
+- `RivalTest4`: RivalTest3 z wypisaniem właścicieli dawnych miejsc i wiosek.
 - `BurnTest` (update60): most skraca trasę z 314 do 26 jednostek, a po spaleniu wraca ona do 314.
 - `FloodTest -Dregion=N` (update59): poziom wody, zalany ląd i pola przez 40 dni wiosny, obrazek PNG.
 - `FortTest` (update58): gracz odbudowuje ruiny w gródek, a rywal zajmuje go, gdy gracz odejdzie.

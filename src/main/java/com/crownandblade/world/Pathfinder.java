@@ -55,6 +55,7 @@ public final class Pathfinder implements java.io.Serializable {
      * re-labels the land masses, so routes start using it at once.
      */
     public void refresh() {
+        stepCost = null;
         for (int cz = 0; cz < size; cz++) {
             for (int cx = 0; cx < size; cx++) {
                 open[cz * size + cx] = walkable(cx, cz);
@@ -129,6 +130,23 @@ public final class Pathfinder implements java.io.Serializable {
     private transient float[] bogCost;
 
     private float bog(int cell) {
+        long stamp = map.terrainStamp();
+        float[] c = stepCost;
+        if (c == null || stamp != costStamp) {
+            c = buildStepCost();
+            stepCost = c;
+            costStamp = map.terrainStamp();
+        }
+        return c[cell];
+    }
+
+    /**
+     * What a step costs in each cell for the ground itself: bog, wood,
+     * flood, a drowned ford - all of which change only from day to day, so
+     * they are worked out once for the whole grid instead of for every step
+     * of every search. A road laid over the ground takes the drag away.
+     */
+    private float[] buildStepCost() {
         float[] b = bogCost;
         if (b == null) {
             b = new float[size * size];
@@ -140,19 +158,28 @@ public final class Pathfinder implements java.io.Serializable {
             }
             bogCost = b;
         }
-        // A road laid over the bog takes the drag away - and through a wood.
-        if (ease != null && ease[cell] <= ROAD_EASE + 1e-3f) {
-            return 1f;
+        float[] out = new float[size * size];
+        for (int cell = 0; cell < out.length; cell++) {
+            if (ease != null && ease[cell] <= ROAD_EASE + 1e-3f) {
+                out[cell] = 1f;
+                continue;
+            }
+            float cx = (cell % size) * CELL + CELL * 0.5f, cz = (cell / size) * CELL + CELL * 0.5f;
+            float wood = map.coverAt(cx, cz);
+            float cost = b[cell] * (1f + 0.3f * wood) * (1f + 2f * map.floodAt(cx, cz));
+            // A drowned ford is as good as no ford: only the desperate try it.
+            out[cell] = map.fordDrowned(cx, cz) ? cost * 6f : cost;
         }
-        float cx = (cell % size) * CELL + CELL * 0.5f, cz = (cell / size) * CELL + CELL * 0.5f;
-        float wood = map.coverAt(cx, cz);
-        float cost = b[cell] * (1f + 0.3f * wood) * (1f + 2f * map.floodAt(cx, cz));
-        // A drowned ford is as good as no ford: only the desperate try it.
-        return map.fordDrowned(cx, cz) ? cost * 6f : cost;
+        return out;
     }
+
+    /** Ground cost per cell, and the state of the land it was worked out for. */
+    private transient float[] stepCost;
+    private transient long costStamp;
 
     /** Reads where the roads run, after they were laid or extended. */
     public void setRoads(Tracks tracks) {
+        stepCost = null;
         if (!tracks.hasRoads()) {
             ease = null;
             return;

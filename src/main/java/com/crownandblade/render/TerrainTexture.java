@@ -29,6 +29,9 @@ public final class TerrainTexture {
     private TerrainTexture() {
     }
 
+    /** Cached: values() hands back a fresh copy every call, and this runs per texel. */
+    private static final WorldMap.Terrain[] TERRAINS = WorldMap.Terrain.values();
+
     public static byte[] paint(BattleMap map, VillageMask mask, int size) {
         byte[] out = new byte[size * size * 4];
         float span = BattleMap.span();
@@ -36,7 +39,7 @@ public final class TerrainTexture {
         float waterLine = map.waterLine();
         IntStream.range(0, size).parallel().forEach(ty -> {
             float[] c = new float[3];
-            float[] w = new float[WorldMap.Terrain.values().length];
+            float[] w = new float[TERRAINS.length];
             for (int tx = 0; tx < size; tx++) {
                 float x = (tx + 0.5f) / size * span;
                 float z = (ty + 0.5f) / size * span;
@@ -54,7 +57,7 @@ public final class TerrainTexture {
         float jz = z + (fbm(x * 0.21f + 31.7f, z * 0.21f + 7.3f, 2) - 0.5f) * 2.4f;
         weights(map, jx, jz, w);
         c[0] = c[1] = c[2] = 0f;
-        for (WorldMap.Terrain t : WorldMap.Terrain.values()) {
+        for (WorldMap.Terrain t : TERRAINS) {
             float k = w[t.ordinal()];
             if (k > 0f) {
                 c[0] += t.r / 255f * k;
@@ -328,7 +331,15 @@ public final class TerrainTexture {
     }
 
     private static float noise(float x, float z) {
-        int xi = (int) Math.floor(x), zi = (int) Math.floor(z);
+        // A cast and a correction for negatives: Math.floor goes through
+        // doubles, and this runs tens of millions of times per region.
+        int xi = (int) x, zi = (int) z;
+        if (x < xi) {
+            xi--;
+        }
+        if (z < zi) {
+            zi--;
+        }
         float fx = x - xi, fz = z - zi;
         fx = fx * fx * (3 - 2 * fx);
         fz = fz * fz * (3 - 2 * fz);

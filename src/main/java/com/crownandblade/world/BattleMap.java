@@ -276,6 +276,16 @@ public final class BattleMap implements java.io.Serializable {
         this.floods = floods;
     }
 
+    /**
+     * Changes whenever the woods or the floods do: lets the pathfinder keep
+     * its ground costs until the land under them has changed.
+     */
+    public long terrainStamp() {
+        long w = woods == null ? 0 : woods.coverVersion();
+        long f = floods == null ? 0 : floods.version();
+        return w * 1000003L + f * 31L + (floods != null && floods.fordsDrowned() ? 1 : 0);
+    }
+
     /** How deep a flood lies here, 0 dry .. 1 well under water. */
     public float floodAt(float x, float z) {
         return floods == null ? 0f : floods.depthAt(x, z);

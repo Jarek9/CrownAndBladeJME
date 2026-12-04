@@ -1151,17 +1151,18 @@ public class BattleState extends BaseAppState {
             worldNode.attachChild(weatherGeom);
         }
 
+        for (java.util.Iterator<float[]> it = worldSprites.burning.iterator(); it.hasNext();) {
+            float[] f = it.next();
+            f[2] += clock.isPaused() ? 0f : tpf;
+            if (f[2] > 60f) {
+                it.remove();
+            }
+        }
+        remnantWait -= tpf;
         faunaTimer += tpf;
         if (faunaTimer >= 1f / 30f) {
             faunaTimer = 0f;
             rebuildAnimals();
-            for (java.util.Iterator<float[]> it = worldSprites.burning.iterator(); it.hasNext();) {
-                float[] f = it.next();
-                f[2] += clock.isPaused() ? 0f : tpf;
-                if (f[2] > 60f) {
-                    it.remove();
-                }
-            }
             worldSprites.update(map, settlements, regionState.bands,
                     regionState.conflict.corpses(), fauna, realTime);
             if (bandGeom != null) {
@@ -1171,7 +1172,10 @@ public class BattleState extends BaseAppState {
                     commanded(), captainSelected);
             worldNode.attachChild(bandGeom);
             refreshMinimapMarkers();
-            if (remnants.revision() != builtRemnantRevision) {
+            // Stumps and bones change a few at a time as trees fall and the
+            // dead are left: redrawing them all once a second is plenty.
+            if (remnants.revision() != builtRemnantRevision && remnantWait <= 0f) {
+                remnantWait = 1f;
                 builtRemnantRevision = remnants.revision();
                 if (remnantGeom != null) {
                     remnantGeom.removeFromParent();
@@ -2088,6 +2092,8 @@ public class BattleState extends BaseAppState {
     private int builtBridges = -1;
 
     private float concealTimer;
+    /** Seconds until the remains may be redrawn again. */
+    private float remnantWait;
     /** Bands that were wholly out of sight in the woods at the last look. */
     private final java.util.Set<Warband> unseen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 

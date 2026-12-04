@@ -409,7 +409,15 @@ public final class Vegetation implements java.io.Serializable {
         return top + (bot - top) * tz;
     }
 
+    /** Bumped each time the canopy is worked out afresh. */
+    private transient int coverVersion;
+
+    public int coverVersion() {
+        return coverVersion;
+    }
+
     private float[] buildCover() {
+        coverVersion++;
         float[] raw = new float[BUCKETS * BUCKETS];
         for (Plant p : plants) {
             if (p.species.woody() && p.stage < 2) {
