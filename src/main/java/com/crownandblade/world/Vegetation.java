@@ -319,6 +319,13 @@ public final class Vegetation implements java.io.Serializable {
             return bog < 0.2f ? 0f : Math.min(1f, (bog - 0.2f) * 1.6f) * free * 0.55f;
         }
         canopy *= Math.max(0f, 1f - bog * 2.2f);
+        // Heather moor: wind-bent and thin-soiled, a few pines at most, but
+        // gorse and broom in plenty.
+        float heath = map.moorAt(x, z);
+        canopy *= 1f - heath * 0.85f;
+        if (heath > 0.05f && nearBoulder(x, z)) {
+            return 0f;
+        }
         free *= Math.max(0f, 1f - bog * 1.4f);
 
         switch (species) {
@@ -331,8 +338,17 @@ public final class Vegetation implements java.io.Serializable {
             case SHRUB:
             default:
                 return band(altitude, 0.002f, 0.36f) * Math.max(0.3f, 1f - slope * 0.6f)
-                        * (1f - canopy * 0.55f) * free * 0.22f;
+                        * (1f - canopy * 0.55f) * free * 0.22f * (1f + heath * 1.2f);
         }
+    }
+
+    private boolean nearBoulder(float x, float z) {
+        for (float[] b : map.boulders()) {
+            if (Math.abs(b[0] - x) < 1.6f * b[3] && Math.abs(b[1] - z) < 1.6f * b[3]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

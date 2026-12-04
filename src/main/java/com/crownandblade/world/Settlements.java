@@ -742,6 +742,8 @@ public final class Settlements implements java.io.Serializable {
                 for (Settlement.Field f : s.fields) {
                     // Water meadows: a field down by a river grows a quarter faster.
                     float meadow = map.riverDistance(f.x, f.z) < RIVER_MEADOW ? 1.25f : 1f;
+                    // Thin moorland soil: a field broken out of the heather grows slowly.
+                    meadow *= 1f - 0.35f * map.moorAt(f.x, f.z);
                     f.growth = Math.min(1f, f.growth + 0.045f * fertility * meadow);
                 }
             }

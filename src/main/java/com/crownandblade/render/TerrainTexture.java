@@ -145,6 +145,18 @@ public final class TerrainTexture {
                 c[1] = mix(c[1], 0.95f, snow * 0.9f);
                 c[2] = mix(c[2], 0.99f, snow * 0.9f);
             }
+            // Heather moor: low purple-brown heather in clumps over a moss
+            // floor; the gorse bushes on it are plants, not paint.
+            float heath = map.moorAt(x, z);
+            if (heath > 0.03f) {
+                float k = smooth(0.03f, 0.5f, heath) * (1f - snow) * (1f - rock * 0.7f);
+                float clump = noise(x * 0.9f + 17f, z * 0.9f - 5f) * 0.55f + grain * 0.45f;
+                float bloom = smooth(0.45f, 0.75f, fbm(x * 0.07f - 23f, z * 0.07f + 8f, 2));
+                float hR = mix(0.31f, 0.40f, bloom), hG = mix(0.27f, 0.22f, bloom), hB = mix(0.18f, 0.30f, bloom);
+                c[0] = mix(c[0], hR * (0.82f + 0.36f * clump), k * 0.85f);
+                c[1] = mix(c[1], hG * (0.82f + 0.36f * clump), k * 0.85f);
+                c[2] = mix(c[2], hB * (0.82f + 0.36f * clump), k * 0.85f);
+            }
             // Fen: dark sedge in tussocks, and in the wettest hollows small
             // still pools of peaty water with the sky caught in them.
             float bog = map.marshAt(x, z);

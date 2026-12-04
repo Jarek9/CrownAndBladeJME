@@ -71,6 +71,7 @@ public final class BattleMap implements java.io.Serializable {
                 world.hillsFloor(), detailSeed);
         crossing = ford;
         marsh = Marshes.grow(height, moisture, riverDepth, ford, VERTS, waterLine, RELIEF, detailSeed);
+        moor = Moors.grow(height, moisture, marsh, VERTS, world.hillsFloor(), world.mountainFloor(), RELIEF, detailSeed);
         for (int i = 0; i < terrain.length; i++) {
             // A ford stands dry but reads as the sand shoal it is; a river's
             // channel is too deep to wade.
@@ -218,6 +219,44 @@ public final class BattleMap implements java.io.Serializable {
 
     void setLandmarks(Landmarks landmarks) {
         this.landmarks = landmarks;
+    }
+
+    /** Heather moor on each vertex, 0..1; null in old saves. */
+    private float[] moor;
+    /** Boulders lying about the uplands: {x, z, variant, size}. Laid out on first use. */
+    private java.util.List<float[]> boulders;
+
+    /** How much heather moor there is at a point, 0..1. */
+    public float moorAt(float x, float z) {
+        if (moor == null) {
+            return 0f;
+        }
+        int ix = Math.max(0, Math.min(VERTS - 1, Math.round(x)));
+        int iz = Math.max(0, Math.min(VERTS - 1, Math.round(z)));
+        return moor[iz * VERTS + ix];
+    }
+
+    /** Share of the dry land that is heather moor, 0..1. */
+    public float moorShare() {
+        if (moor == null) {
+            return 0f;
+        }
+        int land = 0, heath = 0;
+        for (int i = 0; i < moor.length; i += 3) {
+            if (height[i] >= waterLine) {
+                land++;
+                heath += moor[i] > 0.4f ? 1 : 0;
+            }
+        }
+        return land == 0 ? 0f : heath / (float) land;
+    }
+
+    public java.util.List<float[]> boulders() {
+        if (boulders == null) {
+            boulders = moor == null ? new java.util.ArrayList<>()
+                    : Moors.boulders(this, moor, VERTS, region * 0x9E3779B97F4A7C15L + 17L);
+        }
+        return boulders;
     }
 
     /** How boggy each vertex is, 0 firm ground .. 1 open bog; null in old saves. */
@@ -451,7 +490,8 @@ public final class BattleMap implements java.io.Serializable {
             case SAND:
                 return 0.35f;
             case HILLS:
-                return 0.25f;
+                // Heather and moor grass: thin soil, but sheep do well on it.
+                return moor == null ? 0.25f : 0.25f + 0.5f * moor[y * VERTS + x];
             default:
                 return 0f;
         }

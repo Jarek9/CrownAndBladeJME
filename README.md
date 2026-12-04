@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update53** (2026-12-04)
+Ostatnia aktualizacja: **update54** (2026-12-04)
 
 ---
 
@@ -24,6 +24,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Wieś obok mokradeł latem częściej łapie gorączkę (do ×4), ale ma trzcinę na dachy: dom kosztuje o 35% mniej drewna.
   - Walczący w wodzie po kolana trafia rzadziej i łatwiej obrywa (dotyczy tylko walki wręcz).
   - Na początku gry dziennik podaje, jaką część krainy zajmują mokradła.
+- Wrzosowiska (`Moors`, update54): otwarte wyżyny między doliną a skałami, w nieregularnych płatach, od 4% do ok. 15% lądu.
+  - Drzew jest o 85% mniej, a krzaków (janowca) więcej.
+  - Pastwiska są lepsze: żyzność gleby dla wypasu rośnie z 0.25 do 0.75, a pole na wrzosowisku rośnie o 35% wolniej.
+  - Na wzgórzach, skałach i wrzosowiskach leżą głazy (50–220 na region, 4 warianty), a roślinność je omija.
+  - Na początku gry dziennik podaje, jaką część krainy zajmują wrzosowiska.
 - Dawne miejsca (`Landmarks`, update53), 3–5 na region:
   - ruiny warowni na najbardziej wybitnym wzgórzu: obrońcy w murach są trafiani o 20% rzadziej i dostają o 15% mniejsze obrażenia;
   - kamienne kręgi na otwartych wyżynach: oddział w obozie lub szyku ma wyższe morale;
@@ -65,6 +70,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Animowane figury: 16 klatek na 8 kierunków.
 - Mosty są modelem 3D (`BridgeMesh`).
 - Drogi widać na terenie (z kałużami po deszczu) i na minimapie.
+- Wrzos w teksturze terenu: purpurowo-brązowe kępy z kwitnącymi płatami. Na minimapie mają osobny kolor. Głazy to sprite'y z porostami (update54).
 - Duszki 3D ruin, kamiennego kręgu i kapliczki w atlasie (`Structures.ruin/stones/shrine`, update53).
 - Mokradła w teksturze terenu: oliwkowa turzyca w kępach, ciemne torfowe oczka z odbiciem nieba i obwódką błota. Na minimapie mają osobny kolor (update52).
 - Tabliczka z symbolem fachu (snop, ryba, łuk, topór, kilof) wisi nad każdą wyspecjalizowaną wioską, pod znacznikami kłopotów (update51).
@@ -103,6 +109,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Grobla: wieś buduje drogę przez bagno, gdy nie ma innej drogi.
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
+- [ ] Wypas owiec przez wieśniaków na wrzosowiskach (pasterze jako zawód, wełna jako towar).
 
 **Osady i ekonomia**
 - [x] Specjalizacja wiosek: rybacka, górnicza, rolnicza, myśliwska, drwali, z wpływem na handel (update50).
@@ -139,7 +146,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update53** | Dawne miejsca (`Landmarks`): ruiny, kamienne kręgi i kapliczki z rozmieszczeniem, efektami w walce, morale i lojalności, AI broniącym się w ruinach, duszkami, kartą w `Picker`, komunikatami i minimapą. |
+| **update54** | Wrzosowiska i głazy: generator `Moors`, tekstura, roślinność, pastwiska, wolniejsze pola, sprite'y głazów, minimapa, komunikat startowy. |
+| update53 | Dawne miejsca (`Landmarks`): ruiny, kamienne kręgi i kapliczki z rozmieszczeniem, efektami w walce, morale i lojalności, AI broniącym się w ruinach, duszkami, kartą w `Picker`, komunikatami i minimapą. |
 | update52 | Mokradła: generator `Marshes`, spowolnienie marszu, koszty w `Pathfinder` i `Roads`, trzcina (`Vegetation.Species.REED` i sprite w `Trees`), gorączka bagienna, tańsze domy dzięki trzcinie, kara w walce w bagnie, tekstura terenu, minimapa, komunikat startowy. |
 | update51 | Pobór zależny od fachu (`Warband.tradeWeapon`), wyższy limit poboru w wioskach rolniczych, opis na karcie wioski, tabliczki fachu w `VillageMarkers`. |
 | update50 | Specjalizacja wiosek (`Settlement.Craft`): rejestr produkcji, wybór fachu względem regionu z histerezą i wygasaniem, +20% plonu, preferencje zawodów, karawany drewna i żelaza za żywność, nowe komunikaty. Rywale cenią wioski górnicze. Poprawka: nosiciel żywności zawrócony przez wojnę oddawał ładunek jako drewno. |
@@ -192,6 +200,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `MoorPic` (update54): obrazek PNG wrzosowisk i głazów w 6 regionach.
 - `LandPic -Dregion=N` (update53): obrazek PNG z rozmieszczeniem dawnych miejsc.
 - `RuinTest -Dregion=N`: słabszy rywal zajmuje ruiny i trzyma szyk.
 - `MarshPic` (update52): obrazek PNG mokradeł w 6 regionach z ich udziałem w lądzie.

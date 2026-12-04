@@ -181,6 +181,10 @@ public final class WorldMap {
     }
 
     /** Where hills begin; rivers rise above it. */
+    public float mountainFloor() {
+        return mountainFloor;
+    }
+
     public float hillsFloor() {
         return hillsFloor;
     }

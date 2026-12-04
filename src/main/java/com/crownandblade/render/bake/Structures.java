@@ -542,6 +542,31 @@ public final class Structures {
         return ((h >>> 11) & 0x1FFFFFFFFFFFFFL) / (double) (1L << 53);
     }
 
+    /** A boulder lying in the heather: a weathered lump of grey stone, lichened, half sunk. */
+    public static void boulder(Raster r, int variant) {
+        Structures s = new Structures(r, yaw(variant * 2 + 1));
+        r.ink = 0.5;
+        Mat rock = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double n = Math.sin(x * 11 + Math.sin(z * 9) * 2) * Math.sin(y * 15 + Math.sin(x * 7) * 2);
+            double f = Math.sin(x * 41 + z * 29) * Math.sin(y * 47 - x * 17);
+            double k = 0.80 + 0.12 * n + 0.07 * f;
+            double moss = Math.max(0, ny - 0.55) * (0.6 + 0.4 * n);
+            out[0] = (0.56 - moss * 0.16) * k;
+            out[1] = (0.55 + moss * 0.02) * k;
+            out[2] = (0.51 - moss * 0.18) * k;
+        });
+        double w = 0.9 + hash(variant * 7 + 1) * 0.4;
+        r.ellipsoid(s.w(0, 0.35, 0), s.wd(w, 0, 0), s.wd(0, 0.62 + hash(variant * 3 + 2) * 0.3, 0),
+                s.wd(0, 0, 0.75), rock);
+        if (variant % 2 == 1) {
+            // A second, smaller stone shouldered against the first.
+            r.ellipsoid(s.w(0.85, 0.22, 0.4), s.wd(0.5, 0, 0), s.wd(0, 0.4, 0), s.wd(0, 0, 0.42), rock);
+        }
+        if (variant >= 2) {
+            r.sphere(s.w(-0.9, 0.1, 0.5), 0.22, rock);
+        }
+    }
+
     /**
      * An iron mine in the hillside: a mound of grey rock, a timbered adit
      * going into it, and a spoil heap of rust-red ore beside the mouth.

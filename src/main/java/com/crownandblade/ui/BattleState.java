@@ -621,6 +621,11 @@ public class BattleState extends BaseAppState {
             Settlement near = nearestVillage(l.x, l.z);
             log.post(I18n.get(l.kind.key() + ".found", l.name, near == null ? "-" : near.name), l.x, l.z);
         }
+        int moors = Math.round(map.moorShare() * 100f);
+        if (moors >= 4) {
+            // Heather uplands: poor for the plough, good for sheep.
+            log.post(I18n.get("msg.moor", moors));
+        }
         int fens = Math.round(map.marshShare() * 100f);
         if (fens >= 2) {
             // Bogs: where an army slows, roads bend round, and summers bring fever.

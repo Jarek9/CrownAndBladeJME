@@ -233,6 +233,10 @@ public final class Sprites {
         return sheets.get("mine")[0];
     }
 
+    public Frame boulder(int variant) {
+        return sheets.get("boulder")[variant & 3];
+    }
+
     /** The sprite of an old site: a ruined fort, standing stones, a shrine. */
     public Frame landmark(com.crownandblade.world.Landmarks.Kind kind) {
         switch (kind) {
@@ -506,6 +510,10 @@ public final class Sprites {
         jobs.add(new Job("well", 0, 1.6, 2.6, SCALE, Structures::well));
         jobs.add(new Job("mine", 0, 2.4, 2.6, SCALE, Structures::mine));
         jobs.add(new Job("ruin", 0, 7.4, 4.2, SCALE, Structures::ruin));
+        for (int v = 0; v < 4; v++) {
+            final int vv = v;
+            jobs.add(new Job("boulder", v, 1.6, 1.4, SCALE, r -> Structures.boulder(r, vv)));
+        }
         jobs.add(new Job("stones", 0, 5.2, 3.0, SCALE, Structures::stones));
         jobs.add(new Job("shrine", 0, 1.0, 2.6, SCALE, Structures::shrine));
         jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
