@@ -326,6 +326,13 @@ public final class Rival implements java.io.Serializable {
                 continue;
             }
             float worth = 1f + s.population() * 0.04f + Math.min(1f, s.food / 80f) * 0.3f;
+            // A mining village arms him with swords, a woodcutters' one with
+            // bows and spears: those are worth a detour.
+            if (s.craft == Settlement.Craft.MINING) {
+                worth *= 1.35f;
+            } else if (s.craft == Settlement.Craft.TIMBER) {
+                worth *= 1.1f;
+            }
             // A well-stocked village of the player's with his army far away
             // is a blow at his larder: take it, and his men go hungry.
             if (s.owner == Faction.PLAYER && s.food > 40f && nearestArmyOf(Faction.PLAYER, s.x, s.z) > 110f) {

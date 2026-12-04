@@ -26,6 +26,34 @@ public final class Settlement implements java.io.Serializable {
         FARMER, LUMBERJACK, HUNTER, FISHER
     }
 
+    /**
+     * What a village is known for: the work it does more of than its
+     * neighbours. A craft grows out of what the land gives - a shore, a mine,
+     * deep woods, game - and once a village is known for it, its people get
+     * better at it and its carriers take the surplus to market.
+     */
+    public enum Craft {
+        FARMING, FISHING, HUNTING, TIMBER, MINING;
+
+        public static Craft of(Job job) {
+            switch (job) {
+                case FISHER:
+                    return FISHING;
+                case HUNTER:
+                    return HUNTING;
+                case LUMBERJACK:
+                    return TIMBER;
+                case FARMER:
+                default:
+                    return FARMING;
+            }
+        }
+
+        public String key() {
+            return "craft." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
     public enum Centre {
         WELL, MONUMENT
     }
@@ -129,6 +157,8 @@ public final class Settlement implements java.io.Serializable {
         /** A trader's destination, or null; and whether he is on the way back. */
         public Settlement tradeTo;
         public boolean tradeBack;
+        /** What a trader carries out: 0 food (paid in timber), 1 timber, 2 iron (both paid in food); negative when he turned back unsold. */
+        public int cargo;
 
         public static final int MAX_HEALTH = 100;
 
@@ -393,11 +423,12 @@ public final class Settlement implements java.io.Serializable {
         Job next;
         if (farmers < fields.size()) {
             next = Job.FARMER;
-        } else if (hasShore() && fishers < Math.max(2, shores.size())) {
+        } else if (hasShore() && fishers < Math.max(2, shores.size()) + (craft == Craft.FISHING ? 2 : 0)) {
             next = Job.FISHER;
-        } else if (game && v.job != Job.HUNTER && hunters() < huntersWanted()) {
+        } else if (game && v.job != Job.HUNTER
+                && hunters() < huntersWanted() + (craft == Craft.HUNTING ? 1 : 0)) {
             next = Job.HUNTER;
-        } else if (trees && v.job != Job.LUMBERJACK && wood < 12f) {
+        } else if (trees && v.job != Job.LUMBERJACK && wood < (craft == Craft.TIMBER ? 30f : 12f)) {
             next = Job.LUMBERJACK;
         } else if (!fields.isEmpty()) {
             // A second pair of hands on a plot: slower than a field of his
@@ -549,6 +580,43 @@ public final class Settlement implements java.io.Serializable {
         }
     }
 
+    /** What the village is known for, or null while it does a bit of everything. */
+    public Craft craft;
+    /**
+     * What the village has brought in lately, by craft, fading over about
+     * two months: the record its reputation is made from. Null in old saves.
+     */
+    private float[] output;
+    /** How much more a trip in the village's own craft brings home: skill and tools. */
+    public static final float CRAFT_SKILL = 1.2f;
+
+    /** Notes a load brought home; iron counts for more than a basket of fish. */
+    public void credit(Craft c, float amount) {
+        if (output == null) {
+            output = new float[Craft.values().length];
+        }
+        output[c.ordinal()] += amount;
+    }
+
+    /** What the village brought in of a craft over the last month or so. */
+    public float output(Craft c) {
+        return output == null ? 0f : output[c.ordinal()];
+    }
+
+    /** A day's fading of the record. */
+    void forgetOutput() {
+        if (output != null) {
+            for (int i = 0; i < output.length; i++) {
+                output[i] *= 0.98f;
+            }
+        }
+    }
+
+    /** How much better this job goes here: the village's own craft goes faster. */
+    public float skill(Job job) {
+        return craft != null && craft == Craft.of(job) ? CRAFT_SKILL : 1f;
+    }
+
     /** Iron ore in the hills close by: the village digs it and its smith forges swords. */
     public boolean mine;
     /** Iron in store, in bars; a sword takes two. */
@@ -571,7 +639,9 @@ public final class Settlement implements java.io.Serializable {
         int pop = population();
         if (mine && pop >= 3 && alarm <= 0f) {
             // Miners at the face: more hands, more ore.
-            iron = Math.min(30f, iron + 0.15f + 0.025f * Math.min(pop, 20));
+            float dug = (0.15f + 0.025f * Math.min(pop, 20)) * (craft == Craft.MINING ? 1.25f : 1f);
+            iron = Math.min(30f, iron + dug);
+            credit(Craft.MINING, dug * 4f);
         }
         if (armsCount() >= Math.max(2, pop / 2 + 1)) {
             return;

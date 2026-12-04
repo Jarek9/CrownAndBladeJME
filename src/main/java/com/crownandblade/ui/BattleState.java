@@ -1135,6 +1135,12 @@ public class BattleState extends BaseAppState {
         announceTrades(tpf);
         announceDisasters();
         refreshBridges();
+        for (Settlement s : settlements.drainCrafts()) {
+            if (s.craft == null) {
+                continue;
+            }
+            log.post(I18n.get("msg.craft", s.name, I18n.get(s.craft.key() + ".village")), s.x, s.z);
+        }
         announcePalisades();
         // The dock's idle line takes turns between the parts of the
         // controls, so none has to be squeezed to fit.
@@ -2338,7 +2344,8 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.TRADE, earshot(t.to.x, t.to.z), panOf(t.to.x, t.to.z));
             boolean ours = t.from.owner == Faction.PLAYER || t.to.owner == Faction.PLAYER;
             if (ours && tradeNewsCooldown <= 0f) {
-                log.post(I18n.get("msg.caravan", t.from.name, t.to.name, Math.round(t.food),
+                String key = t.cargo == 1 ? "msg.caravan.timber" : t.cargo == 2 ? "msg.caravan.iron" : "msg.caravan";
+                log.post(I18n.get(key, t.from.name, t.to.name, Math.round(t.food),
                         Math.round(t.wood)), t.to.x, t.to.z);
                 tradeNewsCooldown = 45f;
             }

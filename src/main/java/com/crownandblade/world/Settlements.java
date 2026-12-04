@@ -63,12 +63,20 @@ public final class Settlements implements java.io.Serializable {
 
         public final Settlement from, to;
         public final float food, wood;
+        /** What went out: 0 food paid in timber, 1 timber paid in food, 2 iron paid in food. */
+        public final int cargo;
 
         Trade(Settlement from, Settlement to, float food, float wood) {
+            this(from, to, food, wood, 0);
+        }
+
+        /** For timber and iron: {@code goods} went out, {@code food} came back. */
+        Trade(Settlement from, Settlement to, float food, float goods, int cargo) {
             this.from = from;
             this.to = to;
             this.food = food;
-            this.wood = wood;
+            this.wood = goods;
+            this.cargo = cargo;
         }
     }
 
@@ -92,13 +100,19 @@ public final class Settlements implements java.io.Serializable {
      */
     private void sendCaravan(Settlement s) {
         int pop = s.population();
-        if (pop < 4 || s.alarm > 0f || s.food < pop * 4f) {
+        if (pop < 4 || s.alarm > 0f) {
             return;
         }
         for (Settlement.Villager v : s.villagers) {
             if (v.tradeTo != null && v.alive()) {
                 return;
             }
+        }
+        if (sendGoods(s)) {
+            return;
+        }
+        if (s.food < pop * 4f) {
+            return;
         }
         Settlement best = null;
         float bestNeed = 0f;
@@ -134,6 +148,71 @@ public final class Settlements implements java.io.Serializable {
         }
     }
 
+    /** Cargo of a food carrier turned back before he sold it. */
+    private static final int UNSOLD_FOOD = -3;
+    /** Timber a woodcutters' village keeps for itself before it sells. */
+    private static final float TIMBER_KEEP = 14f;
+    /** Iron a mining village keeps for its own smith. */
+    private static final float IRON_KEEP = 6f;
+
+    /**
+     * A village known for timber or iron sends its surplus to a neighbour
+     * short of it, for food: the woodcutters eat the farmers' grain, and the
+     * farmers build and forge with the woodcutters' logs and the miners' ore.
+     */
+    private boolean sendGoods(Settlement s) {
+        int cargo;
+        float spare;
+        if (s.craft == Settlement.Craft.TIMBER && s.wood > TIMBER_KEEP + 4f) {
+            cargo = 1;
+            spare = Math.min(10f, s.wood - TIMBER_KEEP);
+        } else if (s.craft == Settlement.Craft.MINING && s.iron > IRON_KEEP + 2f) {
+            cargo = 2;
+            spare = Math.min(6f, s.iron - IRON_KEEP);
+        } else {
+            return false;
+        }
+        Settlement best = null;
+        float bestNeed = 0f;
+        for (Settlement o : settlements) {
+            if (o == s || o.population() < 4 || o.alarm > 0f || !o.reachable
+                    || !friendly(s.owner, o.owner) || o.craft == s.craft) {
+                continue;
+            }
+            float d = (float) Math.hypot(o.x - s.x, o.z - s.z);
+            // Who wants it: a village with little of it and food to pay with.
+            float stock = cargo == 1 ? o.wood : o.iron * 3f;
+            float need = (12f - stock) * Math.min(1f, (o.food - o.population() * 2f) / 10f);
+            if (d < 220f && need > 2f && need / (1f + d / 120f) > bestNeed) {
+                bestNeed = need / (1f + d / 120f);
+                best = o;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        for (Settlement.Villager v : s.villagers) {
+            if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null
+                    && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
+                if (cargo == 1) {
+                    s.wood -= spare;
+                } else {
+                    s.iron -= spare;
+                }
+                v.tradeTo = best;
+                v.tradeBack = false;
+                v.cargo = cargo;
+                v.carrying = true;
+                v.load = spare;
+                v.hasWorkSite = true;
+                v.targetX = best.x + 2f;
+                v.targetZ = best.z + 2f;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A carrier's day: deliver, take payment, come home, put it in the store. */
     private boolean trading(Settlement s, Settlement.Villager v) {
         if (v.tradeTo == null) {
@@ -144,9 +223,30 @@ public final class Settlements implements java.io.Serializable {
             // The road closed - a war between their lords - and he turns back.
             if (!v.tradeBack && !friendly(s.owner, v.tradeTo.owner)) {
                 v.tradeBack = true;
+                // Whatever he never sold comes home as it went out.
+                v.cargo = v.cargo == 0 ? UNSOLD_FOOD : -v.cargo;
                 v.targetX = s.x;
                 v.targetZ = s.z;
             }
+            return true;
+        }
+        if (!v.tradeBack && v.cargo != 0) {
+            // Timber or iron delivered; grain for the walk home. Iron is
+            // dearer than logs.
+            Settlement market = v.tradeTo;
+            if (v.cargo == 1) {
+                market.wood += v.load;
+            } else {
+                market.iron += v.load;
+            }
+            float price = v.load * (v.cargo == 1 ? 0.9f : 2.5f);
+            float pay = Math.max(0f, Math.min(price, market.food - market.population() * 2f));
+            market.food -= pay;
+            trades.add(new Trade(s, market, pay, v.load, v.cargo));
+            v.load = pay;
+            v.tradeBack = true;
+            v.targetX = s.x;
+            v.targetZ = s.z;
             return true;
         }
         if (!v.tradeBack) {
@@ -161,7 +261,14 @@ public final class Settlements implements java.io.Serializable {
             v.targetZ = s.z;
             return true;
         }
-        s.wood += v.load;
+        if (v.cargo > 0 || v.cargo == UNSOLD_FOOD) {
+            s.food += v.load;
+        } else if (v.cargo == -2) {
+            s.iron += v.load;
+        } else {
+            s.wood += v.load;
+        }
+        v.cargo = 0;
         v.load = 0f;
         v.carrying = false;
         v.tradeTo = null;
@@ -613,6 +720,11 @@ public final class Settlements implements java.io.Serializable {
         faunaRef = fauna;
         plague(day);
         bridge();
+        if (season != GameClock.Season.WINTER) {
+            // Nothing is farmed under snow; a winter's tally would make
+            // every village look like woodcutters.
+            reckonCrafts();
+        }
         for (Settlement s : settlements) {
             migrate(s);
             fetchLoot(s);
@@ -692,8 +804,8 @@ public final class Settlements implements java.io.Serializable {
             }
             v.working = false;
             v.carrying = true;
-            v.load = v.job == Settlement.Job.LUMBERJACK
-                    ? 1.4f : yieldOf(v.job) * seasonYield(v.job);
+            v.load = (v.job == Settlement.Job.LUMBERJACK
+                    ? 1.4f : yieldOf(v.job) * seasonYield(v.job)) * s.skill(v.job);
             harvest(s, v, vegetation, fauna, day);
             v.targetX = s.x;
             v.targetZ = s.z;
@@ -720,6 +832,7 @@ public final class Settlements implements java.io.Serializable {
             } else {
                 s.food += v.load;
             }
+            s.credit(Settlement.Craft.of(v.job), v.load);
             v.carrying = false;
             v.load = 0f;
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
@@ -1096,6 +1209,85 @@ public final class Settlements implements java.io.Serializable {
             }
             builtBridges.add(new Object[]{s, site});
             return;
+        }
+    }
+
+    // ---------------------------------------------------------------- crafts
+
+    /** Villages that became known for something since the last call. */
+    private transient List<Settlement> newCrafts;
+
+    public List<Settlement> drainCrafts() {
+        if (newCrafts == null || newCrafts.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Settlement> out = new ArrayList<>(newCrafts);
+        newCrafts.clear();
+        return out;
+    }
+
+    /**
+     * Settles what each village is known for: the craft it does markedly more
+     * of than the region as a whole. Everyone farms, so farming marks a
+     * village only where it farms well beyond the rest; a shore, a mine or
+     * deep woods show up at once. A reputation sticks: a village keeps its
+     * craft until another clearly overtakes it.
+     */
+    private void reckonCrafts() {
+        Settlement.Craft[] crafts = Settlement.Craft.values();
+        float[] region = new float[crafts.length];
+        float regionTotal = 0f;
+        for (Settlement s : settlements) {
+            s.forgetOutput();
+            for (Settlement.Craft c : crafts) {
+                region[c.ordinal()] += s.output(c);
+                regionTotal += s.output(c);
+            }
+        }
+        if (regionTotal <= 0f) {
+            return;
+        }
+        for (Settlement s : settlements) {
+            float total = 0f;
+            for (Settlement.Craft c : crafts) {
+                total += s.output(c);
+            }
+            if (total < 60f || s.population() < 4) {
+                continue;
+            }
+            float currentLift = 0f;
+            if (s.craft != null) {
+                currentLift = s.output(s.craft) / total
+                        / Math.max(0.08f, region[s.craft.ordinal()] / regionTotal);
+                if (currentLift < 0.9f) {
+                    // No better at it than anyone else any more: the name
+                    // fades with the work.
+                    s.craft = null;
+                    currentLift = 0f;
+                }
+            }
+            Settlement.Craft best = null;
+            float bestLift = 0f;
+            for (Settlement.Craft c : crafts) {
+                float share = s.output(c) / total;
+                float regionShare = region[c.ordinal()] / regionTotal;
+                float lift = share / Math.max(0.08f, regionShare);
+                if (share >= 0.12f && lift > bestLift) {
+                    bestLift = lift;
+                    best = c;
+                }
+            }
+            if (best == null || best == s.craft) {
+                continue;
+            }
+            // A new reputation has to stand clear of the region, and of the old one.
+            if (bestLift >= 1.5f && bestLift > currentLift * 1.4f) {
+                s.craft = best;
+                if (newCrafts == null) {
+                    newCrafts = new ArrayList<>();
+                }
+                newCrafts.add(s);
+            }
         }
     }
 
