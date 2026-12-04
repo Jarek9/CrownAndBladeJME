@@ -175,6 +175,16 @@ public final class WorldMap {
         return waterLine;
     }
 
+    /** Below this the sea is deep: no wading. */
+    public float waterFloor() {
+        return waterFloor;
+    }
+
+    /** Where hills begin; rivers rise above it. */
+    public float hillsFloor() {
+        return hillsFloor;
+    }
+
     /**
      * Coarse form for callers with no moisture to hand, such as the surround.
      */

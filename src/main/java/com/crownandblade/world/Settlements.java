@@ -178,6 +178,8 @@ public final class Settlements implements java.io.Serializable {
 
     /** Hunters with bows stop this far off their quarry and shoot. */
     private static final float BOWSHOT = 7f;
+    /** How near a river a field must lie to be a water meadow. */
+    private static final float RIVER_MEADOW = 18f;
     /** How close a knife or a spear has to be to an animal to strike. */
     private static final float STAB_REACH = 0.8f;
     private final List<float[]> huntShots = new ArrayList<>();
@@ -616,7 +618,9 @@ public final class Settlements implements java.io.Serializable {
             sendCaravan(s);
             if (season != GameClock.Season.WINTER) {
                 for (Settlement.Field f : s.fields) {
-                    f.growth = Math.min(1f, f.growth + 0.045f * fertility);
+                    // Water meadows: a field down by a river grows a quarter faster.
+                    float meadow = map.riverDistance(f.x, f.z) < RIVER_MEADOW ? 1.25f : 1f;
+                    f.growth = Math.min(1f, f.growth + 0.045f * fertility * meadow);
                 }
             }
             boolean alarmed = s.alarm > 0f;

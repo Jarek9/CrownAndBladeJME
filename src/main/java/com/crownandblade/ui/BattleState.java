@@ -608,12 +608,28 @@ public class BattleState extends BaseAppState {
         } else if (arrivals != null && arrivals[1] > 0) {
             log.post(I18n.get("msg.renown", arrivals[1]));
         }
+        for (int i = 0; i < map.riverCount(); i++) {
+            // The rivers, and where they can be crossed: the first thing a
+            // general wants to know about a country.
+            java.util.List<float[]> fords = map.fords(i);
+            Settlement near = fords.isEmpty() ? null : nearestVillage(fords.get(0)[0], fords.get(0)[1]);
+            log.post(I18n.get("msg.river", map.riverName(i), fords.size(), near == null ? "-" : near.name),
+                    fords.isEmpty() ? -1f : fords.get(0)[0], fords.isEmpty() ? -1f : fords.get(0)[1]);
+        }
         for (RegionTraits.Trait t : traits.list()) {
             log.post(I18n.get("msg.trait", I18n.get(t.key()), I18n.get(t.key() + ".desc")));
         }
 
         minimap = new Minimap(app.getAssetManager(), map,
                 width - mapSize - margin, margin, mapSize);
+
+        // The fords flash once at the start: where this land can be crossed.
+
+        for (float[] f : map.allFords()) {
+
+            minimap.ping(f[0], f[1], new ColorRGBA(0.85f, 0.78f, 0.5f, 1f));
+
+        }
         minimap.node().setLocalTranslation(0f, 0f, 10f);
         log.setOnPlaced(at -> minimap.ping(at[0], at[1], UiStyle.TEXT_HOT));
         log.setOnNewPlace(() -> newsBack = 0);

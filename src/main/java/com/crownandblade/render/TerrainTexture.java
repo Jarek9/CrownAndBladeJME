@@ -64,7 +64,8 @@ public final class TerrainTexture {
         }
 
         float raw = rawHeight(map, x, z);
-        float depth = (waterLine - raw) * BattleMap.RELIEF;
+        // A river is water at its own level, well above the sea's.
+        float depth = Math.max((waterLine - raw) * BattleMap.RELIEF, map.riverDepthAt(x, z) * 4.5f - 0.3f);
         boolean water = depth > 0f;
         float alpha = 1f;
 

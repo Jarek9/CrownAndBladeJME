@@ -30,6 +30,14 @@ public final class Names {
                 + VILLAGE_TAIL[rng.nextInt(VILLAGE_TAIL.length)];
     }
 
+    private static final String[] RIVER = {"Avon", "Brent", "Colne", "Darent", "Esk", "Frome",
+        "Glaze", "Hodder", "Isbourne", "Kennet", "Lune", "Medway", "Nidd", "Ouse", "Rother",
+        "Severn", "Tamar", "Ure", "Wye", "Yare"};
+
+    public static String river(Random rng) {
+        return RIVER[rng.nextInt(RIVER.length)];
+    }
+
     public static String captain(Random rng) {
         return CAPTAIN_FIRST[rng.nextInt(CAPTAIN_FIRST.length)] + " "
                 + CAPTAIN_EPITHET[rng.nextInt(CAPTAIN_EPITHET.length)];
