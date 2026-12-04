@@ -760,7 +760,7 @@ public class BattleState extends BaseAppState {
                 + (regionState.diplomacy.coalition() ? 104723L : 0L)
                 + commanded().captain.health * 1000003L + Math.round(commanded().morale() * 20f) * 7907L
                 + (commanded().holding ? 15731L : 0L) + (commanded().cold ? 7919L : 0L)
-                + (commanded().forced ? 6271L : 0L)
+                + (commanded().forced ? 6271L : 0L) + armsKey(commanded()) * 92821L
                 + groundState().hashCode() * 31L;
         if (key == shownClockKey) {
             return;
@@ -787,16 +787,63 @@ public class BattleState extends BaseAppState {
 
         String who = b.captain.name.isEmpty() ? I18n.get(b.lieutenant ? "stats.lieutenant" : "stats.captain")
                 : b.captain.name;
+        // The posture is lit on its button below, so its line makes way for
+        // what the men carry - which otherwise took a click on every soldier:
+        // the arms in hand on one line, the bare hands and spares on the next.
+        int[] arms = armsCount(b);
+        String extra = (arms[3] > 0 ? I18n.get("hud.unarmed", arms[3]) : "")
+                + (b.storedArms() > 0 ? (arms[3] > 0 ? ", " : "") + I18n.get("hud.spare", b.storedArms()) : "");
         String body = I18n.get("hud.army", b.strength(), Math.round(b.food))
-                + "\n" + I18n.get("stats.posture", I18n.get("posture."
-                        + b.posture.name().toLowerCase(java.util.Locale.ROOT)))
+                + ", " + I18n.get("hud.morale", Math.round(b.morale() * 100f))
+                + "\n" + joinLines(armsLine(arms), extra)
+                + (b.holding ? "\n" + I18n.get("hud.holding") : "")
                 + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "")
                 + (b.cold ? "\n" + I18n.get("hud.cold") : "")
-                + (b.forced ? "\n" + I18n.get("hud.forced") : "")
-                + "\n" + I18n.get("hud.morale", Math.round(b.morale() * 100f))
-                + (b.holding ? "  " + I18n.get("hud.holding") : "");
+                + (b.forced ? "\n" + I18n.get("hud.forced") : "");
         commandBar.showBand(who, b.faction.colour(), b.captain.health / (float) b.captain.maxHealth, body);
         commandBar.showPosture(b.posture.ordinal());
+    }
+
+    /**
+     * "swords 3, spears 2, bows 1" for the army card: the kind first and the
+     * count after, so one word fits every number.
+     */
+    private static String armsLine(int[] n) {
+        StringBuilder line = new StringBuilder();
+        Settlement.Weapon[] order = {Settlement.Weapon.SWORD, Settlement.Weapon.SPEAR, Settlement.Weapon.BOW};
+        for (Settlement.Weapon w : order) {
+            if (n[w.ordinal()] > 0) {
+                line.append(line.length() == 0 ? "" : ", ")
+                        .append(I18n.get("weapon." + w.name().toLowerCase(java.util.Locale.ROOT)))
+                        .append(' ').append(n[w.ordinal()]);
+            }
+        }
+        return line.toString();
+    }
+
+    /** The arms line and the bare-hands line, without an empty one between. */
+    private static String joinLines(String armed, String rest) {
+        if (armed.isEmpty()) {
+            return rest.isEmpty() ? I18n.get("hud.noarms") : rest;
+        }
+        return rest.isEmpty() ? armed : armed + "\n" + rest;
+    }
+
+    /** Swords, spears, bows in hand, then the unarmed: one count each. */
+    private static int[] armsCount(Warband b) {
+        int[] n = new int[4];
+        for (Warband.Soldier s : b.soldiers()) {
+            if (s.deserted || !s.alive()) {
+                continue;
+            }
+            n[s.weapon == null ? 3 : s.weapon.ordinal()]++;
+        }
+        return n;
+    }
+
+    private static long armsKey(Warband b) {
+        int[] n = armsCount(b);
+        return n[0] + n[1] * 37L + n[2] * 1369L + n[3] * 50653L + b.storedArms() * 1874161L;
     }
 
     // ---------------------------------------------------------------- input
