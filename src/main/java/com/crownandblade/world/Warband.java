@@ -942,8 +942,9 @@ public final class Warband implements java.io.Serializable {
             return 0;
         }
         int taken = 0;
-        // Leave enough people to keep the place alive.
-        int keep = Math.max(2, s.population() / 3);
+        // Leave enough people to keep the place alive. A farming village
+        // has more hands than its fields strictly need, and spares more.
+        int keep = Math.max(2, s.population() / (s.craft == Settlement.Craft.FARMING ? 4 : 3));
         for (int i = s.villagers.size() - 1; i >= 0 && taken < wanted; i--) {
             if (s.population() <= keep) {
                 break;
@@ -961,6 +962,9 @@ public final class Warband implements java.io.Serializable {
             if (w == null) {
                 w = takeBest(s.weapons);
             }
+            if (w == null) {
+                w = tradeWeapon(s, v);
+            }
             Soldier sol = addSoldier(v.x, v.z, w, v.ageDays);
             sol.x = v.x;
             sol.z = v.z;
@@ -971,6 +975,40 @@ public final class Warband implements java.io.Serializable {
             s.loyalty = Math.max(0f, s.loyalty - 0.04f * taken);
         }
         return taken;
+    }
+
+    /**
+     * What a man from a village known for its craft brings with him when the
+     * store has nothing to hand out: its hunters their bows, its fishermen
+     * their fish spears; the woodcutters' village cuts spears from its pile,
+     * the miners' village forges swords from its own iron.
+     */
+    private static Settlement.Weapon tradeWeapon(Settlement s, Settlement.Villager v) {
+        if (s.craft == null) {
+            return null;
+        }
+        switch (s.craft) {
+            case HUNTING:
+                return v.job == Settlement.Job.HUNTER ? Settlement.Weapon.BOW : null;
+            case FISHING:
+                return v.job == Settlement.Job.FISHER ? Settlement.Weapon.SPEAR : null;
+            case TIMBER:
+                if (s.wood >= 2f) {
+                    s.wood -= 2f;
+                    return Settlement.Weapon.SPEAR;
+                }
+                return null;
+            case MINING:
+                if (s.iron >= 2f && s.wood >= 1f) {
+                    s.iron -= 2f;
+                    s.wood -= 1f;
+                    return Settlement.Weapon.SWORD;
+                }
+                return null;
+            case FARMING:
+            default:
+                return null;
+        }
     }
 
     /**

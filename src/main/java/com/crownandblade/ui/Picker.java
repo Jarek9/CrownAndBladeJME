@@ -447,7 +447,8 @@ public final class Picker {
                 + I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
                 + I18n.get("stats.loyalty", percent(s.loyalty)) + "\n"
                 + I18n.get("stats.population", s.population(), s.capacity) + "\n"
-                + (s.craft != null ? I18n.get("stats.craft", I18n.get(s.craft.key())) + "\n" : "")
+                + (s.craft != null ? I18n.get("stats.craft", I18n.get(s.craft.key())) + "\n"
+                        + I18n.get(s.craft.key() + ".levy") + "\n" : "")
                 + I18n.get("stats.food", Math.round(s.food)) + "\n"
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
                 + I18n.get("stats.boats", s.boats) + "\n"

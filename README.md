@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update50** (2026-12-04)
+Ostatnia aktualizacja: **update51** (2026-12-04)
 
 ---
 
@@ -26,6 +26,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
 - Działa handel, rekrutacja i oddawanie broni.
 - Specjalizacja wiosek (update50): rolnicza, rybacka, myśliwska, drwali, górnicza. Wynika z tego, co wieś faktycznie wytwarza (pamięć ok. 2 miesięcy) na tle całego regionu. Wieś w swoim fachu ma +20% plonu (górnicza +25% rudy), chętniej obsadza ten zawód i wysyła nadwyżki drewna lub żelaza do sąsiadów za żywność. Gdy wieś przestaje się wyróżniać, specjalizacja wygasa.
+- Fach wpływa na pobór (update51). Myśliwi z wioski myśliwskiej przychodzą z łukami, a rybacy z rybackiej z oszczepami. Wioska drwali robi włócznie z zapasu drewna, a górnicza miecze z żelaza. Wieś rolnicza może oddać więcej ludzi. Zasada działa tak samo dla gracza i rywali.
 - Losowe zdarzenia: zaraza, napady band, wilki.
 - Osady mają kolorowe znaczniki stanu na mapie i minimapie (głód, zaraza, napad, bunt).
 
@@ -49,6 +50,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Animowane figury: 16 klatek na 8 kierunków.
 - Mosty są modelem 3D (`BridgeMesh`).
 - Drogi widać na terenie (z kałużami po deszczu) i na minimapie.
+- Tabliczka z symbolem fachu (snop, ryba, łuk, topór, kilof) wisi nad każdą wyspecjalizowaną wioską, pod znacznikami kłopotów (update51).
 - Proceduralne dźwięki (`Sfx`) i ambient.
 
 **UI**
@@ -84,8 +86,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 **Osady i ekonomia**
 - [x] Specjalizacja wiosek: rybacka, górnicza, rolnicza, myśliwska, drwali, z wpływem na handel (update50).
-- [ ] Specjalizacja wpływa na rekrutację: górnicy z mieczami, myśliwi z łukami.
-- [ ] Ikona specjalizacji przy wiosce na mapie i minimapie.
+- [x] Specjalizacja wpływa na rekrutację: górnicy z mieczami, myśliwi z łukami (update51).
+- [x] Ikona specjalizacji przy wiosce na mapie (update51).
+- [ ] Ikona specjalizacji na minimapie.
 - [ ] Ryby w rzekach, nie tylko w morzu, i łodzie rzeczne.
 - [ ] Młyn wodny przy rzece jako bonus do żywności.
 
@@ -115,7 +118,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update50** | Specjalizacja wiosek (`Settlement.Craft`): rejestr produkcji, wybór fachu względem regionu z histerezą i wygasaniem, +20% plonu, preferencje zawodów, karawany drewna i żelaza za żywność, nowe komunikaty. Rywale cenią wioski górnicze. Poprawka: nosiciel żywności zawrócony przez wojnę oddawał ładunek jako drewno. |
+| **update51** | Pobór zależny od fachu (`Warband.tradeWeapon`), wyższy limit poboru w wioskach rolniczych, opis na karcie wioski, tabliczki fachu w `VillageMarkers`. |
+| update50 | Specjalizacja wiosek (`Settlement.Craft`): rejestr produkcji, wybór fachu względem regionu z histerezą i wygasaniem, +20% plonu, preferencje zawodów, karawany drewna i żelaza za żywność, nowe komunikaty. Rywale cenią wioski górnicze. Poprawka: nosiciel żywności zawrócony przez wojnę oddawał ładunek jako drewno. |
 | update49 | Sieć dróg (`Roads`): drzewo rozpinające wiosek z dodatkowymi połączeniami, A* z kosztem wzniesień i rabatem za istniejącą drogę (powstają trakty), wygładzone łuki. Drogi to trwałe zużycie w `Tracks`. `Pathfinder` preferuje drogi i trzyma się ich na zakrętach. Nowy most dostaje drogę wieś–most–druga strona. Roślinność omija drogi, a minimapa je rysuje. Plan rozwoju przeniesiony do `README.md`. |
 | update48 | Brody jako teren obronny (modyfikatory trafienia i obrażeń). Wieśniacy budują mosty: odkładają 1.5 drewna dziennie do puli 20. Most to model 3D z pomostem nad niezmienionym terenem, komunikatem, pingiem na minimapie i dźwiękiem młotka. Pathfinder odświeża się po moście. AI rywala broni przeprawy, gdy jest słabszy. |
 | update47 | Rzeki z nazwami, brodami, łąkami nadrzecznymi i płytkim korytem na własnym poziomie. |
@@ -144,11 +148,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 ## 5. Kolejne zadania rozwojowe (następna iteracja)
 
-1. **Specjalizacja w rekrutacji i na mapie**: górnicza wieś daje rekrutów z mieczami, myśliwska z łukami. Ikona fachu przy wiosce.
-2. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
-3. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
-4. **Naprawa P1** (zawieszone oblężenie rywala).
-5. Opcjonalnie mokradła jako nowy typ terenu.
+1. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
+2. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
+3. **Naprawa P1** (zawieszone oblężenie rywala).
+4. Opcjonalnie mokradła jako nowy typ terenu.
 
 ---
 
@@ -166,4 +169,6 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `LevyTest` (update51): uzbrojenie rekrutów według fachu wioski.
+- `CraftIcons`: podgląd tabliczek fachów w pliku PNG.
 - `CraftDbg -Ddays=N <regiony>` (update50): specjalizacje wiosek, rejestr produkcji i liczba karawan według towaru.

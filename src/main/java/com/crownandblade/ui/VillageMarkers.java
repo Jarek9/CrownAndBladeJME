@@ -61,6 +61,8 @@ public final class VillageMarkers {
 
     private final Node root = new Node("village-markers");
     private final Material[] materials = new Material[Trouble.values().length];
+    /** A small plaque under the badges: what the village is known for. */
+    private final Material[] crafts = new Material[Settlement.Craft.values().length];
     private final List<Geometry> pool = new ArrayList<>();
     private final Vector3f scratch = new Vector3f();
     /** At most three badges a village, most urgent first. */
@@ -76,6 +78,13 @@ public final class VillageMarkers {
             m.setColor("Color", new ColorRGBA(1f, 1f, 1f, 1f));
             m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
             materials[t.ordinal()] = m;
+        }
+        for (Settlement.Craft c : Settlement.Craft.values()) {
+            Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
+            m.setTexture("ColorMap", TitleBackdrop.texture(paint(c)));
+            m.setColor("Color", new ColorRGBA(1f, 1f, 1f, 0.92f));
+            m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
+            crafts[c.ordinal()] = m;
         }
         root.setLocalTranslation(0f, 0f, 2f);
         parent.attachChild(root);
@@ -95,13 +104,28 @@ public final class VillageMarkers {
                     shown[troubles++] = t;
                 }
             }
-            if (troubles == 0) {
+            boolean known = s.craft != null && s.population() > 0;
+            if (troubles == 0 && !known) {
                 continue;
             }
             scratch.set(s.x, Math.max(0f, map.elevationAt(s.x, s.z)) + 7f, s.z);
             Vector3f sp = cam.getScreenCoordinates(scratch);
             if (sp.z < 0f || sp.z > 1f || sp.x < -size || sp.y < -size
                     || sp.x > cam.getWidth() + size || sp.y > cam.getHeight() + size) {
+                continue;
+            }
+            if (known && used < MAX) {
+                // Under the badges, smaller and steady: a sign over the
+                // door rather than an alarm.
+                Geometry g = marker(used++);
+                g.setMaterial(crafts[s.craft.ordinal()]);
+                float scale = 0.75f;
+                g.setLocalScale(scale);
+                g.setLocalTranslation(Math.round(sp.x - size * scale * 0.5f),
+                        Math.round(sp.y - size * scale - 3f), 0f);
+                g.setCullHint(Spatial.CullHint.Inherit);
+            }
+            if (troubles == 0) {
                 continue;
             }
             float row = troubles * size + (troubles - 1) * 4f;
@@ -240,6 +264,92 @@ public final class VillageMarkers {
                 g.draw(new Line2D.Float(c, c - 6, c, c - 18));
                 g.draw(new Line2D.Float(c + 10, c - 6, c + 10, c - 17));
                 break;
+        }
+        g.dispose();
+        return img;
+    }
+
+    /** A craft plaque: a rounded wooden sign with the trade's tool or catch. */
+    private static BufferedImage paint(Settlement.Craft craft) {
+        BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(new Color(0, 0, 0, 80));
+        g.fill(new RoundRectangle2D.Float(5, 7, 56, 54, 16, 16));
+        g.setColor(new Color(112, 82, 52, 240));
+        g.fill(new RoundRectangle2D.Float(3, 3, 56, 54, 16, 16));
+        g.setStroke(new BasicStroke(3.5f));
+        g.setColor(new Color(70, 50, 32));
+        g.draw(new RoundRectangle2D.Float(4.5f, 4.5f, 53, 51, 14, 14));
+        Color ink = new Color(248, 236, 208);
+        g.setColor(ink);
+        g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        float c = 31f, m = 30f;
+        switch (craft) {
+            case FARMING:
+                // A sheaf: three stalks with ears, bound at the waist.
+                for (int k = -1; k <= 1; k++) {
+                    g.draw(new Line2D.Float(c + k * 2, m + 16, c + k * 9, m - 8));
+                    g.fill(new Ellipse2D.Float(c + k * 9 - 4, m - 18, 8, 13));
+                }
+                g.setColor(new Color(200, 160, 80));
+                g.draw(new Line2D.Float(c - 7, m + 4, c + 7, m + 4));
+                break;
+            case FISHING: {
+                GeneralPath fish = new GeneralPath();
+                fish.moveTo(c - 16, m);
+                fish.curveTo(c - 6, m - 12, c + 8, m - 10, c + 12, m);
+                fish.curveTo(c + 8, m + 10, c - 6, m + 12, c - 16, m);
+                fish.closePath();
+                g.fill(fish);
+                GeneralPath tail = new GeneralPath();
+                tail.moveTo(c + 10, m);
+                tail.lineTo(c + 20, m - 9);
+                tail.lineTo(c + 20, m + 9);
+                tail.closePath();
+                g.fill(tail);
+                g.setColor(new Color(112, 82, 52));
+                g.fill(new Ellipse2D.Float(c - 11, m - 3, 4.5f, 4.5f));
+                break;
+            }
+            case HUNTING: {
+                // A bow, drawn.
+                GeneralPath bow = new GeneralPath();
+                bow.moveTo(c - 6, m - 18);
+                bow.curveTo(c + 14, m - 10, c + 14, m + 10, c - 6, m + 18);
+                g.draw(bow);
+                g.setStroke(new BasicStroke(1.8f));
+                g.draw(new Line2D.Float(c - 6, m - 18, c - 6, m + 18));
+                g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Line2D.Float(c - 14, m, c + 16, m));
+                g.draw(new Line2D.Float(c + 16, m, c + 10, m - 5));
+                g.draw(new Line2D.Float(c + 16, m, c + 10, m + 5));
+                break;
+            }
+            case TIMBER: {
+                // An axe: a straight haft, a bearded blade to one side.
+                g.draw(new Line2D.Float(c - 4, m + 18, c - 4, m - 16));
+                GeneralPath head = new GeneralPath();
+                head.moveTo(c - 4, m - 14);
+                head.lineTo(c + 6, m - 12);
+                head.curveTo(c + 16, m - 16, c + 18, m - 2, c + 16, m + 4);
+                head.curveTo(c + 10, m, c + 6, m - 2, c - 4, m - 4);
+                head.closePath();
+                g.fill(head);
+                break;
+            }
+            case MINING:
+            default: {
+                // A pick.
+                g.draw(new Line2D.Float(c - 10, m + 17, c + 6, m - 9));
+                GeneralPath pick = new GeneralPath();
+                pick.moveTo(c - 14, m - 10);
+                pick.curveTo(c - 2, m - 20, c + 12, m - 16, c + 18, m - 4);
+                g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(pick);
+                break;
+            }
         }
         g.dispose();
         return img;
