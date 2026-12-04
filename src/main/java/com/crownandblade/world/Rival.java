@@ -658,9 +658,36 @@ public final class Rival implements java.io.Serializable {
             // Off to the side of the line the enemy comes in on.
             float ax = s.x - foe.x(), az = s.z - foe.z();
             float len = (float) Math.max(1e-3, Math.hypot(ax, az));
+            // Off to whichever side of the line has the thicker wood to
+            // hide in - the cover is the whole of an ambush.
             float side = (band.rank() & 1) == 0 ? 1f : -1f;
             float px = s.x + (-az / len) * side * (s.radius + 14f);
             float pz = s.z + (ax / len) * side * (s.radius + 14f);
+            BattleMap map = band.map();
+            if (map != null && ambushAt == null) {
+                float bestCover = map.coverAt(px, pz) + 0.05f;
+                for (int k = 0; k < 2; k++) {
+                    float sd = k == 0 ? 1f : -1f;
+                    for (float r = s.radius + 10f; r <= s.radius + 26f; r += 8f) {
+                        for (float back = -8f; back <= 8f; back += 8f) {
+                            float cx = s.x + (-az / len) * sd * r - ax / len * back;
+                            float cz = s.z + (ax / len) * sd * r - az / len * back;
+                            if (map.isWater(Math.round(cx), Math.round(cz))) {
+                                continue;
+                            }
+                            float c = map.coverAt(cx, cz);
+                            if (c > bestCover) {
+                                bestCover = c;
+                                px = cx;
+                                pz = cz;
+                            }
+                        }
+                    }
+                }
+            } else if (ambushAt != null) {
+                px = ambushAt[0];
+                pz = ambushAt[1];
+            }
             if (ambushAt == null || Math.hypot(ambushAt[0] - px, ambushAt[1] - pz) > 10f) {
                 ambushAt = new float[]{px, pz};
                 campSite = null;

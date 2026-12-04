@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update55** (2026-12-04)
+Ostatnia aktualizacja: **update56** (2026-12-04)
 
 ---
 
@@ -29,6 +29,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Pastwiska są lepsze: żyzność gleby dla wypasu rośnie z 0.25 do 0.75, a pole na wrzosowisku rośnie o 35% wolniej.
   - Na wzgórzach, skałach i wrzosowiskach leżą głazy (50–220 na region, 4 warianty), a roślinność je omija.
   - Na początku gry dziennik podaje, jaką część krainy zajmują wrzosowiska.
+- Las jako teren taktyczny (update56). Osłonę liczy się co dzień z żywych drzew: 0 na otwartym terenie, 1 w gęstym lesie.
+  - W gęstym lesie marsz jest o 20% wolniejszy, a trasy go omijają (koszt do ×1.3). Droga przez las znosi oba efekty.
+  - Strzały do celu w lesie trafiają do 45% rzadziej.
+  - Kto atakuje wręcz z lasu wroga na otwartym terenie, ma +8% do trafienia.
+  - Rywal wybiera na zasadzkę najgęstszy las przy wiosce, a bandyci zakładają kryjówki w najgęstszym lesie.
+  - Karta terenu pokazuje „Gęsty las” i procent osłony.
 - Dawne miejsca (`Landmarks`, update53), 3–5 na region:
   - ruiny warowni na najbardziej wybitnym wzgórzu: obrońcy w murach są trafiani o 20% rzadziej i dostają o 15% mniejsze obrażenia;
   - kamienne kręgi na otwartych wyżynach: oddział w obozie lub szyku ma wyższe morale;
@@ -153,7 +159,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update55** | Pasterze (`Job.SHEPHERD`): wybór pasterza, stróżowanie stada przed wilkami i myśliwymi, mleko i wełna. Wełniane płaszcze żołnierzy (`Soldier.cloak`) łagodzą zimę. Na karcie wioski jest wełna, na karcie armii płaszcze, a karta terenu pokazuje mokradło i wrzosowisko. |
+| **update56** | Osłona lasu (`Vegetation.coverAt`, `BattleMap.coverAt/going`): spowolnienie, koszt tras, łuki, atak z lasu, zasadzki rywala i kryjówki band w lesie, karta terenu. |
+| update55 | Pasterze (`Job.SHEPHERD`): wybór pasterza, stróżowanie stada przed wilkami i myśliwymi, mleko i wełna. Wełniane płaszcze żołnierzy (`Soldier.cloak`) łagodzą zimę. Na karcie wioski jest wełna, na karcie armii płaszcze, a karta terenu pokazuje mokradło i wrzosowisko. |
 | update54 | Wrzosowiska i głazy: generator `Moors`, tekstura, roślinność, pastwiska, wolniejsze pola, sprite'y głazów, minimapa, komunikat startowy. |
 | update53 | Dawne miejsca (`Landmarks`): ruiny, kamienne kręgi i kapliczki z rozmieszczeniem, efektami w walce, morale i lojalności, AI broniącym się w ruinach, duszkami, kartą w `Picker`, komunikatami i minimapą. |
 | update52 | Mokradła: generator `Marshes`, spowolnienie marszu, koszty w `Pathfinder` i `Roads`, trzcina (`Vegetation.Species.REED` i sprite w `Trees`), gorączka bagienna, tańsze domy dzięki trzcinie, kara w walce w bagnie, tekstura terenu, minimapa, komunikat startowy. |
@@ -208,6 +215,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `CoverTest` (update56): rozkład osłony lasu w regionach i czas liczenia tras.
 - `ShepDbg -Ddays=N <regiony>` (update55): liczba pasterzy, zapasy wełny i liczebność owiec w czasie.
 - `MoorPic` (update54): obrazek PNG wrzosowisk i głazów w 6 regionach.
 - `LandPic -Dregion=N` (update53): obrazek PNG z rozmieszczeniem dawnych miejsc.

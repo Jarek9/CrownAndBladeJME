@@ -155,6 +155,7 @@ public final class Vegetation implements java.io.Serializable {
         if (lastPassDay >= 0 && day - lastPassDay < 1.0) {
             return;
         }
+        cover = null;
         boolean first = lastPassDay < 0;
         lastPassDay = day;
         if (first) {
@@ -384,6 +385,59 @@ public final class Vegetation implements java.io.Serializable {
     }
 
     // --------------------------------------------------------------- density
+    // ---------------------------------------------------------------- cover
+
+    /** Canopy over each bucket, 0 open .. 1 close woodland; rebuilt daily. */
+    private transient float[] cover;
+
+    /**
+     * How close the woods are at a point, 0 open ground .. 1 dense forest:
+     * living trees in the bucket and round it. Shrubs and reeds give none.
+     */
+    public float coverAt(float x, float z) {
+        float[] c = cover;
+        if (c == null) {
+            c = buildCover();
+            cover = c;
+        }
+        float fx = x / BattleMap.span() * BUCKETS - 0.5f, fz = z / BattleMap.span() * BUCKETS - 0.5f;
+        int x0 = Math.max(0, Math.min(BUCKETS - 2, (int) Math.floor(fx)));
+        int z0 = Math.max(0, Math.min(BUCKETS - 2, (int) Math.floor(fz)));
+        float tx = Math.max(0f, Math.min(1f, fx - x0)), tz = Math.max(0f, Math.min(1f, fz - z0));
+        float top = c[z0 * BUCKETS + x0] + (c[z0 * BUCKETS + x0 + 1] - c[z0 * BUCKETS + x0]) * tx;
+        float bot = c[(z0 + 1) * BUCKETS + x0] + (c[(z0 + 1) * BUCKETS + x0 + 1] - c[(z0 + 1) * BUCKETS + x0]) * tx;
+        return top + (bot - top) * tz;
+    }
+
+    private float[] buildCover() {
+        float[] raw = new float[BUCKETS * BUCKETS];
+        for (Plant p : plants) {
+            if (p.species.woody() && p.stage < 2) {
+                raw[bucketIndex(p.x, p.z)] += p.stage == 0 ? 1f : 0.5f;
+            }
+        }
+        float[] out = new float[raw.length];
+        for (int z = 0; z < BUCKETS; z++) {
+            for (int x = 0; x < BUCKETS; x++) {
+                float sum = 0f, w = 0f;
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = x + dx, nz = z + dz;
+                        if (nx < 0 || nz < 0 || nx >= BUCKETS || nz >= BUCKETS) {
+                            continue;
+                        }
+                        float k = dx == 0 && dz == 0 ? 2f : 1f;
+                        sum += raw[nz * BUCKETS + nx] * k;
+                        w += k;
+                    }
+                }
+                // Three living trees to a bucket is close wood.
+                out[z * BUCKETS + x] = Math.min(1f, sum / w / 3f);
+            }
+        }
+        return out;
+    }
+
     private int bucketIndex(float x, float z) {
         int bx = (int) (x / BattleMap.span() * BUCKETS);
         int bz = (int) (z / BattleMap.span() * BUCKETS);

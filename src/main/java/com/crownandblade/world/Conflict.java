@@ -501,6 +501,15 @@ public final class Conflict implements java.io.Serializable {
             chance *= 0.8f;
             edge *= 0.85f;
         }
+        // The woods: arrows lose themselves in the branches, and men who
+        // come out of the trees at someone in the open catch him unready.
+        float woodT = map.coverAt(t.x, t.z), woodU = map.coverAt(u.x, u.z);
+        if (bow && woodT > 0.3f) {
+            chance *= 1f - 0.45f * Math.min(1f, woodT);
+        }
+        if (!bow && woodU > 0.5f && woodT < 0.25f) {
+            chance = Math.min(0.95f, chance + 0.08f);
+        }
         // Knee-deep in a fen a man cannot set his feet: he swings wild and
         // is struck while he flounders.
         float bogU = map.marshAt(u.x, u.z), bogT = map.marshAt(t.x, t.z);

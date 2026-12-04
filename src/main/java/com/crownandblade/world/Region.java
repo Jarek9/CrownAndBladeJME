@@ -211,7 +211,18 @@ public final class Region implements java.io.Serializable {
         }
         Random rng = new Random(seed ^ (long) (day * 7919));
         banditTimer = (30f + rng.nextFloat() * 20f) * outlawWait;
+        // Outlaws den up where the wood is thickest: a dozen likely spots,
+        // the most hidden one taken.
         float[] den = Warband.findCamp(map, settlements, rng, 80f, Float.NaN, Float.NaN, paths);
+        float denCover = map.coverAt(den[0], den[1]);
+        for (int k = 0; k < 12; k++) {
+            float[] other = Warband.findCamp(map, settlements, rng, 80f, Float.NaN, Float.NaN, paths);
+            float c = map.coverAt(other[0], other[1]);
+            if (c > denCover) {
+                denCover = c;
+                den = other;
+            }
+        }
         int men = Math.min(8, 4 + difficulty / 2) + outlawMen;
         Warband gang = new Warband(map, Faction.BANDIT, den[0], den[1], seed + (long) day * 37L, men);
         gang.captain.name = Names.captain(rng);

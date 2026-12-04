@@ -140,8 +140,12 @@ public final class Pathfinder implements java.io.Serializable {
             }
             bogCost = b;
         }
-        // A road laid over the bog takes the drag away.
-        return ease != null && ease[cell] <= ROAD_EASE + 1e-3f ? 1f : b[cell];
+        // A road laid over the bog takes the drag away - and through a wood.
+        if (ease != null && ease[cell] <= ROAD_EASE + 1e-3f) {
+            return 1f;
+        }
+        float wood = map.coverAt((cell % size) * CELL + CELL * 0.5f, (cell / size) * CELL + CELL * 0.5f);
+        return b[cell] * (1f + 0.3f * wood);
     }
 
     /** Reads where the roads run, after they were laid or extended. */

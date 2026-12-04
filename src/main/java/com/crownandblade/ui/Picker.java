@@ -439,8 +439,11 @@ public final class Picker {
         float altitude = map.height(clamp(ix), clamp(iz)) - map.waterLine();
         String ground = map.marshAt(x, z) > 0.4f ? I18n.get("ground.marsh")
                 : map.moorAt(x, z) > 0.4f ? I18n.get("ground.moor")
+                : map.coverAt(x, z) > 0.55f ? I18n.get("ground.wood")
                 : I18n.get("terrain." + t.name().toLowerCase(Locale.ROOT));
+        float wood = map.coverAt(x, z);
         return ground + "\n"
+                + (wood > 0.3f ? I18n.get("stats.cover", Math.round(wood * 100f)) + "\n" : "")
                 + I18n.get("stats.altitude", Math.round(Math.max(0f, altitude) * 1000f)) + "\n"
                 + I18n.get("stats.grass", percent(fauna.grassAt(x, z)));
     }

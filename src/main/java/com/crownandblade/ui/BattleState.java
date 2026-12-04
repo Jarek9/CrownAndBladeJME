@@ -516,6 +516,7 @@ public class BattleState extends BaseAppState {
 
         vegetation = resume != null ? resume.vegetation
                 : new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
+        map.setWoods(vegetation);
         wildfire = new com.crownandblade.world.Wildfire(vegetation, settlements, campaign.regionSeed(region));
         forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
         for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS; i++) {

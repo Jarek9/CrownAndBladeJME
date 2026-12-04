@@ -221,6 +221,18 @@ public final class BattleMap implements java.io.Serializable {
         this.landmarks = landmarks;
     }
 
+    /** The woods, for cover: set by whoever owns the vegetation; none in tests. */
+    private transient Vegetation woods;
+
+    public void setWoods(Vegetation woods) {
+        this.woods = woods;
+    }
+
+    /** How close the woods are here, 0 open .. 1 dense forest. */
+    public float coverAt(float x, float z) {
+        return woods == null ? 0f : woods.coverAt(x, z);
+    }
+
     /** Heather moor on each vertex, 0..1; null in old saves. */
     private float[] moor;
     /** Boulders lying about the uplands: {x, z, variant, size}. Laid out on first use. */
@@ -298,7 +310,9 @@ public final class BattleMap implements java.io.Serializable {
      * ground, down to about half in the deepest mire.
      */
     public float going(float x, float z) {
-        return marsh == null ? 1f : 1f - 0.5f * marshAt(x, z);
+        // Undergrowth and roots: thick wood slows a walker by a fifth.
+        float wood = 1f - 0.2f * coverAt(x, z);
+        return marsh == null ? wood : wood * (1f - 0.5f * marshAt(x, z));
     }
 
     /** Depth of river water over each vertex, in elevation units; null in old saves. */
