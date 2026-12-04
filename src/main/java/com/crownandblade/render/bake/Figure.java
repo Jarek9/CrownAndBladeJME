@@ -31,13 +31,25 @@ public final class Figure {
         KNIFE
     }
 
+    /**
+     * Each animation is drawn in {@code frames} frames over a cycle that the
+     * game measures in {@code cycle} ticks of its animation clock. The two
+     * are kept apart so a cycle can be drawn finer - twelve frames of walk
+     * instead of eight - without the men marching any faster or slower.
+     */
     public enum Anim {
-        IDLE(4), WALK(8), CARRY(8), WORK(8), ATTACK(8), DEATH(8), SIT(4), ROW(8), ANGLE(8);
+        IDLE(6, 4), WALK(12, 8), CARRY(12, 8), WORK(12, 8), ATTACK(12, 8), DEATH(10, 8), SIT(4, 4),
+        ROW(10, 8), ANGLE(10, 8);
+
+        /** Most frames any animation has; the sheet's index stride. */
+        public static final int MAX_FRAMES = 16;
 
         public final int frames;
+        public final int cycle;
 
-        Anim(int frames) {
+        Anim(int frames, int cycle) {
             this.frames = frames;
+            this.cycle = cycle;
         }
     }
 
@@ -68,6 +80,7 @@ public final class Figure {
     private static final Mat WOOL = Mat.of(0xEDE6D4);
     private static final Mat APRON = Mat.of(0xE4DAC0);
     private static final Mat BLOOD = Mat.of(0x6A1410);
+    private static final Mat EYE = Mat.of(0x2A1E18);
     private static final Mat TUNIC = Mat.team(0.86);
     private static final Mat TUNIC_DARK = Mat.team(0.62);
     private static final Mat TABARD = Mat.team(1.0);
@@ -310,8 +323,11 @@ public final class Figure {
     private static Pose idle(Item item, double t) {
         Pose p = new Pose();
         double breath = Math.sin(t * Math.PI * 2);
-        p.pelvis = V.of(0, 0.90 - 0.004 * breath, 0);
-        p.lean = 0.03 + 0.01 * breath;
+        double sway = Math.sin(t * Math.PI * 2 + 0.7);
+        // Breathing, and the weight drifting slowly from foot to foot.
+        p.pelvis = V.of(0.012 * sway, 0.90 - 0.005 * breath, 0);
+        p.lean = 0.03 + 0.012 * breath;
+        p.headPitch = 0.02 * sway;
         p.footL = V.of(0.12, 0.06, 0.03);
         p.footR = V.of(-0.12, 0.06, -0.02);
         p.handL = V.of(0.25, 0.75 + 0.008 * breath, 0.04);
@@ -374,20 +390,26 @@ public final class Figure {
 
     private static Pose walk(Item item, double t, boolean carry) {
         Pose p = new Pose();
-        double ph = t * Math.PI * 2;
         double stride = 0.32;
-        double zl = stride * Math.sin(ph);
-        double zr = -zl;
-        double liftL = 0.11 * Math.pow(Math.max(0, Math.cos(ph)), 1.5);
-        double liftR = 0.11 * Math.pow(Math.max(0, -Math.cos(ph)), 1.5);
-        p.footL = V.of(0.10, 0.06 + liftL, zl);
-        p.footR = V.of(-0.10, 0.06 + liftR, zr);
-        p.pelvis = V.of(0, 0.875 + 0.022 * Math.cos(2 * ph), 0.02);
+        // A real gait, not two feet sliding on sine waves: each foot is
+        // planted for six tenths of the cycle and slides back under the
+        // body as it moves forward, then lifts, swings through quickly and
+        // reaches out to land again. Both feet are briefly down together
+        // between steps, which is what makes a walk read as a walk.
+        double zl = footZ(t, stride), zr = footZ(t + 0.5, stride);
+        p.footL = V.of(0.10, 0.06 + footLift(t), zl);
+        p.footR = V.of(-0.10, 0.06 + footLift(t + 0.5), zr);
+        // The body rides highest over a planted foot and dips as the weight
+        // passes from one foot to the other.
+        p.pelvis = V.of(0, 0.890 + 0.020 * Math.cos(Math.PI * 2 * (2 * t - 0.6)), 0.02);
         p.lean = carry ? 0.14 : 0.08;
-        p.twist = -0.10 * Math.sin(ph);
-        double armL = -0.20 * Math.sin(ph);
-        p.handL = V.of(0.24, 0.76 + 0.03 * Math.abs(Math.sin(ph)), armL + 0.04);
-        p.handR = V.of(-0.24, 0.76 + 0.03 * Math.abs(Math.sin(ph)), -armL + 0.04);
+        p.twist = -0.11 * (zl - zr) / (2 * stride);
+        p.headPitch = -0.02 * Math.cos(Math.PI * 2 * (2 * t - 0.6));
+        // Arms swing against the legs, the forward hand a little higher.
+        double armL = zr / stride, armR = zl / stride;
+        p.handL = V.of(0.24, 0.75 + 0.05 * Math.max(0, armL), 0.04 + 0.21 * armL);
+        p.handR = V.of(-0.24, 0.75 + 0.05 * Math.max(0, armR), 0.04 + 0.21 * armR);
+        double ph = t * Math.PI * 2;
         if (carry) {
             Load load = loadFor(item);
             p.load = load;
@@ -403,6 +425,29 @@ public final class Figure {
         }
         return p;
     }
+
+    /** Where a foot is along the line of march at a point in its cycle. */
+    private static double footZ(double t, double stride) {
+        double u = t - Math.floor(t);
+        if (u < STANCE) {
+            return stride * (1 - 2 * u / STANCE);
+        }
+        double k = (u - STANCE) / (1 - STANCE);
+        k = k * k * (3 - 2 * k);
+        return -stride + 2 * stride * k;
+    }
+
+    /** How high a foot is lifted: only in the swing, highest midway. */
+    private static double footLift(double t) {
+        double u = t - Math.floor(t);
+        if (u < STANCE) {
+            return 0;
+        }
+        return 0.12 * Math.sin(Math.PI * (u - STANCE) / (1 - STANCE));
+    }
+
+    /** Share of the cycle each foot spends on the ground. */
+    private static final double STANCE = 0.6;
 
     private static Load loadFor(Item item) {
         switch (item) {
@@ -819,14 +864,19 @@ public final class Figure {
         // Hips and skirt or dress.
         if (woman) {
             V hem = V.of((p.footL.x + p.footR.x) * 0.3, 0.14, (p.footL.z + p.footR.z) * 0.5 + 0.02);
-            r.capsule(w(pelvis.add(V.of(0, 0.10, 0))), w(hem), 0.16 * s, 0.27 * s, TUNIC);
-            cap(pelvis.add(V.of(0, 0.05, 0.10)), hem.add(V.of(0, 0.08, 0.17)), 0.09, 0.13, APRON);
+            // A fitted bodice, the waist drawn in by the belt, and a skirt
+            // that flares from the hips - not the bottle it used to be.
+            r.capsule(w(pelvis.add(V.of(0, 0.0, 0))), w(hem), 0.145 * s, 0.235 * s, TUNIC);
+            ell(hem.add(V.of(0, -0.04, 0)), V.of(0.235, 0, 0), V.of(0, 0.03, 0), V.of(0, 0, 0.235), TUNIC_DARK);
+            cap(pelvis.add(V.of(0, 0.02, 0.10)), hem.add(V.of(0, 0.08, 0.16)), 0.085, 0.12, APRON);
         } else {
             ell(pelvis.add(V.of(0, 0.0, 0)), V.of(0.155, 0, 0), V.of(0, 0.11, 0), V.of(0, 0, 0.115),
                     armoured ? MAIL : TUNIC_DARK);
             V skirtTop = pelvis.add(up.mul(0.06));
             V skirtLow = pelvis.add(V.of(0, -0.20, 0.0));
             cap(skirtTop, skirtLow, 0.165, 0.185, armoured ? TABARD : TUNIC);
+            // A darker band at the hem.
+            ell(skirtLow, side.mul(0.19), up.mul(0.025), front.mul(0.19), TUNIC_DARK);
         }
 
         // Torso.
@@ -840,6 +890,18 @@ public final class Figure {
             ell(pelvis.add(up.mul(0.30)).add(front, 0.035), side.mul(0.15), up.mul(0.22), front.mul(0.10), TABARD);
         }
         ell(pelvis.add(up.mul(0.06)), side.mul(0.168), up.mul(0.03), front.mul(0.125), BELT);
+        // Buckle, and for a working man a pouch on the hip.
+        ball(pelvis.add(up.mul(0.06)).add(front, 0.125), 0.024, armoured ? GOLD : IRON);
+        if (!armoured && !woman) {
+            ell(pelvis.add(up.mul(0.0)).add(side, 0.15).add(front, 0.05), side.mul(0.035), up.mul(0.055),
+                    front.mul(0.035), LEATHER);
+        }
+        if (armoured && item == Item.SWORD) {
+            // The scabbard hangs at the left hip.
+            V top = pelvis.add(up.mul(0.04)).add(side, 0.17).add(front, 0.03);
+            cap(top, top.add(up.mul(-0.44)).add(front, -0.14), 0.026, 0.020, LEATHER);
+            ball(top.add(up.mul(-0.44)).add(front, -0.14), 0.024, IRON);
+        }
         if (woman) {
             ell(pelvis.add(up.mul(0.30)).add(front, 0.04), side.mul(0.13), up.mul(0.12), front.mul(0.09), APRON);
         }
@@ -862,7 +924,23 @@ public final class Figure {
 
         // Neck and head.
         cap(neck, head.add(up.mul(-0.07)), 0.045, 0.045, SKIN);
+        if (armoured) {
+            // A mail coif round the neck, under the helmet.
+            ell(neck.add(up.mul(0.01)), side.mul(0.085), up.mul(0.05), front.mul(0.085), MAIL);
+        }
         ball(head, 0.105, SKIN);
+        // A face, so a head reads as a head and shows which way it looks:
+        // ears, a nose, two dark eyes under the brow.
+        ball(head.add(side, 0.100).add(up, -0.005), 0.024, SKIN.shade(0.9));
+        ball(head.add(side, -0.100).add(up, -0.005), 0.024, SKIN.shade(0.9));
+        ball(head.add(front, 0.102).add(up, -0.018), 0.022, SKIN.shade(0.94));
+        ball(head.add(front, 0.088).add(up, 0.018).add(side, 0.038), 0.013, EYE);
+        ball(head.add(front, 0.088).add(up, 0.018).add(side, -0.038), 0.013, EYE);
+        if (body == Body.MAN && variant % 3 == 1) {
+            // Some men are bearded.
+            ell(head.add(front, 0.065).add(up, -0.062), side.mul(0.072), up.mul(0.052), front.mul(0.045),
+                    variant % 2 == 0 ? HAIR_DARK : HAIR_FAIR);
+        }
         headwear(body, head, up, front, side, variant);
 
         // Arms.
@@ -930,6 +1008,9 @@ public final class Figure {
             case CAPTAIN: {
                 ell(head.add(up.mul(0.04)), side.mul(0.118), up.mul(0.10), front.mul(0.118), STEEL);
                 ell(head.add(up.mul(0.0)), side.mul(0.122), up.mul(0.018), front.mul(0.122), GOLD);
+                // Nasal guard down over the nose.
+                cap(head.add(up.mul(0.05)).add(front, 0.118), head.add(up.mul(-0.03)).add(front, 0.122),
+                        0.014, 0.011, STEEL);
                 // Crest plume in the band's colour, the one thing that finds
                 // the commander in a crowd.
                 V base = head.add(up.mul(0.13));

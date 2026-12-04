@@ -56,6 +56,11 @@ public final class Sprites {
 
     /** Atlas pixels per world unit. */
     public static final double SCALE = 22.0;
+    /**
+     * People are baked finer than the rest: they are small on screen, and
+     * at the old density a face, a buckle or a hand was a single pixel.
+     */
+    public static final double FIGURE_SCALE = 32.0;
 
     private static final int PAGE = 4096;
     private static final int PAD = 3;
@@ -127,13 +132,17 @@ public final class Sprites {
          * @param time any non-negative counter in frames; wraps per animation,
          *             except death, which holds on its last frame
          */
-        public Frame frame(Figure.Anim anim, int direction, int time) {
-            Frame[] set = frames[resolve(anim).ordinal()][direction & 7];
+        public Frame frame(Figure.Anim anim, int direction, float time) {
+            Figure.Anim a = resolve(anim);
+            Frame[] set = frames[a.ordinal()][direction & 7];
             if (set == null) {
-                set = frames[Figure.Anim.IDLE.ordinal()][direction & 7];
+                a = Figure.Anim.IDLE;
+                set = frames[a.ordinal()][direction & 7];
             }
-            int i = resolve(anim) == Figure.Anim.DEATH ? Math.min(time, set.length - 1)
-                    : Math.floorMod(time, set.length);
+            // The clock counts in cycle ticks; the sheet may have more frames.
+            int step = (int) Math.floor(time * set.length / a.cycle);
+            int i = a == Figure.Anim.DEATH ? Math.min(Math.max(0, step), set.length - 1)
+                    : Math.floorMod(step, set.length);
             return set[i];
         }
 
@@ -455,9 +464,13 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    int index = (anim.ordinal() * 8 + dir) * 8 + f;
-                    jobs.add(new Job("fig:" + key, index, reach * body.scale, 2.8 * body.scale, SCALE,
-                            r -> Figure.draw(r, body, item, anim, fr, d, d)));
+                    int index = (anim.ordinal() * 8 + dir) * Figure.Anim.MAX_FRAMES + f;
+                    // The variant goes with the sheet, not the direction: it
+                    // used to be the facing, so a man's hair changed colour
+                    // as he turned.
+                    final int variant = item.ordinal() + body.ordinal() * 3;
+                    jobs.add(new Job("fig:" + key, index, reach * body.scale, 2.8 * body.scale, FIGURE_SCALE,
+                            r -> Figure.draw(r, body, item, anim, fr, d, variant)));
                 }
             }
         }
@@ -652,7 +665,8 @@ public final class Sprites {
         frames.add(f);
         if (key.startsWith("fig:")) {
             FigureSheet sheet = figures.computeIfAbsent(key.substring(4), k -> new FigureSheet());
-            int anim = index / 64, dir = (index / 8) % 8, fr = index % 8;
+            int stride = Figure.Anim.MAX_FRAMES;
+            int anim = index / (8 * stride), dir = (index / stride) % 8, fr = index % stride;
             Frame[] set = sheet.frames[anim][dir];
             if (set == null) {
                 set = new Frame[Figure.Anim.values()[anim].frames];

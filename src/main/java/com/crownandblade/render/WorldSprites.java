@@ -140,7 +140,7 @@ public final class WorldSprites {
             item = itemOf(u.weapon);
         }
         Sprites.FigureSheet sheet = sprites.figure(body, item);
-        return sheet.frame(ANIM[u.act.ordinal()], u.facing, (int) u.animTime);
+        return sheet.frame(ANIM[u.act.ordinal()], u.facing, u.animTime);
     }
 
     public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
@@ -246,9 +246,9 @@ public final class WorldSprites {
                     Sprites.FigureSheet sheet = sprites.figure(v.female ? Figure.Body.WOMAN : Figure.Body.MAN,
                             Figure.Item.ROD);
                     Frame f = v.act == Unit.Act.WORK
-                            ? sheet.frame(Figure.Anim.ANGLE, v.facing, (int) (v.animTime * 0.35f))
+                            ? sheet.frame(Figure.Anim.ANGLE, v.facing, v.animTime * 0.35f)
                             : sheet.frame(Figure.Anim.ROW, v.facing,
-                                    v.act == Unit.Act.IDLE ? 0 : (int) (v.animTime * 0.6f));
+                                    v.act == Unit.Act.IDLE ? 0f : v.animTime * 0.6f);
                     inBoat(v.x, v.z, v.facing, f, c);
                     continue;
                 }
