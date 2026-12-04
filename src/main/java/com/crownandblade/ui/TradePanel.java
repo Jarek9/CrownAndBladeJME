@@ -76,6 +76,14 @@ public final class TradePanel {
                 fail(I18n.get("trade.noboat"));
             }
         });
+        button(I18n.get("trade.cloaks", Warband.CLOAK_PRICE), () -> {
+            int n = band.buyCloaks(village);
+            if (n > 0) {
+                ok(I18n.get("trade.boughtcloaks", n, village.name, band.cloaked(), band.strength()));
+            } else {
+                fail(I18n.get("trade.nocloaks"));
+            }
+        });
         button(I18n.get("trade.gift", Warband.GIFT), () -> {
             Faction before = village.owner;
             if (band.food < Warband.GIFT) {
@@ -134,7 +142,8 @@ public final class TradePanel {
             return;
         }
         status.setText(I18n.get("trade.status", Math.round(village.food), village.armsCount(),
-                Math.round(village.wood), Math.round(band.food), band.storedArms()));
+                Math.round(village.wood), Math.round(band.food), band.storedArms())
+                + "\n" + I18n.get("trade.woolstatus", Math.round(village.wool), band.cloaked(), band.strength()));
     }
 
     public void close() {

@@ -130,9 +130,11 @@ public final class Rival implements java.io.Serializable {
                 campSite = null;
                 band.retreatTo(tx, tz);
             }
+            burnBehind(threat);
             return;
         }
         if (band.retreating) {
+            burnBehind(threat);
             return;
         }
         // Badly hurt with nobody chasing: he leaves the siege to heal in camp
@@ -860,6 +862,29 @@ public final class Rival implements java.io.Serializable {
     }
 
     private transient Landmarks.Site heldRuin;
+
+    /** Sets fire to a bridge for a band; given by the region. */
+    private transient java.util.function.Function<Warband, float[]> burner;
+
+    public void setBurner(java.util.function.Function<Warband, float[]> burner) {
+        this.burner = burner;
+    }
+
+    /**
+     * Over a bridge with the enemy on his heels: he fires it behind him, and
+     * the river does the rest.
+     */
+    private void burnBehind(Warband threat) {
+        BattleMap map = band.map();
+        if (burner == null || map == null || threat == null || !threat.alive()) {
+            return;
+        }
+        float[] bridge = map.bridgeNear(band.x(), band.z(), 6f);
+        if (bridge != null && band.captain.distanceTo(threat.captain) < 70f
+                && map.riverBetween(band.x(), band.z(), threat.x(), threat.z())) {
+            burner.apply(band);
+        }
+    }
 
     private boolean seizeFort() {
         BattleMap map = band.map();

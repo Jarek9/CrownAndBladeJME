@@ -151,6 +151,11 @@ public final class Settlements implements java.io.Serializable {
     /** Villages this close to their lord's fort keep faith more easily. */
     private static final float FORT_SWAY = 100f;
 
+    /** Cargo of a carrier with fleeces. */
+    private static final int WOOL = 4;
+    /** Wool a village keeps for its own cloaks before it sells. */
+    private static final float WOOL_KEEP = 10f;
+
     /** Cargo of a food carrier turned back before he sold it. */
     private static final int UNSOLD_FOOD = -3;
     /** Timber a woodcutters' village keeps for itself before it sells. */
@@ -172,6 +177,10 @@ public final class Settlements implements java.io.Serializable {
         } else if (s.craft == Settlement.Craft.MINING && s.iron > IRON_KEEP + 2f) {
             cargo = 2;
             spare = Math.min(6f, s.iron - IRON_KEEP);
+        } else if (s.wool > WOOL_KEEP + 4f) {
+            // A flock village sells its fleeces to the villages without one.
+            cargo = WOOL;
+            spare = Math.min(8f, s.wool - WOOL_KEEP);
         } else {
             return false;
         }
@@ -179,12 +188,12 @@ public final class Settlements implements java.io.Serializable {
         float bestNeed = 0f;
         for (Settlement o : settlements) {
             if (o == s || o.population() < 4 || o.alarm > 0f || !o.reachable
-                    || !friendly(s.owner, o.owner) || o.craft == s.craft) {
+                    || !friendly(s.owner, o.owner) || (cargo != WOOL && o.craft == s.craft)) {
                 continue;
             }
             float d = (float) Math.hypot(o.x - s.x, o.z - s.z);
             // Who wants it: a village with little of it and food to pay with.
-            float stock = cargo == 1 ? o.wood : o.iron * 3f;
+            float stock = cargo == 1 ? o.wood : cargo == WOOL ? o.wool * 2f : o.iron * 3f;
             float need = (12f - stock) * Math.min(1f, (o.food - o.population() * 2f) / 10f);
             if (d < 220f && need > 2f && need / (1f + d / 120f) > bestNeed) {
                 bestNeed = need / (1f + d / 120f);
@@ -199,6 +208,8 @@ public final class Settlements implements java.io.Serializable {
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 if (cargo == 1) {
                     s.wood -= spare;
+                } else if (cargo == WOOL) {
+                    s.wool -= spare;
                 } else {
                     s.iron -= spare;
                 }
@@ -239,10 +250,12 @@ public final class Settlements implements java.io.Serializable {
             Settlement market = v.tradeTo;
             if (v.cargo == 1) {
                 market.wood += v.load;
+            } else if (v.cargo == WOOL) {
+                market.wool = Math.min(Settlement.WOOL_CAP, market.wool + v.load);
             } else {
                 market.iron += v.load;
             }
-            float price = v.load * (v.cargo == 1 ? 0.9f : 2.5f);
+            float price = v.load * (v.cargo == 1 ? 0.9f : v.cargo == WOOL ? 1.5f : 2.5f);
             float pay = Math.max(0f, Math.min(price, market.food - market.population() * 2f));
             market.food -= pay;
             trades.add(new Trade(s, market, pay, v.load, v.cargo));
@@ -268,6 +281,8 @@ public final class Settlements implements java.io.Serializable {
             s.food += v.load;
         } else if (v.cargo == -2) {
             s.iron += v.load;
+        } else if (v.cargo == -WOOL) {
+            s.wool += v.load;
         } else {
             s.wood += v.load;
         }

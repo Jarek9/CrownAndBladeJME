@@ -1176,6 +1176,37 @@ public final class Warband implements java.io.Serializable {
         return n;
     }
 
+    /** Food for one wool cloak bought at a village not his own. */
+    public static final int CLOAK_PRICE = 3;
+
+    /**
+     * Buys cloaks for the men still without one, as many as the village has
+     * wool for and the packs have food to pay. A village of his own hands
+     * them out for nothing at the arms store instead.
+     *
+     * @return cloaks bought
+     */
+    public int buyCloaks(Settlement s) {
+        if (!canTrade(s)) {
+            return 0;
+        }
+        int n = 0;
+        for (Soldier sol : soldiers) {
+            if (sol.deserted || sol.cloak || !sol.alive()) {
+                continue;
+            }
+            if (s.wool < 1f || food < CLOAK_PRICE) {
+                break;
+            }
+            s.wool -= 1f;
+            food -= CLOAK_PRICE;
+            s.food += CLOAK_PRICE;
+            sol.cloak = true;
+            n++;
+        }
+        return n;
+    }
+
     /** Men in the ranks with a cloak against the winter. */
     public int cloaked() {
         int n = 0;

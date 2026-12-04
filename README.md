@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update59** (2026-12-04)
+Ostatnia aktualizacja: **update60** (2026-12-04)
 
 ---
 
@@ -35,6 +35,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Kto atakuje wręcz z lasu wroga na otwartym terenie, ma +8% do trafienia.
   - Rywal wybiera na zasadzkę najgęstszy las przy wiosce, a bandyci zakładają kryjówki w najgęstszym lesie.
   - Karta terenu pokazuje „Gęsty las” i procent osłony.
+- Palenie mostów (update60).
+  - Gracz klawiszem X podpala most, przy którym stoi wybrany oddział.
+  - Rywal w odwrocie podpala most za sobą, jeśli wróg jest po drugiej stronie rzeki w promieniu 70.
+  - Po spaleniu znika pomost, trasy szukają innej przeprawy, a most dymi i płonie przez około minutę. Wieś może z czasem zbudować most od nowa.
 - Wiosenne wylewy rzek (`Floods`, update59). Rzeki rosną wiosną od roztopów, a przy ulewach w każdej porze roku poza zimą. W regionie WET wylewy są większe.
   - Woda zajmuje nadrzeczny teren, który leży najniżej względem rzeki: do kilku procent lądu, przy dużych powodziach ok. 9%.
   - W wodzie marsz jest do 55% wolniejszy, a trasy omijają zalany teren.
@@ -74,6 +78,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Pasterz przynosi mleko i ser (0.9 żywności na wyprawę). Daje też wełnę: wiosną przy strzyży najwięcej, latem mniej, jesienią mało.
   - Wilki omijają pilnowane stado, a myśliwi go nie ruszają, chyba że wieś głoduje.
   - Gdy stada zabraknie, pasterz wraca do innej pracy.
+- Handel wełną (update60). Wieś, która ma ponad 14 wełny, wysyła nadwyżkę do sąsiadów, którym jej brakuje, i bierze za nią żywność. W panelu Handlu w obcej wiosce można kupić płaszcze dla całej armii po 3 żywności za sztukę.
 - Wełniane płaszcze (update55): rekrut z wioski z wełną dostaje płaszcz, a przycisk „Broń” rozdaje płaszcze z magazynu wioski. Żołnierz w płaszczu traci zimą połowę zdrowia i jedną trzecią lojalności w porównaniu z resztą. Rywale korzystają z tego tak samo.
 - Specjalizacja wiosek (update50): rolnicza, rybacka, myśliwska, drwali, górnicza. Wynika z tego, co wieś faktycznie wytwarza (pamięć ok. 2 miesięcy) na tle całego regionu. Wieś w swoim fachu ma +20% plonu (górnicza +25% rudy), chętniej obsadza ten zawód i wysyła nadwyżki drewna lub żelaza do sąsiadów za żywność. Gdy wieś przestaje się wyróżniać, specjalizacja wygasa.
 - Fach wpływa na pobór (update51). Myśliwi z wioski myśliwskiej przychodzą z łukami, a rybacy z rybackiej z oszczepami. Wioska drwali robi włócznie z zapasu drewna, a górnicza miecze z żelaza. Wieś rolnicza może oddać więcej ludzi. Zasada działa tak samo dla gracza i rywali.
@@ -141,7 +146,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
 - [x] Pasterze i wełna (update55).
-- [ ] Wełna w handlu karawan (wioski bez stad kupują od pasterskich).
+- [x] Wełna w handlu karawan (update60).
 
 **Osady i ekonomia**
 - [x] Specjalizacja wiosek: rybacka, górnicza, rolnicza, myśliwska, drwali, z wpływem na handel (update50).
@@ -156,13 +161,14 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Rybacy na brzegu rzeki.
 
 **Frakcje i AI**
-- [ ] Palenie mostów przez wycofującą się armię i odbudowa przez wieś.
+- [x] Palenie mostów przez wycofującą się armię i odbudowa przez wieś (update60).
 - [ ] Rywal wybiera bród do natarcia, unika ataku przez bród na broniony brzeg i szuka innej przeprawy.
 - [ ] Naprawić P1 (zawieszone oblężenie).
 
 **Opcje gracza**
 - [x] Odbudowa ruin przez gracza na własny gródek (update58).
-- [ ] Rozkaz „Spal most” / „Broń przeprawy” dla gracza.
+- [x] Rozkaz „Spal most” dla gracza (klawisz X, update60).
+- [ ] Rozkaz „Broń przeprawy” dla gracza.
 - [ ] Zlecenie wiosce budowy mostu w zamian za drewno lub żywność.
 
 **Grafika**
@@ -178,7 +184,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update59** | Wylewy rzek: `Floods`, `BattleMap.floodPlain/floodAt/fordDrowned/onBridge`, koszt tras, spowolnienie, gnicie pól, `FloodTexture` i `HAS_FLOOD` w `Terrain.frag`, komunikaty. |
+| **update60** | Palenie mostów: `BattleMap.bridgeNear/burnBridge`, `Region.burnBridge`, `Rival.burnBehind`, klawisz X, dym i ogień, komunikaty. Wełna w karawanach (ładunek 4) i zakup płaszczy w `TradePanel`. |
+| update59 | Wylewy rzek: `Floods`, `BattleMap.floodPlain/floodAt/fordDrowned/onBridge`, koszt tras, spowolnienie, gnicie pól, `FloodTexture` i `HAS_FLOOD` w `Terrain.frag`, komunikaty. |
 | update58 | Gródki: odbudowa ruin (`Region.fortify`), `Landmarks.Site.owner/work`, premie w obronie, leczenie i lojalności, AI rywali `seizeFort` i obóz w gródku, duszek `Structures.fort`, sztandar, karta, minimapa i komunikaty. |
 | update57 | Ukrycie w lesie: `Concealment`, flaga `Unit.hidden`, pomijanie ukrytych w renderze, minimapie, paskach zdrowia i `Picker`, ostrzeżenie „wróg w lesie”, rywale nie widzą ukrytego gracza. |
 | update56 | Osłona lasu (`Vegetation.coverAt`, `BattleMap.coverAt/going`): spowolnienie, koszt tras, łuki, atak z lasu, zasadzki rywala i kryjówki band w lesie, karta terenu. |
@@ -237,6 +244,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `BurnTest` (update60): most skraca trasę z 314 do 26 jednostek, a po spaleniu wraca ona do 314.
 - `FloodTest -Dregion=N` (update59): poziom wody, zalany ląd i pola przez 40 dni wiosny, obrazek PNG.
 - `FortTest` (update58): gracz odbudowuje ruiny w gródek, a rywal zajmuje go, gdy gracz odejdzie.
 - `HideTest` (update57): kto jest ukryty przy różnych odległościach gracza od lasu.

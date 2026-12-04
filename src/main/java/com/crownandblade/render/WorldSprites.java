@@ -226,6 +226,9 @@ public final class WorldSprites {
         return sprites.sheep(Animals.Anim.GRAZE, s.facing, (t / 3) % 2 == 0 ? 0 : t);
     }
 
+    /** Bridges burning or smouldering: {x, z, seconds since lit}; kept by the battle screen. */
+    public final List<float[]> burning = new java.util.ArrayList<>();
+
     // -------------------------------------------------------------- build
 
     public void update(BattleMap map, Settlements settlements, List<Warband> bands,
@@ -373,6 +376,18 @@ public final class WorldSprites {
         }
 
         treeFires(map, realTime);
+        for (float[] f : burning) {
+            // A bridge on fire: flame low on the water, black smoke going up.
+            float g = Math.max(0f, map.elevationAt(f[0], f[1])) + 0.6f;
+            float strength = Math.max(0.2f, 1f - f[2] / 40f);
+            if (smoke != null) {
+                smoke.column(f[0], g + 1f, f[1], realTime * 1.5f, (f[0] * 0.07f) % 1f, 6,
+                        1.1f * strength, 0.55f * strength, 0.22f);
+            }
+            if (glow != null && f[2] < 25f) {
+                glow.pool(f[0], g, f[1], 6f, 0.4f * strength, realTime, (f[0] * 0.07f) % 1f);
+            }
+        }
         batch.flush();
         if (smoke != null) {
             smoke.end();

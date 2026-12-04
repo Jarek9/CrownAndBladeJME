@@ -94,6 +94,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_NEWS = "cnb-battle-news";
     private static final String IN_HOLD = "cnb-battle-hold";
     private static final String IN_RETREAT = "cnb-battle-retreat";
+    private static final String IN_BURN = "cnb-battle-burn";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
     private static final String IN_YES = "cnb-battle-yes";
     private static final String IN_MENU = "cnb-battle-menu";
@@ -326,6 +327,9 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_HOLD:
                     command(CommandBar.Command.HOLD);
+                    break;
+                case IN_BURN:
+                    burnBridge();
                     break;
                 case IN_RETREAT:
                     command(CommandBar.Command.RETREAT);
@@ -921,6 +925,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NEWS, new KeyTrigger(KeyInput.KEY_L));
         im.addMapping(IN_HOLD, new KeyTrigger(KeyInput.KEY_K));
         im.addMapping(IN_RETREAT, new KeyTrigger(KeyInput.KEY_B));
+        im.addMapping(IN_BURN, new KeyTrigger(KeyInput.KEY_X));
         im.addMapping(IN_SHIFT, new KeyTrigger(KeyInput.KEY_LSHIFT), new KeyTrigger(KeyInput.KEY_RSHIFT));
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
@@ -932,7 +937,7 @@ public class BattleState extends BaseAppState {
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -946,7 +951,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -1150,6 +1155,13 @@ public class BattleState extends BaseAppState {
         if (faunaTimer >= 1f / 30f) {
             faunaTimer = 0f;
             rebuildAnimals();
+            for (java.util.Iterator<float[]> it = worldSprites.burning.iterator(); it.hasNext();) {
+                float[] f = it.next();
+                f[2] += clock.isPaused() ? 0f : tpf;
+                if (f[2] > 60f) {
+                    it.remove();
+                }
+            }
             worldSprites.update(map, settlements, regionState.bands,
                     regionState.conflict.corpses(), fauna, realTime);
             if (bandGeom != null) {
@@ -1177,6 +1189,13 @@ public class BattleState extends BaseAppState {
         announceTrades(tpf);
         announceDisasters();
         refreshBridges();
+        for (Object[] f : regionState.drainBurnt()) {
+            float[] site = (float[]) f[0];
+            Faction who = (Faction) f[1];
+            log.post(I18n.get("msg.bridgeburnt", I18n.get(who.key())), site[0], site[1]);
+            Sfx.play(Sfx.Cue.FIRE, earshot(site[0], site[1]));
+            worldSprites.burning.add(new float[]{site[0], site[1], 0f});
+        }
         for (Object[] f : regionState.drainFortNews()) {
             com.crownandblade.world.Landmarks.Site site = (com.crownandblade.world.Landmarks.Site) f[0];
             Faction who = (Faction) f[1];
@@ -2093,6 +2112,17 @@ public class BattleState extends BaseAppState {
         }
     }
 
+    /** X: the commanded band fires the bridge it stands at. */
+    private void burnBridge() {
+        Warband b = commanded != null && commanded.alive() ? commanded : band;
+        if (!b.alive()) {
+            return;
+        }
+        if (regionState.burnBridge(b) == null) {
+            log.post(I18n.get("msg.nobridge"));
+        }
+    }
+
     private void refreshBridges() {
         for (Object[] b : settlements.drainBridges()) {
             Settlement s = (Settlement) b[0];
@@ -2424,7 +2454,8 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.TRADE, earshot(t.to.x, t.to.z), panOf(t.to.x, t.to.z));
             boolean ours = t.from.owner == Faction.PLAYER || t.to.owner == Faction.PLAYER;
             if (ours && tradeNewsCooldown <= 0f) {
-                String key = t.cargo == 1 ? "msg.caravan.timber" : t.cargo == 2 ? "msg.caravan.iron" : "msg.caravan";
+                String key = t.cargo == 1 ? "msg.caravan.timber" : t.cargo == 2 ? "msg.caravan.iron"
+                        : t.cargo == 4 ? "msg.caravan.wool" : "msg.caravan";
                 log.post(I18n.get(key, t.from.name, t.to.name, Math.round(t.food),
                         Math.round(t.wood)), t.to.x, t.to.z);
                 tradeNewsCooldown = 45f;

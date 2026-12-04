@@ -194,6 +194,54 @@ public final class BattleMap implements java.io.Serializable {
         }
     }
 
+    /** The bridge whose deck is within {@code reach} of a point, or null. */
+    public float[] bridgeNear(float x, float z, float reach) {
+        if (bridges == null) {
+            return null;
+        }
+        float[] best = null;
+        float bestD = reach;
+        for (float[] b : bridges) {
+            // Distance to the deck's centre line, not just its middle.
+            float rx = x - b[0], rz = z - b[1];
+            float across = Math.max(0f, Math.abs(rx * b[2] + rz * b[3]) - b[4]);
+            float along = Math.abs(-rx * b[3] + rz * b[2]);
+            float d = (float) Math.hypot(across, along);
+            if (d < bestD) {
+                bestD = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Burns a bridge: the deck is gone and the river is a river again there.
+     * The village that built it may in time build another.
+     */
+    public void burnBridge(float[] bridge) {
+        if (bridges == null || !bridges.remove(bridge) || deck == null) {
+            return;
+        }
+        float cx = bridge[0], cz = bridge[1], ax = bridge[2], az = bridge[3], half = bridge[4];
+        int r = (int) Math.ceil(half) + 2;
+        for (int z = (int) cz - r; z <= cz + r; z++) {
+            for (int x = (int) cx - r; x <= cx + r; x++) {
+                if (x < 0 || z < 0 || x >= VERTS || z >= VERTS) {
+                    continue;
+                }
+                float rx = x - cx, rz = z - cz;
+                float across = rx * ax + rz * az;
+                float along = -rx * az + rz * ax;
+                if (Math.abs(across) <= half + 0.5f && Math.abs(along) <= 1.6f) {
+                    int v = z * VERTS + x;
+                    crossing[v] = terrain[v] == WorldMap.Terrain.SAND && riverDepthAt(x, z) <= 0f;
+                    deck[v] = 0f;
+                }
+            }
+        }
+    }
+
     /** Rendered height of bridge decks over each vertex, 0 where none; null without bridges. */
     private float[] deck;
 

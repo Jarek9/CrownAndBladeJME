@@ -28,6 +28,7 @@ public final class KeysHelp {
         {"help.key.space", "help.pause"},
         {"+ / -", "help.speed"},
         {"Y / N", "help.answer"},
+        {"X", "help.burn"},
         {"M", "help.sound"},
         {"F", "help.theme"},
         {"F1", "help.panel"},

@@ -492,6 +492,40 @@ public final class Region implements java.io.Serializable {
     private double lastTalk = -1;
     private final Random talk = new Random();
 
+    // ---------------------------------------------------------------- burning bridges
+
+    /** Bridges burnt since the last call: {site, faction}. */
+    private transient List<Object[]> burnt;
+
+    public List<Object[]> drainBurnt() {
+        if (burnt == null || burnt.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = new ArrayList<>(burnt);
+        burnt.clear();
+        return out;
+    }
+
+    /**
+     * Fires the bridge nearest a band's captain, if he stands at one: the
+     * deck burns, the river is a barrier again, and routes find another way.
+     *
+     * @return the bridge burnt, or null when there was none close enough
+     */
+    public float[] burnBridge(Warband b) {
+        float[] bridge = map.bridgeNear(b.x(), b.z(), 8f);
+        if (bridge == null) {
+            return null;
+        }
+        map.burnBridge(bridge);
+        paths.refresh();
+        if (burnt == null) {
+            burnt = new ArrayList<>();
+        }
+        burnt.add(new Object[]{bridge, b.faction});
+        return bridge;
+    }
+
     // ---------------------------------------------------------------- floods
 
     /** The rivers in spate; made on first use so old saves get them too. */
@@ -609,6 +643,7 @@ public final class Region implements java.io.Serializable {
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {
             r.setFauna(fauna);
+            r.setBurner(this::burnBridge);
             r.setConditions(traits, downpour);
             r.think(day);
             // A rival grown strong sends a lieutenant off to take villages
