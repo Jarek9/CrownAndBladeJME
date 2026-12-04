@@ -75,6 +75,13 @@ public final class Weather implements java.io.Serializable {
     }
 
     /** Decides spells; once per game day. */
+    /** How much wetter than usual the region is; set from its traits. */
+    private transient float rainfall = 1f;
+
+    public void setRainfall(float rainfall) {
+        this.rainfall = rainfall;
+    }
+
     public void simulate(double day, GameClock.Season season) {
         if (lastPassDay >= 0 && day - lastPassDay < 1.0) {
             return;
@@ -107,6 +114,7 @@ public final class Weather implements java.io.Serializable {
                 chance = 0.45f;
                 break;
         }
+        chance = Math.min(0.8f, chance * rainfall);
         if (rng.nextFloat() > chance) {
             spellEndsDay = day + 1 + rng.nextInt(3);
             return;

@@ -121,8 +121,9 @@ public final class FrameBatch {
             texBuf = java.util.Arrays.copyOf(texBuf, pages);
             colBuf = java.util.Arrays.copyOf(colBuf, pages);
             idxBuf = java.util.Arrays.copyOf(idxBuf, pages);
+            perPage = new int[pages];
         }
-        int[] perPage = new int[pages];
+        java.util.Arrays.fill(perPage, 0);
         for (int i = 0; i < count; i++) {
             perPage[frames[i].page]++;
         }
@@ -142,18 +143,26 @@ public final class FrameBatch {
                 posBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 3);
                 texBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 2);
                 colBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 4);
-                idxBuf[p] = BufferUtils.createIntBuffer(capacity[p] * 6);
+                // The index pattern never changes: written once for the whole
+                // capacity, and only its length moves from frame to frame.
+                IntBuffer ib = BufferUtils.createIntBuffer(capacity[p] * 6);
+                for (int q = 0, v = 0; q < capacity[p]; q++, v += 4) {
+                    ib.put(v).put(v + 1).put(v + 2).put(v).put(v + 2).put(v + 3);
+                }
+                idxBuf[p] = ib;
                 fresh[p] = true;
             }
-            FloatBuffer pos = posBuf[p];
-            FloatBuffer tex = texBuf[p];
-            FloatBuffer col = colBuf[p];
-            IntBuffer idx = idxBuf[p];
-            pos.clear();
-            tex.clear();
-            col.clear();
-            idx.clear();
-            int v = 0;
+            if (scratchPos.length < n * 12) {
+                int room = Math.max(n, capacity[p]);
+                scratchPos = new float[room * 12];
+                scratchTex = new float[room * 8];
+                scratchCol = new float[room * 16];
+            }
+            // Filled as plain arrays and copied to the native buffers in one
+            // go each: a put per float into a direct buffer was the bulk of
+            // the cost of drawing a crowd.
+            float[] ps = scratchPos, ts = scratchTex, cs = scratchCol;
+            int pi = 0, ti = 0, ci = 0;
             for (int i = 0; i < count; i++) {
                 Frame f = frames[i];
                 if (f.page != p) {
@@ -161,54 +170,83 @@ public final class FrameBatch {
                 }
                 int o = i * 12;
                 float ax = data[o + 1], ay = data[o + 2], az = data[o + 3], s = data[o + 4];
-                corner(pos, ax, ay, az, f.left * s, f.bottom * s);
-                corner(pos, ax, ay, az, f.right * s, f.bottom * s);
-                corner(pos, ax, ay, az, f.right * s, f.top * s);
-                corner(pos, ax, ay, az, f.left * s, f.top * s);
-                tex.put(f.u0).put(f.v0).put(f.u1).put(f.v0).put(f.u1).put(f.v1).put(f.u0).put(f.v1);
+                float l = f.left * s, r = f.right * s, bt = f.bottom * s, tp = f.top * s;
+                pi = corner(ps, pi, ax, ay, az, l, bt);
+                pi = corner(ps, pi, ax, ay, az, r, bt);
+                pi = corner(ps, pi, ax, ay, az, r, tp);
+                pi = corner(ps, pi, ax, ay, az, l, tp);
+                ts[ti] = f.u0;
+                ts[ti + 1] = f.v0;
+                ts[ti + 2] = f.u1;
+                ts[ti + 3] = f.v0;
+                ts[ti + 4] = f.u1;
+                ts[ti + 5] = f.v1;
+                ts[ti + 6] = f.u0;
+                ts[ti + 7] = f.v1;
+                ti += 8;
+                float cr = data[o + 5], cg = data[o + 6], cb = data[o + 7], ca = data[o + 8];
                 for (int k = 0; k < 4; k++) {
-                    col.put(data[o + 5]).put(data[o + 6]).put(data[o + 7]).put(data[o + 8]);
+                    cs[ci] = cr;
+                    cs[ci + 1] = cg;
+                    cs[ci + 2] = cb;
+                    cs[ci + 3] = ca;
+                    ci += 4;
                 }
-                idx.put(v).put(v + 1).put(v + 2).put(v).put(v + 2).put(v + 3);
-                v += 4;
             }
-            pos.flip();
-            tex.flip();
-            col.flip();
-            idx.flip();
+            FloatBuffer pos = posBuf[p];
+            FloatBuffer tex = texBuf[p];
+            FloatBuffer col = colBuf[p];
+            IntBuffer idx = idxBuf[p];
+            pos.clear();
+            pos.put(ps, 0, pi).flip();
+            tex.clear();
+            tex.put(ts, 0, ti).flip();
+            col.clear();
+            col.put(cs, 0, ci).flip();
+            idx.clear();
+            idx.limit(n * 6);
             if (bodies[p] == null) {
-                bodies[p] = new Geometry(name + "-body-" + p, new Mesh());
+                // Body and shadow are one mesh drawn with two materials, so
+                // the quads are built and uploaded once, not twice.
+                Mesh shared = new Mesh();
+                bodies[p] = new Geometry(name + "-body-" + p, shared);
                 bodies[p].setMaterial(sprites.material(assets, p, false));
-                shadows[p] = new Geometry(name + "-shadow-" + p, new Mesh());
+                shadows[p] = new Geometry(name + "-shadow-" + p, shared);
                 shadows[p].setMaterial(sprites.material(assets, p, true));
                 shadows[p].setQueueBucket(RenderQueue.Bucket.Transparent);
                 node.attachChild(shadows[p]);
                 node.attachChild(bodies[p]);
             }
-            for (Geometry g : new Geometry[]{bodies[p], shadows[p]}) {
-                Mesh m = g.getMesh();
-                if (fresh[p] || m.getBuffer(VertexBuffer.Type.Position) == null) {
-                    m.setBuffer(VertexBuffer.Type.Position, 3, pos);
-                    m.setBuffer(VertexBuffer.Type.TexCoord, 2, tex);
-                    m.setBuffer(VertexBuffer.Type.Color, 4, col);
-                    m.setBuffer(VertexBuffer.Type.Index, 3, idx);
-                } else {
-                    m.getBuffer(VertexBuffer.Type.Position).updateData(pos);
-                    m.getBuffer(VertexBuffer.Type.TexCoord).updateData(tex);
-                    m.getBuffer(VertexBuffer.Type.Color).updateData(col);
-                    m.getBuffer(VertexBuffer.Type.Index).updateData(idx);
-                }
-                m.updateCounts();
-                m.updateBound();
-                g.updateModelBound();
-                g.setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
+            Mesh m = bodies[p].getMesh();
+            if (fresh[p] || m.getBuffer(VertexBuffer.Type.Position) == null) {
+                m.setBuffer(VertexBuffer.Type.Position, 3, pos);
+                m.setBuffer(VertexBuffer.Type.TexCoord, 2, tex);
+                m.setBuffer(VertexBuffer.Type.Color, 4, col);
+                m.setBuffer(VertexBuffer.Type.Index, 3, idx);
+            } else {
+                m.getBuffer(VertexBuffer.Type.Position).updateData(pos);
+                m.getBuffer(VertexBuffer.Type.TexCoord).updateData(tex);
+                m.getBuffer(VertexBuffer.Type.Color).updateData(col);
+                m.getBuffer(VertexBuffer.Type.Index).updateData(idx);
             }
+            m.updateCounts();
+            m.updateBound();
+            bodies[p].updateModelBound();
+            shadows[p].updateModelBound();
+            bodies[p].setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
+            shadows[p].setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
             fresh[p] = false;
         }
     }
 
-    private static void corner(FloatBuffer pos, float ax, float ay, float az, float sx, float sy) {
-        pos.put(ax + RX * sx + UX * sy).put(ay + RY * sx + UY * sy).put(az + RZ * sx + UZ * sy);
+    private int[] perPage = new int[0];
+    private float[] scratchPos = new float[0], scratchTex = new float[0], scratchCol = new float[0];
+
+    private static int corner(float[] out, int i, float ax, float ay, float az, float sx, float sy) {
+        out[i] = ax + RX * sx + UX * sy;
+        out[i + 1] = ay + RY * sx + UY * sy;
+        out[i + 2] = az + RZ * sx + UZ * sy;
+        return i + 3;
     }
 
     public Node node() {

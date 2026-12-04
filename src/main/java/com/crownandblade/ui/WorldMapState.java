@@ -192,7 +192,17 @@ public class WorldMapState extends BaseAppState {
         highlightMat.setColor("Color", campaign.isUnlocked(region)
                 ? new ColorRGBA(1.00f, 0.90f, 0.50f, 0.22f)
                 : new ColorRGBA(0.85f, 0.25f, 0.20f, 0.20f));
-        setStatus(I18n.get(stateKey(region), Campaign.label(region)));
+        setStatus(I18n.get(stateKey(region), Campaign.label(region)) + traitsOf(region));
+    }
+
+    /** "   Fertile soil, Wolf country" - what the region holds in store. */
+    private String traitsOf(int region) {
+        StringBuilder b = new StringBuilder();
+        for (com.crownandblade.world.RegionTraits.Trait t
+                : com.crownandblade.world.RegionTraits.of(campaign, region).list()) {
+            b.append(b.length() == 0 ? "   " : ", ").append(I18n.get(t.key()));
+        }
+        return b.toString();
     }
 
     private int regionAt(float x, float y) {

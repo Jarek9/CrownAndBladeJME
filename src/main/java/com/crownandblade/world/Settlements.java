@@ -235,7 +235,7 @@ public final class Settlements implements java.io.Serializable {
         deposits = new ArrayList<>();
         List<Settlement> order = new ArrayList<>(settlements);
         java.util.Collections.shuffle(order, r);
-        int want = Math.max(1, (settlements.size() + 1) / 3);
+        int want = Math.max(1, (settlements.size() + 1) / 3) + extraDeposits;
         for (Settlement v : order) {
             if (deposits.size() >= want) {
                 break;
@@ -615,7 +615,7 @@ public final class Settlements implements java.io.Serializable {
             sendCaravan(s);
             if (season != GameClock.Season.WINTER) {
                 for (Settlement.Field f : s.fields) {
-                    f.growth = Math.min(1f, f.growth + 0.045f);
+                    f.growth = Math.min(1f, f.growth + 0.045f * fertility);
                 }
             }
             boolean alarmed = s.alarm > 0f;
@@ -1031,7 +1031,18 @@ public final class Settlements implements java.io.Serializable {
     }
 
     private float seasonConsumption() {
-        return season == GameClock.Season.WINTER ? 1.5f : 1f;
+        return season == GameClock.Season.WINTER ? 1.5f * winterHunger : 1f;
+    }
+
+    /** The region's soil and winters, from its traits. */
+    private transient float fertility = 1f, winterHunger = 1f;
+    /** Extra ore outcrops to place, if they have not been placed yet. */
+    private transient int extraDeposits;
+
+    public void setTraits(RegionTraits traits) {
+        fertility = traits.fertility();
+        winterHunger = traits.winterHunger();
+        extraDeposits = traits.extraDeposits();
     }
 
     /**
@@ -1045,11 +1056,11 @@ public final class Settlements implements java.io.Serializable {
         }
         switch (season) {
             case SPRING:
-                return 1.5f;
+                return 1.5f * fertility;
             case SUMMER:
-                return 1.8f;
+                return 1.8f * fertility;
             case AUTUMN:
-                return 1.2f;
+                return 1.2f * fertility;
             case WINTER:
             default:
                 return 0f;

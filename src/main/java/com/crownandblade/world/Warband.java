@@ -884,6 +884,55 @@ public final class Warband implements java.io.Serializable {
      *
      * @return men recruited
      */
+    /**
+     * The lord's best men, for the campaign to carry into the next region:
+     * most kills first, armed before unarmed.
+     */
+    public static java.util.List<int[]> veterans(java.util.List<Warband> bands, Faction side, int most) {
+        java.util.List<Soldier> men = new ArrayList<>();
+        for (Warband b : bands) {
+            if (b.faction != side || b.dissolved) {
+                continue;
+            }
+            for (Soldier s : b.soldiers) {
+                if (s.alive() && !s.deserted) {
+                    men.add(s);
+                }
+            }
+        }
+        men.sort((a, b) -> a.kills != b.kills ? Integer.compare(b.kills, a.kills)
+                : Boolean.compare(b.weapon != null, a.weapon != null));
+        java.util.List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < men.size() && i < most; i++) {
+            Soldier s = men.get(i);
+            out.add(new int[]{s.kills, s.weapon == null ? -1 : s.weapon.ordinal()});
+        }
+        return out;
+    }
+
+    /**
+     * A new region's band takes in the men who came with the lord: they
+     * stand in place of raw recruits with their kills and their arms, and a
+     * lord with a name draws a few more to his banner besides.
+     *
+     * @return how many veterans joined
+     */
+    public int welcome(java.util.List<int[]> veterans, int renown) {
+        int i = 0;
+        for (int[] v : veterans) {
+            Soldier s = i < soldiers.size() ? soldiers.get(i)
+                    : addSoldier(captain.x, captain.z, null, (20 + rng.nextInt(15)) * 160f);
+            s.kills = v[0];
+            s.weapon = v[1] < 0 ? null : Settlement.Weapon.values()[v[1]];
+            i++;
+        }
+        for (int k = 0; k < renown; k++) {
+            addSoldier(captain.x, captain.z, null, (18 + rng.nextInt(20)) * 160f);
+        }
+        renumber();
+        return veterans.size();
+    }
+
     public int recruit(Settlement s, int wanted) {
         if (s == null || s.owner != faction) {
             return 0;

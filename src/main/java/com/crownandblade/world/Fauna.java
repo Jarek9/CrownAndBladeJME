@@ -282,6 +282,19 @@ public final class Fauna implements java.io.Serializable {
         seedFlocks();
     }
 
+    /**
+     * A region's character on first entry: wolf country gets more packs,
+     * good hunting country more deer.
+     */
+    public void settle(RegionTraits traits) {
+        for (int i = 0; i < traits.extraPacks(); i++) {
+            seedWolves(false);
+        }
+        if (traits.extraDeer() > 0) {
+            seedHerds(true, traits.extraDeer(), 3, 5);
+        }
+    }
+
     public List<Sheep> sheep() {
         return sheep;
     }

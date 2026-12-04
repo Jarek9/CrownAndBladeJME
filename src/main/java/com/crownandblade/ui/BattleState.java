@@ -19,6 +19,7 @@ import com.crownandblade.render.VegetationMesh;
 import com.crownandblade.render.WarbandMesh;
 import com.crownandblade.render.WeatherMesh;
 import com.crownandblade.world.Fauna;
+import com.crownandblade.world.RegionTraits;
 import com.crownandblade.world.Vegetation;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Faction;
@@ -464,6 +465,7 @@ public class BattleState extends BaseAppState {
         ((SimpleApplication) app).getRootNode().attachChild(worldNode);
 
         int difficulty = Campaign.column(region) + Campaign.row(region);
+        traits = RegionTraits.of(campaign, region);
         if (resume != null) {
             // The saved world as it was: same map object, same villages,
             // same armies; only the function hooks are wired again.
@@ -476,6 +478,9 @@ public class BattleState extends BaseAppState {
             weather = resume.weather;
         } else {
             settlements = new Settlements(map, campaign.regionSeed(region), Region.villageCount(difficulty));
+            // Before the region is laid out: its traits decide how many ore
+            // outcrops it has.
+            settlements.setTraits(traits);
             remnants = new Remnants();
             settlements.setRemnants(remnants);
             regionState = new Region(map, settlements, remnants, campaign.regionSeed(region), difficulty);
@@ -483,6 +488,18 @@ public class BattleState extends BaseAppState {
             Campaign.battleFile(campaign.slot()).delete();
         }
         band = regionState.player;
+        if (resume == null) {
+            // Veterans of the last region, and men drawn by the lord's name:
+            // one more for every two regions taken, up to four.
+            int renown = Math.min(4, campaign.conqueredCount() / 2);
+            int came = band.welcome(campaign.retinue(), renown);
+            arrivals = new int[]{came, renown};
+        }
+        // The region's character, set again on every load: it bends the
+        // soil, the winters, the rain and the outlaws while the game runs.
+        settlements.setTraits(traits);
+        regionState.setTraits(traits);
+        weather.setRainfall(traits.rainfall());
 
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         trackTexture = new com.crownandblade.render.TrackTexture();
@@ -505,7 +522,12 @@ public class BattleState extends BaseAppState {
         }
         builtSeason = clock.season();
 
-        fauna = resume != null ? resume.fauna : new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
+        if (resume != null) {
+            fauna = resume.fauna;
+        } else {
+            fauna = new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
+            fauna.settle(traits);
+        }
         rebuildAnimals();
 
 
@@ -579,6 +601,14 @@ public class BattleState extends BaseAppState {
                     .append(I18n.get(r.band().faction.key())).append(')');
         }
         log.post(I18n.get("msg.start", names.toString()));
+        if (arrivals != null && arrivals[0] > 0) {
+            log.post(I18n.get("msg.retinue", arrivals[0], arrivals[1]));
+        } else if (arrivals != null && arrivals[1] > 0) {
+            log.post(I18n.get("msg.renown", arrivals[1]));
+        }
+        for (RegionTraits.Trait t : traits.list()) {
+            log.post(I18n.get("msg.trait", I18n.get(t.key()), I18n.get(t.key() + ".desc")));
+        }
 
         minimap = new Minimap(app.getAssetManager(), map,
                 width - mapSize - margin, margin, mapSize);
@@ -1756,6 +1786,8 @@ public class BattleState extends BaseAppState {
         // to finish falling, and a won region should look alive, not frozen.
         finished = true;
         if (won) {
+            // His best men go on with him to the next region.
+            campaign.setRetinue(Warband.veterans(regionState.bands, Faction.PLAYER, Campaign.RETINUE));
             campaign.conquer(region);
             campaign.save(Campaign.slotFile(campaign.slot()));
             // The battle is over; its save, if any, is spent.
@@ -1764,6 +1796,9 @@ public class BattleState extends BaseAppState {
             outcome.setText(I18n.get("battle.victory", Campaign.label(region)));
         } else {
             Sfx.play(Sfx.Cue.DIRGE);
+            // The men who followed him fell or scattered with him.
+            campaign.setRetinue(java.util.Collections.emptyList());
+            campaign.save(Campaign.slotFile(campaign.slot()));
             Campaign.battleFile(campaign.slot()).delete();
             outcome.setText(I18n.get("battle.defeat"));
         }
@@ -1790,6 +1825,10 @@ public class BattleState extends BaseAppState {
     }
 
     private KeysHelp help;
+    /** What sets this region apart; see {@link RegionTraits}. */
+    private RegionTraits traits;
+    /** Veterans and volunteers who joined at the start, for the opening news. */
+    private int[] arrivals;
     private boolean pausedByHelp;
 
     private void openHelp() {

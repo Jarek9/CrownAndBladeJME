@@ -38,6 +38,38 @@ public class Campaign {
     /** Save slot this campaign is kept in, 1-based. */
     private int slot = 1;
 
+    /**
+     * The men who march on with their lord from a won region into the next:
+     * each one's kill count and weapon (an ordinal, -1 for none). Empty at
+     * the start of a campaign and after a defeat.
+     */
+    private final java.util.List<int[]> retinue = new java.util.ArrayList<>();
+
+    /** Most veterans that follow the lord from one region to the next. */
+    public static final int RETINUE = 6;
+
+    public java.util.List<int[]> retinue() {
+        return retinue;
+    }
+
+    public void setRetinue(java.util.List<int[]> men) {
+        retinue.clear();
+        for (int i = 0; i < men.size() && i < RETINUE; i++) {
+            retinue.add(men.get(i));
+        }
+    }
+
+    /** Regions won so far: the lord's renown, which draws men to his banner. */
+    public int conqueredCount() {
+        int n = 0;
+        for (boolean c : conquered) {
+            if (c) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     public int slot() {
         return slot;
     }
@@ -140,6 +172,11 @@ public class Campaign {
         p.setProperty("worldSeed", Long.toString(worldSeed));
         p.setProperty("unlocked", pack(unlocked));
         p.setProperty("conquered", pack(conquered));
+        StringJoiner men = new StringJoiner(",");
+        for (int[] m : retinue) {
+            men.add(m[0] + ":" + m[1]);
+        }
+        p.setProperty("retinue", men.toString());
         try (OutputStream out = Files.newOutputStream(file.toPath())) {
             p.store(out, "Crown and Blade campaign");
         } catch (IOException e) {
@@ -160,6 +197,12 @@ public class Campaign {
             unpack(p.getProperty("unlocked", ""), c.unlocked);
             unpack(p.getProperty("conquered", ""), c.conquered);
             c.unlocked[START_REGION] = true;
+            for (String m : p.getProperty("retinue", "").split(",")) {
+                String[] kw = m.split(":");
+                if (kw.length == 2) {
+                    c.retinue.add(new int[]{Integer.parseInt(kw[0].trim()), Integer.parseInt(kw[1].trim())});
+                }
+            }
             return c;
         } catch (NumberFormatException e) {
             LOGGER.log(Level.WARNING, "Damaged campaign file", e);

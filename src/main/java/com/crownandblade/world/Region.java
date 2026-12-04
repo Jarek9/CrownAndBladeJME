@@ -148,6 +148,14 @@ public final class Region implements java.io.Serializable {
     public final Petitions petitions = new Petitions();
     private transient Fauna fauna;
     private float banditTimer = 12f;
+    /** From the region's traits: outlaw country breeds gangs faster and bigger. */
+    private transient float outlawWait = 1f;
+    private transient int outlawMen;
+
+    public void setTraits(RegionTraits traits) {
+        outlawWait = traits.outlawWait();
+        outlawMen = traits.outlawMen();
+    }
 
     /** Gangs that formed since the last call, for the news. */
     private final List<Warband> gangs = new ArrayList<>();
@@ -184,9 +192,9 @@ public final class Region implements java.io.Serializable {
             return;
         }
         Random rng = new Random(seed ^ (long) (day * 7919));
-        banditTimer = 30f + rng.nextFloat() * 20f;
+        banditTimer = (30f + rng.nextFloat() * 20f) * outlawWait;
         float[] den = Warband.findCamp(map, settlements, rng, 80f, Float.NaN, Float.NaN, paths);
-        int men = Math.min(8, 4 + difficulty / 2);
+        int men = Math.min(8, 4 + difficulty / 2) + outlawMen;
         Warband gang = new Warband(map, Faction.BANDIT, den[0], den[1], seed + (long) day * 37L, men);
         gang.captain.name = Names.captain(rng);
         gang.food = 20f;

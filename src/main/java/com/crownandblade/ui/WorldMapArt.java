@@ -62,6 +62,16 @@ public final class WorldMapArt {
                 g.drawString(label, cx - tw / 2f + 1, cy + font.getSize() / 3f + 1);
                 g.setColor(new Color(60, 36, 16, 230));
                 g.drawString(label, cx - tw / 2f, cy + font.getSize() / 3f);
+                // What the region holds, as little marks under its name, so
+                // the next march can be chosen from the map itself.
+                java.util.List<com.crownandblade.world.RegionTraits.Trait> traits =
+                        com.crownandblade.world.RegionTraits.of(campaign, region).list();
+                float icon = cellPx * 0.16f;
+                float iy = cy + font.getSize() * 0.9f + icon * 0.6f;
+                float ix0 = cx - (traits.size() - 1) * icon * 0.65f;
+                for (int k = 0; k < traits.size(); k++) {
+                    mark(g, traits.get(k), ix0 + k * icon * 1.3f, iy, icon);
+                }
             }
         }
         // A worn frame round the whole chart.
@@ -146,6 +156,82 @@ public final class WorldMapArt {
     private static boolean isWater(WorldMap map, float u, float v) {
         WorldMap.Terrain t = map.terrainAt(clamp01(u), clamp01(v));
         return t == WorldMap.Terrain.DEEP || t == WorldMap.Terrain.WATER;
+    }
+
+    /**
+     * A trait drawn as a cartographer would: an ink sign in a small disc,
+     * green-gold for a blessing and rust-red for a curse.
+     */
+    private static void mark(Graphics2D g, com.crownandblade.world.RegionTraits.Trait t, float x, float y, float size) {
+        float r = size * 0.5f;
+        g.setColor(t.blessing ? new Color(214, 200, 120, 210) : new Color(196, 110, 86, 210));
+        g.fill(new java.awt.geom.Ellipse2D.Float(x - r, y - r, size, size));
+        g.setColor(new Color(60, 36, 16, 235));
+        g.setStroke(new BasicStroke(Math.max(1f, size * 0.09f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new java.awt.geom.Ellipse2D.Float(x - r, y - r, size, size));
+        float u = size * 0.28f;
+        switch (t) {
+            case FERTILE:
+                // An ear of wheat.
+                g.draw(new java.awt.geom.Line2D.Float(x, y + u * 1.3f, x, y - u * 1.2f));
+                for (int k = 0; k < 3; k++) {
+                    float yy = y - u * 0.9f + k * u * 0.7f;
+                    g.draw(new java.awt.geom.Line2D.Float(x, yy + u * 0.3f, x - u * 0.6f, yy));
+                    g.draw(new java.awt.geom.Line2D.Float(x, yy + u * 0.3f, x + u * 0.6f, yy));
+                }
+                break;
+            case IRON:
+                // An anvil.
+                g.fill(new java.awt.geom.Rectangle2D.Float(x - u * 1.2f, y - u * 0.6f, u * 2.2f, u * 0.6f));
+                g.fill(new java.awt.geom.Rectangle2D.Float(x - u * 0.4f, y, u * 0.8f, u * 0.6f));
+                g.fill(new java.awt.geom.Rectangle2D.Float(x - u * 0.9f, y + u * 0.6f, u * 1.8f, u * 0.4f));
+                break;
+            case GAME:
+                // Antlers.
+                g.draw(new java.awt.geom.Line2D.Float(x - u * 0.3f, y + u, x - u, y - u));
+                g.draw(new java.awt.geom.Line2D.Float(x + u * 0.3f, y + u, x + u, y - u));
+                g.draw(new java.awt.geom.Line2D.Float(x - u * 0.7f, y - u * 0.2f, x - u * 1.2f, y - u * 0.4f));
+                g.draw(new java.awt.geom.Line2D.Float(x + u * 0.7f, y - u * 0.2f, x + u * 1.2f, y - u * 0.4f));
+                break;
+            case LEAN:
+                // Stones.
+                for (int k = 0; k < 3; k++) {
+                    float sx = x + (k - 1) * u * 0.8f, sy = y + (k == 1 ? -u * 0.4f : u * 0.3f);
+                    g.fill(new java.awt.geom.Ellipse2D.Float(sx - u * 0.35f, sy - u * 0.28f, u * 0.7f, u * 0.56f));
+                }
+                break;
+            case WOLVES:
+                // A paw: four toes and a pad.
+                g.fill(new java.awt.geom.Ellipse2D.Float(x - u * 0.6f, y - u * 0.1f, u * 1.2f, u * 1.0f));
+                for (int k = 0; k < 4; k++) {
+                    float tx = x + (k - 1.5f) * u * 0.55f, ty = y - u * (k == 0 || k == 3 ? 0.55f : 0.9f);
+                    g.fill(new java.awt.geom.Ellipse2D.Float(tx - u * 0.22f, ty - u * 0.22f, u * 0.44f, u * 0.44f));
+                }
+                break;
+            case OUTLAWS:
+                // Crossed daggers.
+                g.draw(new java.awt.geom.Line2D.Float(x - u, y - u, x + u, y + u));
+                g.draw(new java.awt.geom.Line2D.Float(x + u, y - u, x - u, y + u));
+                g.draw(new java.awt.geom.Line2D.Float(x - u * 0.9f, y + u * 0.4f, x - u * 0.4f, y + u * 0.9f));
+                g.draw(new java.awt.geom.Line2D.Float(x + u * 0.9f, y + u * 0.4f, x + u * 0.4f, y + u * 0.9f));
+                break;
+            case WET:
+                // Rain drops.
+                for (int k = 0; k < 3; k++) {
+                    float dx = x + (k - 1) * u * 0.8f, dy = y + (k == 1 ? u * 0.3f : -u * 0.2f);
+                    g.draw(new java.awt.geom.Line2D.Float(dx + u * 0.2f, dy - u * 0.6f, dx - u * 0.15f, dy + u * 0.4f));
+                }
+                break;
+            case HARSH:
+            default:
+                // A snowflake.
+                for (int k = 0; k < 3; k++) {
+                    double a = k * Math.PI / 3;
+                    float ax = (float) Math.cos(a) * u * 1.2f, ay = (float) Math.sin(a) * u * 1.2f;
+                    g.draw(new java.awt.geom.Line2D.Float(x - ax, y - ay, x + ax, y + ay));
+                }
+                break;
+        }
     }
 
     /** A small gold pennant on a staff: this region is yours. */
