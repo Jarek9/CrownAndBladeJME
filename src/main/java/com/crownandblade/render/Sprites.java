@@ -233,6 +233,19 @@ public final class Sprites {
         return sheets.get("mine")[0];
     }
 
+    /** The sprite of an old site: a ruined fort, standing stones, a shrine. */
+    public Frame landmark(com.crownandblade.world.Landmarks.Kind kind) {
+        switch (kind) {
+            case RUIN:
+                return sheets.get("ruin")[0];
+            case STONES:
+                return sheets.get("stones")[0];
+            case SHRINE:
+            default:
+                return sheets.get("shrine")[0];
+        }
+    }
+
     public Frame well() {
         return sheets.get("well")[0];
     }
@@ -492,6 +505,9 @@ public final class Sprites {
         }
         jobs.add(new Job("well", 0, 1.6, 2.6, SCALE, Structures::well));
         jobs.add(new Job("mine", 0, 2.4, 2.6, SCALE, Structures::mine));
+        jobs.add(new Job("ruin", 0, 7.4, 4.2, SCALE, Structures::ruin));
+        jobs.add(new Job("stones", 0, 5.2, 3.0, SCALE, Structures::stones));
+        jobs.add(new Job("shrine", 0, 1.0, 2.6, SCALE, Structures::shrine));
         jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
         for (int f = 0; f < Structures.BANNER_FRAMES; f++) {
             final int ff = f;

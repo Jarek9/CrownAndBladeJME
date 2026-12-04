@@ -616,6 +616,11 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.river", map.riverName(i), fords.size(), near == null ? "-" : near.name),
                     fords.isEmpty() ? -1f : fords.get(0)[0], fords.isEmpty() ? -1f : fords.get(0)[1]);
         }
+        for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            // The old places: worth knowing before the first march.
+            Settlement near = nearestVillage(l.x, l.z);
+            log.post(I18n.get(l.kind.key() + ".found", l.name, near == null ? "-" : near.name), l.x, l.z);
+        }
         int fens = Math.round(map.marshShare() * 100f);
         if (fens >= 2) {
             // Bogs: where an army slows, roads bend round, and summers bring fever.
@@ -2457,6 +2462,11 @@ public class BattleState extends BaseAppState {
         java.util.List<float[]> dots = new java.util.ArrayList<>();
         java.util.List<float[]> figures = new java.util.ArrayList<>();
 
+        for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            // The old places as small stone-grey marks, under everything else.
+            dots.add(new float[]{l.x, l.z, 0.12f, 0.10f, 0.08f, 3.4f});
+            dots.add(new float[]{l.x, l.z, 0.80f, 0.78f, 0.70f, 2.4f});
+        }
         for (Settlement s : settlements.all()) {
             // A village in trouble wears a frame in the trouble's colour
             // under its dot, so it shows even when it is off the screen.

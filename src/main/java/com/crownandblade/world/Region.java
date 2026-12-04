@@ -47,6 +47,8 @@ public final class Region implements java.io.Serializable {
         paths.preferPopulated(sites);
         // The roads the villages wore between them long before any war.
         Roads.lay(map, paths, settlements.all());
+        // And the places older than the villages: a ruin, the stones, a shrine.
+        map.setLandmarks(Landmarks.place(map, paths, settlements.all(), seed));
         Set<String> used = new HashSet<>();
         for (Settlement s : settlements.all()) {
             String n;

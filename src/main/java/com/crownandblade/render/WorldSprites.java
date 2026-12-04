@@ -183,6 +183,10 @@ public final class WorldSprites {
         smoke.setWind(wind);
     }
 
+    public Frame landmarkFrame(com.crownandblade.world.Landmarks.Kind kind) {
+        return sprites.landmark(kind);
+    }
+
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         return sprites.house(KINDS[h.kind.ordinal()], h.variant, orientation, h.ruined,
@@ -233,6 +237,11 @@ public final class WorldSprites {
 
         for (float[] d : settlements.deposits()) {
             batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, ColorRGBA.White, LIFT_HOUSE);
+        }
+        for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
+            batch.add(sprites.landmark(l.kind), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
+                    LIFT_HOUSE);
         }
         for (Settlement s : settlements.all()) {
             fields(map, s);

@@ -494,6 +494,13 @@ public final class Conflict implements java.io.Serializable {
             chance *= 0.75f;
             edge = 0.8f;
         }
+        // Behind the old walls of a ruined fort: the stones turn blows and
+        // arrows from anyone outside them.
+        Landmarks.Site fort = map.landmarks().near(Landmarks.Kind.RUIN, t.x, t.z, Landmarks.RUIN_REACH);
+        if (fort != null && fort.distanceTo(u.x, u.z) > Landmarks.RUIN_REACH) {
+            chance *= 0.8f;
+            edge *= 0.85f;
+        }
         // Knee-deep in a fen a man cannot set his feet: he swings wild and
         // is struck while he flounders.
         float bogU = map.marshAt(u.x, u.z), bogT = map.marshAt(t.x, t.z);
@@ -715,6 +722,12 @@ public final class Conflict implements java.io.Serializable {
         if (b.holding) {
             // Shoulder to shoulder: men in a held line steady each other.
             want += 0.08f;
+        }
+        if ((b.holding || b.isCamped())
+                && map.landmarks().near(Landmarks.Kind.STONES, s.x, s.z, Landmarks.STONES_REACH) != null) {
+            // Among the old stones, where the kings of old were crowned, the
+            // men stand a little taller.
+            want += 0.1f;
         }
         want -= 0.3f * (1f - s.health / (float) s.maxHealth);
         if (s.target != null) {

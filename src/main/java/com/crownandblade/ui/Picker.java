@@ -46,7 +46,7 @@ public final class Picker {
     private static final float RAY_STEP = 6f;
 
     public enum Kind {
-        NONE, SHEEP, PLANT, VILLAGER, VILLAGE, CAPTAIN, SOLDIER, GROUND, LOOT
+        NONE, SHEEP, PLANT, VILLAGER, VILLAGE, CAPTAIN, SOLDIER, GROUND, LOOT, LANDMARK
     }
 
     public static final class Pick {
@@ -59,6 +59,7 @@ public final class Picker {
         public Warband.Soldier soldier;
         public Warband band;
         public com.crownandblade.world.Remnants.Loot loot;
+        public com.crownandblade.world.Landmarks.Site landmark;
         public float x, z;
 
         public boolean isEmpty() {
@@ -104,6 +105,20 @@ public final class Picker {
                     best.x = s.x;
                     best.z = s.z;
                 }
+            }
+        }
+
+        for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
+            float depth = frameDepth(cam, cursor, l.x, map.elevationAt(l.x, l.z), l.z,
+                    sprites.landmarkFrame(l.kind), size);
+            if (depth < bestDepth) {
+                bestDepth = depth;
+                best = new Pick();
+                best.kind = Kind.LANDMARK;
+                best.landmark = l;
+                best.x = l.x;
+                best.z = l.z;
             }
         }
 
@@ -318,6 +333,8 @@ public final class Picker {
                 return I18n.get("stats.soldier");
             case LOOT:
                 return I18n.get("loot." + pick.loot.kind.name().toLowerCase(Locale.ROOT));
+            case LANDMARK:
+                return I18n.get(pick.landmark.kind.key());
             default:
                 return I18n.get("stats.title");
         }
@@ -339,6 +356,9 @@ public final class Picker {
                 return describeVillage(pick.settlement);
             case CAPTAIN:
                 return describeCaptain(pick.band);
+            case LANDMARK:
+                return I18n.get(pick.landmark.kind.key() + ".named", pick.landmark.name) + "\n"
+                        + I18n.get(pick.landmark.kind.key() + ".desc");
             case SOLDIER:
                 return describeSoldier(pick.soldier);
             case LOOT: {

@@ -419,6 +419,130 @@ public final class Structures {
     }
 
     /**
+     * The ruin of an old hill fort: the stumps of a square keep and of a
+     * curtain wall round it, broken to different heights, a fallen tower
+     * and rubble in the grass. About twelve units across.
+     */
+    public static void ruin(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.5;
+        Mat wall = stone(0x8A8478, 0.30);
+        Mat top = stone(0x6E7A58, 0.25);
+        // Curtain wall: a ring of segments, every so often broken down to
+        // the footings, with its height wandering where it still stands.
+        int segs = 16;
+        double rad = 5.2;
+        for (int i = 0; i < segs; i++) {
+            double a0 = 2 * Math.PI * i / segs + 0.1, a1 = 2 * Math.PI * (i + 1) / segs + 0.1;
+            double gap = hash(i * 13 + 7);
+            if (gap < 0.22) {
+                continue;
+            }
+            double h = gap < 0.4 ? 0.35 : 0.6 + hash(i * 5 + 1) * 1.5;
+            double am = (a0 + a1) / 2;
+            double len = rad * Math.sin((a1 - a0) / 2) * 1.02;
+            V c = V.of(Math.cos(am) * rad, h / 2, Math.sin(am) * rad);
+            V along = V.of(-Math.sin(am), 0, Math.cos(am)).mul(len);
+            V out = V.of(Math.cos(am), 0, Math.sin(am)).mul(0.32);
+            r.box(s.w(c), s.wd(along.x, 0, along.z), s.wd(0, h / 2, 0), s.wd(out.x, 0, out.z), wall);
+            // Turf on the broken top.
+            r.box(s.w(c.x, h + 0.04, c.z), s.wd(along.x * 0.95, 0, along.z * 0.95), s.wd(0, 0.05, 0),
+                    s.wd(out.x * 1.05, 0, out.z * 1.05), top);
+        }
+        // The keep: three walls still standing to different heights, the
+        // fourth gone, and a dark doorway.
+        double k = 1.6;
+        double[][] keep = {{0, -k, 3.4}, {k, 0, 2.6}, {0, k, 1.4}};
+        for (int i = 0; i < keep.length; i++) {
+            double[] w = keep[i];
+            double h = w[2];
+            boolean ew = w[0] == 0;
+            s.box(w[0], h / 2, w[1], ew ? k + 0.3 : 0.3, h / 2, ew ? 0.3 : k + 0.3, wall);
+            s.box(w[0], h + 0.04, w[1], ew ? k + 0.25 : 0.32, 0.05, ew ? 0.32 : k + 0.25, top);
+        }
+        s.box(0, 0.75, -k - 0.31, 0.45, 0.75, 0.02, DARK);
+        // Windows in the tallest wall.
+        s.box(-0.7, 2.6, -k - 0.31, 0.16, 0.3, 0.02, DARK);
+        s.box(0.7, 2.6, -k - 0.31, 0.16, 0.3, 0.02, DARK);
+        // A tower that fell outwards long ago, lying as a line of drums.
+        for (int i = 0; i < 5; i++) {
+            r.ellipsoid(s.w(3.2 + i * 0.75, 0.45, 2.6 + i * 0.45), s.wd(0.5, 0, 0.3), s.wd(0, 0.45, 0),
+                    s.wd(-0.25, 0, 0.45), wall);
+        }
+        // Rubble.
+        for (int i = 0; i < 22; i++) {
+            double a = hash(i * 3 + 11) * Math.PI * 2;
+            double d = 1.0 + hash(i * 7 + 3) * 5.0;
+            double sz = 0.15 + hash(i * 11 + 5) * 0.3;
+            r.sphere(s.w(Math.cos(a) * d, sz * 0.6, Math.sin(a) * d), sz, wall);
+        }
+    }
+
+    /** A ring of standing stones, some leaning, one fallen, and a flat altar stone. */
+    public static void stones(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.55;
+        Mat grey = stone(0x8C8A82, 0.35);
+        Mat lichen = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double n = Math.sin(x * 17 + Math.sin(z * 13) * 2) * Math.sin(y * 21 + Math.sin(x * 11) * 2);
+            double moss = Math.max(0, n) * 0.5 + Math.max(0, ny - 0.5) * 0.6;
+            double k = 0.85 + 0.15 * Math.sin(x * 51 + y * 37);
+            out[0] = (0.55 - moss * 0.15) * k;
+            out[1] = (0.54 + moss * 0.05) * k;
+            out[2] = (0.50 - moss * 0.20) * k;
+        });
+        int n = 11;
+        double rad = 3.4;
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            double h = 1.3 + hash(i * 17 + 3) * 1.1;
+            double lean = (hash(i * 5 + 9) - 0.5) * 0.35;
+            V base = V.of(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+            if (i == 4) {
+                // Fallen: lying in the grass where it toppled outwards.
+                r.box(s.w(Math.cos(a) * (rad + 1.0), 0.25, Math.sin(a) * (rad + 1.0)),
+                        s.wd(Math.cos(a) * h * 0.5, 0, Math.sin(a) * h * 0.5), s.wd(0, 0.25, 0),
+                        s.wd(-Math.sin(a) * 0.35, 0, Math.cos(a) * 0.35), lichen);
+                continue;
+            }
+            V tangent = V.of(-Math.sin(a), 0, Math.cos(a));
+            V up = V.of(Math.cos(a) * lean, 1, Math.sin(a) * lean).norm();
+            V c = base.add(up.mul(h / 2));
+            r.box(s.w(c), s.wd(tangent.x * 0.38, 0, tangent.z * 0.38), s.wd(up.x * h / 2, up.y * h / 2, up.z * h / 2),
+                    s.wd(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22), i % 3 == 0 ? grey : lichen);
+        }
+        // The altar stone in the middle.
+        s.box(0, 0.22, 0, 0.9, 0.22, 0.5, grey);
+    }
+
+    /** A wayside shrine: a stone plinth, a little gabled roof over a carved figure, a candle. */
+    public static void shrine(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.55;
+        Mat st = stone(0x9A9284, 0.25);
+        s.box(0, 0.25, 0, 0.42, 0.25, 0.42, st);
+        s.box(0, 0.95, 0, 0.12, 0.45, 0.12, Mat.of(0x6E4A2A));
+        // The niche: a box on the post with a figure in it.
+        s.box(0, 1.55, 0, 0.32, 0.28, 0.24, Mat.of(0x5A3A22));
+        s.box(0, 1.55, 0.25, 0.22, 0.2, 0.01, DARK);
+        r.capsule(s.w(0, 1.42, 0.24), s.w(0, 1.66, 0.24), 0.06, Mat.of(0xD8CCA8));
+        r.sphere(s.w(0, 1.7, 0.24), 0.05, Mat.of(0xD8CCA8));
+        s.roofGable(0.42, 0.34, 2.0, 0.22, thatch(0x7A5A3A, 0), true);
+        // A candle and a posy at the foot.
+        r.capsule(s.w(0.25, 0.5, 0.3), s.w(0.25, 0.62, 0.3), 0.03, Mat.of(0xF0E8D0));
+        r.sphere(s.w(-0.22, 0.55, 0.32), 0.07, Mat.of(0xC8A040));
+        r.sphere(s.w(-0.12, 0.55, 0.34), 0.05, Mat.of(0xB04848));
+    }
+
+    private static double hash(int i) {
+        long h = i * 0x9E3779B97F4A7C15L;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return ((h >>> 11) & 0x1FFFFFFFFFFFFFL) / (double) (1L << 53);
+    }
+
+    /**
      * An iron mine in the hillside: a mound of grey rock, a timbered adit
      * going into it, and a spoil heap of rust-red ore beside the mouth.
      */

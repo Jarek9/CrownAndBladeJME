@@ -208,6 +208,18 @@ public final class BattleMap implements java.io.Serializable {
         return Math.max(a, b) + 0.15f;
     }
 
+    /** Ruins, stones and shrines; null in old saves and before the region is laid out. */
+    private Landmarks landmarks;
+    private static final Landmarks NO_LANDMARKS = new Landmarks();
+
+    public Landmarks landmarks() {
+        return landmarks == null ? NO_LANDMARKS : landmarks;
+    }
+
+    void setLandmarks(Landmarks landmarks) {
+        this.landmarks = landmarks;
+    }
+
     /** How boggy each vertex is, 0 firm ground .. 1 open bog; null in old saves. */
     private float[] marsh;
 

@@ -306,7 +306,7 @@ public final class Vegetation implements java.io.Serializable {
         float road = Math.max(map.tracks().roadAt(x, z),
                 Math.max(map.tracks().roadAt(x + 1.5f, z), map.tracks().roadAt(x - 1.5f, z)));
         road = Math.max(road, Math.max(map.tracks().roadAt(x, z + 1.5f), map.tracks().roadAt(x, z - 1.5f)));
-        if (road > 0.1f) {
+        if (road > 0.1f || map.landmarks().occupied(x, z, 2f)) {
             free = 0f;
         }
         if (free <= 0.02f) {

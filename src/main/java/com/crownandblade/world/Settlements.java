@@ -729,6 +729,12 @@ public final class Settlements implements java.io.Serializable {
             reckonCrafts();
         }
         for (Settlement s : settlements) {
+            if (s.population() > 0 && map.landmarks().near(Landmarks.Kind.SHRINE, s.x, s.z,
+                    Landmarks.SHRINE_REACH) != null) {
+                // Prayers at the shrine on the road: a little more patience
+                // with a lord's demands.
+                s.loyalty = Math.min(1f, s.loyalty + 0.003f);
+            }
             migrate(s);
             fetchLoot(s);
             sendCaravan(s);

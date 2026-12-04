@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update52** (2026-12-04)
+Ostatnia aktualizacja: **update53** (2026-12-04)
 
 ---
 
@@ -24,6 +24,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Wieś obok mokradeł latem częściej łapie gorączkę (do ×4), ale ma trzcinę na dachy: dom kosztuje o 35% mniej drewna.
   - Walczący w wodzie po kolana trafia rzadziej i łatwiej obrywa (dotyczy tylko walki wręcz).
   - Na początku gry dziennik podaje, jaką część krainy zajmują mokradła.
+- Dawne miejsca (`Landmarks`, update53), 3–5 na region:
+  - ruiny warowni na najbardziej wybitnym wzgórzu: obrońcy w murach są trafiani o 20% rzadziej i dostają o 15% mniejsze obrażenia;
+  - kamienne kręgi na otwartych wyżynach: oddział w obozie lub szyku ma wyższe morale;
+  - kapliczka przy drodze między wioskami: wioski w promieniu 80 powoli zyskują lojalność.
+
+  Każde miejsce ma nazwę, kartę po kliknięciu, wpis w dzienniku na starcie i znacznik na minimapie. Roślinność i drogi je omijają.
 - Pogoda: deszcz, błoto, susza, pożary (`Wildfire`).
 - Pory roku: rok ma 160 dni, w tym 20 dni zimy.
 - Ścieżki wydeptują się same (`Tracks`).
@@ -49,6 +55,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Rywale robią odwrót, leczenie w obozie, rozejmy i koalicje.
 - Rywale wykorzystują cechy regionu.
 - Słabszy rywal broni przeprawy na swoim brzegu (update48).
+- Rywal w przewadze wroga (1.1–3.3×) zajmuje pobliskie ruiny, jeśli zdąży przed wrogiem, i broni się w nich (update53).
 - Rywal ceni wyżej wioski górnicze (×1.35) i drwali (×1.1) jako cel podboju (update50).
 - Bandy (`Bandits`), zwierzęta (`Fauna`) i porucznicy.
 
@@ -58,6 +65,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Animowane figury: 16 klatek na 8 kierunków.
 - Mosty są modelem 3D (`BridgeMesh`).
 - Drogi widać na terenie (z kałużami po deszczu) i na minimapie.
+- Duszki 3D ruin, kamiennego kręgu i kapliczki w atlasie (`Structures.ruin/stones/shrine`, update53).
 - Mokradła w teksturze terenu: oliwkowa turzyca w kępach, ciemne torfowe oczka z odbiciem nieba i obwódką błota. Na minimapie mają osobny kolor (update52).
 - Tabliczka z symbolem fachu (snop, ryba, łuk, topór, kilof) wisi nad każdą wyspecjalizowaną wioską, pod znacznikami kłopotów (update51).
 - Proceduralne dźwięki (`Sfx`) i ambient.
@@ -114,6 +122,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Naprawić P1 (zawieszone oblężenie).
 
 **Opcje gracza**
+- [ ] Odbudowa ruin przez gracza na własny gródek (koszt drewna i ludzi).
 - [ ] Rozkaz „Spal most” / „Broń przeprawy” dla gracza.
 - [ ] Zlecenie wiosce budowy mostu w zamian za drewno lub żywność.
 
@@ -130,7 +139,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update52** | Mokradła: generator `Marshes`, spowolnienie marszu, koszty w `Pathfinder` i `Roads`, trzcina (`Vegetation.Species.REED` i sprite w `Trees`), gorączka bagienna, tańsze domy dzięki trzcinie, kara w walce w bagnie, tekstura terenu, minimapa, komunikat startowy. |
+| **update53** | Dawne miejsca (`Landmarks`): ruiny, kamienne kręgi i kapliczki z rozmieszczeniem, efektami w walce, morale i lojalności, AI broniącym się w ruinach, duszkami, kartą w `Picker`, komunikatami i minimapą. |
+| update52 | Mokradła: generator `Marshes`, spowolnienie marszu, koszty w `Pathfinder` i `Roads`, trzcina (`Vegetation.Species.REED` i sprite w `Trees`), gorączka bagienna, tańsze domy dzięki trzcinie, kara w walce w bagnie, tekstura terenu, minimapa, komunikat startowy. |
 | update51 | Pobór zależny od fachu (`Warband.tradeWeapon`), wyższy limit poboru w wioskach rolniczych, opis na karcie wioski, tabliczki fachu w `VillageMarkers`. |
 | update50 | Specjalizacja wiosek (`Settlement.Craft`): rejestr produkcji, wybór fachu względem regionu z histerezą i wygasaniem, +20% plonu, preferencje zawodów, karawany drewna i żelaza za żywność, nowe komunikaty. Rywale cenią wioski górnicze. Poprawka: nosiciel żywności zawrócony przez wojnę oddawał ładunek jako drewno. |
 | update49 | Sieć dróg (`Roads`): drzewo rozpinające wiosek z dodatkowymi połączeniami, A* z kosztem wzniesień i rabatem za istniejącą drogę (powstają trakty), wygładzone łuki. Drogi to trwałe zużycie w `Tracks`. `Pathfinder` preferuje drogi i trzyma się ich na zakrętach. Nowy most dostaje drogę wieś–most–druga strona. Roślinność omija drogi, a minimapa je rysuje. Plan rozwoju przeniesiony do `README.md`. |
@@ -182,6 +192,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `LandPic -Dregion=N` (update53): obrazek PNG z rozmieszczeniem dawnych miejsc.
+- `RuinTest -Dregion=N`: słabszy rywal zajmuje ruiny i trzyma szyk.
 - `MarshPic` (update52): obrazek PNG mokradeł w 6 regionach z ich udziałem w lądzie.
 - `FenInfo <regiony>`: mokradła wokół wiosek i pól.
 - `LevyTest` (update51): uzbrojenie rekrutów według fachu wioski.

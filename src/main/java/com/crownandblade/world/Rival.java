@@ -100,6 +100,11 @@ public final class Rival implements java.io.Serializable {
         if (holdCrossing(threat, mine, theirs)) {
             return;
         }
+        // Outnumbered with an old fort close by: he gets behind its walls
+        // before the enemy reaches him, and makes them come to him there.
+        if (holdRuin(threat, mine, theirs)) {
+            return;
+        }
 
         // Beaten, or bleeding: he breaks off and rides for his own land before
         // the fight takes him and his house with it. Living to fight again is
@@ -813,6 +818,40 @@ public final class Rival implements java.io.Serializable {
             band.orderMove(best[0], best[1]);
         }
         heldBank = best;
+        return true;
+    }
+
+    private transient Landmarks.Site heldRuin;
+
+    private boolean holdRuin(Warband threat, float mine, float theirs) {
+        BattleMap map = band.map();
+        Landmarks.Site fort = map == null || threat == null ? null
+                : map.landmarks().near(Landmarks.Kind.RUIN, band.x(), band.z(), 70f);
+        boolean worth = fort != null && theirs >= mine * 1.1f && mine >= theirs * 0.3f
+                && band.captain.distanceTo(threat.captain) < 120f
+                // He has to get there first.
+                && fort.distanceTo(band.x(), band.z()) + 6f < fort.distanceTo(threat.x(), threat.z());
+        if (!worth && heldRuin != null && fort == heldRuin && threat != null
+                && theirs >= mine * 1.1f && fort.distanceTo(band.x(), band.z()) < Landmarks.RUIN_REACH) {
+            // Already inside: he stays, whoever is closer now.
+            worth = true;
+        }
+        if (!worth) {
+            if (heldRuin != null) {
+                heldRuin = null;
+                band.holding = false;
+            }
+            return false;
+        }
+        campSite = null;
+        if (band.captain.distanceTo(fort.x, fort.z) < 3f) {
+            if (!band.holding) {
+                band.orderHold();
+            }
+        } else if (heldRuin != fort || band.order() != Warband.Order.MOVE) {
+            band.orderMove(fort.x, fort.z);
+        }
+        heldRuin = fort;
         return true;
     }
 
