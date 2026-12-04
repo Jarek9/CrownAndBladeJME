@@ -178,6 +178,8 @@ public final class Settlements implements java.io.Serializable {
 
     /** Hunters with bows stop this far off their quarry and shoot. */
     private static final float BOWSHOT = 7f;
+    /** How close a knife or a spear has to be to an animal to strike. */
+    private static final float STAB_REACH = 0.8f;
     private final List<float[]> huntShots = new ArrayList<>();
 
     /** Arrows loosed by hunters since the last call, as {x0, z0, x1, z1}. */
@@ -519,16 +521,38 @@ public final class Settlements implements java.io.Serializable {
                 if (v.prey != null && !v.carrying && !v.working) {
                     v.targetX = v.prey.x;
                     v.targetZ = v.prey.z;
+                    boolean bow = v.weapon == Settlement.Weapon.BOW;
+                    float reach = bow ? BOWSHOT : STAB_REACH;
                     // An archer stops at bowshot; everyone else has to close.
-                    if (v.weapon == Settlement.Weapon.BOW
-                            && v.distanceTo(v.prey.x, v.prey.z) < BOWSHOT) {
+                    // Within reach the kill starts at once - waiting for the
+                    // next morning's round of jobs let the animal wander off
+                    // and left the hunter stabbing at the air from yards away.
+                    if (v.distanceTo(v.prey.x, v.prey.z) < reach) {
                         v.targetX = v.x;
                         v.targetZ = v.z;
                         v.face(v.prey.x - v.x, v.prey.z - v.z);
+                        if (v.hasWorkSite) {
+                            v.working = true;
+                            // A knife or a spear at arm's length is quick
+                            // work; arrows take a few shots.
+                            v.workLeft = bow ? 0.35f + rng.nextFloat() * 0.3f : 0.12f + rng.nextFloat() * 0.08f;
+                            v.prey.hunted = true;
+                        }
                     }
+                }
+                if (v.working && v.prey != null && v.weapon != Settlement.Weapon.BOW
+                        && v.distanceTo(v.prey.x, v.prey.z) > STAB_REACH * 1.6f) {
+                    // The animal broke away mid-kill: after it, close in again.
+                    v.working = false;
                 }
                 if (v.working) {
                     v.workLeft -= gameDays;
+                    if (v.prey != null && v.workLeft <= 0f && vegetationRef != null && faunaRef != null) {
+                        // The kill is done: he shoulders the carcass and turns
+                        // for home now, not tomorrow.
+                        step(s, v, vegetationRef, faunaRef, lastPassDay);
+                        continue;
+                    }
                     // Work has its own beat, independent of ground covered.
                     v.setAct(Unit.Act.WORK);
                     if (v.prey != null) {
@@ -549,7 +573,9 @@ public final class Settlements implements java.io.Serializable {
                 float dx = v.targetX - v.x;
                 float dz = v.targetZ - v.z;
                 float dist = (float) Math.sqrt(dx * dx + dz * dz);
-                if (dist < 1.2f) {
+                // Closing on an animal he goes right up to it; anywhere else
+                // near enough is near enough.
+                if (dist < (v.prey != null && !v.carrying ? 0.4f : 1.2f)) {
                     v.setAct(Unit.Act.IDLE);
                     v.tick(gameDays);
                     continue;
@@ -694,6 +720,11 @@ public final class Settlements implements java.io.Serializable {
             if (v.hasWorkSite) {
                 v.idleDays = 0;
             }
+            return;
+        }
+        if (v.prey != null) {
+            // A hunter starts his kill when he is on the animal, which the
+            // frame-by-frame chase sees to; the morning round leaves him be.
             return;
         }
         v.working = true;
