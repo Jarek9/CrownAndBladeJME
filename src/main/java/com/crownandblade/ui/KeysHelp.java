@@ -1,0 +1,107 @@
+package com.crownandblade.ui;
+
+import com.crownandblade.core.I18n;
+import com.jme3.asset.AssetManager;
+import com.jme3.math.ColorRGBA;
+import com.jme3.math.Vector3f;
+import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
+import com.simsilica.lemur.Container;
+import com.simsilica.lemur.HAlignment;
+import com.simsilica.lemur.Insets3f;
+import com.simsilica.lemur.Label;
+
+/**
+ * Every key and click on one sheet, opened with F2 or "?": the map and the
+ * camera on the left, the lord's orders on the right. The game holds still
+ * while it is open, like the menu.
+ */
+public final class KeysHelp {
+
+    /** Map and camera: key, then the message key for what it does. */
+    private static final String[][] GENERAL = {
+        {"help.key.rmb", "help.rmb"},
+        {"help.key.shiftrmb", "help.shiftrmb"},
+        {"help.key.lmb", "help.lmb"},
+        {"help.key.scroll", "help.scroll"},
+        {"help.key.wheel", "help.wheel"},
+        {"help.key.space", "help.pause"},
+        {"+ / -", "help.speed"},
+        {"Y / N", "help.answer"},
+        {"M", "help.sound"},
+        {"F", "help.theme"},
+        {"F1", "help.panel"},
+        {"F2 / ?", "help.help"},
+        {"F5", "help.save"},
+        {"Esc", "help.menu"},
+    };
+
+    /** The command bar: key and the command it gives. */
+    private static final String[][] ORDERS = {
+        {"C", "camp"}, {"R", "recruit"}, {"G", "food"}, {"E", "arms"},
+        {"T", "trade"}, {"O", "pigeon"}, {"H", "find"}, {"K", "hold"},
+        {"B", "retreat"}, {"1", "passive"}, {"2", "neutral"}, {"3", "aggressive"},
+        {"P", "promote"}, {"J", "merge"}, {"Tab", "next"}, {"L", "news"},
+    };
+
+    private final Node root = new Node("keys-help");
+    private final Node parent;
+
+    public KeysHelp(Node parent, AssetManager assets, float width, float height, float fontSize) {
+        this.parent = parent;
+        root.attachChild(CommandBar.flat(assets, "help-dim", 0, 0, width, height,
+                new ColorRGBA(0f, 0f, 0f, 0.55f)));
+        // Smaller type on a small window, so both columns always fit.
+        float size = Math.max(10f, Math.min(fontSize * 0.78f, height / 42f));
+        Container panel = new Container();
+        panel.setInsets(new Insets3f(12f, 20f, 12f, 20f));
+        Label title = panel.addChild(new Label(I18n.get("help.title")), 0, 0);
+        title.setFontSize(size * 1.35f);
+        title.setColor(UiStyle.TEXT_HOT);
+        title.setInsets(new Insets3f(0f, 0f, 10f, 0f));
+        int row = 1;
+        for (String[] k : GENERAL) {
+            String key = k[0].startsWith("help.") ? I18n.get(k[0]) : k[0];
+            cell(panel, key, row, 0, size, true);
+            cell(panel, I18n.get(k[1]), row, 1, size, false);
+            row++;
+        }
+        row = 1;
+        for (String[] o : ORDERS) {
+            cell(panel, o[0], row, 2, size, true);
+            cell(panel, I18n.get("cmd." + o[1]) + " - " + I18n.get("tip." + o[1]), row, 3, size, false);
+            row++;
+        }
+        Label close = panel.addChild(new Label(I18n.get("help.close")), 18, 0);
+        close.setFontSize(size * 0.9f);
+        close.setColor(CommandBar.DIM);
+        close.setInsets(new Insets3f(10f, 0f, 0f, 0f));
+        Vector3f s = panel.getPreferredSize();
+        float scale = Math.min(1f, (width - 24f) / s.x);
+        panel.setLocalScale(scale);
+        panel.setLocalTranslation(Math.round(width * 0.5f - s.x * scale * 0.5f),
+                Math.round(height * 0.5f + s.y * scale * 0.5f), 1f);
+        root.attachChild(panel);
+        root.setLocalTranslation(0f, 0f, 31f);
+    }
+
+    private static void cell(Container panel, String text, int row, int col, float size, boolean key) {
+        Label l = panel.addChild(new Label(text), row, col);
+        l.setFontSize(size);
+        l.setColor(key ? UiStyle.TEXT_HOT : UiStyle.TEXT);
+        l.setTextHAlignment(key ? HAlignment.Right : HAlignment.Left);
+        l.setInsets(new Insets3f(1f, col == 2 ? 28f : 4f, 1f, key ? 10f : 4f));
+    }
+
+    public boolean isOpen() {
+        return root.getParent() != null;
+    }
+
+    public void open() {
+        parent.attachChild(root);
+    }
+
+    public void close() {
+        root.removeFromParent();
+    }
+}

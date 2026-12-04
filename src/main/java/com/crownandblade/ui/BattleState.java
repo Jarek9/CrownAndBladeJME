@@ -97,6 +97,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_YES = "cnb-battle-yes";
     private static final String IN_MENU = "cnb-battle-menu";
     private static final String IN_NO = "cnb-battle-no";
+    private static final String IN_HELP = "cnb-battle-help";
 
     private static final float PAN_SPEED = 420f;
 
@@ -285,8 +286,17 @@ public class BattleState extends BaseAppState {
                 return;
             }
             switch (name) {
+                case IN_HELP:
+                    if (help.isOpen()) {
+                        closeHelp();
+                    } else if (!menu.isOpen() && !finished) {
+                        openHelp();
+                    }
+                    break;
                 case IN_BACK:
-                    if (trade.isOpen()) {
+                    if (help.isOpen()) {
+                        closeHelp();
+                    } else if (trade.isOpen()) {
                         trade.close();
                     } else if (finished) {
                         leave();
@@ -579,6 +589,7 @@ public class BattleState extends BaseAppState {
 
         stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
 
+        help = new KeysHelp(ui, app.getAssetManager(), width, height, fontSize);
         menu = new GameMenu(ui, app.getAssetManager(), width, height, fontSize,
                 this::closeMenu, this::saveBattle, () -> {
                     closeMenu();
@@ -793,13 +804,14 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_PIGEON, new KeyTrigger(KeyInput.KEY_O));
         im.addMapping(IN_YES, new KeyTrigger(KeyInput.KEY_Y));
         im.addMapping(IN_MENU, new KeyTrigger(KeyInput.KEY_F1));
+        im.addMapping(IN_HELP, new KeyTrigger(KeyInput.KEY_F2), new KeyTrigger(KeyInput.KEY_SLASH));
         im.addMapping(IN_SAVE, new KeyTrigger(KeyInput.KEY_F5));
         im.addMapping(IN_NO, new KeyTrigger(KeyInput.KEY_N));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -813,7 +825,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -1762,6 +1774,9 @@ public class BattleState extends BaseAppState {
 
     /** True when the cursor is over the menu, the dock or the top bar. */
     private boolean overInterface() {
+        if (help != null && help.isOpen()) {
+            return true;
+        }
         if (menu != null && menu.isOpen()) {
             return true;
         }
@@ -1772,6 +1787,25 @@ public class BattleState extends BaseAppState {
         boolean dock = commandBar != null && commandBar.isVisible() && c.y < commandBar.height();
         boolean top = topBar != null && c.y > height - topBar.height();
         return dock || top;
+    }
+
+    private KeysHelp help;
+    private boolean pausedByHelp;
+
+    private void openHelp() {
+        pausedByHelp = !clock.isPaused();
+        if (pausedByHelp) {
+            clock.togglePause();
+        }
+        help.open();
+    }
+
+    private void closeHelp() {
+        help.close();
+        if (pausedByHelp && clock.isPaused()) {
+            clock.togglePause();
+        }
+        pausedByHelp = false;
     }
 
     private void openMenu() {
