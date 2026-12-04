@@ -35,6 +35,9 @@ public abstract class Unit implements java.io.Serializable {
     public int facing;
     public float animTime;
 
+    /** Out of the player's sight in close wood; recomputed several times a second. */
+    public transient boolean hidden;
+
     /** Combat: who is being fought, and the game days to the next blow. */
     public Unit target;
     public float attackTimer;

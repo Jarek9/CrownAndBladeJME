@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update56** (2026-12-04)
+Ostatnia aktualizacja: **update57** (2026-12-04)
 
 ---
 
@@ -35,6 +35,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Kto atakuje wręcz z lasu wroga na otwartym terenie, ma +8% do trafienia.
   - Rywal wybiera na zasadzkę najgęstszy las przy wiosce, a bandyci zakładają kryjówki w najgęstszym lesie.
   - Karta terenu pokazuje „Gęsty las” i procent osłony.
+- Ukrycie w lesie (`Concealment`, update57).
+  - Obcy żołnierz w gęstym lesie (osłona ≥ 0.55) znika z widoku gracza: nie ma go na ekranie, na minimapie, nie ma paska zdrowia i nie da się go kliknąć.
+  - Widać go dopiero, gdy ktoś gracza (wódz, żołnierz albo jego wioska) podejdzie na 14–19 jednostek, zależnie od gęstości lasu, albo gdy sam zacznie walczyć.
+  - Gdy wcześniej niewidoczny oddział wyłoni się w pobliżu, gra ostrzega komunikatem i rogiem.
+  - Rywale nie zauważają gracza ukrytego w lesie dalej niż 30 jednostek, chyba że walczy.
 - Dawne miejsca (`Landmarks`, update53), 3–5 na region:
   - ruiny warowni na najbardziej wybitnym wzgórzu: obrońcy w murach są trafiani o 20% rzadziej i dostają o 15% mniejsze obrażenia;
   - kamienne kręgi na otwartych wyżynach: oddział w obozie lub szyku ma wyższe morale;
@@ -159,7 +164,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update56** | Osłona lasu (`Vegetation.coverAt`, `BattleMap.coverAt/going`): spowolnienie, koszt tras, łuki, atak z lasu, zasadzki rywala i kryjówki band w lesie, karta terenu. |
+| **update57** | Ukrycie w lesie: `Concealment`, flaga `Unit.hidden`, pomijanie ukrytych w renderze, minimapie, paskach zdrowia i `Picker`, ostrzeżenie „wróg w lesie”, rywale nie widzą ukrytego gracza. |
+| update56 | Osłona lasu (`Vegetation.coverAt`, `BattleMap.coverAt/going`): spowolnienie, koszt tras, łuki, atak z lasu, zasadzki rywala i kryjówki band w lesie, karta terenu. |
 | update55 | Pasterze (`Job.SHEPHERD`): wybór pasterza, stróżowanie stada przed wilkami i myśliwymi, mleko i wełna. Wełniane płaszcze żołnierzy (`Soldier.cloak`) łagodzą zimę. Na karcie wioski jest wełna, na karcie armii płaszcze, a karta terenu pokazuje mokradło i wrzosowisko. |
 | update54 | Wrzosowiska i głazy: generator `Moors`, tekstura, roślinność, pastwiska, wolniejsze pola, sprite'y głazów, minimapa, komunikat startowy. |
 | update53 | Dawne miejsca (`Landmarks`): ruiny, kamienne kręgi i kapliczki z rozmieszczeniem, efektami w walce, morale i lojalności, AI broniącym się w ruinach, duszkami, kartą w `Picker`, komunikatami i minimapą. |
@@ -215,6 +221,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `HideTest` (update57): kto jest ukryty przy różnych odległościach gracza od lasu.
 - `CoverTest` (update56): rozkład osłony lasu w regionach i czas liczenia tras.
 - `ShepDbg -Ddays=N <regiony>` (update55): liczba pasterzy, zapasy wełny i liczebność owiec w czasie.
 - `MoorPic` (update54): obrazek PNG wrzosowisk i głazów w 6 regionach.

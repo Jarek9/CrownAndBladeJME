@@ -481,6 +481,13 @@ public final class Rival implements java.io.Serializable {
                 continue;
             }
             float d = band.captain.distanceTo(b.captain);
+            // A band lying up in close wood goes unnoticed until it is near
+            // - or fighting.
+            BattleMap map = band.map();
+            if (map != null && d > 30f && b.captain.target == null
+                    && Concealment.inHiding(map, b.captain)) {
+                continue;
+            }
             if (d < bestD) {
                 bestD = d;
                 best = b;

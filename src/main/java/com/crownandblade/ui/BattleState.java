@@ -1000,6 +1000,12 @@ public class BattleState extends BaseAppState {
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
         markers.update(tpf);
         sparks.update(tpf);
+        concealTimer -= tpf;
+        if (concealTimer <= 0f) {
+            concealTimer = 0.2f;
+            com.crownandblade.world.Concealment.update(map, regionState.bands, band, settlements);
+            spotHidden();
+        }
         healthBars.update(regionState.bands, settlements, focus.x, focus.z, zoom * 1.4f);
         troubles.update(tpf, settlements, map, getApplication().getCamera());
         dust.update(tpf, regionState.bands, clock.season(),
@@ -2032,6 +2038,31 @@ public class BattleState extends BaseAppState {
     private Geometry bridgeGeom;
     private int builtBridges = -1;
 
+    private float concealTimer;
+    /** Bands that were wholly out of sight in the woods at the last look. */
+    private final java.util.Set<Warband> unseen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * A band that was lost in the trees and now shows close by: the men cry
+     * out, so the player is not left to notice it himself.
+     */
+    private void spotHidden() {
+        for (Warband b : regionState.bands) {
+            if (b == band || !b.alive()) {
+                unseen.remove(b);
+                continue;
+            }
+            boolean hidden = com.crownandblade.world.Concealment.allHidden(b);
+            if (hidden) {
+                unseen.add(b);
+            } else if (unseen.remove(b) && band.alive() && band.captain.distanceTo(b.captain) < 45f
+                    && !regionState.diplomacy.atPeace(band.faction, b.faction)) {
+                log.post(I18n.get("msg.spotted", I18n.get(b.faction.key())), b.x(), b.z());
+                Sfx.play(Sfx.Cue.HORN, earshot(b.x(), b.z()));
+            }
+        }
+    }
+
     private void refreshBridges() {
         for (Object[] b : settlements.drainBridges()) {
             Settlement s = (Settlement) b[0];
@@ -2499,13 +2530,16 @@ public class BattleState extends BaseAppState {
         for (Warband b : regionState.bands) {
             ColorRGBA own = b.faction.colour();
             for (Warband.Soldier s : b.soldiers()) {
+                if (s.hidden) {
+                    continue;
+                }
                 if (s.deserted) {
                     dots.add(new float[]{s.x, s.z, 0.55f, 0.55f, 0.55f, 2.0f});
                 } else {
                     dots.add(new float[]{s.x, s.z, own.r, own.g, own.b, 2.2f});
                 }
             }
-            if (b.alive()) {
+            if (b.alive() && !b.captain.hidden) {
                 // Lords as figures in their faction's colour, over everything else.
                 ColorRGBA c = b.faction.colour();
                 figures.add(new float[]{b.x(), b.z(), c.r, c.g, c.b, b.lieutenant ? 9f : 12f,

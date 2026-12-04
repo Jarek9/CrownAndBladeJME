@@ -69,9 +69,11 @@ public final class HealthBars {
             if (!b.alive() || Math.abs(b.x() - focusX) > reach + 30f || Math.abs(b.z() - focusZ) > reach + 30f) {
                 continue;
             }
-            bar(b.captain, true);
+            if (!b.captain.hidden) {
+                bar(b.captain, true);
+            }
             for (Warband.Soldier s : b.soldiers()) {
-                if (!s.deserted) {
+                if (!s.deserted && !s.hidden) {
                     bar(s, false);
                 }
             }

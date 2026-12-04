@@ -289,6 +289,9 @@ public final class WorldSprites {
             ColorRGBA colour = b.faction.colour();
             boolean sailing = b.canSail();
             for (Warband.Soldier s : b.soldiers()) {
+                if (s.hidden) {
+                    continue;
+                }
                 ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
                 if (sailing && s.alive() && SettlementMesh.afloat(map, s.x, s.z)) {
                     inBoat(s.x, s.z, s.facing, seated(s), c);
@@ -296,7 +299,7 @@ public final class WorldSprites {
                 }
                 figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f);
             }
-            if (b.captain.alive()) {
+            if (b.captain.alive() && !b.captain.hidden) {
                 float g = groundOrHull(map, b.captain.x, b.captain.z, sailing);
                 if (sailing && SettlementMesh.afloat(map, b.captain.x, b.captain.z)) {
                     inBoat(b.captain.x, b.captain.z, b.captain.facing, seated(b.captain), colour);

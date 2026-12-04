@@ -169,6 +169,9 @@ public final class Picker {
 
         for (Warband band : bands) {
             for (Warband.Soldier s : band.soldiers()) {
+                if (s.hidden) {
+                    continue;
+                }
                 float depth = frameDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
                         sprites.frameOf(s), WorldSprites.FIGURE_SCALE);
                 if (depth < bestDepth) {
@@ -181,7 +184,7 @@ public final class Picker {
                     best.z = s.z;
                 }
             }
-            if (!band.alive()) {
+            if (!band.alive() || band.captain.hidden) {
                 continue;
             }
             Warband.Captain c = band.captain;
