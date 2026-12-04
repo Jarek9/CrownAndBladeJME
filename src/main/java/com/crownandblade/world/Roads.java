@@ -164,6 +164,102 @@ public final class Roads {
         return best;
     }
 
+    // ----------------------------------------------------------- causeways
+
+    /** Bog deep enough that a causeway is laid over it. */
+    public static final float CAUSEWAY_BOG = 0.25f;
+
+    /**
+     * The way a causeway would take from a village to a neighbour: the road
+     * between them, where it runs through a fen - a road is laid round a bog
+     * if at all possible, but sometimes there is no way round, and then it is
+     * a track through the mud. Only the village nearer the bog lays it.
+     *
+     * @return {smoothed way, length of it over bog}, or null when the way is dry
+     */
+    public static Object[] causewayRoute(BattleMap map, Pathfinder paths, Settlement a, Settlement b) {
+        List<float[]> found = search(map, paths, a.x, a.z, b.x, b.z, BOG);
+        if (found == null) {
+            return null;
+        }
+        List<float[]> way = smooth(smooth(found));
+        float bog = 0f, sx = 0f, sz = 0f;
+        for (int k = 1; k < way.size(); k++) {
+            float[] p = way.get(k - 1), q = way.get(k);
+            float mx = (p[0] + q[0]) * 0.5f, mz = (p[1] + q[1]) * 0.5f;
+            if (map.marshAt(mx, mz) > CAUSEWAY_BOG) {
+                float len = (float) Math.hypot(q[0] - p[0], q[1] - p[1]);
+                bog += len;
+                sx += mx * len;
+                sz += mz * len;
+            }
+        }
+        if (bog < 5f) {
+            return null;
+        }
+        sx /= bog;
+        sz /= bog;
+        if (Math.hypot(sx - a.x, sz - a.z) > Math.hypot(sx - b.x, sz - b.z)) {
+            return null;
+        }
+        return new Object[]{way, bog};
+    }
+
+    /**
+     * Lays a causeway: the road along the way, and over the bog a log road
+     * on firm fill that the map keeps as dry ground.
+     *
+     * @return the stretches over the bog, each {x0, z0, x1, z1, ...}
+     */
+    public static List<float[]> layCauseway(BattleMap map, Pathfinder paths, List<float[]> way) {
+        // The bog stretches first, while the map still shows them as bog.
+        List<float[]> spans = new ArrayList<>();
+        List<Float> run = new ArrayList<>();
+        for (int k = 0; k < way.size(); k++) {
+            float[] p = way.get(k);
+            boolean wet = map.marshAt(p[0], p[1]) > CAUSEWAY_BOG * 0.6f;
+            if (wet) {
+                if (run.isEmpty() && k > 0) {
+                    run.add(way.get(k - 1)[0]);
+                    run.add(way.get(k - 1)[1]);
+                }
+                run.add(p[0]);
+                run.add(p[1]);
+            } else if (!run.isEmpty()) {
+                run.add(p[0]);
+                run.add(p[1]);
+                spans.add(toArray(run));
+                run.clear();
+            }
+        }
+        if (!run.isEmpty()) {
+            spans.add(toArray(run));
+        }
+        spans.removeIf(sp -> sp.length < 6);
+        lay(map, way);
+        for (float[] sp : spans) {
+            map.buildCauseway(sp);
+        }
+        paths.setRoads(map.tracks());
+        return spans;
+    }
+
+    private static float[] toArray(List<Float> run) {
+        float[] out = new float[run.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = run.get(i);
+        }
+        return out;
+    }
+
+    private static float length(List<float[]> way) {
+        float len = 0f;
+        for (int k = 1; k < way.size(); k++) {
+            len += (float) Math.hypot(way.get(k)[0] - way.get(k - 1)[0], way.get(k)[1] - way.get(k - 1)[1]);
+        }
+        return len;
+    }
+
     private static void lay(BattleMap map, List<float[]> way) {
         Tracks tracks = map.tracks();
         for (int k = 1; k < way.size(); k++) {
@@ -185,6 +281,11 @@ public final class Roads {
 
     private static List<float[]> search(BattleMap map, Pathfinder paths,
                                         float sx, float sz, float gx, float gz) {
+        return search(map, paths, sx, sz, gx, gz, BOG);
+    }
+
+    private static List<float[]> search(BattleMap map, Pathfinder paths,
+                                        float sx, float sz, float gx, float gz, float bogCost) {
         final int cell = Pathfinder.CELL;
         final int size = (BattleMap.VERTS - 1) / cell;
         int scx = clamp((int) (sx / cell), size), scz = clamp((int) (sz / cell), size);
@@ -235,7 +336,7 @@ public final class Roads {
                 float x = nx * cell + cell * 0.5f, z = nz * cell + cell * 0.5f;
                 float onRoad = tracks.roadAt(x, z) >= Tracks.ROAD_CROWN ? ALONG_ROAD : 1f;
                 // Round a fen if at all possible: a causeway is a last resort.
-                float bog = 1f + map.marshAt(x, z) * BOG;
+                float bog = 1f + map.marshAt(x, z) * bogCost;
                 float nc = cost[c] + (step + rise * CLIMB) * onRoad * bog;
                 if (nc >= cost[nIdx]) {
                     continue;

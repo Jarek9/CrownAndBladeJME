@@ -201,8 +201,9 @@ public abstract class Unit implements java.io.Serializable {
             return 0f;
         }
         Tracks tracks = map.tracks();
-        // A bog drags at every step - unless a road has been laid over it.
-        float going = tracks.roadAt(x, z) >= Tracks.ROAD_CROWN ? 1f : map.going(x, z);
+        // A bog drags at every step; a road over it only half as much - it
+        // is still mud - and a causeway not at all.
+        float going = tracks.roadAt(x, z) >= Tracks.ROAD_CROWN ? 1f - 0.25f * map.marshAt(x, z) : map.going(x, z);
         float step = Math.min(dist - stopAt * 0.5f, speed * tracks.pace(x, z) * going * gameDays);
         if (step <= 0f) {
             return 0f;

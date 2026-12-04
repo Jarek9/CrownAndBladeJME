@@ -22,6 +22,9 @@ public final class BridgeMesh {
     private static final float[] RAIL = {0.42f, 0.30f, 0.19f};
     private static final float[] PILE = {0.30f, 0.22f, 0.15f};
 
+    /** Spacing of the logs across a causeway. */
+    private static final float LOG_STEP = 0.42f;
+
     private BridgeMesh() {
     }
 
@@ -58,6 +61,38 @@ public final class BridgeMesh {
                     float t = k * half * 0.45f;
                     box(pos, col, cx + ax * t + bx * 1.0f * side, y - 0.8f, cz + az * t + bz * 1.0f * side,
                             ax, az, bx, bz, 0.11f, 0.11f, 0.8f, PILE, 1f);
+                }
+            }
+        }
+        // Causeways: logs laid side by side across the way over the bog, on
+        // a bed a little above the mud, with stakes along the edges.
+        for (float[] line : map.causeways()) {
+            float carry = 0f;
+            int n = 0;
+            for (int k = 2; k + 1 < line.length; k += 2) {
+                float x0 = line[k - 2], z0 = line[k - 1], x1 = line[k], z1 = line[k + 1];
+                float len = (float) Math.hypot(x1 - x0, z1 - z0);
+                if (carry >= len) {
+                    carry -= len;
+                    continue;
+                }
+                float ax = (x1 - x0) / len, az = (z1 - z0) / len;
+                float bx = -az, bz = ax;
+                for (float t = carry; t < len; t += LOG_STEP, n++) {
+                    float x = x0 + ax * t, z = z0 + az * t;
+                    float y = map.elevationAt(x, z) + 0.12f;
+                    float shade = 0.86f + 0.14f * (float) Math.sin(n * 2.3 + x0);
+                    // A log runs across the way, its ends a little ragged.
+                    float wob = 0.12f * (float) Math.sin(n * 1.7 + z0);
+                    box(pos, col, x + bx * wob, y, z + bz * wob, ax, az, bx, bz,
+                            LOG_STEP * 0.44f, 1.25f, 0.1f, n % 3 == 0 ? RAIL : PLANK, shade);
+                    if (n % 7 == 0) {
+                        for (int side = -1; side <= 1; side += 2) {
+                            box(pos, col, x + bx * 1.45f * side, y + 0.12f, z + bz * 1.45f * side,
+                                    ax, az, bx, bz, 0.06f, 0.06f, 0.22f, PILE, 1f);
+                        }
+                    }
+                    carry = t + LOG_STEP - len;
                 }
             }
         }

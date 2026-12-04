@@ -605,6 +605,7 @@ public class BattleState extends BaseAppState {
         log = new MessageLog(ui, width * 0.02f, commandBar.height() + margin + fontSize * 1.1f, fontSize * 0.74f);
 
         trade = new TradePanel(ui, width, height, fontSize * 0.8f, text -> log.post(text));
+        trade.setWorks(settlements);
         outcome = new HudText(ui, fontSize * 2.2f, 20f);
         outcomeHint = new HudText(ui, fontSize, 20f);
         refreshClockLabel();
@@ -2156,7 +2157,18 @@ public class BattleState extends BaseAppState {
             minimap.ping(site[0], site[1], new ColorRGBA(0.85f, 0.65f, 0.4f, 1f));
             Sfx.play(Sfx.Cue.HAMMER, earshot(site[0], site[1]));
         }
-        int n = map.bridges().size();
+        for (Object[] c : settlements.drainCauseways()) {
+            Settlement s = (Settlement) c[0];
+            Settlement to = (Settlement) c[1];
+            @SuppressWarnings("unchecked")
+            float[] span = ((java.util.List<float[]>) c[2]).get(0);
+            float mx = span[span.length / 4 * 2], mz = span[span.length / 4 * 2 + 1];
+            log.post(to == null ? I18n.get("msg.causeway", s.name)
+                    : I18n.get("msg.causeway.to", s.name, to.name), mx, mz);
+            minimap.ping(mx, mz, new ColorRGBA(0.85f, 0.65f, 0.4f, 1f));
+            Sfx.play(Sfx.Cue.HAMMER, earshot(mx, mz));
+        }
+        int n = map.bridges().size() + map.causeways().size() * 1000;
         if (n == builtBridges) {
             return;
         }

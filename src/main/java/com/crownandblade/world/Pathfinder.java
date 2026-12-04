@@ -72,6 +72,7 @@ public final class Pathfinder implements java.io.Serializable {
      */
     public void refresh(float x, float z, float radius) {
         stepCost = null;
+        bogCost = null;
         int x0 = Math.max(0, (int) ((x - radius) / CELL)), x1 = Math.min(size - 1, (int) ((x + radius) / CELL));
         int z0 = Math.max(0, (int) ((z - radius) / CELL)), z1 = Math.min(size - 1, (int) ((z + radius) / CELL));
         for (int cz = z0; cz <= z1; cz++) {
@@ -179,7 +180,9 @@ public final class Pathfinder implements java.io.Serializable {
         float[] out = new float[size * size];
         for (int cell = 0; cell < out.length; cell++) {
             if (ease != null && ease[cell] <= ROAD_EASE + 1e-3f) {
-                out[cell] = 1f;
+                // A road through a fen with no causeway under it is a track
+                // through the mud: better than the bog, worse than dry road.
+                out[cell] = 1f + (b[cell] - 1f) * 0.5f;
                 continue;
             }
             float cx = (cell % size) * CELL + CELL * 0.5f, cz = (cell / size) * CELL + CELL * 0.5f;

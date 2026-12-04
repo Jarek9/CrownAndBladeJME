@@ -31,6 +31,14 @@ public final class TradePanel {
     private Label status;
     private Warband band;
     private Settlement village;
+    private com.crownandblade.world.Settlements works;
+
+    /** The region's villages, which know what each could build. */
+    public void setWorks(com.crownandblade.world.Settlements works) {
+        this.works = works;
+    }
+
+    private static final String[] WORKS = {"", "bridge", "causeway", "mill"};
 
     public TradePanel(Node parent, float screenWidth, float screenHeight, float fontSize,
                       Consumer<String> report) {
@@ -84,6 +92,23 @@ public final class TradePanel {
                 fail(I18n.get("trade.nocloaks"));
             }
         });
+        if (works != null) {
+            button(I18n.get("trade.works", Warband.WORKS_PRICE), () -> {
+                if (band.food < Warband.WORKS_PRICE) {
+                    fail(I18n.get("trade.nofood"));
+                    return;
+                }
+                int kind = works.commission(village);
+                if (kind == 0) {
+                    fail(I18n.get("trade.noworks", village.name));
+                    return;
+                }
+                band.food -= Warband.WORKS_PRICE;
+                village.food += Warband.WORKS_PRICE;
+                ok(I18n.get("trade.works." + WORKS[kind], village.name,
+                        Math.round(works.worksProgress(village, kind) * 100f)));
+            });
+        }
         button(I18n.get("trade.gift", Warband.GIFT), () -> {
             Faction before = village.owner;
             if (band.food < Warband.GIFT) {
@@ -103,6 +128,10 @@ public final class TradePanel {
         });
         button(I18n.get("trade.close"), this::close);
         refresh();
+        if (panel == null) {
+            // The captain was out of reach after all: refresh closed it.
+            return;
+        }
         Vector3f size = panel.getPreferredSize();
         panel.setLocalTranslation((screenWidth - size.x) * 0.5f, screenHeight * 0.5f + size.y * 0.5f, 30f);
         parent.attachChild(panel);

@@ -334,7 +334,8 @@ public final class BattleMap implements java.io.Serializable {
     public long terrainStamp() {
         long w = woods == null ? 0 : woods.coverVersion();
         long f = floods == null ? 0 : floods.version();
-        return w * 1000003L + f * 31L + (floods != null && floods.fordsDrowned() ? 1 : 0);
+        return w * 1000003L + f * 31L + (floods != null && floods.fordsDrowned() ? 1 : 0)
+                + causeways().size() * 7919L;
     }
 
     /** How deep a flood lies here, 0 dry .. 1 well under water. */
@@ -450,6 +451,74 @@ public final class BattleMap implements java.io.Serializable {
                     : Moors.boulders(this, moor, VERTS, region * 0x9E3779B97F4A7C15L + 17L);
         }
         return boulders;
+    }
+
+    /** Causeways laid by villagers over the bog: each {x0, z0, x1, z1, ...}. */
+    private List<float[]> causeways;
+
+    public List<float[]> causeways() {
+        return causeways == null ? java.util.Collections.emptyList() : causeways;
+    }
+
+    /**
+     * Lays a causeway along a line of points: the bog under it and just
+     * beside it becomes firm ground. The logs on top are drawn by the
+     * renderer from {@link #causeways()}.
+     */
+    public void buildCauseway(float[] line) {
+        if (causeways == null) {
+            causeways = new java.util.ArrayList<>();
+        }
+        causeways.add(line);
+        if (marsh == null) {
+            return;
+        }
+        float minX = Float.MAX_VALUE, minZ = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        for (int k = 0; k < line.length; k += 2) {
+            minX = Math.min(minX, line[k]);
+            maxX = Math.max(maxX, line[k]);
+            minZ = Math.min(minZ, line[k + 1]);
+            maxZ = Math.max(maxZ, line[k + 1]);
+        }
+        int x0 = Math.max(0, (int) minX - 3), x1 = Math.min(VERTS - 1, (int) maxX + 3);
+        int z0 = Math.max(0, (int) minZ - 3), z1 = Math.min(VERTS - 1, (int) maxZ + 3);
+        for (int z = z0; z <= z1; z++) {
+            for (int x = x0; x <= x1; x++) {
+                float d = distanceToLine(line, x, z);
+                if (d < 2.6f) {
+                    // Dry along the fill, and wet again a step or two off it.
+                    float keep = Math.max(0f, Math.min(1f, (d - 1.4f) / 1.2f));
+                    marsh[z * VERTS + x] *= keep;
+                }
+            }
+        }
+    }
+
+    /** Whether a point is on a causeway, within {@code reach} of its line. */
+    public boolean onCauseway(float x, float z, float reach) {
+        if (causeways == null) {
+            return false;
+        }
+        for (float[] line : causeways) {
+            if (distanceToLine(line, x, z) < reach) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Shortest distance from a point to a polyline {x0, z0, x1, z1, ...}. */
+    public static float distanceToLine(float[] line, float px, float pz) {
+        float best = Float.MAX_VALUE;
+        for (int k = 2; k + 1 < line.length; k += 2) {
+            float ax = line[k - 2], az = line[k - 1], bx = line[k], bz = line[k + 1];
+            float dx = bx - ax, dz = bz - az;
+            float len2 = dx * dx + dz * dz;
+            float t = len2 <= 0f ? 0f : Math.max(0f, Math.min(1f, ((px - ax) * dx + (pz - az) * dz) / len2));
+            float ex = ax + dx * t - px, ez = az + dz * t - pz;
+            best = Math.min(best, ex * ex + ez * ez);
+        }
+        return (float) Math.sqrt(best);
     }
 
     /** How boggy each vertex is, 0 firm ground .. 1 open bog; null in old saves. */

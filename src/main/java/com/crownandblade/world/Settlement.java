@@ -226,6 +226,14 @@ public final class Settlement implements java.io.Serializable {
     public float millTimber;
     /** How much more a farmer brings home with a mill to grind the grain. */
     public static final float MILL_YIELD = 1.2f;
+    /** A causeway the village means to lay over the fen: the way, flattened {x0, z0, ...}; null without one. */
+    public float[] causewayPlan;
+    /** Timber the planned causeway takes, and what has been laid by for it. */
+    public float causewayCost, causewayTimber;
+    /** Game days the village still works on a job a lord paid it for: it builds sooner and harder. */
+    public float commissioned;
+    /** Which works were paid for: 1 bridge, 2 causeway, 3 mill. */
+    public int commissionedWorks;
     /** Timber set aside for a bridge over the river nearby. */
     public float bridgeTimber;
     /** Game days the warning bell keeps ringing: an army is on its way. */

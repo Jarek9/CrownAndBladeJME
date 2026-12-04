@@ -1178,6 +1178,8 @@ public final class Warband implements java.io.Serializable {
 
     /** Food for one wool cloak bought at a village not his own. */
     public static final int CLOAK_PRICE = 3;
+    /** Food a village takes to get on with its bridge, causeway or mill. */
+    public static final int WORKS_PRICE = 10;
 
     /**
      * Buys cloaks for the men still without one, as many as the village has

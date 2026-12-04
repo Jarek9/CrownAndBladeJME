@@ -225,6 +225,24 @@ public final class Minimap {
                 }
             }
         }
+        // Causeways: the same timber colour along the log road over the fen.
+        for (float[] line : map.causeways()) {
+            for (int k = 2; k + 1 < line.length; k += 2) {
+                float x0 = line[k - 2], z0 = line[k - 1], x1 = line[k], z1 = line[k + 1];
+                float len = (float) Math.hypot(x1 - x0, z1 - z0);
+                for (float t = 0f; t <= len; t += step * 0.5f) {
+                    float f = len <= 0f ? 0f : t / len;
+                    int i = Math.round((x0 + (x1 - x0) * f) / step), j = Math.round((z0 + (z1 - z0) * f) / step);
+                    if (i < 0 || j < 0 || i >= RES || j >= RES) {
+                        continue;
+                    }
+                    int p = ((RES - 1 - j) * RES + i) * 4;
+                    rgba[p] = (byte) 92;
+                    rgba[p + 1] = (byte) 64;
+                    rgba[p + 2] = (byte) 38;
+                }
+            }
+        }
 
         Image image = new Image(Image.Format.RGBA8, RES, RES,
                 BufferUtils.createByteBuffer(rgba), ColorSpace.sRGB);

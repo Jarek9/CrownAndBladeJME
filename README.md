@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update65** (2026-12-04)
+Ostatnia aktualizacja: **update66** (2026-12-04)
 
 ---
 
@@ -16,6 +16,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Rzeki (`Rivers`) spływają z gór do morza. Płyną na własnym poziomie, z łagodnymi brzegami i 1–2 brodami na rzekę.
 - Przy rzekach są łąki, a pola nad rzeką rodzą ×1.25.
 - Wieśniacy budują mosty przez rzeki, odkładając drewno przez kilkadziesiąt dni (update48).
+- Zlecenia budowy (update66). W panelu handlu jest przycisk „Opłać budowę” (10 żywności). Wieś od razu dokłada 6 drewna do mostu, grobli albo młyna (w tej kolejności: rozpoczęta budowa, most, grobla, młyn).
+  - Przez 30 dni wieś dodaje 0.8 drewna dziennie niezależnie od zapasu i zaczyna budowę już przy 4 mieszkańcach.
+  - Bez zlecenia most powstaje po ok. 80 dniach, ze zleceniem po ok. 14 dniach (test `CommissionTest`).
+  - Karta wsi pokazuje postęp mostu, grobli i młyna oraz liczbę dni opłaconej pracy.
 - Młyny wodne (update65). Duża wieś (min. 8 mieszkańców, 2 pola) z rzeką w zasięgu odkłada 1.2 drewna dziennie do 14 i stawia młyn na brzegu, kołem do wody.
   - Zbiory rolników z młynem są o 20% większe.
   - Młyn ma własny sprite (kamienna podmurówka, strzecha, koło łopatkowe), wiersz na karcie wsi i komunikat z dźwiękiem młotka.
@@ -25,7 +29,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Na początku gry dziennik wymienia każde jezioro z nazwą.
   - Rybacy z łodziami wypływają na środek jeziora, a nad wodą wyskakują ryby (update64).
 - Mokradła (`Marshes`, update52) powstają na niskim, płaskim i wilgotnym terenie przy morzu i wzdłuż rzek. Rzeka jest punktem odniesienia na swoim własnym poziomie. Pokrycie zależy od regionu: od 0% do ok. 16% lądu.
-  - Na mokradłach marsz jest do 50% wolniejszy, chyba że prowadzi przez nie droga.
+  - Na mokradłach marsz jest do 50% wolniejszy. Droga przez bagno to błotnisty trakt: zmniejsza spowolnienie o połowę (do 25%), a trasa po niej jest droższa niż po suchej drodze (update66).
+  - Groble (update66). Gdy droga między sąsiednimi wioskami prowadzi przez bagno na co najmniej 5 jednostkach, wieś bliższa bagnu (min. 8 mieszkańców) odkłada 1.2 drewna dziennie. Koszt to 0.7 drewna na jednostkę bagna, od 8 do 28. Potem kładzie groblę z bali.
+    - Bagno pod groblą i tuż obok staje się suchym gruntem, więc marsz i trasy są tam jak na zwykłej drodze. Trzcina na grobli zostaje wycięta.
+    - Grobla to model 3D z bali w poprzek drogi, z palikami na skrajach. Jest widoczna na minimapie, a gra ogłasza ją komunikatem z dźwiękiem młotka. Karta wsi pokazuje postęp zbierania drewna.
+    - Kandydaci są w 3 z 25 regionów, bo drogi zwykle omijają bagna.
   - Trasy omijają bagna (koszt do ×2), a drogi tym bardziej (×4).
   - Nie rosną tam drzewa, a krzaków jest mniej. Rośnie trzcina, nowy gatunek roślinności z 6 stanami sezonowymi.
   - Wioski, domy i pola nie powstają na bagnie.
@@ -155,7 +163,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 **Świat**
 - [x] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby (update52).
 - [x] Zasadzki w trzcinie: rywal i bandy chowają się w szuwarach (update65).
-- [ ] Grobla: wieś buduje drogę przez bagno, gdy nie ma innej drogi.
+- [x] Grobla: wieś kładzie groblę z bali tam, gdzie droga prowadzi przez bagno (update66).
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
 - [x] Jeziora śródlądowe (update63).
@@ -173,7 +181,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 **NPC**
 - [ ] Wieśniacy przechodzą mostem na pola i do lasów po drugiej stronie rzeki (widoczne codzienne przeprawy).
-- [ ] Rybacy na brzegu rzeki.
+- [x] Rybacy na brzegu rzeki. Brzegi rzek od dawna są łowiskami: w 17 wioskach rybacy łowią wyłącznie z brzegu rzeki (sprawdzone w update66).
 - [x] Mieszkańcy uciekają do gródka lub lasu przy napadzie (update62).
 - [x] Dożynki we wsi jesienią (update62).
 
@@ -186,7 +194,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Odbudowa ruin przez gracza na własny gródek (update58).
 - [x] Rozkaz „Spal most” dla gracza (klawisz X, update60).
 - [ ] Rozkaz „Broń przeprawy” dla gracza.
-- [ ] Zlecenie wiosce budowy mostu w zamian za drewno lub żywność.
+- [x] Zlecenie wiosce budowy mostu, grobli lub młyna w zamian za żywność (update66).
 
 **Grafika**
 - [ ] Odbicia i piana przy brodach, przepływ wody w shaderze.
@@ -203,7 +211,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update65** | Młyny wodne (`Settlements.mills`, `millSite`, `BattleMap.riverPointNear`, `Structures.mill`, karta, komunikat), zbiory ×1.2. Zasadzki i kryjówki band w trzcinie (`Concealment.cover`). Mosty na minimapie. Okienkowe `Pathfinder.refresh` przy mostach. |
+| **update66** | Groble przez bagna (`Roads.causewayRoute/layCauseway`, `BattleMap.buildCauseway/causeways`, `Settlements.causeways`, bale w `BridgeMesh`, minimapa, komunikaty). Błotnista droga przez bagno (`Unit`, `Pathfinder`). Zlecenia budowy w panelu handlu (`Settlements.works/commission`, `Warband.WORKS_PRICE`). Postęp budów na karcie wsi. Ochrona przed otwarciem panelu handlu poza zasięgiem. |
+| update65 | Młyny wodne (`Settlements.mills`, `millSite`, `BattleMap.riverPointNear`, `Structures.mill`, karta, komunikat), zbiory ×1.2. Zasadzki i kryjówki band w trzcinie (`Concealment.cover`). Mosty na minimapie. Okienkowe `Pathfinder.refresh` przy mostach. |
 | update64 | Życie na jeziorach: `BattleMap.isLake/isFishingWater`, łodzie rybackie i wyskakujące ryby na jeziorach. Optymalizacja tekstury terenu: wolne szumy liczone na siatce co pół jednostki, ok. 20% szybciej. |
 | update63 | Jeziora: wypełnianie zagłębień algorytmem priority-flood, wybór głębokich i dużych zagłębień w głębi lądu, płaskie dno, woda w `riverDepth`, komunikat startowy. Mokradła liczone przed jeziorami. |
 | update62 | Zachowania mieszkańców: kryjówka przy napadzie (`Settlements.chooseRefuge`, `Settlement.refuge*`), mniejsze łupy band, dożynki (`Settlements.feasts`, ognisko w `WorldSprites`), komunikaty. |
@@ -248,9 +257,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 ## 5. Kolejne zadania rozwojowe (następna iteracja)
 
 1. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
-2. **Palenie mostów** przez AI i gracza jako rozszerzenie mechaniki przepraw.
+2. **Rywal i brody**: wybór brodu do natarcia, unikanie ataku przez bród na broniony brzeg.
 3. **Naprawa P1** (zawieszone oblężenie rywala).
-4. Grobla przez bagno budowana przez wieśniaków.
+4. Wieśniacy widocznie przechodzą mostem na pola i do lasów po drugiej stronie rzeki.
 
 ---
 
@@ -268,6 +277,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `CausewayProbe` (update66): kandydaci na groble we wszystkich 25 regionach.
+- `CausewayDbg -Ddays=N <region>` (update66): plany grobli, postęp drewna i zbudowane groble.
+- `CommissionTest <region>` (update66): opłacone budowy i dzień ich ukończenia.
 - `MillDbg -Ddays=N` (update65): młyny powstałe w regionach i ich położenie względem rzeki.
 - `LakeFish` (update64): wioski nad jeziorami i miejsca połowu z łodzi na jeziorze.
 - `LakePic` (update63): jeziora we wszystkich 25 regionach z czasem budowy mapy i obrazkiem PNG 6 regionów.

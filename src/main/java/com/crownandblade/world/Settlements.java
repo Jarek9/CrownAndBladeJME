@@ -760,6 +760,10 @@ public final class Settlements implements java.io.Serializable {
         shepherds(fauna);
         bridge();
         mills();
+        causeways(day);
+        for (Settlement s : settlements) {
+            s.commissioned = Math.max(0f, s.commissioned - 1f);
+        }
         if (season != GameClock.Season.WINTER) {
             // Nothing is farmed under snow; a winter's tally would make
             // every village look like woodcutters.
@@ -1246,7 +1250,7 @@ public final class Settlements implements java.io.Serializable {
     // ---------------------------------------------------------------- mills
 
     /** Timber a mill takes, laid by a little at a time. */
-    private static final float MILL_WOOD = 14f;
+    public static final float MILL_WOOD = 14f;
 
     /** Villages that finished a mill since the last call. */
     private transient List<Settlement> builtMills;
@@ -1268,8 +1272,8 @@ public final class Settlements implements java.io.Serializable {
      */
     private void mills() {
         for (Settlement s : settlements) {
-            if (s.mill != null || s.population() < 8 || s.fields.size() < 2 || s.alarm > 0f
-                    || s.sickDays > 0f || s.wood < 1f) {
+            if (s.mill != null || s.population() < minBuilders(s) || s.fields.size() < 2 || s.alarm > 0f
+                    || s.sickDays > 0f || (s.wood < 1f && s.millTimber < MILL_WOOD && s.commissioned <= 0f)) {
                 continue;
             }
             float[] site = millSite(s);
@@ -1278,11 +1282,12 @@ public final class Settlements implements java.io.Serializable {
             }
             float laid = Math.min(s.wood, 1.2f);
             s.wood -= laid;
-            s.millTimber += laid;
+            s.millTimber += laid + paidFelling(s, 3);
             if (s.millTimber < MILL_WOOD) {
                 continue;
             }
             s.millTimber = 0f;
+            endCommission(s, 3);
             s.mill = site;
             if (vegetationRef != null) {
                 vegetationRef.clearAround(site[0], site[1], 3f);
@@ -1550,7 +1555,7 @@ public final class Settlements implements java.io.Serializable {
     // ---------------------------------------------------------------- bridges
 
     /** Timber a bridge takes, laid by a little at a time. */
-    private static final float BRIDGE_WOOD = 20f;
+    public static final float BRIDGE_WOOD = 20f;
     /** Timber a village can spare for the bridge in a day. */
     private static final float BRIDGE_DAILY = 1.5f;
 
@@ -1576,7 +1581,8 @@ public final class Settlements implements java.io.Serializable {
      */
     private void bridge() {
         for (Settlement s : settlements) {
-            if (s.population() < 8 || s.alarm > 0f || s.sickDays > 0f || s.wood < 1f) {
+            if (s.population() < minBuilders(s) || s.alarm > 0f || s.sickDays > 0f
+                    || (s.wood < 1f && s.bridgeTimber < BRIDGE_WOOD && s.commissioned <= 0f)) {
                 continue;
             }
             float[] site = map.bridgeSite(s.x, s.z, s.radius + 55f);
@@ -1586,11 +1592,12 @@ public final class Settlements implements java.io.Serializable {
             }
             float laid = Math.min(s.wood, BRIDGE_DAILY);
             s.wood -= laid;
-            s.bridgeTimber += laid;
+            s.bridgeTimber += laid + paidFelling(s, 1);
             if (s.bridgeTimber < BRIDGE_WOOD) {
                 continue;
             }
             s.bridgeTimber = 0f;
+            endCommission(s, 1);
             map.buildBridge(site);
             if (paths != null) {
                 paths.refresh(site[0], site[1], site[4] + 8f);
@@ -1604,6 +1611,236 @@ public final class Settlements implements java.io.Serializable {
             builtBridges.add(new Object[]{s, site});
             return;
         }
+    }
+
+    // ------------------------------------------------------------- causeways
+
+    /** Timber a causeway takes per unit of bog it crosses, and its bounds. */
+    private static final float CAUSEWAY_PER_UNIT = 0.7f, CAUSEWAY_MIN = 8f, CAUSEWAY_MAX = 28f;
+    /** Timber a village can spare for it in a day. */
+    private static final float CAUSEWAY_DAILY = 1.2f;
+
+    /** Causeways finished since the last call: village, the village it reaches, the spans. */
+    private transient List<Object[]> builtCauseways;
+
+    public List<Object[]> drainCauseways() {
+        if (builtCauseways == null || builtCauseways.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = new ArrayList<>(builtCauseways);
+        builtCauseways.clear();
+        return out;
+    }
+
+    /**
+     * Where the road between two neighbours goes the long way round a fen,
+     * the bigger village lays a causeway straight over it: brushwood and
+     * earth for a bed, logs across the top. It takes weeks of timber, and
+     * once it is down the way is short and dry - for carts, for the
+     * neighbours, and for any army that comes. One village a day looks for
+     * such a way, so the search costs little.
+     */
+    private void causeways(double day) {
+        if (paths == null || settlements.isEmpty() || map.marshShare() <= 0f) {
+            return;
+        }
+        Settlement planner = settlements.get((int) day % settlements.size());
+        if (planner.causewayPlan == null && planner.population() >= 8) {
+            planCauseway(planner);
+        }
+        for (Settlement s : settlements) {
+            if (s.causewayPlan == null || s.population() < Math.min(6, minBuilders(s)) || s.alarm > 0f
+                    || s.sickDays > 0f || (s.wood < 1f && s.causewayTimber < s.causewayCost && s.commissioned <= 0f)) {
+                continue;
+            }
+            float laid = Math.min(s.wood, CAUSEWAY_DAILY);
+            s.wood -= laid;
+            s.causewayTimber += laid + paidFelling(s, 2);
+            if (s.causewayTimber < s.causewayCost) {
+                continue;
+            }
+            List<float[]> way = new ArrayList<>();
+            for (int k = 0; k + 1 < s.causewayPlan.length; k += 2) {
+                way.add(new float[]{s.causewayPlan[k], s.causewayPlan[k + 1]});
+            }
+            s.causewayPlan = null;
+            s.causewayTimber = 0f;
+            endCommission(s, 2);
+            List<float[]> spans = Roads.layCauseway(map, paths, way);
+            if (spans.isEmpty()) {
+                continue;
+            }
+            Settlement to = null;
+            float[] end = way.get(way.size() - 1);
+            for (Settlement t : settlements) {
+                if (t != s && Math.hypot(t.x - end[0], t.z - end[1]) < 2f) {
+                    to = t;
+                }
+            }
+            for (float[] sp : spans) {
+                float minX = Float.MAX_VALUE, minZ = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+                for (int k = 0; k + 1 < sp.length; k += 2) {
+                    minX = Math.min(minX, sp[k]);
+                    maxX = Math.max(maxX, sp[k]);
+                    minZ = Math.min(minZ, sp[k + 1]);
+                    maxZ = Math.max(maxZ, sp[k + 1]);
+                    if (vegetationRef != null) {
+                        vegetationRef.clearAround(sp[k], sp[k + 1], 2.2f);
+                    }
+                }
+                float cx = (minX + maxX) * 0.5f, cz = (minZ + maxZ) * 0.5f;
+                paths.refresh(cx, cz, (float) Math.hypot(maxX - minX, maxZ - minZ) * 0.5f + 8f);
+            }
+            if (builtCauseways == null) {
+                builtCauseways = new ArrayList<>();
+            }
+            builtCauseways.add(new Object[]{s, to, spans});
+            // Another village may have planned the same way over: let it look again.
+            for (Settlement t : settlements) {
+                t.wood += t.causewayTimber;
+                t.causewayPlan = null;
+                t.causewayTimber = 0f;
+            }
+            return;
+        }
+    }
+
+    /** Looks for a causeway from a village to one of its nearest neighbours. */
+    private void planCauseway(Settlement s) {
+        List<Settlement> near = new ArrayList<>(settlements);
+        near.remove(s);
+        near.sort((a, b) -> Float.compare((float) Math.hypot(a.x - s.x, a.z - s.z),
+                (float) Math.hypot(b.x - s.x, b.z - s.z)));
+        float bestBog = 0f;
+        List<float[]> best = null;
+        for (int i = 0; i < Math.min(3, near.size()); i++) {
+            Settlement t = near.get(i);
+            if (Math.hypot(t.x - s.x, t.z - s.z) > 180f || paths.componentAt(t.x, t.z) != paths.componentAt(s.x, s.z)) {
+                continue;
+            }
+            Object[] route = Roads.causewayRoute(map, paths, s, t);
+            if (route == null) {
+                continue;
+            }
+            float bog = (Float) route[1];
+            if (best == null || bog < bestBog) {
+                @SuppressWarnings("unchecked")
+                List<float[]> way = (List<float[]>) route[0];
+                best = way;
+                bestBog = bog;
+            }
+        }
+        if (best == null) {
+            return;
+        }
+        float[] flat = new float[best.size() * 2];
+        for (int k = 0; k < best.size(); k++) {
+            flat[k * 2] = best.get(k)[0];
+            flat[k * 2 + 1] = best.get(k)[1];
+        }
+        s.causewayPlan = flat;
+        s.causewayCost = Math.max(CAUSEWAY_MIN, Math.min(CAUSEWAY_MAX, bestBog * CAUSEWAY_PER_UNIT));
+        s.causewayTimber = 0f;
+    }
+
+    // ------------------------------------------------------- commissions
+
+    /** Days a paid job keeps the village at it. */
+    public static final float COMMISSION_DAYS = 30f;
+    /** Timber the payment buys at once: men taken off the fields to fell trees. */
+    public static final float COMMISSION_TIMBER = 6f;
+    /** Timber felled for a paid job each day, whatever the store holds. */
+    private static final float COMMISSION_DAILY = 0.8f;
+
+    /** What a village is building or could build: 1 bridge, 2 causeway, 3 mill, 0 nothing. */
+    public int works(Settlement s) {
+        boolean bridge = map.bridgeSite(s.x, s.z, s.radius + 55f) != null;
+        // Whatever is already under way comes first.
+        if (s.bridgeTimber > 0f && bridge) {
+            return 1;
+        }
+        if (s.causewayPlan != null) {
+            return 2;
+        }
+        if (s.millTimber > 0f && s.mill == null && millSite(s) != null) {
+            return 3;
+        }
+        if (bridge) {
+            return 1;
+        }
+        if (paths != null && map.marshShare() > 0f) {
+            planCauseway(s);
+            if (s.causewayPlan != null) {
+                return 2;
+            }
+        }
+        if (s.mill == null && s.fields.size() >= 2 && millSite(s) != null) {
+            return 3;
+        }
+        return 0;
+    }
+
+    /** How far along a village's works are, 0..1; 0 when it has none. */
+    public float worksProgress(Settlement s, int works) {
+        switch (works) {
+            case 1:
+                return Math.min(1f, s.bridgeTimber / BRIDGE_WOOD);
+            case 2:
+                return Math.min(1f, s.causewayTimber / Math.max(1f, s.causewayCost));
+            case 3:
+                return Math.min(1f, s.millTimber / MILL_WOOD);
+            default:
+                return 0f;
+        }
+    }
+
+    /**
+     * A lord pays a village to get on with its works: the payment buys a
+     * few days of felling at once, and for some weeks after the village
+     * fells timber for the job every day and starts it even while small.
+     *
+     * @return the works paid for (see {@link #works}), 0 when there are none
+     */
+    public int commission(Settlement s) {
+        int works = works(s);
+        if (works == 0) {
+            return 0;
+        }
+        s.commissioned = COMMISSION_DAYS;
+        s.commissionedWorks = works;
+        switch (works) {
+            case 1:
+                s.bridgeTimber += COMMISSION_TIMBER;
+                break;
+            case 2:
+                s.causewayTimber += COMMISSION_TIMBER;
+                break;
+            default:
+                s.millTimber += COMMISSION_TIMBER;
+                break;
+        }
+        return works;
+    }
+
+    /** The paid job is done: the village goes back to its own work. */
+    private static void endCommission(Settlement s, int works) {
+        if (s.commissionedWorks == works) {
+            s.commissioned = 0f;
+            s.commissionedWorks = 0;
+        }
+    }
+
+    /** Smallest village that sets about building: a paid one starts sooner. */
+    private static int minBuilders(Settlement s) {
+        return s.commissioned > 0f ? 4 : 8;
+    }
+
+    /**
+     * Timber a paid village fells for the job each day on top of what it
+     * spares from its store: men taken off other work to see it done.
+     */
+    private static float paidFelling(Settlement s, int works) {
+        return s.commissioned > 0f && s.commissionedWorks == works ? COMMISSION_DAILY : 0f;
     }
 
     // ---------------------------------------------------------------- crafts

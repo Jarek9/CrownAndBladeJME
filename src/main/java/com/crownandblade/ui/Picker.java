@@ -495,6 +495,11 @@ public final class Picker {
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
                 + (s.wool >= 1f ? I18n.get("stats.wool", Math.round(s.wool)) + "\n" : "")
                 + (s.mill != null ? I18n.get("stats.mill") + "\n" : "")
+                + (s.causewayPlan != null ? I18n.get("stats.causeway",
+                        percent(Math.min(1f, s.causewayTimber / Math.max(1f, s.causewayCost)))) + "\n" : "")
+                + (s.bridgeTimber > 0f ? I18n.get("stats.bridgework", percent(Math.min(1f, s.bridgeTimber / com.crownandblade.world.Settlements.BRIDGE_WOOD))) + "\n" : "")
+                + (s.mill == null && s.millTimber > 0f ? I18n.get("stats.millwork", percent(Math.min(1f, s.millTimber / com.crownandblade.world.Settlements.MILL_WOOD))) + "\n" : "")
+                + (s.commissioned > 0f ? I18n.get("stats.commissioned", Math.round(s.commissioned)) + "\n" : "")
                 + I18n.get("stats.boats", s.boats) + "\n"
                 + (s.palisade > 0f ? I18n.get("stats.palisade", percent(s.palisade)) + "\n" : "")
                 + (s.sickDays > 0f ? I18n.get("stats.sick", Math.round(s.sickDays)) + "\n" : "")
