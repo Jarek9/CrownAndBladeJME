@@ -539,15 +539,34 @@ public final class Warband implements java.io.Serializable {
         return n;
     }
 
-    /** Fighting weight, for the rivals' judgement: armed men count more. */
+    /**
+     * Fighting weight, for the rivals' judgement. Armed men count more and
+     * veterans more again; wounds, a shaken band and low spirits count
+     * against it, and so do bows under rain. A lord who weighs it this way
+     * picks his moment - falls on a band that has just been mauled, and
+     * does not lead his archers out into a downpour.
+     */
     public float might() {
         float m = captain.alive() ? 3f : 0f;
+        float bow = wetBowstrings ? 1.15f : 1.6f;
         for (Soldier s : soldiers) {
-            if (!s.deserted) {
-                m += s.weapon == null ? 1f : 1.6f;
+            if (s.deserted || !s.alive()) {
+                continue;
             }
+            float man = s.weapon == null ? 1f : (s.weapon == Settlement.Weapon.BOW ? bow : 1.6f);
+            man *= 1f + 0.15f * s.veterancy();
+            // A man at a third of his health is not a whole man.
+            man *= 0.5f + 0.5f * Math.min(1f, s.health / (float) Math.max(1, s.maxHealth));
+            m += man;
         }
-        return m;
+        return m * (0.75f + 0.25f * morale()) * (1f - 0.3f * Math.min(1f, shaken));
+    }
+
+    /** Rain on the field: bows draw badly. Set by the battle each frame. */
+    private transient boolean wetBowstrings;
+
+    public void setRain(boolean rain) {
+        wetBowstrings = rain;
     }
 
     public int storedArms() {

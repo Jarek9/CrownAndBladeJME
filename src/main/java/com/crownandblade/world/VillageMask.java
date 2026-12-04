@@ -70,6 +70,97 @@ public final class VillageMask implements java.io.Serializable {
     private final List<Segment> roads = new ArrayList<>();
     private final List<Plot> plots = new ArrayList<>();
 
+    // ------------------------------------------------------------ index
+
+    /** World units per index cell. */
+    private static final int CELL = 16;
+    /** How far past its own edge any query can feel a feature. */
+    private static final float REACH = FADE + 1f;
+
+    /**
+     * Which features can touch each cell of the map. The ground painter asks
+     * three questions of every one of four million texels; walking every
+     * house yard, road and field for each was most of a region's load time.
+     */
+    private static final class Index {
+        final int dim;
+        final Disc[][] discs;
+        final Segment[][] roads;
+        final Plot[][] plots;
+
+        Index(int dim) {
+            this.dim = dim;
+            discs = new Disc[dim * dim][];
+            roads = new Segment[dim * dim][];
+            plots = new Plot[dim * dim][];
+        }
+    }
+
+    private transient volatile Index index;
+
+    private Index index() {
+        Index i = index;
+        if (i == null) {
+            i = buildIndex();
+            index = i;
+        }
+        return i;
+    }
+
+    private Index buildIndex() {
+        int dim = WorldMap.BATTLE_CELLS / CELL + 1;
+        List<List<Disc>> d = buckets(dim);
+        List<List<Segment>> r = buckets(dim);
+        List<List<Plot>> p = buckets(dim);
+        for (Disc disc : discs) {
+            float e = disc.radius + REACH;
+            file(d, dim, disc, disc.x - e, disc.z - e, disc.x + e, disc.z + e);
+        }
+        for (Segment seg : roads) {
+            float e = ROAD + REACH;
+            file(r, dim, seg, Math.min(seg.x0, seg.x1) - e, Math.min(seg.z0, seg.z1) - e,
+                    Math.max(seg.x0, seg.x1) + e, Math.max(seg.z0, seg.z1) + e);
+        }
+        for (Plot plot : plots) {
+            float e = (float) Math.sqrt(plot.halfWidth * plot.halfWidth + plot.halfDepth * plot.halfDepth) + REACH;
+            file(p, dim, plot, plot.x - e, plot.z - e, plot.x + e, plot.z + e);
+        }
+        Index i = new Index(dim);
+        for (int c = 0; c < dim * dim; c++) {
+            i.discs[c] = d.get(c).toArray(new Disc[0]);
+            i.roads[c] = r.get(c).toArray(new Segment[0]);
+            i.plots[c] = p.get(c).toArray(new Plot[0]);
+        }
+        return i;
+    }
+
+    private static <T> List<List<T>> buckets(int dim) {
+        List<List<T>> b = new ArrayList<>(dim * dim);
+        for (int c = 0; c < dim * dim; c++) {
+            b.add(new ArrayList<>(2));
+        }
+        return b;
+    }
+
+    private static <T> void file(List<List<T>> b, int dim, T item, float x0, float z0, float x1, float z1) {
+        int cx0 = cellOf(x0, dim), cz0 = cellOf(z0, dim), cx1 = cellOf(x1, dim), cz1 = cellOf(z1, dim);
+        for (int cz = cz0; cz <= cz1; cz++) {
+            for (int cx = cx0; cx <= cx1; cx++) {
+                b.get(cz * dim + cx).add(item);
+            }
+        }
+    }
+
+    private static int cellOf(float v, int dim) {
+        int c = (int) Math.floor(v / CELL);
+        return c < 0 ? 0 : (c >= dim ? dim - 1 : c);
+    }
+
+    private int cellAt(float x, float z) {
+        int dim = index().dim;
+        return cellOf(z, dim) * dim + cellOf(x, dim);
+    }
+
     public VillageMask(BattleMap map, List<Settlement> settlements) {
         for (Settlement s : settlements) {
             add(s.x, s.z, PLAZA, true);
@@ -152,21 +243,23 @@ public final class VillageMask implements java.io.Serializable {
      * left over.
      */
     public float cleared(float x, float z) {
+        Index ix = index();
+        int c = cellAt(x, z);
         float best = 0f;
-        for (Disc d : discs) {
+        for (Disc d : ix.discs[c]) {
             float distance = (float) Math.sqrt((d.x - x) * (d.x - x) + (d.z - z) * (d.z - z));
             best = Math.max(best, falloff(distance, d.radius));
             if (best >= 1f) {
                 return 1f;
             }
         }
-        for (Segment s : roads) {
+        for (Segment s : ix.roads[c]) {
             best = Math.max(best, falloff(distanceToSegment(x, z, s), ROAD));
             if (best >= 1f) {
                 return 1f;
             }
         }
-        for (Plot p : plots) {
+        for (Plot p : ix.plots[c]) {
             best = Math.max(best, falloff(distanceToPlot(x, z, p), 0f));
             if (best >= 1f) {
                 return 1f;
@@ -180,7 +273,7 @@ public final class VillageMask implements java.io.Serializable {
      */
     public float tilled(float x, float z) {
         float best = 0f;
-        for (Plot p : plots) {
+        for (Plot p : index().plots[cellAt(x, z)]) {
             best = Math.max(best, hard(distanceToPlot(x, z, p), 0f));
         }
         return best;
@@ -208,7 +301,7 @@ public final class VillageMask implements java.io.Serializable {
      */
     public float paving(float x, float z) {
         float best = 0f;
-        for (Disc d : discs) {
+        for (Disc d : index().discs[cellAt(x, z)]) {
             if (!d.paved) {
                 continue;
             }
@@ -222,11 +315,13 @@ public final class VillageMask implements java.io.Serializable {
      * Strength of beaten earth underfoot - roads and yards.
      */
     public float track(float x, float z) {
+        Index ix = index();
+        int c = cellAt(x, z);
         float best = 0f;
-        for (Segment s : roads) {
+        for (Segment s : ix.roads[c]) {
             best = Math.max(best, hard(distanceToSegment(x, z, s), ROAD));
         }
-        for (Disc d : discs) {
+        for (Disc d : ix.discs[c]) {
             if (d.paved) {
                 continue;
             }

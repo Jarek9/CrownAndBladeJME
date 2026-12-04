@@ -178,6 +178,9 @@ public final class Conflict implements java.io.Serializable {
     /** Rain falling on the field: archers shoot worse in it. */
     public void setRain(boolean rain) {
         this.rain = rain;
+        for (Warband b : bands) {
+            b.setRain(rain);
+        }
     }
 
     private void sieges(float gameDays) {

@@ -155,6 +155,21 @@ void main() {
             // Some beds are warmer - ironstone and sandstone among the grey.
             float warmBed = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(worldPos.y * 1.7 + wob * 0.6));
             rgb = mix(rgb, rgb * vec3(1.10, 0.98, 0.82), warmBed * steep * 0.8);
+            // Rain has cut gullies down the face: dark runnels stretched
+            // vertically, with paler weathered ribs between them. Without
+            // them a tall cliff was a pale, even sheet.
+            float along = dot(worldPos.xz, vec2(0.7071, -0.7071));
+            float gully = cnoise(vec2(along * 0.9, worldPos.y * 0.12 + wob * 0.2));
+            float runnel = smoothstep(0.58, 0.80, gully);
+            float rib = smoothstep(0.30, 0.10, gully);
+            rgb *= mix(1.0, 1.0 - 0.28 * runnel + 0.08 * rib, steep);
+            // Bare rock is darker and greyer than the painted slope colour
+            // that was smeared down the face.
+            float lumR = dot(rgb, vec3(0.30, 0.59, 0.11));
+            vec3 rock = vec3(lumR) * vec3(1.0, 0.96, 0.90) * 0.86;
+            rgb = mix(rgb, rock, steep * 0.45);
+            // Lichen and moss in the damp bottoms of the runnels.
+            rgb = mix(rgb, rgb * vec3(0.86, 0.98, 0.80), runnel * steep * 0.5);
         }
     }
 #ifdef HAS_WEAR

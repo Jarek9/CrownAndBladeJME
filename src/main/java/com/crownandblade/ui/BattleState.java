@@ -705,7 +705,8 @@ public class BattleState extends BaseAppState {
                 + (long) regionState.diplomacy.truceLeft() * 999983L
                 + (regionState.diplomacy.coalition() ? 104723L : 0L)
                 + commanded().captain.health * 1000003L + Math.round(commanded().morale() * 20f) * 7907L
-                + (commanded().holding ? 15731L : 0L) + (commanded().cold ? 7919L : 0L);
+                + (commanded().holding ? 15731L : 0L) + (commanded().cold ? 7919L : 0L)
+                + groundState().hashCode() * 31L;
         if (key == shownClockKey) {
             return;
         }
@@ -715,6 +716,10 @@ public class BattleState extends BaseAppState {
         String clockText = I18n.get("hud.clock", clock.year(),
                 I18n.get(clock.season().key()), clock.dayOfSeason())
                 + "    " + I18n.get("hud.speed", clock.speed());
+        String ground = groundState();
+        if (!ground.isEmpty()) {
+            clockText += "    " + I18n.get(ground);
+        }
         String warn = clock.isPaused() ? I18n.get("hud.paused")
                 : (regionState.diplomacy.atPeace() ? I18n.get("hud.truce",
                         Math.round(regionState.diplomacy.truceLeft())) : "");
@@ -2074,6 +2079,19 @@ public class BattleState extends BaseAppState {
 
     /** How wet the ground is: soaks under rain, dries over a couple of days. */
     private float wetness;
+
+    /**
+     * What the weather is doing to the field, for the top bar: a downpour
+     * (workers indoors, bows poor), rain (bows poor), or mud after it (slow
+     * going). Empty when none of it matters.
+     */
+    private String groundState() {
+        boolean raining = weather.kind() == Weather.Kind.RAIN && weather.isFalling();
+        if (raining) {
+            return weather.intensity() > 0.7f ? "hud.downpour" : "hud.rain";
+        }
+        return wetness > 0.4f ? "hud.mud" : "";
+    }
 
     private void soak(float days) {
         boolean raining = weather.kind() == Weather.Kind.RAIN && weather.isFalling();
