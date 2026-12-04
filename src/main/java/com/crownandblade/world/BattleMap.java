@@ -95,6 +95,38 @@ public final class BattleMap implements java.io.Serializable {
         return lakes.get(i).name;
     }
 
+    /** Which vertices are lake water; built on first use from the lakes. */
+    private transient boolean[] lakeMask;
+
+    /** Whether a point is on one of the lakes. */
+    public boolean isLake(float x, float z) {
+        if (lakes == null || lakes.isEmpty()) {
+            return false;
+        }
+        boolean[] m = lakeMask;
+        if (m == null) {
+            m = new boolean[VERTS * VERTS];
+            for (Lakes.Lake l : lakes) {
+                if (l.cells != null) {
+                    for (int c : l.cells) {
+                        m[c] = true;
+                    }
+                }
+            }
+            lakeMask = m;
+        }
+        int ix = Math.round(x), iz = Math.round(z);
+        return ix >= 0 && iz >= 0 && ix < VERTS && iz < VERTS && m[iz * VERTS + ix];
+    }
+
+    /**
+     * Water a boat can fish and a fish can leap from: the open sea, or the
+     * deep middle of a lake - not a river's narrow channel.
+     */
+    public boolean isFishingWater(float x, float z) {
+        return isOpenWater(x, z) || (isLake(x, z) && riverDepthAt(x, z) > 0.8f);
+    }
+
     /** {x, z} of a lake's middle. */
     public float[] lakeAt(int i) {
         return new float[]{lakes.get(i).x, lakes.get(i).z};

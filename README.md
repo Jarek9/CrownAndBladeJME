@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update63** (2026-12-04)
+Ostatnia aktualizacja: **update64** (2026-12-04)
 
 ---
 
@@ -20,6 +20,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Wsie nad jeziorem mają tam łowiska.
   - Armie muszą je obchodzić, a wylewy podnoszą też poziom jezior.
   - Na początku gry dziennik wymienia każde jezioro z nazwą.
+  - Rybacy z łodziami wypływają na środek jeziora, a nad wodą wyskakują ryby (update64).
 - Mokradła (`Marshes`, update52) powstają na niskim, płaskim i wilgotnym terenie przy morzu i wzdłuż rzek. Rzeka jest punktem odniesienia na swoim własnym poziomie. Pokrycie zależy od regionu: od 0% do ok. 16% lądu.
   - Na mokradłach marsz jest do 50% wolniejszy, chyba że prowadzi przez nie droga.
   - Trasy omijają bagna (koszt do ×2), a drogi tym bardziej (×4).
@@ -154,7 +155,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Drogi między wioskami omijające rzeki i prowadzące przez brody i mosty (update49).
 - [ ] Wyspy na rzekach i rozlewiska.
 - [x] Jeziora śródlądowe (update63).
-- [ ] Ryby i łodzie na jeziorach (dziś ryby są tylko w morzu, a rybacy łowią z brzegu).
+- [x] Ryby i łodzie na jeziorach (update64).
 - [x] Pasterze i wełna (update55).
 - [x] Wełna w handlu karawan (update60).
 
@@ -190,7 +191,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 **Optymalizacja**
 - [ ] `Pathfinder.refresh()` przelicza całą siatkę. Wystarczyłoby przeliczać tylko okno wokół mostu.
 - [x] Koszt terenu w `Pathfinder` jest liczony raz dla całej siatki (update61).
-- [ ] Tekstura terenu przy wejściu do regionu: 1.6 s na 2 rdzeniach (2048×2048 tekseli). Można liczyć niskoczęstotliwościowe szumy na rzadszej siatce.
+- [x] Tekstura terenu: wolne szumy na rzadszej siatce, 1.6 s → 1.3 s na 2 rdzeniach (update64). Dalszy zysk dałoby przeniesienie szumu przesunięcia granic.
 
 ---
 
@@ -198,7 +199,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update63** | Jeziora: wypełnianie zagłębień algorytmem priority-flood, wybór głębokich i dużych zagłębień w głębi lądu, płaskie dno, woda w `riverDepth`, komunikat startowy. Mokradła liczone przed jeziorami. |
+| **update64** | Życie na jeziorach: `BattleMap.isLake/isFishingWater`, łodzie rybackie i wyskakujące ryby na jeziorach. Optymalizacja tekstury terenu: wolne szumy liczone na siatce co pół jednostki, ok. 20% szybciej. |
+| update63 | Jeziora: wypełnianie zagłębień algorytmem priority-flood, wybór głębokich i dużych zagłębień w głębi lądu, płaskie dno, woda w `riverDepth`, komunikat startowy. Mokradła liczone przed jeziorami. |
 | update62 | Zachowania mieszkańców: kryjówka przy napadzie (`Settlements.chooseRefuge`, `Settlement.refuge*`), mniejsze łupy band, dożynki (`Settlements.feasts`, ognisko w `WorldSprites`), komunikaty. |
 | update61 | Optymalizacja: koszt kroku w `Pathfinder` liczony raz dla całej siatki i odświeżany tylko po zmianie lasu, wody, dróg lub mostów, przez co trasy liczą się ok. 2× szybciej. Szczątki rysowane najwyżej raz na sekundę. Szybsza podłoga w szumie tekstury terenu. Poprawki: płonący most odliczał czas o połowę za wolno, a gracz mógł zaczynać grę w ruinach i dostawać gródek za darmo. |
 | update60 | Palenie mostów: `BattleMap.bridgeNear/burnBridge`, `Region.burnBridge`, `Rival.burnBehind`, klawisz X, dym i ogień, komunikaty. Wełna w karawanach (ładunek 4) i zakup płaszczy w `TradePanel`. |
@@ -261,6 +263,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `LakeFish` (update64): wioski nad jeziorami i miejsca połowu z łodzi na jeziorze.
 - `LakePic` (update63): jeziora we wszystkich 25 regionach z czasem budowy mapy i obrazkiem PNG 6 regionów.
 - `FeastTest -Dregion=N` (update62): dożynki jesienią i wybór kryjówki przy alarmie.
 - `PaintTime -Dregion=N` (update61): czas budowy mapy, regionu, roślinności i tekstury terenu.

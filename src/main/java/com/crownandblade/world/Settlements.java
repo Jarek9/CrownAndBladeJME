@@ -1807,7 +1807,7 @@ public final class Settlements implements java.io.Serializable {
             float[] from = s.shores.get(rng.nextInt(s.shores.size()));
             float wx = from[0] + (float) Math.cos(a) * r;
             float wz = from[1] + (float) Math.sin(a) * r;
-            if (onMap(wx, wz) && map.isOpenWater(wx, wz)) {
+            if (onMap(wx, wz) && map.isFishingWater(wx, wz)) {
                 return new float[]{wx, wz};
             }
         }

@@ -255,9 +255,9 @@ public final class Fauna implements java.io.Serializable {
                 continue;
             }
             // Open water under the whole arc, not one wet vertex in a beach.
-            if (!map.isOpenWater(x, z) || !map.isOpenWater(x + 2, z)
-                    || !map.isOpenWater(x - 2, z) || !map.isOpenWater(x, z + 2)
-                    || !map.isOpenWater(x, z - 2)) {
+            if (!map.isFishingWater(x, z) || !map.isFishingWater(x + 2, z)
+                    || !map.isFishingWater(x - 2, z) || !map.isFishingWater(x, z + 2)
+                    || !map.isFishingWater(x, z - 2)) {
                 continue;
             }
             Jumper j = new Jumper();

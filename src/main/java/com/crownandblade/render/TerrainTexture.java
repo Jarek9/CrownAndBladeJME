@@ -37,19 +37,60 @@ public final class TerrainTexture {
         float span = BattleMap.span();
         float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
         float waterLine = map.waterLine();
+        Low low = new Low(span);
         IntStream.range(0, size).parallel().forEach(ty -> {
             float[] c = new float[3];
             float[] w = new float[TERRAINS.length];
             for (int tx = 0; tx < size; tx++) {
                 float x = (tx + 0.5f) / size * span;
                 float z = (ty + 0.5f) / size * span;
-                texel(map, mask, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
+                texel(map, mask, low, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
             }
         });
         return out;
     }
 
-    private static void texel(BattleMap map, VillageMask mask, float x, float z, float waterLine,
+    /**
+     * The broad, slow noises - meadow patches, the drift of the grass's hue,
+     * dry spots - sampled once on a half-unit grid instead of for every one
+     * of the sixteen texels in each square unit. They change over tens of
+     * units, so reading them back bilinearly looks the same and saves most
+     * of the noise work in painting a region.
+     */
+    private static final class Low {
+        static final float STEP = 0.5f;
+        final int n;
+        final float[] patch, drift, dry;
+
+        Low(float span) {
+            n = (int) (span / STEP) + 2;
+            patch = new float[n * n];
+            drift = new float[n * n];
+            dry = new float[n * n];
+            IntStream.range(0, n).parallel().forEach(j -> {
+                float z = j * STEP;
+                for (int i = 0; i < n; i++) {
+                    float x = i * STEP;
+                    int k = j * n + i;
+                    patch[k] = fbm(x * 0.045f, z * 0.045f, 3);
+                    drift[k] = fbm(x * 0.018f + 40f, z * 0.018f - 11f, 3);
+                    dry[k] = fbm(x * 0.03f + 91f, z * 0.03f, 2);
+                }
+            });
+        }
+
+        float at(float[] g, float x, float z) {
+            float fx = x / STEP, fz = z / STEP;
+            int i = Math.max(0, Math.min(n - 2, (int) fx)), j = Math.max(0, Math.min(n - 2, (int) fz));
+            float tx = Math.max(0f, Math.min(1f, fx - i)), tz = Math.max(0f, Math.min(1f, fz - j));
+            int k = j * n + i;
+            float a = g[k] + (g[k + 1] - g[k]) * tx;
+            float b = g[k + n] + (g[k + n + 1] - g[k + n]) * tx;
+            return a + (b - a) * tz;
+        }
+    }
+
+    private static void texel(BattleMap map, VillageMask mask, Low low, float x, float z, float waterLine,
                               float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o) {
         // Jittered lookup: borders between kinds of ground wander instead of
         // following the vertex grid.
@@ -92,17 +133,17 @@ public final class TerrainTexture {
         if (!water) {
             // Large soft patches, then fine grain - the two scales the eye
             // reads as "a meadow" rather than "a green plane".
-            float patch = fbm(x * 0.045f, z * 0.045f, 3);
+            float patch = low.at(low.patch, x, z);
             float grain = noise(x * 1.7f, z * 1.7f);
             if (grass > 0f) {
                 float k = grass * (1f - forest * 0.3f);
                 float lift = (patch - 0.5f) * 0.36f + (grain - 0.5f) * 0.12f;
                 // Hue drift across the meadow: lusher blue-green in the
                 // hollows of the noise, sun-yellowed where it peaks.
-                float drift = fbm(x * 0.018f + 40f, z * 0.018f - 11f, 3) - 0.5f;
+                float drift = low.at(low.drift, x, z) - 0.5f;
                 c[0] = mix(c[0], c[0] * (1f + drift * 0.45f), k);
                 c[2] = mix(c[2], c[2] * (1f - drift * 0.55f), k);
-                float dry = Math.max(0f, fbm(x * 0.03f + 91f, z * 0.03f, 2) - 0.55f) * 1.6f;
+                float dry = Math.max(0f, low.at(low.dry, x, z) - 0.55f) * 1.6f;
                 c[0] = mix(c[0], c[0] * (1f + lift) + dry * 0.10f, k);
                 c[1] = mix(c[1], c[1] * (1f + lift * 0.9f) + dry * 0.04f, k);
                 c[2] = mix(c[2], c[2] * (1f + lift * 0.6f) - dry * 0.02f, k);

@@ -36,12 +36,15 @@ final class Lakes {
         final float x, z;
         final int area;
         final String name;
+        /** The vertices under its water. */
+        final int[] cells;
 
-        Lake(float x, float z, int area, String name) {
+        Lake(float x, float z, int area, String name, int[] cells) {
             this.x = x;
             this.z = z;
             this.area = area;
             this.name = name;
+            this.cells = cells;
         }
     }
 
@@ -190,7 +193,7 @@ final class Lakes {
                 depth[c] = Math.max(depth[c], d);
             }
             float[] st = stats.get(order.get(k));
-            lakes.add(new Lake(st[2], st[3], (int) st[1], Names.river(rng)));
+            lakes.add(new Lake(st[2], st[3], (int) st[1], Names.river(rng), cells));
         }
         return lakes;
     }
