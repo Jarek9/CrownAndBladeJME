@@ -144,8 +144,11 @@ public final class Pathfinder implements java.io.Serializable {
         if (ease != null && ease[cell] <= ROAD_EASE + 1e-3f) {
             return 1f;
         }
-        float wood = map.coverAt((cell % size) * CELL + CELL * 0.5f, (cell / size) * CELL + CELL * 0.5f);
-        return b[cell] * (1f + 0.3f * wood);
+        float cx = (cell % size) * CELL + CELL * 0.5f, cz = (cell / size) * CELL + CELL * 0.5f;
+        float wood = map.coverAt(cx, cz);
+        float cost = b[cell] * (1f + 0.3f * wood) * (1f + 2f * map.floodAt(cx, cz));
+        // A drowned ford is as good as no ford: only the desperate try it.
+        return map.fordDrowned(cx, cz) ? cost * 6f : cost;
     }
 
     /** Reads where the roads run, after they were laid or extended. */

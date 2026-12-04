@@ -158,6 +158,9 @@ public class BattleState extends BaseAppState {
     private Node ui;
     private Geometry terrain, surround, animals;
     private com.crownandblade.render.TrackTexture trackTexture;
+    private com.crownandblade.render.FloodTexture floodTexture;
+    /** The flood news already given: 0 none, 1 the rivers are up. */
+    private int floodNews;
     private VegetationMesh forest;
     private GameClock.Season builtSeason;
     private TopBar topBar;
@@ -506,6 +509,12 @@ public class BattleState extends BaseAppState {
         map.tracks().setGround(settlements.mask());
         trackTexture.update(0f, map.tracks(), false);
         terrain.getMaterial().setTexture("WearMap", trackTexture.texture());
+        if (map.riverCount() > 0) {
+            // Rivers can rise over their meadows: the ground shader draws the water.
+            floodTexture = new com.crownandblade.render.FloodTexture();
+            floodTexture.update(regionState.floods());
+            terrain.getMaterial().setTexture("FloodMap", floodTexture.texture());
+        }
         worldNode.attachChild(terrain);
 
         surround = TerrainMesh.buildSurround(app.getAssetManager(), world, campaign, region);
@@ -1042,6 +1051,17 @@ public class BattleState extends BaseAppState {
         map.tracks().advance(elapsed);
         soak(elapsed);
         trackTexture.update(tpf, map.tracks(), clock.isPaused());
+        if (floodTexture != null) {
+            com.crownandblade.world.Floods floods = regionState.floods();
+            floodTexture.update(floods);
+            if (floodNews == 0 && floods.level() > 0.3f) {
+                floodNews = 1;
+                log.post(I18n.get(floods.fordsDrowned() ? "msg.flood.fords" : "msg.flood.rise", map.riverName(0)));
+            } else if (floodNews == 1 && floods.level() < 0.1f) {
+                floodNews = 0;
+                log.post(I18n.get("msg.flood.fall", map.riverName(0)));
+            }
+        }
         // Banners, flames and smoke move on real time; they are scenery, not
         // simulation, and should not freeze when the game is paused.
         realTime += tpf;

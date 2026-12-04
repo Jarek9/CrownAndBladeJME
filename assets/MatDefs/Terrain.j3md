@@ -8,6 +8,7 @@ MaterialDef CnbTerrain {
         Float Zoom
         Float Clouds
         Texture2D WearMap
+        Texture2D FloodMap
         Float Wet
         Float Rain
     }
@@ -24,6 +25,7 @@ MaterialDef CnbTerrain {
         Defines {
             HAS_COLOR : Color
             HAS_WEAR : WearMap
+            HAS_FLOOD : FloodMap
         }
     }
 }

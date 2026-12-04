@@ -492,6 +492,21 @@ public final class Region implements java.io.Serializable {
     private double lastTalk = -1;
     private final Random talk = new Random();
 
+    // ---------------------------------------------------------------- floods
+
+    /** The rivers in spate; made on first use so old saves get them too. */
+    private Floods floods;
+
+    public Floods floods() {
+        if (floods == null) {
+            floods = new Floods();
+        }
+        if (!floods.attached()) {
+            floods.attach(map);
+        }
+        return floods;
+    }
+
     // ---------------------------------------------------------------- forts
 
     /** Days of work for eight men to make a ruin a fort. */
@@ -588,6 +603,8 @@ public final class Region implements java.io.Serializable {
             quarters();
             garrisons();
             fortify();
+            floods().day(com.crownandblade.core.GameClock.seasonOf(day), downpour ? 1f : 0f,
+                    traits != null && traits.has(RegionTraits.Trait.WET));
         }
         java.util.List<Rival> born = new ArrayList<>();
         for (Rival r : rivals) {

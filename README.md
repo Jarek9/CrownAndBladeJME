@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update58** (2026-12-04)
+Ostatnia aktualizacja: **update59** (2026-12-04)
 
 ---
 
@@ -35,6 +35,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Kto atakuje wręcz z lasu wroga na otwartym terenie, ma +8% do trafienia.
   - Rywal wybiera na zasadzkę najgęstszy las przy wiosce, a bandyci zakładają kryjówki w najgęstszym lesie.
   - Karta terenu pokazuje „Gęsty las” i procent osłony.
+- Wiosenne wylewy rzek (`Floods`, update59). Rzeki rosną wiosną od roztopów, a przy ulewach w każdej porze roku poza zimą. W regionie WET wylewy są większe.
+  - Woda zajmuje nadrzeczny teren, który leży najniżej względem rzeki: do kilku procent lądu, przy dużych powodziach ok. 9%.
+  - W wodzie marsz jest do 55% wolniejszy, a trasy omijają zalany teren.
+  - Przy wysokiej wodzie brody są zatopione, więc trasy szukają mostów lub objazdu. Mosty działają dalej.
+  - Zalane pola nie rosną i powoli gniją.
+  - Tekstura FloodMap w shaderze terenu rysuje brunatną taflę z falowaniem i ciemnym, mokrym brzegiem.
+  - Gra ogłasza wylew rzeki i jej powrót do koryta komunikatem.
 - Gródki (update58). Armia, która rozbije obóz lub trzyma szyk w ruinach i ma je tylko dla siebie, odbudowuje je w gródek. Ośmiu ludzi potrzebuje ok. 6 dni i zjada przy tym więcej.
   - Gródek ma mury i palisadę: obrońcy właściciela są trafiani o 35% rzadziej i dostają o 30% mniejsze obrażenia.
   - Ranni w obozie w gródku zdrowieją o 55% szybciej.
@@ -171,7 +178,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update58** | Gródki: odbudowa ruin (`Region.fortify`), `Landmarks.Site.owner/work`, premie w obronie, leczenie i lojalności, AI rywali `seizeFort` i obóz w gródku, duszek `Structures.fort`, sztandar, karta, minimapa i komunikaty. |
+| **update59** | Wylewy rzek: `Floods`, `BattleMap.floodPlain/floodAt/fordDrowned/onBridge`, koszt tras, spowolnienie, gnicie pól, `FloodTexture` i `HAS_FLOOD` w `Terrain.frag`, komunikaty. |
+| update58 | Gródki: odbudowa ruin (`Region.fortify`), `Landmarks.Site.owner/work`, premie w obronie, leczenie i lojalności, AI rywali `seizeFort` i obóz w gródku, duszek `Structures.fort`, sztandar, karta, minimapa i komunikaty. |
 | update57 | Ukrycie w lesie: `Concealment`, flaga `Unit.hidden`, pomijanie ukrytych w renderze, minimapie, paskach zdrowia i `Picker`, ostrzeżenie „wróg w lesie”, rywale nie widzą ukrytego gracza. |
 | update56 | Osłona lasu (`Vegetation.coverAt`, `BattleMap.coverAt/going`): spowolnienie, koszt tras, łuki, atak z lasu, zasadzki rywala i kryjówki band w lesie, karta terenu. |
 | update55 | Pasterze (`Job.SHEPHERD`): wybór pasterza, stróżowanie stada przed wilkami i myśliwymi, mleko i wełna. Wełniane płaszcze żołnierzy (`Soldier.cloak`) łagodzą zimę. Na karcie wioski jest wełna, na karcie armii płaszcze, a karta terenu pokazuje mokradło i wrzosowisko. |
@@ -229,6 +237,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `FloodTest -Dregion=N` (update59): poziom wody, zalany ląd i pola przez 40 dni wiosny, obrazek PNG.
 - `FortTest` (update58): gracz odbudowuje ruiny w gródek, a rywal zajmuje go, gdy gracz odejdzie.
 - `HideTest` (update57): kto jest ukryty przy różnych odległościach gracza od lasu.
 - `CoverTest` (update56): rozkład osłony lasu w regionach i czas liczenia tras.

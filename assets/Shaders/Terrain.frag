@@ -18,6 +18,9 @@ uniform vec4 m_Color;
 #ifdef HAS_WEAR
 uniform sampler2D m_WearMap;
 #endif
+#ifdef HAS_FLOOD
+uniform sampler2D m_FloodMap;
+#endif
 
 varying vec2 texCoord;
 varying vec3 worldPos;
@@ -208,6 +211,22 @@ void main() {
                 rgb *= 1.0 - 0.18 * rim;
                 rgb = mix(rgb, vec3(0.56, 0.61, 0.67), puddle * 0.72);
             }
+        }
+    }
+#endif
+#ifdef HAS_FLOOD
+    if (water <= 0.004) {
+        // A river in spate: brown water spread over the low meadows, its
+        // edge ragged, the ground just beyond it dark and soaked.
+        float f = texture2D(m_FloodMap, texCoord).r;
+        if (f > 0.02) {
+            vec2 fp = worldPos.xz;
+            float edge = cnoise(fp * 0.9 + 31.0) * 0.5 + cnoise(fp * 2.7) * 0.5;
+            float sheet = smoothstep(0.18, 0.42, f + (edge - 0.5) * 0.3);
+            float shimmer = 0.5 + 0.5 * sin(m_Time * 1.3 + fp.x * 0.7 + fp.y * 0.5 + edge * 6.0);
+            vec3 flood = vec3(0.40, 0.42, 0.38) * (0.88 + 0.14 * shimmer);
+            rgb *= 1.0 - 0.28 * smoothstep(0.02, 0.2, f) * (1.0 - sheet);
+            rgb = mix(rgb, flood, sheet * 0.85);
         }
     }
 #endif

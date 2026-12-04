@@ -221,6 +221,78 @@ public final class BattleMap implements java.io.Serializable {
         this.landmarks = landmarks;
     }
 
+    /** The rivers' spring floods; set by the region, none in tests. */
+    private transient Floods floods;
+
+    public void setFloods(Floods floods) {
+        this.floods = floods;
+    }
+
+    /** How deep a flood lies here, 0 dry .. 1 well under water. */
+    public float floodAt(float x, float z) {
+        return floods == null ? 0f : floods.depthAt(x, z);
+    }
+
+    /**
+     * For each cell of a grid of {@code size} squares over the map, how high
+     * a river must rise to reach it: the height above the nearest river's
+     * surface in elevation units, plus a little for the distance. Cells far
+     * from any river, or out at sea, get infinity.
+     */
+    float[] floodPlain(int size) {
+        float[] out = new float[size * size];
+        java.util.Arrays.fill(out, Float.MAX_VALUE);
+        if (riverDepth == null || rivers == null || rivers.isEmpty()) {
+            return out;
+        }
+        int n = VERTS * VERTS;
+        int[] dist = new int[n];
+        float[] level = new float[n];
+        java.util.Arrays.fill(dist, Integer.MAX_VALUE);
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        for (int i = 0; i < n; i++) {
+            if (riverDepth[i] > RIVER_WATER && height[i] >= waterLine) {
+                dist[i] = 0;
+                level[i] = (height[i] - waterLine) * RELIEF + riverDepth[i];
+                queue.add(i);
+            }
+        }
+        final int reach = 36;
+        while (!queue.isEmpty()) {
+            int i = queue.poll();
+            if (dist[i] >= reach) {
+                continue;
+            }
+            int x = i % VERTS, z = i / VERTS;
+            for (int k = 0; k < 4; k++) {
+                int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0), nz = z + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                if (nx < 0 || nz < 0 || nx >= VERTS || nz >= VERTS) {
+                    continue;
+                }
+                int j = nz * VERTS + nx;
+                if (dist[j] > dist[i] + 1) {
+                    dist[j] = dist[i] + 1;
+                    level[j] = level[i];
+                    queue.add(j);
+                }
+            }
+        }
+        float cell = (VERTS - 1) / (float) size;
+        for (int cz = 0; cz < size; cz++) {
+            for (int cx = 0; cx < size; cx++) {
+                int vx = Math.min(VERTS - 1, Math.round((cx + 0.5f) * cell));
+                int vz = Math.min(VERTS - 1, Math.round((cz + 0.5f) * cell));
+                int i = vz * VERTS + vx;
+                if (dist[i] == 0 || dist[i] > reach || height[i] < waterLine) {
+                    continue;
+                }
+                float above = (height[i] - waterLine) * RELIEF - level[i];
+                out[cz * size + cx] = Math.max(0f, above) + dist[i] / 90f;
+            }
+        }
+        return out;
+    }
+
     /** The woods, for cover: set by whoever owns the vegetation; none in tests. */
     private transient Vegetation woods;
 
@@ -312,7 +384,24 @@ public final class BattleMap implements java.io.Serializable {
     public float going(float x, float z) {
         // Undergrowth and roots: thick wood slows a walker by a fifth.
         float wood = 1f - 0.2f * coverAt(x, z);
+        // Wading through flood water is slower than anything.
+        wood *= 1f - 0.55f * floodAt(x, z);
         return marsh == null ? wood : wood * (1f - 0.5f * marshAt(x, z));
+    }
+
+    /** On the deck of a bridge, not in the water or on a ford. */
+    public boolean onBridge(float x, float z) {
+        if (deck == null) {
+            return false;
+        }
+        int ix = Math.max(0, Math.min(VERTS - 1, Math.round(x)));
+        int iz = Math.max(0, Math.min(VERTS - 1, Math.round(z)));
+        return deck[iz * VERTS + ix] > 0f;
+    }
+
+    /** A ford with the river in spate over it: no way across here till it falls. */
+    public boolean fordDrowned(float x, float z) {
+        return floods != null && floods.fordsDrowned() && isCrossing(x, z) && !onBridge(x, z);
     }
 
     /** Depth of river water over each vertex, in elevation units; null in old saves. */
