@@ -121,6 +121,16 @@ public final class VillageMarkers {
         }
     }
 
+    /** The most urgent trouble in a village, or null when all is well. */
+    static Trouble worst(Settlement s) {
+        for (Trouble t : Trouble.values()) {
+            if (has(s, t)) {
+                return t;
+            }
+        }
+        return null;
+    }
+
     private static boolean has(Settlement s, Trouble t) {
         if (s.population() == 0 && t != Trouble.FIRE) {
             return false;

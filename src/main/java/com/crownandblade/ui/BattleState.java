@@ -2356,6 +2356,16 @@ public class BattleState extends BaseAppState {
         java.util.List<float[]> dots = new java.util.ArrayList<>();
 
         for (Settlement s : settlements.all()) {
+            // A village in trouble wears a frame in the trouble's colour
+            // under its dot, so it shows even when it is off the screen.
+            // Sieges and fires beat like the badges over the square.
+            VillageMarkers.Trouble t = VillageMarkers.worst(s);
+            if (t != null) {
+                float beat = t.urgent ? 0.8f + 0.8f * (0.5f + 0.5f * (float) Math.sin(realTime * 6f)) : 0.8f;
+                dots.add(new float[]{s.x, s.z, 0.05f, 0.04f, 0.03f, 7.6f + beat});
+                dots.add(new float[]{s.x, s.z, t.rim.getRed() / 255f, t.rim.getGreen() / 255f,
+                    t.rim.getBlue() / 255f, 6.4f + beat});
+            }
             ColorRGBA c = s.owner.colour();
             dots.add(new float[]{s.x, s.z, c.r, c.g, c.b, 4.5f});
         }
