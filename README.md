@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update93** (2026-12-05)
+Ostatnia aktualizacja: **update94** (2026-12-05)
 
 ---
 
@@ -184,6 +184,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Echo mają głośne, ostre dźwięki: szczęk broni, topór, młot, róg, wycie, szczekanie, łoskot, krzyk, wiwat i krakanie. Szelesty, plusk i trzepot skrzydeł echa nie mają.
   - Odbity dźwięk to osobna wersja tego samego dźwięku (`Sfx.wet`): bez wysokich tonów (filtr ok. 1,4 kHz) i z rozmytym atakiem, jak oddaje go skała i darń. Dochodzi głównie od strony ściany.
   - Na otwartej równinie i nad morzem nic nie odpowiada. W próbie 10 regionów echo było w 7–45% miejsc na lądzie, wyraźne głównie w regionach górzystych.
+- Pogłos w lesie (update94). W gęstym lesie każdy dźwięk w świecie gry, czyli topór, krzyk czy szczęk broni, ma krótki, miękki ogon, który znika w pół sekundy. Las nie ma jednej ściany, która by odpowiadała echem; to setki pni i gałęzi tuż obok.
+  - Ogon to osobna wersja dźwięku (`Sfx.woods`): stłumione wysokie tony (filtr ok. 2,3 kHz) i 60 rozproszonych odbić w pierwszych 0,45 s, coraz rzadszych i cichszych.
+  - Siłę ustala `BattleState.surveyPlace` z gęstości lasu w promieniu ok. 9 m od środka widoku (`Sfx.setForest`). Pojedyncze drzewa nie dają nic; potrzebny jest las.
+  - W próbie 5 regionów ogon słychać w 23–48% miejsc na lądzie, wyraźnie w 9–31%.
 - Muzyka pór roku (update78): każda pora roku ma w bitwie własną muzykę pola, w tym samym tempie i długości co warstwa wojenna, więc bębny nadal wchodzą w takt:
   - wiosna: skala miksolidyjska (jaśniejsza), falujące arpeggia harfy, lekki bęben i flet prosty o oktawę wyżej;
   - lato: dotychczasowa muzyka pola (lutnia i flet, skala dorycka);
@@ -363,7 +367,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update93** | Zimą rolnicy łowią ryby, polują lub rąbią drewno zamiast siedzieć w domu, a wiosną wracają na pola; kilku rolników na jednym polu pracuje obok siebie, a rybacy na brzegu rozchodzą się po różnych miejscach. |
+| **update94** | Pogłos w gęstym lesie: krótki, miękki ogon dźwięków zależny od gęstości lasu wokół słuchacza (`Sfx.setForest`, `Sfx.woods`). |
+| update93 | Zimą rolnicy łowią ryby, polują lub rąbią drewno zamiast siedzieć w domu, a wiosną wracają na pola; kilku rolników na jednym polu pracuje obok siebie, a rybacy na brzegu rozchodzą się po różnych miejscach. |
 | update92 | Szron na trawie późną jesienią i przy cienkim śniegu, zaspy nawiane pod chaty i wzdłuż palisady (osłona od wiatru w kanale B `TrackTexture`). |
 | update91 | Kałuże na brukowanych placach wiosek (bruk w kanale G `TrackTexture`), mokry, lśniący bruk, rozbryzgi kropli na ziemi w ulewie. |
 | update90 | Deszcz i śnieg na karcie graficznej (`Precipitation`, `Precip.vert/frag`): ulewa jako gęsta zasłona smug, śnieżyca jako wir płatków, gęstość z natężenia, bez przebudowy siatki co klatkę; kręgi od kropli w kałużach. |
@@ -436,8 +441,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
-2. **Życie wokół wojska**: stada ptaków zrywające się z pól i drzew, gdy przechodzi drużyna; spłoszona zwierzyna.
+1. **Kroki oddziału**: odgłos marszu zależny od podłoża (trawa, błoto, bruk, śnieg, płycizna).
+2. **Animacje walki**: odrzut i zachwianie po trafieniu, upadek z obrotem.
 
 ---
 

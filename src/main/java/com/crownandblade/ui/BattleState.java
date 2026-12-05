@@ -2043,6 +2043,21 @@ public class BattleState extends BaseAppState {
                 pv = panOf(s.x, s.z);
             }
         }
+        // The woodland right round the middle of the view, for the tail
+        // sounds take on under trees: the listener's own spot, not the
+        // forest at the screen's edge.
+        float under = 0f;
+        int near = 0;
+        for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+                float x = focus.x + i * 9f, z = focus.z + j * 9f;
+                if (x >= 0f && z >= 0f && x <= BattleMap.VERTS - 1 && z <= BattleMap.VERTS - 1) {
+                    under += map.coverAt(x, z);
+                    near++;
+                }
+            }
+        }
+        Sfx.setForest(near == 0 ? 0f : Math.min(1f, under / near * 1.4f));
         ambience.setPlacePans(ps / Math.max(1e-3f, shore), pr / Math.max(1e-3f, river),
                 pw / Math.max(1e-3f, woods), pf / Math.max(1e-3f, fen), pv);
         ambience.setPlace(Math.min(1f, shore * k * 3f), Math.min(1f, river * k * 6f), Math.min(1f, woods * k * 1.6f),
@@ -2506,6 +2521,7 @@ public class BattleState extends BaseAppState {
     protected void cleanup(Application app) {
         ambience.stop();
         Sfx.setEcho(null);
+        Sfx.setForest(0f);
         if (post != null) {
             app.getViewPort().removeProcessor(post);
             post = null;

@@ -111,6 +111,7 @@ public final class Sfx {
         node.setVolume(volume * gain(cue) * Math.min(1f, gain));
         node.playInstance();
         scheduleEcho(cue, take, Math.min(1f, gain), pan, pitch);
+        scheduleForest(cue, take, Math.min(1f, gain), pan, pitch);
     }
 
     /** Sets a panned source one unit from the ear in the direction of the pan. */
@@ -206,6 +207,95 @@ public final class Sfx {
         }
     }
 
+    // -------------------------------------------------------------- forest
+
+    /*
+     * Under trees there is no single answering wall but a thousand trunks
+     * and boughs close by, each sending back a little: the sound does not
+     * return, it lingers - a short, soft, close tail behind an axe stroke
+     * or a shout, gone in half a second, that says "wood" before the eye
+     * finds the trees. Set from how much woodland lies round the middle of
+     * the view; the tail is its own take, rendered once per sound.
+     */
+
+    private static volatile float forest;
+    private static final Map<Cue, AudioNode[]> TAILS = new EnumMap<>(Cue.class);
+
+    /** How deep in woodland the listener is, 0 in the open to 1 in thick forest. */
+    public static void setForest(float amount) {
+        forest = Math.max(0f, Math.min(1f, amount));
+    }
+
+    private static void scheduleForest(Cue cue, int take, float gain, float pan, float pitch) {
+        // A few trees about the place do nothing; it takes woodland.
+        float f = Math.max(0f, Math.min(1f, (forest - 0.2f) / 0.6f));
+        if (f < 0.05f || gain < 0.08f) {
+            return;
+        }
+        synchronized (PENDING) {
+            if (PENDING.size() < MAX_PENDING) {
+                // A marker in the seventh slot: this one is a tail, not an echo.
+                PENDING.add(new float[] {0.016f, cue.ordinal(), take, gain * f * 0.42f, pan, pitch, 1f});
+            }
+        }
+    }
+
+    private static AudioNode[] tailOf(Cue cue) {
+        synchronized (TAILS) {
+            AudioNode[] had = TAILS.get(cue);
+            if (had != null) {
+                return had;
+            }
+        }
+        int n = takes(cue);
+        AudioNode[] out = new AudioNode[n];
+        for (int i = 0; i < n; i++) {
+            AudioNode node = Synth.node(woods(renderTake(cue, i), cue.ordinal() * 31L + i), false);
+            node.setPositional(true);
+            node.setReverbEnabled(false);
+            node.setRefDistance(100000f);
+            node.setMaxDistance(1000000f);
+            out[i] = node;
+        }
+        synchronized (TAILS) {
+            AudioNode[] had = TAILS.putIfAbsent(cue, out);
+            return had != null ? had : out;
+        }
+    }
+
+    /**
+     * The woodland tail: the sound, its highs softened by the leaves, spread
+     * over sixty scattered reflections in the first half second, each a
+     * little later and fainter than the last.
+     */
+    static float[] woods(float[] dry, long seed) {
+        Random r = new Random(seed);
+        int reach = (int) (0.46 * Synth.RATE);
+        float[] out = new float[dry.length + reach];
+        double a = 1.0 - Math.exp(-2.0 * Math.PI * 2300.0 / Synth.RATE);
+        double y = 0;
+        float[] soft = new float[dry.length];
+        for (int i = 0; i < dry.length; i++) {
+            y += a * (dry[i] - y);
+            soft[i] = (float) y;
+        }
+        for (int k = 0; k < 60; k++) {
+            // Denser early, sparser late, as reflections are.
+            double t = Math.pow(r.nextDouble(), 1.6) * 0.45;
+            int at = (int) (t * Synth.RATE);
+            float amp = (float) (Math.exp(-t / 0.13) * (r.nextBoolean() ? 1 : -1) * (0.5 + 0.5 * r.nextDouble()));
+            for (int i = 0; i < soft.length; i++) {
+                out[i + at] += soft[i] * amp;
+            }
+        }
+        Synth.normalize(out, 0.9f);
+        int tail = Math.min(out.length / 3, (int) (0.08 * Synth.RATE));
+        for (int k = 0; k < tail; k++) {
+            out[out.length - 1 - k] *= k / (float) tail;
+        }
+        return out;
+    }
+
     /** Lets the echoes on their way arrive; call once a frame. */
     public static void update(float tpf) {
         com.jme3.audio.Listener ear = listener;
@@ -228,7 +318,7 @@ public final class Sfx {
         }
         for (float[] e : due) {
             Cue cue = Cue.values()[(int) e[1]];
-            AudioNode[] takes = echoOf(cue);
+            AudioNode[] takes = e.length > 6 ? tailOf(cue) : echoOf(cue);
             AudioNode node = takes[Math.min(takes.length - 1, (int) e[2])];
             place(node, ear, e[4]);
             node.setPitch(e[5]);
@@ -365,6 +455,9 @@ public final class Sfx {
         }
         synchronized (ECHOES) {
             ECHOES.clear();
+        }
+        synchronized (TAILS) {
+            TAILS.clear();
         }
     }
 
