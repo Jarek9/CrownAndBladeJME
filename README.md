@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update85** (2026-12-05)
+Ostatnia aktualizacja: **update86** (2026-12-05)
 
 ---
 
@@ -217,6 +217,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - nad nieznanymi regionami zamiast płaskiej sepii przesuwa się powoli mgła z przerwami, przez które widać wyblakłą mapę; mgła rzednie przy granicy poznanych ziem i nie zakrywa ramy arkusza;
   - całość przechodzi przez ten sam `grade()` co bitwa.
 - Maskę wody i nieznanych ziem maluje `WorldMapArt.paintMask` (granice regionów rozmyte). Cieniowanie wzgórz jest łagodniejsze, a w nieznanych ziemiach ledwie zaznaczone, więc mapa nie wygląda jak zmięty papier.
+- Menu na dębowej desce (update86): menu tytułowe, jego podmenu (dźwięk, wczytywanie, licencje) i menu pauzy w grze wiszą na desce z dębowych klepek ze złotą listwą i żelaznymi nitami (`MenuPlaque`, rysowana w kodzie, nine-slice, więc ramka nie rozciąga się z wysokością menu). Przyciski mają ikony jak panel rozkazów: korona przy nowej grze, zwój przy wczytywaniu i zapisie, róg przy dźwięku, nuta przy muzyce, drzwi przy wyjściu, księga przy licencjach, strzałki przy nawigacji. W jednej kolumnie przyciski mają równą szerokość.
 - Ekran tytułowy i tło mapy: w dolinach między pasmami leży i powoli płynie mgła w barwach zmierzchu (`Shaders/Gui/TitleMist.frag`), przez którą prześwitują zamek i świerki.
 
 **UI**
@@ -331,7 +332,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update85** | Mapa świata z ruchem morza, cieniami chmur i płynącą mgłą nad nieznanymi regionami (shader `WorldMap.frag`); mgła w dolinach na ekranie tytułowym (`TitleMist.frag`). |
+| **update86** | Menu tytułowe i menu pauzy na dębowej desce (`MenuPlaque`) z ikonami przy przyciskach (nowe ikony `StatIcons`: róg, nuta, drzwi, księga, strzałki). |
+| update85 | Mapa świata z ruchem morza, cieniami chmur i płynącą mgłą nad nieznanymi regionami (shader `WorldMap.frag`); mgła w dolinach na ekranie tytułowym (`TitleMist.frag`). |
 | update84 | Ikony przy wszystkich wierszach karty zaznaczenia (`StatIcons`: tarcza, miecz, kowadło, łódź, zwój, gwiazda i in.) oraz dymki z opisem po najechaniu na pasek. |
 | update83 | Karta zaznaczenia ze wskaźnikami: ikony i kolorowe paski zdrowia, lojalności, morale, żywności, mieszkańców i palisady; nazwa wioski i imię wodza w nagłówku. |
 | update82 | Suknie wieśniaczek do kostek: spod rąbka widać tylko buty, nie łydki; na siedząco suknia i fartuch na kolanach. |
@@ -396,9 +398,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Ekran tytułowy**: przyciski menu w stylu panelu rozkazów (drewno, ikony) zamiast szarych prostokątów.
-2. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
-3. **Pogłos**: echo dźwięków w dolinach i przy klifach.
+1. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
+2. **Pogłos**: echo dźwięków w dolinach i przy klifach.
 
 ---
 

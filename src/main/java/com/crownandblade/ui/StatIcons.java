@@ -22,7 +22,8 @@ final class StatIcons {
 
     enum Icon {
         HEALTH, LOYALTY, PEOPLE, FOOD, WOOD, WALL, MORALE, HUNGER, GRASS, ARMY, WORK, AGE,
-        SHIELD, SWORD, CLOAK, TREE, MOUNTAIN, BOAT, SCROLL, ANVIL, SACK, COIN, PATH, STAR
+        SHIELD, SWORD, CLOAK, TREE, MOUNTAIN, BOAT, SCROLL, ANVIL, SACK, COIN, PATH, STAR,
+        HORN, NOTE, DOOR, BOOK, BACK, PREV, NEXT
     }
 
     static final int TEX = 48;
@@ -285,6 +286,81 @@ final class StatIcons {
                 }
                 st.closePath();
                 fill(g, st, grow);
+                break;
+            }
+            case HORN: {
+                // A hunting horn, bell to the right.
+                GeneralPath h = new GeneralPath();
+                h.moveTo(6, 28);
+                h.curveTo(20, 30, 36, 24, 50, 10);
+                h.lineTo(58, 14);
+                h.lineTo(58, 50);
+                h.lineTo(50, 54);
+                h.curveTo(36, 40, 20, 36, 6, 38);
+                h.closePath();
+                fill(g, h, grow);
+                break;
+            }
+            case NOTE:
+                fill(g, new Ellipse2D.Float(10, 40, 18, 14), grow);
+                fill(g, new Ellipse2D.Float(36, 34, 18, 14), grow);
+                g.draw(new Line2D.Float(26, 46, 26, 12));
+                g.draw(new Line2D.Float(52, 40, 52, 8));
+                g.draw(new Line2D.Float(26, 12, 52, 8));
+                break;
+            case DOOR: {
+                // An arched door, ajar.
+                GeneralPath d = new GeneralPath();
+                d.moveTo(14, 58);
+                d.lineTo(14, 26);
+                d.curveTo(14, 8, 50, 8, 50, 26);
+                d.lineTo(50, 58);
+                d.closePath();
+                fill(g, d, grow);
+                if (grow == 0f) {
+                    g.setColor(new Color(60, 44, 30));
+                    g.fill(new Ellipse2D.Float(38, 36, 6, 6));
+                }
+                break;
+            }
+            case BOOK: {
+                GeneralPath b = new GeneralPath();
+                b.moveTo(6, 14);
+                b.curveTo(18, 8, 26, 10, 32, 16);
+                b.curveTo(38, 10, 46, 8, 58, 14);
+                b.lineTo(58, 54);
+                b.curveTo(46, 48, 38, 50, 32, 56);
+                b.curveTo(26, 50, 18, 48, 6, 54);
+                b.closePath();
+                fill(g, b, grow);
+                if (grow == 0f) {
+                    g.setColor(new Color(60, 44, 30));
+                    g.setStroke(new BasicStroke(2.5f));
+                    g.draw(new Line2D.Float(32, 18, 32, 52));
+                }
+                break;
+            }
+            case BACK: {
+                // A curling arrow, back the way it came.
+                g.draw(new java.awt.geom.Arc2D.Float(14, 14, 40, 36, -90, 180, java.awt.geom.Arc2D.OPEN));
+                g.draw(new Line2D.Float(34, 50, 14, 50));
+                GeneralPath a = new GeneralPath();
+                a.moveTo(6, 50);
+                a.lineTo(20, 40);
+                a.lineTo(20, 60);
+                a.closePath();
+                fill(g, a, grow);
+                break;
+            }
+            case PREV:
+            case NEXT: {
+                boolean left = icon == Icon.PREV;
+                GeneralPath a = new GeneralPath();
+                a.moveTo(left ? 14 : 50, 32);
+                a.lineTo(left ? 44 : 20, 10);
+                a.lineTo(left ? 44 : 20, 54);
+                a.closePath();
+                fill(g, a, grow);
                 break;
             }
             case AGE:

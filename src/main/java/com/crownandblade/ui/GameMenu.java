@@ -36,16 +36,17 @@ public final class GameMenu {
         root.attachChild(dim);
 
         panel = new Container();
-        panel.setInsets(new Insets3f(14f, 22f, 14f, 22f));
+        // The same oak board as the title menu.
+        panel.setBackground(MenuPlaque.background());
         Label title = panel.addChild(new Label(I18n.get("menu.title")));
         title.setFontSize(fontSize * 1.25f);
         title.setColor(UiStyle.TEXT_HOT);
         title.setTextHAlignment(HAlignment.Center);
         titleLabel = title;
         title.setInsets(new Insets3f(0f, 0f, 12f, 0f));
-        add(I18n.get("menu.resume") + "  [Esc]", fontSize, resume);
-        add(I18n.get("menu.save") + "  [F5]", fontSize, save);
-        add(I18n.get("menu.exit"), fontSize, exit);
+        add(StatIcons.Icon.NEXT, I18n.get("menu.resume") + "  [Esc]", fontSize, resume);
+        add(StatIcons.Icon.SCROLL, I18n.get("menu.save") + "  [F5]", fontSize, save);
+        add(StatIcons.Icon.DOOR, I18n.get("menu.exit"), fontSize, exit);
         status = panel.addChild(new Label(" "));
         status.setFontSize(fontSize * 0.75f);
         status.setColor(CommandBar.DIM);
@@ -56,11 +57,23 @@ public final class GameMenu {
         root.setLocalTranslation(0f, 0f, 30f);
     }
 
-    private void add(String text, float fontSize, Runnable action) {
+    private void add(StatIcons.Icon icon, String text, float fontSize, Runnable action) {
         Button b = panel.addChild(new Button(text));
         buttons.add(b);
         b.setFontSize(fontSize);
         UiStyle.decorate(b);
+        float size = Math.round(fontSize * 1.25f);
+        com.simsilica.lemur.component.IconComponent pic = new com.simsilica.lemur.component.IconComponent(
+                StatIcons.texture(icon), new com.jme3.math.Vector2f(size / StatIcons.TEX, size / StatIcons.TEX),
+                8f, 0f, 0.1f, false);
+        pic.setHAlignment(HAlignment.Left);
+        pic.setVAlignment(com.simsilica.lemur.VAlignment.Center);
+        b.setIcon(pic);
+        b.setTextHAlignment(HAlignment.Left);
+        // Lemur sizes the button for icon and text but not the gap between
+        // them; without this the last letters run off the face.
+        Vector3f pref = b.getPreferredSize();
+        b.setPreferredSize(new Vector3f(pref.x + 14f, pref.y, pref.z));
         b.setInsets(new Insets3f(8f, 30f, 8f, 30f));
         b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
         b.addClickCommands(src -> {
@@ -81,7 +94,7 @@ public final class GameMenu {
     public void refreshColours() {
         for (Button b : buttons) {
             b.setColor(UiStyle.TEXT);
-            b.setBackground(new com.simsilica.lemur.component.QuadBackgroundComponent(UiStyle.BUTTON));
+            b.setBackground(UiStyle.bevelled(UiStyle.BUTTON));
         }
         titleLabel.setColor(UiStyle.TEXT_HOT);
         status.setColor(CommandBar.DIM);

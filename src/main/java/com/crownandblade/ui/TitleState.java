@@ -100,11 +100,11 @@ public class TitleState extends BaseAppState {
     // ---------------------------------------------------------------- menus
     private void showMainMenu() {
         Container c = newPanel();
-        addButton(c, I18n.get("btn.newgame"), src -> onNewGame());
-        addButton(c, I18n.get("btn.loadgame"), src -> showLoadMenu());
-        addButton(c, I18n.get("btn.sound"), src -> showSoundMenu());
-        addButton(c, I18n.get("btn.closegame"), src -> getApplication().stop());
-        addButton(c, I18n.get("btn.licenses"), src -> showLicenses());
+        addButton(c, StatIcons.Icon.LOYALTY, I18n.get("btn.newgame"), src -> onNewGame());
+        addButton(c, StatIcons.Icon.SCROLL, I18n.get("btn.loadgame"), src -> showLoadMenu());
+        addButton(c, StatIcons.Icon.HORN, I18n.get("btn.sound"), src -> showSoundMenu());
+        addButton(c, StatIcons.Icon.DOOR, I18n.get("btn.closegame"), src -> getApplication().stop());
+        addButton(c, StatIcons.Icon.BOOK, I18n.get("btn.licenses"), src -> showLicenses());
         place(c);
         setStatus("");
     }
@@ -114,19 +114,19 @@ public class TitleState extends BaseAppState {
         Container c = newPanel();
         int fx = Math.round(Sfx.rawVolume() * 100f);
         int mu = Math.round(Soundtrack.volume() * 100f);
-        addButton(c, I18n.get("btn.sfxvolume", fx), src -> {
+        addButton(c, StatIcons.Icon.HORN, I18n.get("btn.sfxvolume", fx), src -> {
             Sfx.setVolume(step(Sfx.rawVolume()));
             Config.set(Config.KEY_VOLUME, Float.toString(Sfx.rawVolume()));
             Config.save();
             Sfx.play(Sfx.Cue.CHOP);
             showSoundMenu();
         });
-        addButton(c, I18n.get("btn.musicvolume", mu), src -> {
+        addButton(c, StatIcons.Icon.NOTE, I18n.get("btn.musicvolume", mu), src -> {
             Soundtrack.setVolume(step(Soundtrack.volume()));
             Config.save();
             showSoundMenu();
         });
-        addButton(c, I18n.get("btn.back"), src -> showMainMenu());
+        addButton(c, StatIcons.Icon.BACK, I18n.get("btn.back"), src -> showMainMenu());
         place(c);
         setStatus("");
     }
@@ -141,9 +141,9 @@ public class TitleState extends BaseAppState {
         for (int i = 1; i <= SLOTS; i++) {
             final int slot = i;
             String key = saveFile(slot).exists() ? "btn.slot" : "btn.slot.empty";
-            addButton(c, I18n.get(key, slot), src -> onLoadSlot(slot));
+            addButton(c, StatIcons.Icon.SCROLL, I18n.get(key, slot), src -> onLoadSlot(slot));
         }
-        addButton(c, I18n.get("btn.back"), src -> showMainMenu());
+        addButton(c, StatIcons.Icon.BACK, I18n.get("btn.back"), src -> showMainMenu());
         place(c);
         setStatus("");
     }
@@ -179,12 +179,13 @@ public class TitleState extends BaseAppState {
 
         Container nav = c.addChild(new Container(
                 new SpringGridLayout(Axis.X, Axis.Y)));
-        addButton(nav, I18n.get("btn.prev"), src -> turnLicensePage(-1));
+        nav.setBackground(null);
+        addButton(nav, StatIcons.Icon.PREV, I18n.get("btn.prev"), src -> turnLicensePage(-1));
         Label counter = nav.addChild(new Label("  "
                 + I18n.get("lic.page", licensePage + 1, licensePages.size()) + "  "));
         counter.setFontSize(fontSize * 0.7f);
-        addButton(nav, I18n.get("btn.next"), src -> turnLicensePage(1));
-        addButton(nav, I18n.get("btn.back"), src -> showMainMenu());
+        addButton(nav, StatIcons.Icon.NEXT, I18n.get("btn.next"), src -> turnLicensePage(1));
+        addButton(nav, StatIcons.Icon.BACK, I18n.get("btn.back"), src -> showMainMenu());
 
         place(c);
         setStatus("");
@@ -270,7 +271,31 @@ public class TitleState extends BaseAppState {
         if (panel != null) {
             panel.removeFromParent();
         }
-        return new Container();
+        Container c = new Container();
+        c.setBackground(MenuPlaque.background());
+        return c;
+    }
+
+    /**
+     * A menu button with its pictogram in front of the word, like the
+     * orders on the battle dock, and every button in a column the same width.
+     */
+    private Button addButton(Container c, StatIcons.Icon icon, String text, Command<Button> action) {
+        Button b = addButton(c, text, action);
+        float size = Math.round(fontSize * 1.25f);
+        com.simsilica.lemur.component.IconComponent pic = new com.simsilica.lemur.component.IconComponent(
+                StatIcons.texture(icon), new com.jme3.math.Vector2f(size / StatIcons.TEX, size / StatIcons.TEX),
+                8f, 0f, 0.1f, false);
+        pic.setHAlignment(com.simsilica.lemur.HAlignment.Left);
+        pic.setVAlignment(com.simsilica.lemur.VAlignment.Center);
+        b.setIcon(pic);
+        b.setTextHAlignment(com.simsilica.lemur.HAlignment.Left);
+        // Lemur sizes the button for icon and text but not the gap between
+        // them, so the width is padded by it.
+        Vector3f pref = b.getPreferredSize();
+        float least = fontSize * 10.5f;
+        b.setPreferredSize(new Vector3f(Math.max(least, pref.x + 14f), pref.y, pref.z));
+        return b;
     }
 
     private Button addButton(Container c, String text, Command<Button> action) {
