@@ -152,6 +152,11 @@ public final class Settlement implements java.io.Serializable {
         public boolean hasWorkSite;
         public boolean hasBoat;
         public int fieldIndex = -1;
+        /**
+         * A farmer's own trade while he works another through the winter;
+         * null the rest of the year. He goes back to his plot in spring.
+         */
+        public Job summerJob;
         /** Days in a row this worker found nothing to do. */
         public int idleDays;
         /** Loot this villager was sent out to fetch, or null. */

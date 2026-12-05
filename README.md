@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update92** (2026-12-05)
+Ostatnia aktualizacja: **update93** (2026-12-05)
 
 ---
 
@@ -89,6 +89,8 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 **Osady i ekonomia**
 - Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
 - Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
+  - Zimą pole leży pod śniegiem, więc rolnicy zmieniają zajęcie (update93): łowią ryby, gdy wieś ma brzeg, polują, gdy w okolicy jest zwierzyna, albo rąbią drewno. Dzielą się po równo między to, co daje okolica, a wiosną wracają na swoje pola (`Villager.summerJob`, `Settlements.winterTrade`). Zapasy zimą nadal maleją, ale wolniej: w próbie z 2 lat w regionie G1 o ok. 18% zamiast ok. 30%. Pastwisko zostaje przy jednym pasterzu.
+  - Kilku rolników na jednym polu pracuje obok siebie, co ok. 2,8 m wzdłuż zagonów, a przy większej liczbie także w kolejnych rzędach (`Settlements.plotSpot`). Rybacy na brzegu wybierają miejsce, z którego łowi najmniej osób, a gdy wszystkie są zajęte, stają kilka kroków obok na suchym gruncie (`Settlements.bankSpot`). W tej samej próbie liczba sytuacji, w których dwie pracujące osoby stały w jednym miejscu, spadła z ok. 51 600 do ok. 960.
 - Działa handel, rekrutacja i oddawanie broni.
 - Wędrowni kupcy (`Pedlars`, update67). Co 25–40 dni (nie zimą) z krawędzi mapy przychodzi kupiec z mułem jucznym. Niesie 3–5 mieczy i 6–11 sztab żelaza.
   - Odwiedza 2–3 wioski, kolejno najbliższe, i zostaje w każdej na dzień. Potem odchodzi krawędzią mapy najbliższą ostatniej wiosce.
@@ -361,7 +363,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update92** | Szron na trawie późną jesienią i przy cienkim śniegu, zaspy nawiane pod chaty i wzdłuż palisady (osłona od wiatru w kanale B `TrackTexture`). |
+| **update93** | Zimą rolnicy łowią ryby, polują lub rąbią drewno zamiast siedzieć w domu, a wiosną wracają na pola; kilku rolników na jednym polu pracuje obok siebie, a rybacy na brzegu rozchodzą się po różnych miejscach. |
+| update92 | Szron na trawie późną jesienią i przy cienkim śniegu, zaspy nawiane pod chaty i wzdłuż palisady (osłona od wiatru w kanale B `TrackTexture`). |
 | update91 | Kałuże na brukowanych placach wiosek (bruk w kanale G `TrackTexture`), mokry, lśniący bruk, rozbryzgi kropli na ziemi w ulewie. |
 | update90 | Deszcz i śnieg na karcie graficznej (`Precipitation`, `Precip.vert/frag`): ulewa jako gęsta zasłona smug, śnieżyca jako wir płatków, gęstość z natężenia, bez przebudowy siatki co klatkę; kręgi od kropli w kałużach. |
 | update89 | Miękkie cienie rzucane przez wzgórza i urwiska, wypiekane w teksturze terenu (`TerrainTexture.Shadows`); drzewa w cieniu przyciemnione (`TerrainTexture.sunlight`). |

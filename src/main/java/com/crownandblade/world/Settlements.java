@@ -1062,13 +1062,31 @@ public final class Settlements implements java.io.Serializable {
      */
     private boolean sendToWork(Settlement s, Settlement.Villager v,
             Vegetation vegetation, Fauna fauna) {
+        if (v.summerJob != null && season != GameClock.Season.WINTER) {
+            // Spring: back to the plough.
+            v.job = v.summerJob;
+            v.summerJob = null;
+            v.fieldIndex = -1;
+        }
         switch (v.job) {
             case FARMER: {
+                if (season == GameClock.Season.WINTER) {
+                    Settlement.Job other = winterTrade(s, v, vegetation, fauna);
+                    if (other != null) {
+                        // Nothing grows under snow, so a farmer turns his hand
+                        // to what the winter still gives: fish through the
+                        // ice, game in the bare woods, or firewood. (The flock
+                        // keeps its one shepherd; a second would only stand
+                        // where the first does.) The store still runs down - one pair of
+                        // hands feeds less than a harvest - but slower.
+                        v.summerJob = Settlement.Job.FARMER;
+                        v.job = other;
+                        return sendToWork(s, v, vegetation, fauna);
+                    }
+                }
                 if (s.fields.isEmpty() || season == GameClock.Season.WINTER) {
-                    // Nothing grows under snow. Idle farmers eating the store
-                    // through winter is the pressure, not a bug to paper over.
-                    // They see to chores at their own door - mending, wood
-                    // to split - rather than all standing in the square.
+                    // Nothing to be had at all: chores at his own door -
+                    // mending, wood to split - rather than standing in the square.
                     toDoor(s, v);
                     return true;
                 }
@@ -1079,8 +1097,9 @@ public final class Settlements implements java.io.Serializable {
                 }
                 Settlement.Field f = s.fields.get(v.fieldIndex);
                 f.growth = 0f;
-                v.targetX = f.x;
-                v.targetZ = f.z;
+                float[] spot = plotSpot(s, v, f);
+                v.targetX = spot[0];
+                v.targetZ = spot[1];
                 return true;
             }
             case SHEPHERD: {
@@ -1114,7 +1133,7 @@ public final class Settlements implements java.io.Serializable {
                     }
                     // One of the surveyed bank spots, all of which are known to
                     // be dry ground with water beside them.
-                    float[] spot = s.shores.get(rng.nextInt(s.shores.size()));
+                    float[] spot = bankSpot(s, v);
                     v.targetX = spot[0];
                     v.targetZ = spot[1];
                     return true;
@@ -2160,6 +2179,104 @@ public final class Settlements implements java.io.Serializable {
             }
         }
         return null;
+    }
+
+    /**
+     * Where on his plot a farmer works. Two or three to a field stand side by
+     * side along its rows, a couple of paces apart, instead of all on its
+     * middle one inside another.
+     */
+    private float[] plotSpot(Settlement s, Settlement.Villager v, Settlement.Field f) {
+        int rank = 0, sharing = 0;
+        for (Settlement.Villager o : s.villagers) {
+            if (!o.alive() || o.job != Settlement.Job.FARMER || o.fieldIndex != v.fieldIndex) {
+                continue;
+            }
+            if (o == v) {
+                rank = sharing;
+            }
+            sharing++;
+        }
+        if (sharing <= 1) {
+            return new float[] {f.x, f.z};
+        }
+        float gap = 2.8f;
+        int across = Math.max(1, Math.min(sharing, (int) (f.halfWidth * 2f / gap)));
+        int rows = (sharing + across - 1) / across;
+        int col = rank % across, row = rank / across;
+        float u = (col - (Math.min(across, sharing) - 1) * 0.5f) * gap;
+        float w = (row - (rows - 1) * 0.5f) * gap;
+        u = Math.max(-f.halfWidth + 0.8f, Math.min(f.halfWidth - 0.8f, u));
+        w = Math.max(-f.halfDepth + 0.8f, Math.min(f.halfDepth - 0.8f, w));
+        float ca = (float) Math.cos(f.angle), sa = (float) Math.sin(f.angle);
+        return new float[] {f.x + u * ca - w * sa, f.z + u * sa + w * ca};
+    }
+
+    /**
+     * A place on the bank for a fisher: the surveyed spot fewest others are
+     * already fishing from, and if every one has someone, a couple of paces
+     * along from him on dry ground - not standing in the same boots.
+     */
+    private float[] bankSpot(Settlement s, Settlement.Villager v) {
+        int n = s.shores.size();
+        int start = rng.nextInt(n);
+        float[] best = null;
+        int fewest = Integer.MAX_VALUE;
+        for (int k = 0; k < n; k++) {
+            float[] spot = s.shores.get((start + k) % n);
+            int there = 0;
+            for (Settlement.Villager o : s.villagers) {
+                if (o != v && o.alive() && o.job == Settlement.Job.FISHER && !o.hasBoat
+                        && Math.abs(o.targetX - spot[0]) < 1.5f && Math.abs(o.targetZ - spot[1]) < 1.5f) {
+                    there++;
+                }
+            }
+            if (there < fewest) {
+                fewest = there;
+                best = spot;
+                if (there == 0) {
+                    break;
+                }
+            }
+        }
+        if (fewest == 0) {
+            return best;
+        }
+        for (int tries = 0; tries < 8; tries++) {
+            double a = rng.nextFloat() * Math.PI * 2;
+            float r = 1.8f + 0.6f * Math.min(4, fewest);
+            float x = best[0] + (float) Math.cos(a) * r, z = best[1] + (float) Math.sin(a) * r;
+            if (onMap(x, z) && !map.isWater(clamp(x), clamp(z))) {
+                return new float[] {x, z};
+            }
+        }
+        return best;
+    }
+
+    /**
+     * What a farmer can do in winter, of what the village's land offers;
+     * the farmers share themselves out over it by their place in the village.
+     * Null when there is nothing at all.
+     */
+    private Settlement.Job winterTrade(Settlement s, Settlement.Villager v, Vegetation vegetation, Fauna fauna) {
+        java.util.List<Settlement.Job> open = new ArrayList<>(4);
+        if (s.hasShore()) {
+            open.add(Settlement.Job.FISHER);
+        }
+        if (fauna != null && !fauna.sheep().isEmpty()) {
+            open.add(Settlement.Job.HUNTER);
+        }
+        if (vegetation != null) {
+            float[] tree = vegetation.claimTreeNear(s.x, s.z, WORK_RANGE);
+            if (tree != null) {
+                vegetation.release(tree[0], tree[1]);
+                open.add(Settlement.Job.LUMBERJACK);
+            }
+        }
+        if (open.isEmpty()) {
+            return null;
+        }
+        return open.get(Math.max(0, s.villagers.indexOf(v)) % open.size());
     }
 
     /**
