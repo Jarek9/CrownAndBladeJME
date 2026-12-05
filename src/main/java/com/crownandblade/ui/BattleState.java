@@ -1145,6 +1145,12 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setFloat("Snow", snow);
         worldSprites.setSnow(snow);
         worldSprites.setAir(airWind(), hearthFires());
+        // Trees and grass move with the same wind as the chimney smoke.
+        float windNow = 0.3f + 0.7f * airWind();
+        if (sprites != null) {
+            sprites.setWind(windNow);
+        }
+        terrain.getMaterial().setFloat("Wind", windNow);
         soundCooldown = Math.max(0f, soundCooldown - tpf);
         clashCooldown = Math.max(0f, clashCooldown - tpf);
         punchCooldown = Math.max(0f, punchCooldown - tpf);

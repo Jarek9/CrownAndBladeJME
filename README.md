@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update71** (2026-12-05)
+Ostatnia aktualizacja: **update72** (2026-12-05)
 
 ---
 
@@ -137,7 +137,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 
 **Grafika i dźwięk**
 - Końcowy przebieg obrazu (update68, `DioramaFilter` + `Shaders/Post/Diorama.frag`, FXAA z jme3-effects):
-  - efekt „makiety na stole” (tilt-shift): środek widoku jest ostry, a bliższy i dalszy teren łagodnie się rozmywa. Rozmycie zależy od głębi, więc wzgórza zachowują się poprawnie, a jego zakres rośnie z oddaleniem kamery;
+  - efekt „makiety na stole” (tilt-shift). Od update72 rozmywa się tylko wąski pasek przy górnej i dolnej krawędzi ekranu oraz świat daleko poza mapą, a cały teren gry jest ostry;
   - lekkie wyostrzenie środka i wygładzanie krawędzi (FXAA);
   - korekcja barw według pory roku: wiosną i latem ciepłe światło, jesienią złote, zimą chłodne; w deszczu obraz szarzeje;
   - przełącznik efektów pod klawiszem F7 (opis jest na liście klawiszy F2).
@@ -149,6 +149,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - ławice mgły dryfują nad krainą i gęstnieją w nisko położonych miejscach (łąki nad rzeką, wybrzeże);
   - najgęstsza jesienią, potem zimą, słabsza wiosną, latem jej nie ma; po deszczu rośnie;
   - zawsze tylko welon: teren i jednostki są przez nią widoczne.
+- Wiatr (update72):
+  - drzewa i krzewy kołyszą się: wierzchołek się wygina, a pień stoi; każda roślina ma własne tempo, a porywy przetaczają się przez krainę (`SWAY` w `Sprite.vert`, `Sprites.swayMaterial`, `FrameBatch` z wysokością rogów w `TexCoord2`);
+  - po łąkach przetaczają się łagodne fale jaśniejszej i ciemniejszej zieleni (shader terenu);
+  - siła wiatru jest ta sama co dla dymu z kominów: słaba latem, silniejsza jesienią, w deszczu i śnieżycy.
 - Rzeki (update69):
   - brzegi są gładką linią: woda jest tam, gdzie teren leży poniżej poziomu rzeki (`BattleMap.waterLevelAt`), a nie w obrysie wierzchołków koryta;
   - dno koryta łagodnie wznosi się do brzegu, a zbocza doliny przechodzą płynnie we wzgórza, więc zniknęły ząbkowane ściany wzdłuż siatki;
@@ -245,7 +249,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Rzeki: gładkie brzegi, łagodne koryto i brody, nurt w shaderze, rozlewiska jak woda (update69).
 - [x] Morze i jeziora: przybój, odbicia chmur (update70).
 - [x] Mgła przy ziemi zależna od pory roku i deszczu (update70).
-- [ ] Pogoda: wiatr kołyszący drzewami i zbożem, gęstszy deszcz i zamieć.
+- [x] Wiatr: kołyszące się drzewa, fale na łąkach (update72).
+- [ ] Gęstszy deszcz i zamieć, kałuże na placach.
 - [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, kurz spod nóg, błysk przy trafieniu, efektowne smugi strzał.
 - [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
 - [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
@@ -264,7 +269,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update71** | Dźwięk miejsca: pętle `SURF`, `RIVER`, `LEAVES`, `FROGS`, `VILLAGE` w `Ambience`, `setPlace`, badanie kadru w `BattleState.surveyPlace`, dźwięki wsi (topór, młotek, nowy `BARK`). |
+| **update72** | Wiatr: kołysanie roślin w shaderze sprite'ów (`SWAY`, `TexCoord2`, `Sprites.setWind`), fale wiatru na łąkach. Rozmycie tilt-shift ograniczone do wąskiego paska przy krawędziach (uwaga gracza). |
+| update71 | Dźwięk miejsca: pętle `SURF`, `RIVER`, `LEAVES`, `FROGS`, `VILLAGE` w `Ambience`, `setPlace`, badanie kadru w `BattleState.surveyPlace`, dźwięki wsi (topór, młotek, nowy `BARK`). |
 | update70 | Woda III i atmosfera: przybój morza i jezior, odbicia chmur na wodzie, mgła przy ziemi dla terenu i sprite'ów (`mist`, uniform `Mist`, `Sprites.setClouds(time, clouds, mist)`), mgła według pory roku i wilgoci. |
 | update69 | Woda II: gładkie linie brzegowe rzek (`waterLevelAt`, `riverSurface`, `groundAt`), ciągły profil koryta i zboczy doliny (`Rivers.cut`), łagodne i suche brody (`placeFords`), nurt rzek (`riverFlow`, `FlowTexture`, `HAS_FLOW`), nowy wygląd rozlewisk. |
 | update68 | Oprawa I: `DioramaFilter` (tilt-shift wg głębi, wyostrzenie, korekcja barw pór roku i deszczu), FXAA, klawisz F7. Ziarno i rzeźba gruntu z bliska, kępy i kwiaty wrzosu w shaderze terenu. Dwuliniowe `moorAt` (koniec schodków na wrzosowiskach). |
@@ -316,10 +322,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Wiatr**: drzewa, zboże i trzcina kołyszą się zależnie od pogody.
-2. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
-3. **Dźwięk bitwy i panorama**: bitwa słyszana z kierunku, w którym się toczy, okrzyki przy szarży, echo w dolinach.
-4. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
+1. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
+2. **Dźwięk bitwy i panorama**: bitwa słyszana z kierunku, w którym się toczy, okrzyki przy szarży, echo w dolinach.
+3. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
 
 ---
 

@@ -54,8 +54,11 @@ void main() {
     float off = abs(depth - m_FocusDistance) / max(1.0, m_FocusSpan);
     // The screen edges soften a little too, so that the open sky beyond the
     // map's rim (which has no depth of its own) melts like the far ground.
-    float edge = smoothstep(0.55, 1.0, abs(texCoord.y - 0.5) * 2.0);
-    float blur = clamp(smoothstep(0.30, 1.0, off) + edge * 0.35, 0.0, 1.0) * m_Strength;
+    // Only a narrow strip along the top and bottom of the picture softens,
+    // and ground far out of the plane of focus - the world beyond the map's
+    // rim. Everything the player plays on stays sharp.
+    float edge = smoothstep(0.86, 1.0, abs(texCoord.y - 0.5) * 2.0);
+    float blur = clamp(max(smoothstep(1.6, 2.6, off), edge * 0.8), 0.0, 1.0) * m_Strength;
     float radius = blur * m_MaxBlur;
 
     if (radius > 0.35) {

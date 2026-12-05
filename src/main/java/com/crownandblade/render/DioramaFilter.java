@@ -37,7 +37,7 @@ public final class DioramaFilter extends Filter {
         material = new Material(manager, "MatDefs/Post/Diorama.j3md");
         resolution.set(w, h);
         // The blur is measured in pixels of a 720-line screen.
-        maxBlur = 3f * h / 720f;
+        maxBlur = 2.2f * h / 720f;
     }
 
     @Override

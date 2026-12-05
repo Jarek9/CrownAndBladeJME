@@ -29,7 +29,7 @@ public final class VegetationMesh {
         this.sprites = sprites;
         this.chunks = new FrameBatch[Vegetation.CHUNKS * Vegetation.CHUNKS];
         for (int i = 0; i < chunks.length; i++) {
-            chunks[i] = new FrameBatch(sprites, assets, parent, "vegetation-" + i);
+            chunks[i] = new FrameBatch(sprites, assets, parent, "vegetation-" + i, true);
         }
     }
 

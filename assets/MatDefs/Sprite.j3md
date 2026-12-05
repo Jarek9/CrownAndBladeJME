@@ -8,6 +8,8 @@ MaterialDef CnbSprite {
         Float Time
         Float Clouds
         Float Mist
+        Boolean Sway
+        Float Wind
     }
 
     Technique {
@@ -21,6 +23,7 @@ MaterialDef CnbSprite {
         Defines {
             SHADOW_PASS : ShadowPass
             HAS_TINT : Tint
+            SWAY : Sway
         }
     }
 }

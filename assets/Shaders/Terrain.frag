@@ -13,6 +13,7 @@ uniform float m_Clouds;
 uniform float m_Wet;
 uniform float m_Rain;
 uniform float m_Mist;
+uniform float m_Wind;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
@@ -237,6 +238,15 @@ void main() {
                 rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.30, clump) * heathy * near;
                 rgb = mix(rgb, vec3(0.62, 0.36, 0.52) * (0.8 + 0.4 * n2), bloom * 0.45 * heathy * near);
             }
+        }
+        // Wind over the meadows: broad soft waves of lighter and darker
+        // green rolling across the grass as the blades bend and straighten.
+        if (grassy > 0.0 && m_Wind > 0.0) {
+            vec2 wp2 = worldPos.xz;
+            float roll = sin(dot(wp2, vec2(0.7071, -0.7071)) * 0.28 - m_Time * 1.6
+                             + cnoise(wp2 * 0.05) * 4.0);
+            float far = 1.0 - smoothstep(60.0, 160.0, m_Zoom);
+            rgb *= 1.0 + 0.045 * m_Wind * roll * grassy * far;
         }
         // Cliffs: the painted texture is laid from straight above, so on a
         // steep face it smears into streaks. Strata drawn here in world

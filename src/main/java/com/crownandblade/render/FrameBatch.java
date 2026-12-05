@@ -58,7 +58,17 @@ public final class FrameBatch {
     private FloatBuffer[] colBuf = new FloatBuffer[0];
     private IntBuffer[] idxBuf = new IntBuffer[0];
 
+    /** Plants: the tops of the quads bend with the wind. */
+    private final boolean sway;
+    private FloatBuffer[] bendBuf = new FloatBuffer[0];
+    private float[] scratchBend = new float[0];
+
     public FrameBatch(Sprites sprites, AssetManager assets, Node parent, String name) {
+        this(sprites, assets, parent, name, false);
+    }
+
+    public FrameBatch(Sprites sprites, AssetManager assets, Node parent, String name, boolean sway) {
+        this.sway = sway;
         this.sprites = sprites;
         this.assets = assets;
         this.name = name;
@@ -121,6 +131,7 @@ public final class FrameBatch {
             texBuf = java.util.Arrays.copyOf(texBuf, pages);
             colBuf = java.util.Arrays.copyOf(colBuf, pages);
             idxBuf = java.util.Arrays.copyOf(idxBuf, pages);
+            bendBuf = java.util.Arrays.copyOf(bendBuf, pages);
             perPage = new int[pages];
         }
         java.util.Arrays.fill(perPage, 0);
@@ -143,6 +154,9 @@ public final class FrameBatch {
                 posBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 3);
                 texBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 2);
                 colBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 4);
+                if (sway) {
+                    bendBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 2);
+                }
                 // The index pattern never changes: written once for the whole
                 // capacity, and only its length moves from frame to frame.
                 IntBuffer ib = BufferUtils.createIntBuffer(capacity[p] * 6);
@@ -157,12 +171,13 @@ public final class FrameBatch {
                 scratchPos = new float[room * 12];
                 scratchTex = new float[room * 8];
                 scratchCol = new float[room * 16];
+                scratchBend = new float[room * 8];
             }
             // Filled as plain arrays and copied to the native buffers in one
             // go each: a put per float into a direct buffer was the bulk of
             // the cost of drawing a crowd.
-            float[] ps = scratchPos, ts = scratchTex, cs = scratchCol;
-            int pi = 0, ti = 0, ci = 0;
+            float[] ps = scratchPos, ts = scratchTex, cs = scratchCol, bs = scratchBend;
+            int pi = 0, ti = 0, ci = 0, bi = 0;
             for (int i = 0; i < count; i++) {
                 Frame f = frames[i];
                 if (f.page != p) {
@@ -184,6 +199,21 @@ public final class FrameBatch {
                 ts[ti + 6] = f.u0;
                 ts[ti + 7] = f.v1;
                 ti += 8;
+                if (sway) {
+                    // How far each corner stands above the foot, and a phase
+                    // of its own for every plant so a wood does not wave in step.
+                    float phase = (float) ((ax * 12.9898 + az * 78.233) % 1.0);
+                    float lo = Math.max(0f, bt), hi = Math.max(0f, tp);
+                    bs[bi] = lo;
+                    bs[bi + 1] = phase;
+                    bs[bi + 2] = lo;
+                    bs[bi + 3] = phase;
+                    bs[bi + 4] = hi;
+                    bs[bi + 5] = phase;
+                    bs[bi + 6] = hi;
+                    bs[bi + 7] = phase;
+                    bi += 8;
+                }
                 float cr = data[o + 5], cg = data[o + 6], cb = data[o + 7], ca = data[o + 8];
                 for (int k = 0; k < 4; k++) {
                     cs[ci] = cr;
@@ -205,14 +235,19 @@ public final class FrameBatch {
             col.put(cs, 0, ci).flip();
             idx.clear();
             idx.limit(n * 6);
+            FloatBuffer bend = sway ? bendBuf[p] : null;
+            if (bend != null) {
+                bend.clear();
+                bend.put(bs, 0, bi).flip();
+            }
             if (bodies[p] == null) {
                 // Body and shadow are one mesh drawn with two materials, so
                 // the quads are built and uploaded once, not twice.
                 Mesh shared = new Mesh();
                 bodies[p] = new Geometry(name + "-body-" + p, shared);
-                bodies[p].setMaterial(sprites.material(assets, p, false));
+                bodies[p].setMaterial(sway ? sprites.swayMaterial(assets, p, false) : sprites.material(assets, p, false));
                 shadows[p] = new Geometry(name + "-shadow-" + p, shared);
-                shadows[p].setMaterial(sprites.material(assets, p, true));
+                shadows[p].setMaterial(sway ? sprites.swayMaterial(assets, p, true) : sprites.material(assets, p, true));
                 shadows[p].setQueueBucket(RenderQueue.Bucket.Transparent);
                 node.attachChild(shadows[p]);
                 node.attachChild(bodies[p]);
@@ -223,11 +258,17 @@ public final class FrameBatch {
                 m.setBuffer(VertexBuffer.Type.TexCoord, 2, tex);
                 m.setBuffer(VertexBuffer.Type.Color, 4, col);
                 m.setBuffer(VertexBuffer.Type.Index, 3, idx);
+                if (bend != null) {
+                    m.setBuffer(VertexBuffer.Type.TexCoord2, 2, bend);
+                }
             } else {
                 m.getBuffer(VertexBuffer.Type.Position).updateData(pos);
                 m.getBuffer(VertexBuffer.Type.TexCoord).updateData(tex);
                 m.getBuffer(VertexBuffer.Type.Color).updateData(col);
                 m.getBuffer(VertexBuffer.Type.Index).updateData(idx);
+                if (bend != null) {
+                    m.getBuffer(VertexBuffer.Type.TexCoord2).updateData(bend);
+                }
             }
             m.updateCounts();
             m.updateBound();

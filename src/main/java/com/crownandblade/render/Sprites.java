@@ -878,6 +878,42 @@ public final class Sprites {
         return shadow ? shadowMaterials[page] : bodyMaterials[page];
     }
 
+    /** Copies of the page materials that bend in the wind, for plants. */
+    private Material[] swayBodies, swayShadows;
+    private final java.util.List<Material> swaying = new java.util.ArrayList<>();
+    private float wind = 0.3f;
+
+    /**
+     * The material for a page whose quads sway in the wind: the top of each
+     * plant moves, its foot stays put. Shares the textures of the plain one.
+     */
+    public Material swayMaterial(AssetManager assets, int page, boolean shadow) {
+        if (bodyMaterials == null) {
+            upload(assets);
+        }
+        if (swayBodies == null || swayBodies.length < bodyMaterials.length) {
+            swayBodies = new Material[bodyMaterials.length];
+            swayShadows = new Material[bodyMaterials.length];
+        }
+        Material[] set = shadow ? swayShadows : swayBodies;
+        if (set[page] == null) {
+            Material m = (shadow ? shadowMaterials[page] : bodyMaterials[page]).clone();
+            m.setBoolean("Sway", true);
+            m.setFloat("Wind", wind);
+            set[page] = m;
+            swaying.add(m);
+        }
+        return set[page];
+    }
+
+    /** How hard the wind blows the plants about, 0 still .. 1 a gale. */
+    public void setWind(float value) {
+        wind = value;
+        for (Material m : swaying) {
+            m.setFloat("Wind", value);
+        }
+    }
+
     /** Season tint applied to every sprite, matching the terrain's. */
     public void setTint(ColorRGBA tint) {
         if (bodyMaterials == null) {
@@ -885,6 +921,13 @@ public final class Sprites {
         }
         for (Material m : bodyMaterials) {
             m.setColor("Tint", tint);
+        }
+        if (swayBodies != null) {
+            for (Material m : swayBodies) {
+                if (m != null) {
+                    m.setColor("Tint", tint);
+                }
+            }
         }
     }
 
@@ -903,6 +946,11 @@ public final class Sprites {
             return;
         }
         for (Material m : bodyMaterials) {
+            m.setFloat("Time", time);
+            m.setFloat("Clouds", amount);
+            m.setFloat("Mist", mist);
+        }
+        for (Material m : swaying) {
             m.setFloat("Time", time);
             m.setFloat("Clouds", amount);
             m.setFloat("Mist", mist);
