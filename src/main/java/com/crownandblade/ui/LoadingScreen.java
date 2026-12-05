@@ -41,6 +41,7 @@ final class LoadingScreen {
     LoadingScreen(Node parent, AssetManager assets, float width, float height, float fontSize,
                   WorldMap world, Campaign campaign, int region, String first,
                   java.util.List<String> saved) {
+        this.width = width;
         backdrop = new TitleBackdrop(assets, width, height, campaign.worldSeed());
         root.attachChild(backdrop.node());
 
@@ -107,15 +108,48 @@ final class LoadingScreen {
         doing.setBackground(null);
         doing.setLocalTranslation(barX, barY - fontSize * 0.4f, 6f);
         root.attachChild(doing);
+
+        // A word of advice under the bar, changed every few seconds.
+        tipBox = new Container();
+        tipBox.setBackground(null);
+        tip = tipBox.addChild(new Label(""));
+        tip.setFontSize(fontSize * 0.8f);
+        tip.setColor(new ColorRGBA(0.86f, 0.80f, 0.68f, 1f));
+        tip.setBackground(null);
+        // A fixed box, the words centred and wrapped in it: two lines at most.
+        tipWidth = Math.round(Math.max(barWidth, width * 0.5f));
+        tip.setMaxWidth(tipWidth);
+        tip.setTextHAlignment(HAlignment.Center);
+        tipBox.setPreferredSize(new Vector3f(tipWidth, fontSize * 2.4f, 0f));
+        root.attachChild(tipBox);
+        tipY = barY - fontSize * 2.2f;
+        tipIndex = new java.util.Random(System.nanoTime()).nextInt(TIPS);
+        showTip();
+        tipSince = System.nanoTime();
         this.barX = barX;
         this.doingY = barY - fontSize * 0.4f;
-        this.width = width;
 
         parent.attachChild(root);
         progress(0f, first);
     }
 
     private final float barX, doingY, width;
+
+    /** Number of loadtip.N lines in the language files. */
+    private static final int TIPS = 12;
+    /** Seconds each tip stays up. Real time: the frames here are uneven. */
+    private static final double TIP_SECONDS = 4.5;
+
+    private final Label tip;
+    private final Container tipBox;
+    private final float tipY, tipWidth;
+    private int tipIndex;
+    private long tipSince;
+
+    private void showTip() {
+        tip.setText(I18n.get("loadtip." + (tipIndex + 1)));
+        tipBox.setLocalTranslation(width * 0.5f - tipWidth * 0.5f, tipY, 6f);
+    }
 
     private static Geometry quad(String name, float x, float y, float w, float h, ColorRGBA colour, float z) {
         Geometry g = new Geometry(name, new Quad(w, h));
@@ -142,6 +176,12 @@ final class LoadingScreen {
 
     void update(float tpf) {
         backdrop.update(Math.min(tpf, 0.05f));
+        long now = System.nanoTime();
+        if ((now - tipSince) / 1e9 >= TIP_SECONDS) {
+            tipSince = now;
+            tipIndex = (tipIndex + 1) % TIPS;
+            showTip();
+        }
     }
 
     void detach() {

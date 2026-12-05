@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update109** (2026-12-05)
+Ostatnia aktualizacja: **update110** (2026-12-05)
 
 ---
 
@@ -297,6 +297,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update108: malowanie tekstury terenu (ok. 50% czekania) idzie pasami po 160 wierszy na klatkę (`TerrainTexture.Painter`, `TerrainMesh.painter` / `build(..., rgba, size)`), więc pasek rośnie płynnie przez kilkanaście klatek.
   - Etapy: ziemie i osady → cienie wzgórz → kształtowanie terenu (pasami) → drogi i nurt rzek → lasy i zwierzyna → drużyna.
   - `BattleState.isLoading()` mówi, czy bitwa jeszcze się buduje (używają go testy headless).
+- update110: pod paskiem postępu wyświetla się losowa porada z rozgrywki (`loadtip.1`–`loadtip.12` w 10 językach), zmieniana co 4,5 s według zegara rzeczywistego. Porady dotyczą m.in. obozu, brodów, marszu forsownego, zbierania łupów, głodu i dezercji, deszczu, kamiennych kręgów, poruczników, weteranów, postaw, gołębi i warunku zwycięstwa.
 - update109: przy wczytywaniu zapisanej bitwy deska pokazuje pod miniaturą stan z zapisu: datę (rok, pora roku, dzień), podbój w % wobec progu zwycięstwa, wioski pod sztandarem gracza oraz liczbę ludzi i żywność drużyny (`load.saved`, `load.savedband`).
 
 **UI**
@@ -444,7 +445,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update109** | Ładowanie zapisanej bitwy: na desce data z zapisu, podbój, wioski gracza i stan drużyny. |
+| **update110** | Ekran ładowania: 12 porad z rozgrywki w 10 językach, zmienianych co 4,5 s. |
+| update109 | Ładowanie zapisanej bitwy: na desce data z zapisu, podbój, wioski gracza i stan drużyny. |
 | update108 | Ładowanie: tekstura terenu malowana pasami po klatce, pasek postępu rośnie płynnie, 6 etapów z własnymi napisami. |
 | update107 | Ekran ładowania bitwy: deska z nazwą regionu, miniaturą i cechami, pasek postępu i nazwa etapu; budowa regionu w 4 etapach po klatce. |
 | update106 | Mapa świata: karta regionu z miniaturą terenu, liczbą wiosek i rywali, trudnością, udziałem terenu i opisem cech. |
@@ -533,7 +535,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Ładowanie**: na ekranie ładowania losowa porada z rozgrywki (np. o brodach, obozie, morale), zmieniana co kilka sekund przy dłuższym ładowaniu.
+1. **Bitwa**: krótki „przelot” kamery nad regionem na samym starcie (od widoku całości do obozu gracza, ok. 2 s, pomijany kliknięciem).
 
 ---
 
