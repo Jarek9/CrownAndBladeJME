@@ -42,7 +42,14 @@ public final class StatsPanel {
 
     private final Container panel;
     private final Label banner;
-    private final Label body;
+    private final Container body;
+    private final List<Label> lines = new ArrayList<>();
+    private final List<StatIcons.Icon> lineIcons = new ArrayList<>();
+    private final float fontSize;
+    private final Node parent;
+    /** The note beside the card while the cursor rests on a gauge. */
+    private final Label tip;
+    private GaugeRow hovered;
     private final QuadBackgroundComponent bannerBackground;
     private final float x, y;
 
@@ -66,6 +73,7 @@ public final class StatsPanel {
         final Material fillMaterial;
         StatIcons.Icon icon;
         String text = "";
+        String hint = "";
 
         GaugeRow(float fontSize) {
             caption = new Label("");
@@ -92,17 +100,40 @@ public final class StatsPanel {
             fill.setMaterial(fillMaterial);
             fill.setLocalTranslation(indent + 1f, -barHeight, 0.5f);
             bar.attachChild(fill);
+
+            // Resting the cursor on a gauge explains it in a note beside
+            // the card: what is measured, and what a full bar means.
+            com.simsilica.lemur.event.DefaultMouseListener hover = new com.simsilica.lemur.event.DefaultMouseListener() {
+                @Override
+                public void mouseEntered(com.jme3.input.event.MouseMotionEvent event,
+                        Spatial target, Spatial capture) {
+                    hovered = GaugeRow.this;
+                    showTip();
+                }
+
+                @Override
+                public void mouseExited(com.jme3.input.event.MouseMotionEvent event,
+                        Spatial target, Spatial capture) {
+                    if (hovered == GaugeRow.this) {
+                        hovered = null;
+                        showTip();
+                    }
+                }
+            };
+            com.simsilica.lemur.event.MouseEventControl.addListenersToSpatial(caption, hover);
+            com.simsilica.lemur.event.MouseEventControl.addListenersToSpatial(bar, hover);
         }
 
         void show(Picker.Gauge g) {
             if (g.icon != icon) {
                 icon = g.icon;
-                IconComponent pic = new IconComponent(StatIcons.texture(icon),
-                        new Vector2f(iconSize / StatIcons.TEX, iconSize / StatIcons.TEX), 0f, 0f, 0.1f, false);
-                pic.setHAlignment(HAlignment.Left);
-                pic.setVAlignment(VAlignment.Center);
-                pic.setMargin(0f, 0f);
-                caption.setIcon(pic);
+                caption.setIcon(icon(icon));
+            }
+            if (!g.hint.equals(hint)) {
+                hint = g.hint;
+                if (hovered == this) {
+                    showTip();
+                }
             }
             if (!g.text.equals(text)) {
                 text = g.text;
@@ -114,9 +145,19 @@ public final class StatsPanel {
         }
     }
 
+    private IconComponent icon(StatIcons.Icon icon) {
+        IconComponent pic = new IconComponent(StatIcons.texture(icon),
+                new Vector2f(iconSize / StatIcons.TEX, iconSize / StatIcons.TEX), 4f, 0f, 0.1f, false);
+        pic.setHAlignment(HAlignment.Left);
+        pic.setVAlignment(VAlignment.Center);
+        return pic;
+    }
+
     public StatsPanel(Node parent, float x, float y, float fontSize) {
         this.x = x;
         this.y = y;
+        this.fontSize = fontSize;
+        this.parent = parent;
 
         panel = new Container();
         panel.setInsets(new Insets3f(0f, 0f, 8f, 0f));
@@ -143,20 +184,87 @@ public final class StatsPanel {
             rows.add(new GaugeRow(fontSize));
         }
 
-        body = panel.addChild(new Label(""));
-        body.setFontSize(fontSize);
-        body.setColor(UiStyle.hud());
-        body.setInsets(new Insets3f(8f, 14f, 4f, 14f));
+        body = panel.addChild(new Container());
+        body.setBackground(null);
+        body.setInsets(new Insets3f(6f, 0f, 2f, 0f));
+
+        tip = new Label("");
+        tip.setFontSize(fontSize * 0.92f);
+        tip.setColor(new ColorRGBA(1f, 0.96f, 0.86f, 1f));
+        tip.setInsets(new Insets3f(5f, 9f, 5f, 9f));
+        tip.setBackground(new QuadBackgroundComponent(new ColorRGBA(0.10f, 0.08f, 0.05f, 0.94f)));
+        tip.setMaxWidth(fontSize * 20f);
+        tip.setCullHint(Spatial.CullHint.Always);
+        parent.attachChild(tip);
 
         panel.setLocalTranslation(x, y, 12f);
         parent.attachChild(panel);
         setVisible(false);
     }
 
+    /** Places the hovered gauge's note to the right of the card, level with it. */
+    private void showTip() {
+        boolean on = hovered != null && !hovered.hint.isEmpty()
+                && panel.getCullHint() != Spatial.CullHint.Always;
+        if (!on) {
+            tip.setCullHint(Spatial.CullHint.Always);
+            return;
+        }
+        tip.setText(hovered.hint);
+        com.jme3.math.Vector3f at = hovered.caption.getWorldTranslation();
+        tip.setLocalTranslation(x + panel.getSize().x + 8f, at.y, 14f);
+        tip.setCullHint(Spatial.CullHint.Inherit);
+    }
+
+    /**
+     * The rows under the gauges, one label each, so a row can carry its
+     * pictogram. A row arrives as text, or as mark, icon name, mark, text.
+     */
+    private void showLines(String rows) {
+        String[] parts = rows.split("\n");
+        float indent = 12f + iconSize + 8f;
+        while (lines.size() < parts.length) {
+            Label l = new Label("");
+            l.setInsets(new Insets3f(1f, indent, 1f, 14f));
+            l.setFontSize(fontSize);
+            l.setTextVAlignment(VAlignment.Center);
+            lines.add(l);
+            lineIcons.add(null);
+        }
+        if (body.getLayout().getChildren().size() != parts.length) {
+            body.clearChildren();
+            for (int i = 0; i < parts.length; i++) {
+                body.addChild(lines.get(i));
+            }
+        }
+        for (int i = 0; i < parts.length; i++) {
+            Label l = lines.get(i);
+            String text = parts[i];
+            StatIcons.Icon icon = null;
+            if (text.length() > 2 && text.charAt(0) == Picker.ICON_MARK) {
+                int end = text.indexOf(Picker.ICON_MARK, 1);
+                icon = StatIcons.Icon.valueOf(text.substring(1, end));
+                text = text.substring(end + 1);
+            }
+            if (icon != lineIcons.get(i)) {
+                lineIcons.set(i, icon);
+                l.setIcon(icon == null ? null : icon(icon));
+                // A row without a picture still lines its words up with the rest.
+                l.setInsets(new Insets3f(1f, icon == null ? indent : 12f, 1f, 14f));
+            }
+            if (!text.equals(l.getText())) {
+                l.setText(text);
+            }
+            l.setColor(UiStyle.hud());
+        }
+    }
+
     /** Follows the interface theme: the panel's backing and its text. */
     public void refreshColours() {
         panel.setBackground(new QuadBackgroundComponent(UiStyle.DOCK));
-        body.setColor(UiStyle.hud());
+        for (Label l : lines) {
+            l.setColor(UiStyle.hud());
+        }
     }
 
     public void update(String title, String rows, ColorRGBA accent) {
@@ -167,6 +275,8 @@ public final class StatsPanel {
         showGauges(gauges);
         if (rows == null || rows.isEmpty()) {
             setVisible(false);
+            hovered = null;
+            showTip();
             return;
         }
         if (!title.equals(shownTitle)) {
@@ -175,9 +285,8 @@ public final class StatsPanel {
         }
         if (!rows.equals(shownBody)) {
             shownBody = rows;
-            body.setText(rows);
+            showLines(rows);
         }
-        body.setColor(UiStyle.hud());
         // Slightly darkened so the pale banner text keeps its contrast against
         // the brighter faction colours.
         bannerBackground.setColor(new ColorRGBA(accent.r * 0.62f, accent.g * 0.62f,

@@ -21,7 +21,8 @@ import java.util.Map;
 final class StatIcons {
 
     enum Icon {
-        HEALTH, LOYALTY, PEOPLE, FOOD, WOOD, WALL, MORALE, HUNGER, GRASS, ARMY, WORK, AGE
+        HEALTH, LOYALTY, PEOPLE, FOOD, WOOD, WALL, MORALE, HUNGER, GRASS, ARMY, WORK, AGE,
+        SHIELD, SWORD, CLOAK, TREE, MOUNTAIN, BOAT, SCROLL, ANVIL, SACK, COIN, PATH, STAR
     }
 
     static final int TEX = 48;
@@ -164,6 +165,126 @@ final class StatIcons {
                 h.lineTo(40, 38);
                 h.closePath();
                 fill(g, h, grow);
+                break;
+            }
+            case SHIELD: {
+                GeneralPath sh = new GeneralPath();
+                sh.moveTo(10, 10);
+                sh.lineTo(54, 10);
+                sh.lineTo(54, 30);
+                sh.curveTo(54, 46, 42, 54, 32, 58);
+                sh.curveTo(22, 54, 10, 46, 10, 30);
+                sh.closePath();
+                fill(g, sh, grow);
+                break;
+            }
+            case SWORD:
+                g.draw(new Line2D.Float(14, 50, 52, 12));
+                g.draw(new Line2D.Float(12, 38, 26, 52));
+                g.draw(new Line2D.Float(8, 56, 14, 50));
+                break;
+            case CLOAK: {
+                // A cloak hanging from its clasp.
+                GeneralPath c = new GeneralPath();
+                c.moveTo(26, 8);
+                c.lineTo(38, 8);
+                c.lineTo(54, 56);
+                c.lineTo(10, 56);
+                c.closePath();
+                fill(g, c, grow);
+                break;
+            }
+            case TREE: {
+                GeneralPath t = new GeneralPath();
+                t.moveTo(32, 6);
+                t.lineTo(54, 44);
+                t.lineTo(10, 44);
+                t.closePath();
+                fill(g, t, grow);
+                g.draw(new Line2D.Float(32, 44, 32, 58));
+                break;
+            }
+            case MOUNTAIN: {
+                GeneralPath m = new GeneralPath();
+                m.moveTo(4, 54);
+                m.lineTo(24, 16);
+                m.lineTo(34, 32);
+                m.lineTo(42, 22);
+                m.lineTo(60, 54);
+                m.closePath();
+                fill(g, m, grow);
+                break;
+            }
+            case BOAT: {
+                GeneralPath b = new GeneralPath();
+                b.moveTo(4, 34);
+                b.lineTo(60, 34);
+                b.lineTo(50, 50);
+                b.lineTo(14, 50);
+                b.closePath();
+                fill(g, b, grow);
+                g.draw(new Line2D.Float(26, 24, 46, 56));
+                break;
+            }
+            case SCROLL:
+                fill(g, new Rectangle2D.Float(14, 12, 36, 40), grow);
+                fill(g, new Ellipse2D.Float(8, 6, 48, 12), grow);
+                fill(g, new Ellipse2D.Float(8, 46, 48, 12), grow);
+                break;
+            case ANVIL: {
+                GeneralPath a = new GeneralPath();
+                a.moveTo(4, 18);
+                a.lineTo(58, 18);
+                a.lineTo(58, 30);
+                a.lineTo(44, 34);
+                a.lineTo(44, 44);
+                a.lineTo(54, 56);
+                a.lineTo(14, 56);
+                a.lineTo(24, 44);
+                a.lineTo(24, 34);
+                a.curveTo(14, 32, 8, 26, 4, 18);
+                a.closePath();
+                fill(g, a, grow);
+                break;
+            }
+            case SACK: {
+                GeneralPath b = new GeneralPath();
+                b.moveTo(24, 16);
+                b.lineTo(40, 16);
+                b.curveTo(58, 28, 58, 58, 32, 58);
+                b.curveTo(6, 58, 6, 28, 24, 16);
+                b.closePath();
+                fill(g, b, grow);
+                g.draw(new Line2D.Float(24, 10, 40, 10));
+                break;
+            }
+            case COIN:
+                fill(g, new Ellipse2D.Float(8, 8, 48, 48), grow);
+                if (grow == 0f) {
+                    g.setColor(new Color(90, 66, 30));
+                    g.fill(new Rectangle2D.Float(29, 20, 6, 24));
+                }
+                break;
+            case PATH:
+                // Footprints leading on.
+                for (int k = 0; k < 4; k++) {
+                    fill(g, new Ellipse2D.Float(12 + (k % 2) * 18, 44 - k * 12, 12, 14), grow);
+                }
+                break;
+            case STAR: {
+                GeneralPath st = new GeneralPath();
+                for (int k = 0; k < 10; k++) {
+                    double ang = -Math.PI / 2 + k * Math.PI / 5;
+                    double rad = k % 2 == 0 ? 28 : 12;
+                    float px = (float) (32 + Math.cos(ang) * rad), py = (float) (34 + Math.sin(ang) * rad);
+                    if (k == 0) {
+                        st.moveTo(px, py);
+                    } else {
+                        st.lineTo(px, py);
+                    }
+                }
+                st.closePath();
+                fill(g, st, grow);
                 break;
             }
             case AGE:

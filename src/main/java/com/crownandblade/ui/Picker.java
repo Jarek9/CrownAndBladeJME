@@ -322,6 +322,8 @@ public final class Picker {
         public final String text;
         public final float value;
         public final ColorRGBA colour;
+        /** What the bar measures and when it is full, shown on hover. */
+        public String hint = "";
 
         Gauge(StatIcons.Icon icon, String text, float value, ColorRGBA colour) {
             this.icon = icon;
@@ -352,19 +354,28 @@ public final class Picker {
         info.gauges.add(new Gauge(icon, text, value, ramp(value)));
     }
 
+    /** Gives the gauge just added its hover note. */
+    private static void hint(Info info, String key) {
+        info.gauges.get(info.gauges.size() - 1).hint = I18n.get(key);
+    }
+
     private static void gauges(Info info, Pick pick, Fauna fauna) {
         switch (pick.kind) {
             case VILLAGE: {
                 Settlement s = pick.settlement;
                 int pop = s.population();
                 gauge(info, StatIcons.Icon.LOYALTY, I18n.get("stats.loyalty", percent(s.loyalty)), s.loyalty);
+                hint(info, "hint.loyalty.village");
                 info.gauges.add(new Gauge(StatIcons.Icon.PEOPLE, I18n.get("stats.population", pop, s.capacity),
                         pop / (float) Math.max(1, s.capacity), BAR_NEUTRAL));
+                hint(info, "hint.population");
                 // Full at the store a village needs before it will feast.
                 gauge(info, StatIcons.Icon.FOOD, I18n.get("stats.food", Math.round(s.food)),
                         s.food / Math.max(8f, pop * 8f));
+                hint(info, "hint.food.village");
                 if (s.palisade > 0f) {
                     gauge(info, StatIcons.Icon.WALL, I18n.get("stats.palisade", percent(s.palisade)), s.palisade);
+                    hint(info, "hint.palisade");
                 }
                 break;
             }
@@ -376,30 +387,37 @@ public final class Picker {
                 Warband.Captain c = b.captain;
                 gauge(info, StatIcons.Icon.HEALTH, I18n.get("stats.health", c.health, c.maxHealth),
                         c.health / (float) Math.max(1, c.maxHealth));
+                hint(info, "hint.health");
                 if (b.strength() > 0) {
                     gauge(info, StatIcons.Icon.MORALE, I18n.get("stats.morale", percent(b.morale())), b.morale());
+                    hint(info, "hint.morale");
                 }
                 // Full at twenty days' rations for the whole band.
                 float days = b.food / Math.max(0.01f, (1 + b.strength()) * Warband.FOOD_PER_MAN_PER_DAY);
                 gauge(info, StatIcons.Icon.FOOD, I18n.get("stats.food", Math.round(b.food)), days / 20f);
+                hint(info, "hint.food.band");
                 break;
             }
             case SOLDIER: {
                 Warband.Soldier so = pick.soldier;
                 gauge(info, StatIcons.Icon.HEALTH, I18n.get("stats.health", so.health, so.maxHealth),
                         so.health / (float) Math.max(1, so.maxHealth));
+                hint(info, "hint.health");
                 if (!so.deserted) {
                     gauge(info, StatIcons.Icon.MORALE, I18n.get("stats.morale", Math.round(so.morale * 100f)),
                             so.morale);
+                    hint(info, "hint.morale");
                 }
                 gauge(info, StatIcons.Icon.LOYALTY, I18n.get("stats.loyalty", Math.round(so.loyalty * 100f)),
                         so.loyalty);
+                hint(info, "hint.loyalty.soldier");
                 break;
             }
             case VILLAGER: {
                 Settlement.Villager v = pick.villager;
                 gauge(info, StatIcons.Icon.HEALTH, I18n.get("stats.health", v.health,
                         Settlement.Villager.MAX_HEALTH), v.health / (float) Settlement.Villager.MAX_HEALTH);
+                hint(info, "hint.health");
                 break;
             }
             case SHEEP: {
@@ -407,8 +425,10 @@ public final class Picker {
                 // Hunger is the one bar where full is bad.
                 info.gauges.add(new Gauge(StatIcons.Icon.HUNGER, I18n.get("stats.hunger", percent(sh.hunger)),
                         sh.hunger, ramp(1f - sh.hunger)));
+                hint(info, "hint.hunger");
                 float grass = fauna.grassAt(sh.x, sh.z);
                 gauge(info, StatIcons.Icon.GRASS, I18n.get("stats.grass", percent(grass)), grass);
+                hint(info, "hint.grass");
                 break;
             }
             default:
@@ -492,9 +512,9 @@ public final class Picker {
                 String text = I18n.get(l.fortified() ? "landmark.fort.named" : l.kind.key() + ".named", l.name) + "\n"
                         + I18n.get(l.fortified() ? "landmark.fort.desc" : l.kind.key() + ".desc");
                 if (l.owner != null) {
-                    text += "\n" + I18n.get("stats.owner", I18n.get(l.owner.key()));
+                    text += "\n" + r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(l.owner.key())));
                     if (!l.fortified()) {
-                        text += "\n" + I18n.get("landmark.work", Math.round(l.work * 100f));
+                        text += "\n" + r(StatIcons.Icon.WORK, I18n.get("landmark.work", Math.round(l.work * 100f)));
                     }
                 } else if (l.kind == com.crownandblade.world.Landmarks.Kind.RUIN) {
                     text += "\n" + I18n.get("landmark.ruin.hint");
@@ -510,18 +530,18 @@ public final class Picker {
                 }
                 Settlement next = p.next();
                 return p.name + "\n"
-                        + I18n.get("pedlar.arms", p.arms, com.crownandblade.world.Pedlars.ARMS_PRICE) + "\n"
-                        + I18n.get("pedlar.iron", Math.round(p.iron)) + "\n"
-                        + (next != null ? I18n.get("pedlar.next", next.name) : I18n.get("pedlar.leaving")) + "\n"
-                        + (p.guarded ? I18n.get("pedlar.guarded") + "\n" : "")
-                        + I18n.get("pedlar.hint");
+                        + r(StatIcons.Icon.SWORD, I18n.get("pedlar.arms", p.arms, com.crownandblade.world.Pedlars.ARMS_PRICE)) + "\n"
+                        + r(StatIcons.Icon.ANVIL, I18n.get("pedlar.iron", Math.round(p.iron))) + "\n"
+                        + (next != null ? r(StatIcons.Icon.PATH, I18n.get("pedlar.next", next.name)) : r(StatIcons.Icon.PATH, I18n.get("pedlar.leaving"))) + "\n"
+                        + (p.guarded ? r(StatIcons.Icon.SHIELD, I18n.get("pedlar.guarded")) + "\n" : "")
+                        + r(StatIcons.Icon.COIN, I18n.get("pedlar.hint"));
             }
             case LOOT: {
                 com.crownandblade.world.Remnants.Loot l = pick.loot;
                 String what = I18n.get("loot." + l.kind.name().toLowerCase(Locale.ROOT));
-                String amount = l.weapon() == null ? "\n" + I18n.get("stats.amount", Math.round(l.amount)) : "";
-                return what + amount + "\n" + I18n.get("stats.rots",
-                        Math.max(0, Math.round(com.crownandblade.world.Remnants.LOOT_DAYS - l.ageDays)))
+                String amount = l.weapon() == null ? "\n" + r(StatIcons.Icon.SACK, I18n.get("stats.amount", Math.round(l.amount))) : "";
+                return what + amount + "\n" + r(StatIcons.Icon.AGE, I18n.get("stats.rots",
+                        Math.max(0, Math.round(com.crownandblade.world.Remnants.LOOT_DAYS - l.ageDays))))
                         + "\n" + I18n.get("stats.pickup");
             }
             case GROUND:
@@ -536,26 +556,26 @@ public final class Picker {
         }
         Warband.Captain c = band.captain;
         return (c.name.isEmpty() ? "" : I18n.get(band.lieutenant ? "stats.lieutenant" : "stats.captain") + "\n")
-                + I18n.get("stats.owner", I18n.get(band.faction.key())) + "\n"
-                + I18n.get("stats.army", band.strength()) + "\n"
-                + I18n.get("stats.posture", I18n.get("posture."
-                        + band.posture.name().toLowerCase(Locale.ROOT))) + "\n"
-                + I18n.get("stats.equipment", band.storedArms() == 0
+                + r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(band.faction.key()))) + "\n"
+                + r(StatIcons.Icon.ARMY, I18n.get("stats.army", band.strength())) + "\n"
+                + r(StatIcons.Icon.MORALE, I18n.get("stats.posture", I18n.get("posture."
+                        + band.posture.name().toLowerCase(Locale.ROOT)))) + "\n"
+                + r(StatIcons.Icon.SWORD, I18n.get("stats.equipment", band.storedArms() == 0
                         ? I18n.get("equip.none")
-                        : I18n.get("stats.weapons", band.storedArms() + "/" + band.spareLimit()))
-                + (band.cloaked() > 0 ? "\n" + I18n.get("stats.cloaks", band.cloaked(), band.strength()) : "")
-                + (band.starving ? "\n" + I18n.get("stats.starving") : "");
+                        : I18n.get("stats.weapons", band.storedArms() + "/" + band.spareLimit())))
+                + (band.cloaked() > 0 ? "\n" + r(StatIcons.Icon.CLOAK, I18n.get("stats.cloaks", band.cloaked(), band.strength())) : "")
+                + (band.starving ? "\n" + r(StatIcons.Icon.HUNGER, I18n.get("stats.starving")) : "");
     }
 
     private static String describeSoldier(Warband.Soldier s) {
-        return I18n.get("stats.owner", I18n.get(s.faction().key())) + "\n"
-                + I18n.get("stats.age", (int) (s.ageDays / 160)) + "\n"
-                + I18n.get("stats.equipment", s.weapon == null
+        return r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(s.faction().key()))) + "\n"
+                + r(StatIcons.Icon.AGE, I18n.get("stats.age", (int) (s.ageDays / 160))) + "\n"
+                + r(StatIcons.Icon.SWORD, I18n.get("stats.equipment", s.weapon == null
                         ? I18n.get("equip.none")
-                        : I18n.get("loot." + s.weapon.name().toLowerCase(Locale.ROOT)))
+                        : I18n.get("loot." + s.weapon.name().toLowerCase(Locale.ROOT))))
                 + (s.cloak ? ", " + I18n.get("equip.cloak") : "")
-                + (s.deserted || s.veterancy() == 0 ? "" : "\n" + I18n.get("stats.vet" + s.veterancy(), s.kills))
-                + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
+                + (s.deserted || s.veterancy() == 0 ? "" : "\n" + r(StatIcons.Icon.STAR, I18n.get("stats.vet" + s.veterancy(), s.kills)))
+                + (s.deserted ? "\n" + r(StatIcons.Icon.MORALE, I18n.get("stats.deserted")) : "");
     }
 
     private static String animalKey(Fauna.Sheep s) {
@@ -570,14 +590,14 @@ public final class Picker {
 
     private static String describeSheep(Fauna.Sheep s, Fauna fauna) {
         return I18n.get(animalKey(s)) + "\n"
-                + I18n.get("stats.age", (int) s.ageDays);
+                + r(StatIcons.Icon.AGE, I18n.get("stats.age", (int) s.ageDays));
     }
 
     private static String describePlant(Vegetation.Plant p, Vegetation vegetation, double day) {
         return I18n.get("plant." + p.species.name().toLowerCase(Locale.ROOT)) + "\n"
-                + I18n.get("stats.age", (int) (day - p.birthDay)) + "\n"
-                + I18n.get("stats.lifespan", (int) p.lifespan) + "\n"
-                + I18n.get("stats.size", percent(vegetation.scaleOf(p, day)));
+                + r(StatIcons.Icon.AGE, I18n.get("stats.age", (int) (day - p.birthDay))) + "\n"
+                + r(StatIcons.Icon.AGE, I18n.get("stats.lifespan", (int) p.lifespan)) + "\n"
+                + r(StatIcons.Icon.TREE, I18n.get("stats.size", percent(vegetation.scaleOf(p, day))));
     }
 
     private static String describeGround(BattleMap map, Fauna fauna, float x, float z) {
@@ -591,9 +611,17 @@ public final class Picker {
                 : I18n.get("terrain." + t.name().toLowerCase(Locale.ROOT));
         float wood = map.coverAt(x, z);
         return ground + "\n"
-                + (wood > 0.3f ? I18n.get("stats.cover", Math.round(wood * 100f)) + "\n" : "")
-                + I18n.get("stats.altitude", Math.round(Math.max(0f, altitude) * 1000f)) + "\n"
-                + I18n.get("stats.grass", percent(fauna.grassAt(x, z)));
+                + (wood > 0.3f ? r(StatIcons.Icon.TREE, I18n.get("stats.cover", Math.round(wood * 100f))) + "\n" : "")
+                + r(StatIcons.Icon.MOUNTAIN, I18n.get("stats.altitude", Math.round(Math.max(0f, altitude) * 1000f))) + "\n"
+                + r(StatIcons.Icon.GRASS, I18n.get("stats.grass", percent(fauna.grassAt(x, z))));
+    }
+
+    /** Marks the start of a row that carries an icon: mark, icon name, mark, text. */
+    static final char ICON_MARK = '\u001F';
+
+    /** A row of the card with its pictogram in front. */
+    private static String r(StatIcons.Icon icon, String text) {
+        return ICON_MARK + icon.name() + ICON_MARK + text;
     }
 
     private static int percent(float value) {
@@ -616,29 +644,29 @@ public final class Picker {
         String state = "";
         if (s.alarm > 0f && s.attacker != null) {
             state = "\n" + (s.attacker.posture == Warband.Posture.PASSIVE
-                    ? I18n.get("stats.persuaded", Math.round(Math.min(1f, s.persuasion) * 100f))
-                    : I18n.get("stats.underattack"));
+                    ? r(StatIcons.Icon.LOYALTY, I18n.get("stats.persuaded", Math.round(Math.min(1f, s.persuasion) * 100f)))
+                    : r(StatIcons.Icon.SWORD, I18n.get("stats.underattack")));
         }
-        return I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
-                + (s.craft != null ? I18n.get("stats.craft", I18n.get(s.craft.key())) + "\n"
-                        + I18n.get(s.craft.key() + ".levy") + "\n" : "")
-                + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
-                + (s.wool >= 1f ? I18n.get("stats.wool", Math.round(s.wool)) + "\n" : "")
-                + (s.mill != null ? I18n.get("stats.mill") + "\n" : "")
-                + (s.causewayPlan != null ? I18n.get("stats.causeway",
-                        percent(Math.min(1f, s.causewayTimber / Math.max(1f, s.causewayCost)))) + "\n" : "")
-                + (s.bridgeTimber > 0f ? I18n.get("stats.bridgework", percent(Math.min(1f, s.bridgeTimber / com.crownandblade.world.Settlements.BRIDGE_WOOD))) + "\n" : "")
-                + (s.mill == null && s.millTimber > 0f ? I18n.get("stats.millwork", percent(Math.min(1f, s.millTimber / com.crownandblade.world.Settlements.MILL_WOOD))) + "\n" : "")
-                + (s.commissioned > 0f ? I18n.get("stats.commissioned", Math.round(s.commissioned)) + "\n" : "")
-                + I18n.get("stats.boats", s.boats) + "\n"
-                + (s.sickDays > 0f ? I18n.get("stats.sick", Math.round(s.sickDays)) + "\n" : "")
-                + (s.request != null ? I18n.get("stats.request", I18n.get("request."
-                        + s.request.name().toLowerCase(Locale.ROOT))) + "\n" : "")
-                + (s.mine || s.iron > 0.5f ? I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron)) + "\n" : "")
-                + I18n.get("stats.weapons", arms(s)) + "\n"
-                + (s.lastMade != null ? I18n.get("stats.workshop", I18n.get("loot."
-                        + s.lastMade.name().toLowerCase(Locale.ROOT))) + "\n" : "")
-                + I18n.get("stats.trades", trades(s)) + state;
+        return r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(s.owner.key()))) + "\n"
+                + (s.craft != null ? r(StatIcons.Icon.WORK, I18n.get("stats.craft", I18n.get(s.craft.key()))) + "\n"
+                        + r(StatIcons.Icon.ARMY, I18n.get(s.craft.key() + ".levy")) + "\n" : "")
+                + r(StatIcons.Icon.WOOD, I18n.get("stats.wood", Math.round(s.wood))) + "\n"
+                + (s.wool >= 1f ? r(StatIcons.Icon.CLOAK, I18n.get("stats.wool", Math.round(s.wool))) + "\n" : "")
+                + (s.mill != null ? r(StatIcons.Icon.WORK, I18n.get("stats.mill")) + "\n" : "")
+                + (s.causewayPlan != null ? r(StatIcons.Icon.WORK, I18n.get("stats.causeway",
+                        percent(Math.min(1f, s.causewayTimber / Math.max(1f, s.causewayCost))))) + "\n" : "")
+                + (s.bridgeTimber > 0f ? r(StatIcons.Icon.WORK, I18n.get("stats.bridgework", percent(Math.min(1f, s.bridgeTimber / com.crownandblade.world.Settlements.BRIDGE_WOOD)))) + "\n" : "")
+                + (s.mill == null && s.millTimber > 0f ? r(StatIcons.Icon.WORK, I18n.get("stats.millwork", percent(Math.min(1f, s.millTimber / com.crownandblade.world.Settlements.MILL_WOOD)))) + "\n" : "")
+                + (s.commissioned > 0f ? r(StatIcons.Icon.WORK, I18n.get("stats.commissioned", Math.round(s.commissioned))) + "\n" : "")
+                + r(StatIcons.Icon.BOAT, I18n.get("stats.boats", s.boats)) + "\n"
+                + (s.sickDays > 0f ? r(StatIcons.Icon.HEALTH, I18n.get("stats.sick", Math.round(s.sickDays))) + "\n" : "")
+                + (s.request != null ? r(StatIcons.Icon.SCROLL, I18n.get("stats.request", I18n.get("request."
+                        + s.request.name().toLowerCase(Locale.ROOT)))) + "\n" : "")
+                + (s.mine || s.iron > 0.5f ? r(StatIcons.Icon.ANVIL, I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron))) + "\n" : "")
+                + r(StatIcons.Icon.SWORD, I18n.get("stats.weapons", arms(s))) + "\n"
+                + (s.lastMade != null ? r(StatIcons.Icon.ANVIL, I18n.get("stats.workshop", I18n.get("loot."
+                        + s.lastMade.name().toLowerCase(Locale.ROOT)))) + "\n" : "")
+                + r(StatIcons.Icon.PEOPLE, I18n.get("stats.trades", trades(s))) + state;
     }
 
     /**
@@ -683,13 +711,13 @@ public final class Picker {
     }
 
     private static String describeVillager(Settlement.Villager v, Settlement s) {
-        String load = !v.carrying ? I18n.get("stats.carrying.none")
-                : I18n.get("stats.carrying", I18n.get(
+        String load = !v.carrying ? r(StatIcons.Icon.SACK, I18n.get("stats.carrying.none"))
+                : r(StatIcons.Icon.SACK, I18n.get("stats.carrying", I18n.get(
                         v.job == Settlement.Job.LUMBERJACK ? "load.timber" : "load.food",
-                        Math.round(v.load * 10f) / 10f));
-        return I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
-                + I18n.get("stats.age", (int) v.ageDays) + "\n"
-                + I18n.get("stats.equipment", equipment(v)) + "\n"
+                        Math.round(v.load * 10f) / 10f)));
+        return r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(s.owner.key()))) + "\n"
+                + r(StatIcons.Icon.AGE, I18n.get("stats.age", (int) v.ageDays)) + "\n"
+                + r(StatIcons.Icon.SWORD, I18n.get("stats.equipment", equipment(v))) + "\n"
                 + load;
     }
 

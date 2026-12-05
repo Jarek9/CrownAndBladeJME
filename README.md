@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update83** (2026-12-05)
+Ostatnia aktualizacja: **update84** (2026-12-05)
 
 ---
 
@@ -218,6 +218,8 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - wieśniak: zdrowie;
   - owca, wilk i jeleń: głód i trawa.
   Te liczby nie powtarzają się już w tekście pod paskami. Nagłówek karty wioski pokazuje jej nazwę, a karty wodza jego imię, jeśli je ma.
+- Ikony przy wszystkich wierszach karty (update84). Każdy wiersz ma własny piktogram: tarcza przy władzy, młot przy specjalności i budowach, kłody przy drewnie, łódź, kowadło przy żelazie i warsztacie, miecz przy broni i wyposażeniu, ludzie przy zajęciach, klepsydra przy wieku, gwiazda przy weteranach, worek przy ładunku, drzewo, góra i trawa przy terenie, moneta i ślady przy kupcu. Wiersze bez ikony są wyrównane z resztą. Wiersz oznacza ikonę znacznikiem `Picker.ICON_MARK`, a `StatsPanel` rysuje każdy wiersz jako osobną etykietę.
+- Dymki przy paskach: po najechaniu kursorem na pasek obok karty pojawia się opis, co pasek mierzy i kiedy jest pełny, np. że przy morale poniżej jednej piątej żołnierz ucieka z walki, a przy lojalności wsi równej zeru wieś się buntuje (klucze `hint.*`, 10 języków).
 - Ikony rozkazów (update80): każdy przycisk panelu rozkazów ma piktogram z lewej strony, a jego nazwa stoi tuż za nim (`CommandIcons`, Java2D, jasny tusz z ciemną obwódką czytelny w każdym motywie). Przykłady: namiot przy obozie, snop przy żywności, waga przy handlu, gołąb przy gołębiu pocztowym, chorągiew przy „Trzymaj”, skrzyżowane miecze przy postawie agresywnej, korona przy awansie, zwój przy wiadomościach, zawracająca strzałka przy odwrocie.
 - Panel rozkazów, karta armii z uzbrojeniem i minimapa z ikonami wodzów.
 - Pomoc klawiszy (F2) i ekran podsumowania zwycięstwa.
@@ -320,7 +322,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update83** | Karta zaznaczenia ze wskaźnikami: ikony i kolorowe paski zdrowia, lojalności, morale, żywności, mieszkańców i palisady; nazwa wioski i imię wodza w nagłówku. |
+| **update84** | Ikony przy wszystkich wierszach karty zaznaczenia (`StatIcons`: tarcza, miecz, kowadło, łódź, zwój, gwiazda i in.) oraz dymki z opisem po najechaniu na pasek. |
+| update83 | Karta zaznaczenia ze wskaźnikami: ikony i kolorowe paski zdrowia, lojalności, morale, żywności, mieszkańców i palisady; nazwa wioski i imię wodza w nagłówku. |
 | update82 | Suknie wieśniaczek do kostek: spod rąbka widać tylko buty, nie łydki; na siedząco suknia i fartuch na kolanach. |
 | update81 | Ostrzejsze postacie: większa skala ludzi i zwierząt, ciemny kontur przy wypiekaniu, twardsze światło, ujemne przesunięcie mipmap w `Sprite.frag`, szersze odstępy w szyku. |
 | update80 | Ikony w panelu rozkazów (`CommandIcons`, `IconComponent` w przyciskach, nazwa wyrównana do lewej za ikoną). |
@@ -383,10 +386,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Interfejs**: ikony także przy pozostałych wierszach karty (zapasy, broń, zajęcia) i dymki z podpowiedzią po najechaniu na pasek.
-2. **Mapa świata i ekran tytułowy**: ta sama oprawa co w bitwie (barwy, mgła, ruch wody).
-3. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
-4. **Pogłos**: echo dźwięków w dolinach i przy klifach.
+1. **Mapa świata i ekran tytułowy**: ta sama oprawa co w bitwie (barwy, mgła, ruch wody).
+2. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
+3. **Pogłos**: echo dźwięków w dolinach i przy klifach.
 
 ---
 
