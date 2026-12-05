@@ -61,7 +61,7 @@ public final class Region implements java.io.Serializable {
 
         // Two houses contend for every region from the start, three in the
         // harder ones; they fight each other as well as the player.
-        int rivalCount = difficulty >= 4 ? 3 : 2;
+        int rivalCount = rivalCount(difficulty);
         List<Settlement> pool = new ArrayList<>();
         for (Settlement s : settlements.all()) {
             s.reachable = paths.componentAt(s.x, s.z) == paths.mainComponent();
@@ -307,6 +307,11 @@ public final class Region implements java.io.Serializable {
     }
 
     /** Villages a region of this difficulty is founded with. */
+    /** Houses that contend for a region from the start: two, three in the harder ones. */
+    public static int rivalCount(int difficulty) {
+        return difficulty >= 4 ? 3 : 2;
+    }
+
     public static int villageCount(int difficulty) {
         // Room for two or three houses and still land left to win.
         return 6 + Math.min(3, difficulty / 2);

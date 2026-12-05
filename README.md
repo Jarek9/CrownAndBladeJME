@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update105** (2026-12-05)
+Ostatnia aktualizacja: **update106** (2026-12-05)
 
 ---
 
@@ -276,6 +276,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Technicznie `WorldMap.frag` (define `REVEAL`) miesza starą mapę i jej maskę z nową według szumu. Starą mapę daje `Campaign.before(region)`, czyli kampania bez ostatniego podboju.
 - Nazwa i znaczniki zdobytego regionu znikają spod spadającej chorągwi.
 
+**Karta regionu (update106)**
+- Po najechaniu na otwarty region po prawej stronie mapy świata pojawia się karta na dębowej desce (`RegionCard`). Pokazuje:
+  - miniaturę terenu regionu w pełnym kolorze (`WorldMapArt.regionPreview`);
+  - liczbę wiosek i rodów rywali;
+  - trudność słownie;
+  - udział wody, lasów i wzgórz;
+  - każdą cechę regionu z ikoną, nazwą i opisem.
+- Region podbity dostaje kartę z dopiskiem „twoja ziemia”, a zablokowany nie dostaje karty.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -421,7 +430,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update105** | Mapa świata: nowo otwarte regiony wyłaniają się płatami spod mgły, sepia przechodzi w kolor, podmuch wiatru. |
+| **update106** | Mapa świata: karta regionu z miniaturą terenu, liczbą wiosek i rywali, trudnością, udziałem terenu i opisem cech. |
+| update105 | Mapa świata: nowo otwarte regiony wyłaniają się płatami spod mgły, sepia przechodzi w kolor, podmuch wiatru. |
 | update104 | Po zwycięstwie drużyna odmaszerowuje kolumną (kamera za nią), a na mapie świata chorągiew spada na zdobyte pole z bębnem i kurzem. |
 | update103 | Wkroczenie do regionu: drużyna wchodzi kolumną od strony, z której przyszła na mapie świata, i rozbija obóz na miejscu. |
 | update102 | Mapa świata: animowany przemarsz chorągiewki z kropkowanym szlakiem przed bitwą, róg i bęben, kliknięcie pomija. |
@@ -506,7 +516,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Mapa świata**: najechanie kursorem na otwarty region pokazuje kartę z podglądem: miniaturę terenu regionu, liczbę wiosek, rywali i cechy regionu słownie, zamiast samych znaczków.
+1. **Bitwa**: ekran ładowania bitwy jako obraz regionu z karty (miniatura, nazwa, cechy) z paskiem postępu, zamiast pustego ekranu w trakcie budowy mapy.
 
 ---
 

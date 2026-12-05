@@ -107,6 +107,7 @@ public class WorldMapState extends BaseAppState {
      * puff of dust, and only then is the map the player's to choose from.
      */
     private int landed;
+    private RegionCard card;
     private Geometry landFlag, landDust;
     private Material dustMat;
     private float landTime;
@@ -301,6 +302,9 @@ public class WorldMapState extends BaseAppState {
         Vector3f pref = back.getPreferredSize();
         back.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * 0.11f, 5f);
         ui.attachChild(back);
+        // The card for the region under the cursor, to the right of the chart.
+        float cardX = mapX + mapSize + fontSize * 1.2f;
+        card = new RegionCard(ui, map, campaign, cardX, mapY + mapSize, width - cardX - fontSize, fontSize * 0.85f);
         if (landed >= 0) {
             paintBefore();
             startLanding();
@@ -415,6 +419,7 @@ public class WorldMapState extends BaseAppState {
         m.node.attachChild(m.flag);
         ui.attachChild(m.node);
         march = m;
+        card.show(-1);
         highlight.setCullHint(CullHint.Always);
         setStatus(I18n.get("map.marching", Campaign.label(region)));
         Sfx.play(Sfx.Cue.HORN);
@@ -490,6 +495,7 @@ public class WorldMapState extends BaseAppState {
         }
         hovered = region;
 
+        card.show(region);
         if (region < 0) {
             highlight.setCullHint(CullHint.Always);
             setStatus("");

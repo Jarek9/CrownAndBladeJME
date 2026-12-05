@@ -219,6 +219,39 @@ public final class WorldMapArt {
      * A trait drawn as a cartographer would: an ink sign in a small disc,
      * green-gold for a blessing and rust-red for a curse.
      */
+    /** One trait's mark alone, as on the chart, for the region card. */
+    static BufferedImage traitIcon(com.crownandblade.world.RegionTraits.Trait t, int px) {
+        BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        mark(g, t, px * 0.5f, px * 0.5f, px * 0.86f);
+        g.dispose();
+        return img;
+    }
+
+    /**
+     * One region drawn alone and close, in full colour, as the region card
+     * shows it: the same chart, sampled finer, so a coast or a range of hills
+     * can be made out before the march.
+     */
+    static BufferedImage regionPreview(WorldMap map, Campaign campaign, int region, int px) {
+        int grid = Campaign.GRID;
+        int size = px * grid;
+        int x0 = Campaign.column(region) * px, y0 = Campaign.row(region) * px;
+        BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < px; y++) {
+            for (int x = 0; x < px; x++) {
+                img.setRGB(x, y, texel(map, campaign, x0 + x, y0 + y, size, grid));
+            }
+        }
+        Graphics2D g = img.createGraphics();
+        g.setColor(new Color(60, 36, 16, 230));
+        g.setStroke(new BasicStroke(2f));
+        g.drawRect(1, 1, px - 3, px - 3);
+        g.dispose();
+        return img;
+    }
+
     private static void mark(Graphics2D g, com.crownandblade.world.RegionTraits.Trait t, float x, float y, float size) {
         float r = size * 0.5f;
         g.setColor(t.blessing ? new Color(214, 200, 120, 210) : new Color(196, 110, 86, 210));
