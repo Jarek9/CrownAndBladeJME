@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update99** (2026-12-05)
+Ostatnia aktualizacja: **update100** (2026-12-05)
 
 ---
 
@@ -251,6 +251,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Ekran tytułowy i tło mapy: w dolinach między pasmami leży i powoli płynie mgła w barwach zmierzchu (`Shaders/Gui/TitleMist.frag`), przez którą prześwitują zamek i świerki.
 
 **UI**
+- Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
+  - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
+  - Pasek przesuwa się płynnie i zostaje jeszcze ok. 3,5 s po ostatnim ciosie, więc widać też, jak walka się skończyła.
 - Karta zaznaczenia ze wskaźnikami (update83). Pod nagłówkiem w kolorze frakcji są paski z ikoną i opisem. Kolor paska przechodzi od czerwieni przez bursztyn do zieleni (`Picker.Gauge`, `StatsPanel.GaugeRow`, ikony `StatIcons`).
   - wioska: lojalność, mieszkańcy (pasek niebieski, względem miejsc), żywność (pełny przy zapasie na ucztę), palisada;
   - wódz: zdrowie, morale drużyny, żywność (pełny przy 20 dniach racji);
@@ -392,7 +395,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update99** | Broń i żywność na ziemi nie są zbierane samoczynnie. Prawy klik wysyła wodza, który podnosi przedmiot (`Warband.orderFetch/fetching`); wieśniacy znoszą tylko drewno. |
+| **update100** | Pasek sił u góry ekranu w czasie walki drużyny gracza (`ForceBar`): ludzie stojący po obu stronach w barwach frakcji, imię wodza lub nazwa wioski wroga. |
+| update99 | Broń i żywność na ziemi nie są zbierane samoczynnie. Prawy klik wysyła wodza, który podnosi przedmiot (`Warband.orderFetch/fetching`); wieśniacy znoszą tylko drewno. |
 | update98 | Muzyka bitwy narasta w trzech stopniach: nowa warstwa `FRAY` (wielkie bębny, rogi, talerz) dochodzi przy zaciętej walce. |
 | update97 | Okruchy walki (`Debris`): drzazgi z włóczni i tarcz, grudy ziemi, błoto, śnieg i bryzgi wody przy chybionych strzałach i upadkach (`Conflict.Event.weapon`, `EventKind.IMPACT`). |
 | update96 | Odrzut po trafieniu (krok w tył od przeciwnika, lekkie ugięcie, powrót w ok. 0,3 s) i upadek w tył po śmiertelnym ciosie (`Unit.recoil*`, `WorldSprites.figure`). |
@@ -471,8 +475,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Interfejs bitwy**: pasek stosunku sił nad starciem (ile ludzi zostało po każdej stronie).
-2. **Zwycięstwo**: krótka fanfara i chorągwie nad zdobytą wioską.
+1. **Zwycięstwo**: krótka fanfara i chorągwie nad zdobytą wioską.
 
 ---
 

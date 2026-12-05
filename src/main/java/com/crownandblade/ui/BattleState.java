@@ -181,6 +181,8 @@ public class BattleState extends BaseAppState {
     private int tipIndex;
     private Minimap minimap;
     private StatsPanel stats;
+    /** The balance of the fight the player's band is in. */
+    private ForceBar forces;
     private Picker.Pick selection;
     private float statsTimer;
     private float faunaTimer;
@@ -706,6 +708,7 @@ public class BattleState extends BaseAppState {
         ui.attachChild(minimap.node());
 
         stats = new StatsPanel(ui, width * 0.02f, height - topBar.height() - margin, fontSize * 0.8f);
+        forces = new ForceBar(ui, width, height - topBar.height() - margin * 1.6f, fontSize * 0.85f);
 
         help = new KeysHelp(ui, app.getAssetManager(), width, height, fontSize);
         troubles = new VillageMarkers(ui, app.getAssetManager(), height);
@@ -1433,6 +1436,9 @@ public class BattleState extends BaseAppState {
         }
         ambience.update(tpf, fauna, clock.season(), weather);
         Sfx.update(tpf);
+        if (forces != null) {
+            forces.update(tpf, commanded());
+        }
 
         statsTimer += tpf;
         if (statsTimer >= 0.4f) {
