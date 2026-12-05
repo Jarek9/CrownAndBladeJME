@@ -104,6 +104,7 @@ public final class TerrainMesh {
         mat.setColor("Color", ColorRGBA.White);
         mat.setFloat("Time", 0f);
         mat.setFloat("Snow", 0f);
+        mat.setFloat("Frost", 0f);
         mat.setFloat("Zoom", 45f);
         Geometry geom = new Geometry("terrain", mesh);
         geom.setMaterial(mat);

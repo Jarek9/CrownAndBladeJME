@@ -528,7 +528,7 @@ public class BattleState extends BaseAppState {
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());
-        trackTexture.update(0f, map.tracks(), settlements.mask(), false);
+        trackTexture.update(0f, map.tracks(), settlements, false);
         terrain.getMaterial().setTexture("WearMap", trackTexture.texture());
         if (map.riverCount() > 0) {
             // Rivers can rise over their meadows: the ground shader draws the water.
@@ -833,6 +833,23 @@ public class BattleState extends BaseAppState {
         return Math.min(1f, p * 5f) * Math.min(1f, (1f - p) * 6f);
     }
 
+    /**
+     * Hoar frost on the grass: the cold nights of late autumn whiten it
+     * before any snow falls, and in winter it shows wherever the snow lies
+     * thin - at the start and the thaw.
+     */
+    private float frost(float snow) {
+        float p = clock.seasonProgress();
+        switch (clock.season()) {
+            case AUTUMN:
+                return Math.max(0f, (p - 0.65f) / 0.35f) * 0.7f;
+            case WINTER:
+                return 0.75f * (1f - snow * 0.8f);
+            default:
+                return 0f;
+        }
+    }
+
     private void refreshClockLabel() {
         // MessageFormat on every frame is pure garbage generation; the label
         // can only change when one of these four values does.
@@ -1096,7 +1113,7 @@ public class BattleState extends BaseAppState {
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
         map.tracks().advance(elapsed);
         soak(elapsed);
-        trackTexture.update(tpf, map.tracks(), settlements.mask(), clock.isPaused());
+        trackTexture.update(tpf, map.tracks(), settlements, clock.isPaused());
         if (floodTexture != null) {
             com.crownandblade.world.Floods floods = regionState.floods();
             floodTexture.update(floods);
@@ -1143,6 +1160,7 @@ public class BattleState extends BaseAppState {
         }
         float snow = snowCover();
         terrain.getMaterial().setFloat("Snow", snow);
+        terrain.getMaterial().setFloat("Frost", frost(snow));
         worldSprites.setSnow(snow);
         worldSprites.setAir(airWind(), hearthFires());
         // Trees and grass move with the same wind as the chimney smoke.

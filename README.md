@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update91** (2026-12-05)
+Ostatnia aktualizacja: **update92** (2026-12-05)
 
 ---
 
@@ -311,6 +311,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
   - Krople to smugi wzdłuż kierunku lotu. Płatki są okrągłe, różnej wielkości i każdy waha się po swojemu. Wiatr znosi je mocniej w czasie zawiei.
   - Zastępuje to ok. 520 cząstek, z których co klatkę na nowo budowano siatkę na procesorze (`WeatherMesh` usunięty, `Weather` nie trzyma już cząstek).
   - Kałuże na wydeptanych drogach po deszczu mają kręgi od spadających kropli, dopóki pada.
+- [x] Szron i zaspy (update92).
+  - Szron: pod koniec jesieni i zimą tam, gdzie śnieg leży cienko, trawa bieleje w łatach. Drobne, ziarniste kryształki odróżniają szron od mgły (`Frost` w `Terrain.frag`, siła z pory roku w `BattleState.frost`).
+  - Zaspy: kanał B `TrackTexture` niesie osłonę od wiatru, odświeżaną co 6 s. Za każdą chatą ciągnie się język zaspy z wiatrem, wokół ścian leży niższy wał, a wzdłuż palisady grzbiet po obu stronach pali.
+  - Śnieg leży tam najpierw i najdłużej. Przy pierwszym śniegu i w odwilży widać białe zaspy pod chatami na tle oszronionej trawy, a pod pełną pokrywą stok zaspy ma lekki niebieski cień.
 - [x] Mokre place wiosek (update91). Tekstura śladów (`TrackTexture`) niesie w kanale G bruk placów, odczytywany z `VillageMask.paving` co 6 s. W kanale R jak dotąd jest wydeptanie.
   - Po deszczu kocie łby ciemnieją i lśnią, a między nimi zbierają się kałuże z odbiciem nieba. Gdy pada, w kałużach rozchodzą się kręgi (wspólna funkcja `rainRings`).
   - W ulewie, przy bliskim widoku, krople rozpryskują się na ziemi drobnymi, białymi błyskami, za każdym razem w innym miejscu.
@@ -357,7 +361,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update91** | Kałuże na brukowanych placach wiosek (bruk w kanale G `TrackTexture`), mokry, lśniący bruk, rozbryzgi kropli na ziemi w ulewie. |
+| **update92** | Szron na trawie późną jesienią i przy cienkim śniegu, zaspy nawiane pod chaty i wzdłuż palisady (osłona od wiatru w kanale B `TrackTexture`). |
+| update91 | Kałuże na brukowanych placach wiosek (bruk w kanale G `TrackTexture`), mokry, lśniący bruk, rozbryzgi kropli na ziemi w ulewie. |
 | update90 | Deszcz i śnieg na karcie graficznej (`Precipitation`, `Precip.vert/frag`): ulewa jako gęsta zasłona smug, śnieżyca jako wir płatków, gęstość z natężenia, bez przebudowy siatki co klatkę; kręgi od kropli w kałużach. |
 | update89 | Miękkie cienie rzucane przez wzgórza i urwiska, wypiekane w teksturze terenu (`TerrainTexture.Shadows`); drzewa w cieniu przyciemnione (`TerrainTexture.sunlight`). |
 | update88 | Szybsze szukanie tras: nieosiągalny cel zamieniany na najbliższą osiągalną komórkę zamiast zalewania lądu, kopiec liczb `long` zamiast `PriorityQueue` (`Pathfinder`, trasa ok. 2 razy szybciej). |
@@ -429,7 +434,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
 1. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
-2. **Zima**: szron na trawie w mroźne dni i zaspy nawiane pod płoty i ściany chat.
+2. **Życie wokół wojska**: stada ptaków zrywające się z pól i drzew, gdy przechodzi drużyna; spłoszona zwierzyna.
 
 ---
 

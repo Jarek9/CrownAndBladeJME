@@ -8,6 +8,7 @@
 uniform sampler2D m_ColorMap;
 uniform float m_Time;
 uniform float m_Snow;
+uniform float m_Frost;
 uniform float m_Zoom;
 uniform float m_Clouds;
 uniform float m_Wet;
@@ -197,13 +198,39 @@ void main() {
         vec2 p = worldPos.xz;
         float drift = 0.5 + 0.25 * sin(p.x * 0.13 + sin(p.y * 0.11) * 2.0)
                           + 0.25 * sin(p.y * 0.17 + sin(p.x * 0.09) * 1.7);
-        float cover = smoothstep(0.15, 0.55, m_Snow * (0.55 + 0.7 * drift)) * step(0.996, c.a);
+#ifdef HAS_WEAR
+        // In the lee of a cottage and along a palisade the wind drops its
+        // snow: drifts lie there first and deepest, and stay into the thaw.
+        float lee = texture2D(m_WearMap, texCoord).b;
+#else
+        float lee = 0.0;
+#endif
+        float cover = smoothstep(0.15, 0.55, m_Snow * (0.55 + 0.7 * drift)
+                + lee * 0.55 * min(1.0, m_Snow * 4.0)) * step(0.996, c.a);
         float lum = dot(c.rgb, vec3(0.30, 0.59, 0.11));
-        vec3 snow = vec3(0.92, 0.95, 1.0) * clamp(lum * 2.6, 0.55, 1.05);
+        vec3 snow = vec3(0.92, 0.95, 1.0) * clamp(lum * 2.6, 0.55, 1.05) * (1.0 + 0.07 * lee);
+        // The flank of a drift, where it falls away to the level snow,
+        // catches a little blue shadow, so the mound reads under full cover.
+        float flank = smoothstep(0.15, 0.45, lee) * (1.0 - smoothstep(0.45, 0.85, lee));
+        snow *= 1.0 - 0.09 * flank * vec3(1.0, 0.9, 0.6);
         rgb = mix(rgb, snow, cover);
         // Still water skins over with grey ice in the shallows.
         float ice = step(0.004, water) * smoothstep(0.4, 0.8, c.a) * m_Snow;
         rgb = mix(rgb, vec3(0.70, 0.78, 0.84), ice * 0.7);
+    }
+    if (m_Frost > 0.0 && water <= 0.004 && step(0.996, c.a) > 0.0) {
+        // Hoar frost: the grass whitened in patches, thickest in the open
+        // where the night sky drew the heat out, its colour still showing
+        // through like sugar on a cake.
+        vec2 fp = worldPos.xz;
+        float patchy = cnoise(fp * 0.07 + 13.0) * 0.65 + cnoise(fp * 0.31) * 0.35;
+        float grassyF = smoothstep(0.0, 0.08, rgb.g - max(rgb.r, rgb.b) + 0.03);
+        float f = smoothstep(0.34, 0.58, patchy) * m_Frost * grassyF;
+        // Crystals: a fine speckle, so it reads as rime and not as mist.
+        float grain = cnoise(fp * 3.3 + 7.0) * 0.6 + cnoise(fp * 7.9) * 0.4;
+        float lumF = dot(rgb, vec3(0.30, 0.59, 0.11));
+        vec3 rime = vec3(0.86, 0.90, 0.95) * clamp(lumF * 2.2, 0.66, 1.02);
+        rgb = mix(rgb, rime, f * (0.45 + 0.45 * smoothstep(0.35, 0.7, grain)));
     }
     if (water <= 0.004) {
         // Close up, grass gets a blade-scale grain the painted texture is
