@@ -557,6 +557,19 @@ public final class BattleMap implements java.io.Serializable {
         if (marsh == null) {
             return 0f;
         }
+        // Asked daily; changes only when a causeway dries a strip of it.
+        if (marshShareCache >= 0f && marshShareStamp == causeways().size()) {
+            return marshShareCache;
+        }
+        marshShareStamp = causeways().size();
+        marshShareCache = countMarshShare();
+        return marshShareCache;
+    }
+
+    private transient float marshShareCache = -1f;
+    private transient int marshShareStamp = -1;
+
+    private float countMarshShare() {
         int land = 0;
         float bog = 0f;
         for (int i = 0; i < marsh.length; i += 3) {

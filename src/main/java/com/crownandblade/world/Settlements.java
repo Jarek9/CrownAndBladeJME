@@ -1655,8 +1655,13 @@ public final class Settlements implements java.io.Serializable {
             return;
         }
         Settlement planner = settlements.get((int) day % settlements.size());
-        if (planner.causewayPlan == null && planner.population() >= 8) {
+        // A village that looked and found no fen on its roads looks again
+        // only after a month: the search is the dearest thing done in a day.
+        if (planner.causewayPlan == null && planner.population() >= 8 && day - planner.causewayLooked > 30) {
             planCauseway(planner);
+            if (planner.causewayPlan == null) {
+                planner.causewayLooked = day;
+            }
         }
         for (Settlement s : settlements) {
             if (s.causewayPlan == null || s.population() < Math.min(6, minBuilders(s)) || s.alarm > 0f

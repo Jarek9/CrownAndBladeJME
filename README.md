@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update78** (2026-12-05)
+Ostatnia aktualizacja: **update79** (2026-12-05)
 
 ---
 
@@ -288,6 +288,11 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Most na minimapie (update65).
 
 **Optymalizacja**
+- [x] Pomiar i optymalizacja pętli gry (update79). Profil JFR w teście `PerfRun` (region G1, szybkość ×40, 2200 klatek): średni czas `update` spadł z 2,84 ms do ok. 2,0 ms, czyli o ok. 28%.
+  - Odświeżanie lasu: kilka brudnych kawałków przebudowuje się w jednym przejściu po roślinach zamiast jednego przejścia na kawałek. Kawałki w kadrze mają pierwszeństwo, a niewidoczne czekają po jednym co pół sekundy. Koszt spadł z 80 do 7 próbek.
+  - Sprite'y świata są budowane tylko dla tego, co w kadrze z zapasem: wioski, ich mieszkańcy, oddziały, kupcy, polegli, głazy, miejsca. Koszt spadł z 48 do 10 próbek.
+  - Szukanie trasy grobli: wieś, która nie znalazła bagna na swoich drogach, szuka ponownie dopiero po 30 dniach. Koszt spadł z 31 do 6 próbek.
+  - Udział mokradeł jest liczony raz i zapamiętywany do czasu położenia grobli.
 - [x] `Pathfinder.refresh(x, z, r)` przelicza tylko okno wokół mostu przy budowie i spaleniu (update65).
 - [x] Koszt terenu w `Pathfinder` jest liczony raz dla całej siatki (update61).
 - [x] Tekstura terenu: wolne szumy na rzadszej siatce, 1.6 s → 1.3 s na 2 rdzeniach (update64). Dalszy zysk dałoby przeniesienie szumu przesunięcia granic.
@@ -298,7 +303,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update78** | Muzyka pór roku: `Music.Track.SPRING/AUTUMN/WINTER`, tryby miksolidyjski i eolski, nowe partie (`slowLute`, `bells`, `slowMelody`, `melodyAt`), `Soundtrack.setSeason` z przejściem i komponowaniem na żądanie. (Zawartość update76 trafiła do repozytorium jako „update77”.) |
+| **update79** | Optymalizacja: wspólna przebudowa kawałków lasu i pierwszeństwo kadru (`VegetationMesh.rebuild(int[]...)`), pomijanie sprite'ów poza kadrem (`WorldSprites.setView`), rzadsze szukanie grobli (`causewayLooked`), zapamiętany `marshShare`. Test wydajności `PerfRun`. |
+| update78 | Muzyka pór roku: `Music.Track.SPRING/AUTUMN/WINTER`, tryby miksolidyjski i eolski, nowe partie (`slowLute`, `bells`, `slowMelody`, `melodyAt`), `Soundtrack.setSeason` z przejściem i komponowaniem na żądanie. (Zawartość update76 trafiła do repozytorium jako „update77”.) |
 | update76 | Pożary: płomienie z migotaniem, słupy dymu przed dachem (`WorldSprites.flames`), unoszone wiatrem żarzące się iskry (`Sparks.ember`), mocniejsza łuna, trzask ognia przy płonących domach (`Ambience` pętla CAMP). |
 | update75 | Obrys zaznaczonego oddziału (`Sprite.frag`, `Texel`, powiększone quady), panorama pętli otoczenia i bitwy (`Ambience.setPlacePans/setBattlePan`, pozycjonowane pętle, `Sfx.listener()`). |
 | update74 | Poprawki od gracza: muł kupca przebiera nogami w marszu i nie pochyla łba co chwilę (`Pedlars.followMule`, `muleStill`), płaszcze widoczne na żołnierzach (`Figure.Body.CLOAKED`, `CLOTH_WOOL`). Smugi strzał (`ProjectileMesh`). |
@@ -356,8 +362,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Optymalizacja**: pomiar kosztu przebiegu obrazu i rysowania sprite'ów, mniej przebudów siatek co klatkę.
-2. **Interfejs**: ikony w panelu rozkazów, czytelniejsze karty wiosek i jednostek.
+1. **Interfejs**: ikony w panelu rozkazów, czytelniejsze karty wiosek i jednostek.
+2. **Mapa świata i ekran tytułowy**: ta sama oprawa co w bitwie (barwy, mgła, ruch wody).
+3. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
+4. **Pogłos**: echo dźwięków w dolinach i przy klifach.
 
 ---
 
@@ -375,6 +383,8 @@ Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `PerfRun -Dspeedups=N -Dframes=N -Dregion=N` (update79): gra bez okna. Mierzy średni czas klatki od klatki 300; razem z `-XX:StartFlightRecording` daje profil JFR.
+- `MusicDump` (update78): komponuje każdy utwór, podaje długość, poziom i czas.
 - `BedDump` (update71): syntezuje każdą pętlę otoczenia, podaje głośność, szczyt i szew pętli, zapisuje surowe próbki do obejrzenia spektrogramu.
 - `PedlarTest -Ddays=N [-Descort=1] <region>` (update67): przybycia, napady, pochwały i odejścia kupców; z `-Descort` armia gracza idzie obok kupca.
 - `PedlarSave` (update67): zapis i odczyt regionu z kupcem w drodze.

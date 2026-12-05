@@ -53,6 +53,42 @@ public final class VegetationMesh {
         batch.flush();
     }
 
+    /**
+     * Rebuilds several chunks in one pass over the plants, rather than one
+     * pass per chunk: with ten thousand plants and sixty-four chunks, the
+     * scan was most of the cost.
+     */
+    public void rebuild(int[] which, int count, BattleMap map, Vegetation vegetation, double day,
+                        GameClock.Season season) {
+        if (count == 1) {
+            rebuild(which[0], map, vegetation, day, season);
+            return;
+        }
+        int[] slot = new int[Vegetation.CHUNKS * Vegetation.CHUNKS];
+        java.util.Arrays.fill(slot, -1);
+        for (int k = 0; k < count; k++) {
+            slot[which[k]] = k;
+            chunks[which[k]].clear();
+        }
+        for (Vegetation.Plant p : vegetation.plants()) {
+            int c = Vegetation.chunkOf(p.x, p.z);
+            if (slot[c] < 0) {
+                continue;
+            }
+            float scale = vegetation.scaleOf(p, day);
+            if (scale < 0.03f) {
+                continue;
+            }
+            Frame f = frame(p, season);
+            float ground = map.elevationAt(p.x, p.z);
+            float shade = 0.86f + (p.vigour - 0.75f) * 0.55f;
+            chunks[c].add(f, p.x, ground, p.z, scale, shade, shade, shade, 1f, lift(p.species) * scale);
+        }
+        for (int k = 0; k < count; k++) {
+            chunks[which[k]].flush();
+        }
+    }
+
     public Frame frame(Vegetation.Plant p, GameClock.Season season) {
         return sprites.tree(WorldSprites.SPECIES[p.species.ordinal()], stateOf(p, season), p.variant);
     }

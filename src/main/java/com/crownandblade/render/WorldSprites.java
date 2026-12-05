@@ -251,13 +251,22 @@ public final class WorldSprites {
         }
 
         for (float[] d : settlements.deposits()) {
+            if (!seen(d[0], d[1], 4f)) {
+                continue;
+            }
             batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, ColorRGBA.White, LIFT_HOUSE);
         }
         for (float[] b : map.boulders()) {
+            if (!seen(b[0], b[1], 3f)) {
+                continue;
+            }
             batch.add(sprites.boulder((int) b[2]), b[0], map.elevationAt(b[0], b[1]), b[1], b[3],
                     ColorRGBA.White, LIFT_HOUSE * 0.5f);
         }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            if (!seen(l.x, l.z, 12f)) {
+                continue;
+            }
             float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
             if (l.owner != null) {
                 // The holder's standard over the gate, rebuilt or not.
@@ -269,14 +278,19 @@ public final class WorldSprites {
                     LIFT_HOUSE);
         }
         for (Settlement s : settlements.all()) {
-            fields(map, s);
-            structures(map, s, realTime);
-            if (s.mill != null) {
+            // The village itself only when it is in view; its people one by
+            // one, since they work far out in the woods and on the water.
+            boolean near = seen(s.x, s.z, s.radius + 34f);
+            if (near) {
+                fields(map, s);
+                structures(map, s, realTime);
+            }
+            if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
                 batch.add(sprites.mill(o), s.mill[0], map.elevationAt(s.mill[0], s.mill[1]), s.mill[1], 1f,
                         ColorRGBA.White, LIFT_HOUSE);
             }
-            if (s.feastLeft > 0f && s.alarm <= 0f) {
+            if (near && s.feastLeft > 0f && s.alarm <= 0f) {
                 // The harvest bonfire, bigger than any camp fire.
                 float fx = s.x + Settlement.FEAST_OFFSET, fz = s.z + Settlement.FEAST_OFFSET;
                 float gy = map.elevationAt(fx, fz);
@@ -290,6 +304,9 @@ public final class WorldSprites {
             }
             ColorRGBA cloth = villagerCloth(s.owner);
             for (Settlement.Villager v : s.villagers) {
+                if (!seen(v.x, v.z, 3f)) {
+                    continue;
+                }
                 if (v.hasBoat && SettlementMesh.afloat(map, v.x, v.z)) {
                     // Afloat, a fisher sits in his boat: at the oars while
                     // he moves, rod out while he works.
@@ -324,7 +341,7 @@ public final class WorldSprites {
             ColorRGBA colour = b.faction.colour();
             boolean sailing = b.canSail();
             for (Warband.Soldier s : b.soldiers()) {
-                if (s.hidden) {
+                if (s.hidden || !seen(s.x, s.z, 3f)) {
                     continue;
                 }
                 ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
@@ -334,7 +351,7 @@ public final class WorldSprites {
                 }
                 figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f, b == outlined && !s.deserted);
             }
-            if (b.captain.alive() && !b.captain.hidden) {
+            if (b.captain.alive() && !b.captain.hidden && seen(b.captain.x, b.captain.z, 4f)) {
                 float g = groundOrHull(map, b.captain.x, b.captain.z, sailing);
                 if (sailing && SettlementMesh.afloat(map, b.captain.x, b.captain.z)) {
                     inBoat(b.captain.x, b.captain.z, b.captain.facing, seated(b.captain), colour);
@@ -351,7 +368,7 @@ public final class WorldSprites {
         }
 
         for (com.crownandblade.world.Pedlars.Pedlar p : settlements.pedlars().all()) {
-            if (p.gone) {
+            if (p.gone || !seen(p.x, p.z, 4f)) {
                 continue;
             }
             // Walking: the legs step with the ground covered, a full stride
@@ -372,6 +389,9 @@ public final class WorldSprites {
         }
 
         for (Unit c : corpses) {
+            if (!seen(c.x, c.z, 3f)) {
+                continue;
+            }
             float left = Unit.CORPSE_DAYS - c.deadDays;
             float alpha = Math.max(0f, Math.min(1f, left));
             ColorRGBA colour = c.faction().colour();
@@ -516,6 +536,24 @@ public final class WorldSprites {
                 : (u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak ? Figure.Body.CLOAKED : Figure.Body.SOLDIER);
         Figure.Item item = u instanceof Warband.Captain ? Figure.Item.SWORD : itemOf(u.weapon);
         return sprites.figure(body, item).frame(Figure.Anim.SIT, u.facing, 0);
+    }
+
+    /** The ground in view: what lies beyond it is not drawn at all. */
+    private float viewX, viewZ, viewR = Float.MAX_VALUE;
+
+    /**
+     * Where the camera looks and how far round it the picture reaches, in
+     * world units. Everything outside is skipped when the sprites are built.
+     */
+    public void setView(float x, float z, float radius) {
+        viewX = x;
+        viewZ = z;
+        viewR = radius;
+    }
+
+    private boolean seen(float x, float z, float margin) {
+        float dx = x - viewX, dz = z - viewZ, r = viewR + margin;
+        return dx * dx + dz * dz < r * r;
     }
 
     /** The band whose men are drawn with a bright rim: the player's, when selected. */

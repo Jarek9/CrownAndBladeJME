@@ -550,9 +550,7 @@ public class BattleState extends BaseAppState {
         map.setWoods(vegetation);
         wildfire = new com.crownandblade.world.Wildfire(vegetation, settlements, campaign.regionSeed(region));
         forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
-        for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS; i++) {
-            rebuildPlantChunk(i);
-        }
+        rebuildAllPlants();
         builtSeason = clock.season();
 
         if (resume != null) {
@@ -1232,6 +1230,15 @@ public class BattleState extends BaseAppState {
             faunaTimer = 0f;
             rebuildAnimals();
             worldSprites.setOutlined(captainSelected ? commanded() : null);
+            {
+                // What the camera can see, with room for tall things standing
+                // just outside it and for the camera moving before the next
+                // rebuild.
+                Camera cam = getApplication().getCamera();
+                float aspect = cam.getWidth() / (float) cam.getHeight();
+                float reach = zoom * Math.max(aspect, 1f) * 1.35f + 30f;
+                worldSprites.setView(focus.x, focus.z, reach);
+            }
             worldSprites.update(map, settlements, regionState.bands,
                     regionState.conflict.corpses(), fauna, realTime);
             if (bandGeom != null) {
@@ -1342,11 +1349,30 @@ public class BattleState extends BaseAppState {
         }
         // At most two chunks a frame: a backlog costs a moment of stale
         // foliage, a burst costs a visible stutter.
+        // Up to four now that the dirty chunks share one pass over the plants.
+        // Chunks in view first; one out of view every half second, since a
+        // forest nobody is looking at can wait for its saplings.
         int rebuilt = 0;
-        for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS && rebuilt < 2; i++) {
-            if (vegetation.isDirty(i)) {
-                rebuildPlantChunk(i);
-                rebuilt++;
+        offscreenWait -= tpf;
+        float chunkSize = BattleMap.span() / Vegetation.CHUNKS;
+        float reach = zoom * 2.6f + chunkSize;
+        for (int i = 0; i < Vegetation.CHUNKS * Vegetation.CHUNKS && rebuilt < dirtyChunks.length; i++) {
+            if (!vegetation.isDirty(i)) {
+                continue;
+            }
+            float cx = (i % Vegetation.CHUNKS + 0.5f) * chunkSize, cz = (i / Vegetation.CHUNKS + 0.5f) * chunkSize;
+            boolean inView = Math.abs(cx - focus.x) < reach && Math.abs(cz - focus.z) < reach;
+            if (inView) {
+                dirtyChunks[rebuilt++] = i;
+            } else if (offscreenWait <= 0f) {
+                offscreenWait = 0.5f;
+                dirtyChunks[rebuilt++] = i;
+            }
+        }
+        if (rebuilt > 0) {
+            forest.rebuild(dirtyChunks, rebuilt, map, vegetation, clock.days(), clock.season());
+            for (int k = 0; k < rebuilt; k++) {
+                vegetation.clearDirty(dirtyChunks[k]);
             }
         }
 
@@ -2504,10 +2530,22 @@ public class BattleState extends BaseAppState {
      * sixty-fourth of that, and a season change spreads its full redraw over
      * the next second instead of landing in one frame.
      */
-    private void rebuildPlantChunk(int chunk) {
-        forest.rebuild(chunk, map, vegetation, clock.days(), clock.season());
-        vegetation.clearDirty(chunk);
+    private final int[] dirtyChunks = new int[4];
+    private float offscreenWait;
+
+    /** Every chunk of the forest in one pass over the plants. */
+    private void rebuildAllPlants() {
+        int n = Vegetation.CHUNKS * Vegetation.CHUNKS;
+        int[] all = new int[n];
+        for (int i = 0; i < n; i++) {
+            all[i] = i;
+        }
+        forest.rebuild(all, n, map, vegetation, clock.days(), clock.season());
+        for (int i = 0; i < n; i++) {
+            vegetation.clearDirty(i);
+        }
     }
+
 
     /**
      * Rebuilds the animal mesh. Capped at thirty a second: animals move every

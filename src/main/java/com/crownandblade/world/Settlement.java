@@ -230,6 +230,8 @@ public final class Settlement implements java.io.Serializable {
     public float[] causewayPlan;
     /** Timber the planned causeway takes, and what has been laid by for it. */
     public float causewayCost, causewayTimber;
+    /** The day the village last looked for a causeway and found none; not saved. */
+    public transient double causewayLooked = -1e9;
     /** Game days the village still works on a job a lord paid it for: it builds sooner and harder. */
     public float commissioned;
     /** Which works were paid for: 1 bridge, 2 causeway, 3 mill. */
