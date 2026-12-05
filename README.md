@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update86** (2026-12-05)
+Ostatnia aktualizacja: **update87** (2026-12-05)
 
 ---
 
@@ -176,6 +176,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - w każdym takcie ok. 200 kliknięć tymbalu na sekundę, więc słychać brzęczenie, a nie gwizd;
   - każde kliknięcie rezonuje w paśmie 3,5–5 kHz, słabiej przy 2,7 kHz i do 7 kHz.
   - Śpiewa 6 owadów we wspólnym takcie, a dwa z nich powoli rozjeżdżają się w czasie. Pętla trwa 20 s i nie ma słyszalnego szwu. Cykady są też nieco głośniejsze niż wcześniej.
+- Echo od zboczy i klifów (update87). Co 0,4 s `Echoes.survey` sprawdza teren wokół środka widoku. Idzie 16 kierunkami do 170 m, aż trafi na stromą ścianę wyraźnie wyżej niż słuchacz (co najmniej 12 m wyżej i co najmniej 3 m wzrostu na 5 m drogi).
+  - Zostają najwyżej dwie najsilniejsze ściany. Wyższa i bliższa ściana odpowiada głośniej, a opóźnienie to droga tam i z powrotem przy 343 m/s.
+  - Gdy dwie ściany stoją naprzeciw siebie (dolina), dźwięk odbija się jeszcze raz, ciszej i później.
+  - Echo mają głośne, ostre dźwięki: szczęk broni, topór, młot, róg, wycie, szczekanie, łoskot, krzyk, wiwat i krakanie. Szelesty, plusk i trzepot skrzydeł echa nie mają.
+  - Odbity dźwięk to osobna wersja tego samego dźwięku (`Sfx.wet`): bez wysokich tonów (filtr ok. 1,4 kHz) i z rozmytym atakiem, jak oddaje go skała i darń. Dochodzi głównie od strony ściany.
+  - Na otwartej równinie i nad morzem nic nie odpowiada. W próbie 10 regionów echo było w 7–45% miejsc na lądzie, wyraźne głównie w regionach górzystych.
 - Muzyka pór roku (update78): każda pora roku ma w bitwie własną muzykę pola, w tym samym tempie i długości co warstwa wojenna, więc bębny nadal wchodzą w takt:
   - wiosna: skala miksolidyjska (jaśniejsza), falujące arpeggia harfy, lekki bęben i flet prosty o oktawę wyżej;
   - lato: dotychczasowa muzyka pola (lutnia i flet, skala dorycka);
@@ -312,7 +318,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Ogień i dym przy pożarach: płomienie, słupy dymu, iskry, łuna, trzask (update76).
 - [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
 - [x] Panorama pętli otoczenia i bitwy (update75).
-- [ ] Pogłos w dolinach i przy klifach.
+- [x] Echo w dolinach i przy klifach (update87).
 - [x] Muzyka pór roku z warstwą wojenną w tym samym takcie (update78).
 - [x] Most na minimapie (update65).
 
@@ -332,7 +338,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update86** | Menu tytułowe i menu pauzy na dębowej desce (`MenuPlaque`) z ikonami przy przyciskach (nowe ikony `StatIcons`: róg, nuta, drzwi, księga, strzałki). |
+| **update87** | Echo od zboczy i klifów: pomiar ścian wokół słuchacza (`Echoes.survey`), opóźnione, stłumione odbicia głośnych dźwięków z kierunku ściany, podwójne odbicie w dolinach (`Sfx.setEcho`, `Sfx.update`, `Sfx.wet`). |
+| update86 | Menu tytułowe i menu pauzy na dębowej desce (`MenuPlaque`) z ikonami przy przyciskach (nowe ikony `StatIcons`: róg, nuta, drzwi, księga, strzałki). |
 | update85 | Mapa świata z ruchem morza, cieniami chmur i płynącą mgłą nad nieznanymi regionami (shader `WorldMap.frag`); mgła w dolinach na ekranie tytułowym (`TitleMist.frag`). |
 | update84 | Ikony przy wszystkich wierszach karty zaznaczenia (`StatIcons`: tarcza, miecz, kowadło, łódź, zwój, gwiazda i in.) oraz dymki z opisem po najechaniu na pasek. |
 | update83 | Karta zaznaczenia ze wskaźnikami: ikony i kolorowe paski zdrowia, lojalności, morale, żywności, mieszkańców i palisady; nazwa wioski i imię wodza w nagłówku. |
@@ -399,7 +406,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
 1. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
-2. **Pogłos**: echo dźwięków w dolinach i przy klifach.
+2. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
 
 ---
 

@@ -102,7 +102,19 @@ public final class Sfx {
             return;
         }
         AudioNode[] takes = pannedOf(cue);
-        AudioNode node = takes[RNG.nextInt(takes.length)];
+        int take = RNG.nextInt(takes.length);
+        AudioNode node = takes[take];
+        place(node, ear, pan);
+        float drift = drift(cue);
+        float pitch = 1f + (RNG.nextFloat() * 2f - 1f) * drift;
+        node.setPitch(pitch);
+        node.setVolume(volume * gain(cue) * Math.min(1f, gain));
+        node.playInstance();
+        scheduleEcho(cue, take, Math.min(1f, gain), pan, pitch);
+    }
+
+    /** Sets a panned source one unit from the ear in the direction of the pan. */
+    private static void place(AudioNode node, com.jme3.audio.Listener ear, float pan) {
         // Never hard to one side: a sound at the screen's edge is still
         // heard a little in the other ear, as it would be.
         float p = Math.max(-1f, Math.min(1f, pan)) * 0.8f;
@@ -111,10 +123,185 @@ public final class Sfx {
                 .addLocal(ear.getDirection().mult((float) Math.sqrt(1.0 - p * p)));
         node.setLocalTranslation(at);
         node.updateGeometricState();
-        float drift = drift(cue);
-        node.setPitch(1f + (RNG.nextFloat() * 2f - 1f) * drift);
-        node.setVolume(volume * gain(cue) * Math.min(1f, gain));
-        node.playInstance();
+    }
+
+    // ---------------------------------------------------------------- echo
+
+    /*
+     * Echo off the land. The battle screen surveys the ground round the
+     * listener for walls - a cliff, a steep valley side - and hands over up
+     * to three reflections: how long the sound takes to get there and back,
+     * how much of it returns, and from which side. A sword stroke, a horn,
+     * an axe then answer back from the hillside a moment later, duller and
+     * softer, and in a narrow valley a second time from the far wall. On an
+     * open plain or by the sea the profile is empty and nothing answers.
+     *
+     * The returning sound is its own take: the same recipe, low-passed and
+     * smeared, as stone and turf would give it back.
+     */
+
+    /** Most reflections in a profile. */
+    public static final int REFLECTIONS = 3;
+    /** Delay, gain and pan of each reflection; gain 0 means none. */
+    private static final float[] echo = new float[REFLECTIONS * 3];
+    private static final Map<Cue, AudioNode[]> ECHOES = new EnumMap<>(Cue.class);
+    /** Echoes on their way back: seconds left, cue, take, gain, pan, pitch. */
+    private static final java.util.List<float[]> PENDING = new java.util.ArrayList<>();
+    private static final int MAX_PENDING = 16;
+
+    /**
+     * The reflections to answer with, as delay (s), gain (0..1), pan (-1..1)
+     * triples; null or all-zero gains for none.
+     */
+    public static void setEcho(float[] profile) {
+        synchronized (echo) {
+            java.util.Arrays.fill(echo, 0f);
+            if (profile != null) {
+                System.arraycopy(profile, 0, echo, 0, Math.min(echo.length, profile.length));
+            }
+        }
+        if (profile == null) {
+            synchronized (PENDING) {
+                PENDING.clear();
+            }
+        }
+    }
+
+    /** Sharp, loud sounds carry an echo; rustles, splashes and wingbeats do not. */
+    static boolean echoes(Cue cue) {
+        switch (cue) {
+            case CLASH:
+            case CHOP:
+            case HAMMER:
+            case HORN:
+            case HOWL:
+            case BARK:
+            case THUD:
+            case DEATH:
+            case CHEER:
+            case CAW:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static void scheduleEcho(Cue cue, int take, float gain, float pan, float pitch) {
+        if (!echoes(cue) || gain < 0.12f) {
+            return;
+        }
+        synchronized (echo) {
+            synchronized (PENDING) {
+                for (int i = 0; i < REFLECTIONS; i++) {
+                    float g = echo[i * 3 + 1];
+                    if (g <= 0.02f || PENDING.size() >= MAX_PENDING) {
+                        continue;
+                    }
+                    // The answer comes from the wall's side, but not wholly:
+                    // half of it still seems to come from where the sound was.
+                    float p = echo[i * 3 + 2] * 0.7f + pan * 0.3f;
+                    PENDING.add(new float[] {echo[i * 3], cue.ordinal(), take, gain * g, p, pitch});
+                }
+            }
+        }
+    }
+
+    /** Lets the echoes on their way arrive; call once a frame. */
+    public static void update(float tpf) {
+        com.jme3.audio.Listener ear = listener;
+        java.util.List<float[]> due = null;
+        synchronized (PENDING) {
+            for (int i = PENDING.size() - 1; i >= 0; i--) {
+                float[] e = PENDING.get(i);
+                e[0] -= tpf;
+                if (e[0] <= 0f) {
+                    if (due == null) {
+                        due = new java.util.ArrayList<>();
+                    }
+                    due.add(e);
+                    PENDING.remove(i);
+                }
+            }
+        }
+        if (due == null || ear == null || muted || volume <= 0f) {
+            return;
+        }
+        for (float[] e : due) {
+            Cue cue = Cue.values()[(int) e[1]];
+            AudioNode[] takes = echoOf(cue);
+            AudioNode node = takes[Math.min(takes.length - 1, (int) e[2])];
+            place(node, ear, e[4]);
+            node.setPitch(e[5]);
+            node.setVolume(volume * gain(cue) * Math.min(1f, e[3]));
+            node.playInstance();
+        }
+    }
+
+    private static AudioNode[] echoOf(Cue cue) {
+        synchronized (ECHOES) {
+            AudioNode[] had = ECHOES.get(cue);
+            if (had != null) {
+                return had;
+            }
+        }
+        int n = takes(cue);
+        AudioNode[] out = new AudioNode[n];
+        for (int i = 0; i < n; i++) {
+            AudioNode node = Synth.node(wet(renderTake(cue, i)), false);
+            node.setPositional(true);
+            node.setReverbEnabled(false);
+            node.setRefDistance(100000f);
+            node.setMaxDistance(1000000f);
+            out[i] = node;
+        }
+        synchronized (ECHOES) {
+            AudioNode[] had = ECHOES.putIfAbsent(cue, out);
+            return had != null ? had : out;
+        }
+    }
+
+    /**
+     * What a hillside gives back: the highs lost to the air and the turf,
+     * the attack smeared over a few tens of milliseconds by a rough wall.
+     * Normalised like a dry take; the reflection's gain sets its level.
+     */
+    static float[] wet(float[] dry) {
+        int[] taps = {0, (int) (0.011 * Synth.RATE), (int) (0.023 * Synth.RATE), (int) (0.041 * Synth.RATE)};
+        float[] amps = {1f, 0.55f, 0.38f, 0.24f};
+        int extra = taps[taps.length - 1] + (int) (0.05 * Synth.RATE);
+        float[] out = new float[dry.length + extra];
+        // Low-pass twice over, about 1.4 kHz.
+        double a = 1.0 - Math.exp(-2.0 * Math.PI * 1400.0 / Synth.RATE);
+        double y1 = 0, y2 = 0;
+        float[] soft = new float[dry.length];
+        for (int i = 0; i < dry.length; i++) {
+            y1 += a * (dry[i] - y1);
+            y2 += a * (y1 - y2);
+            soft[i] = (float) y2;
+        }
+        for (int t = 0; t < taps.length; t++) {
+            for (int i = 0; i < soft.length; i++) {
+                out[i + taps[t]] += soft[i] * amps[t];
+            }
+        }
+        Synth.normalize(out, 0.9f);
+        int tail = Math.min(out.length / 3, (int) (0.06 * Synth.RATE));
+        for (int k = 0; k < tail; k++) {
+            out[out.length - 1 - k] *= k / (float) tail;
+        }
+        return out;
+    }
+
+    /** One take's samples, exactly as the dry node was built from them. */
+    static float[] renderTake(Cue cue, int take) {
+        float[] samples = render(cue, take, new Random(cue.ordinal() * 977L + take * 131L));
+        Synth.normalize(samples, 0.9f);
+        // Every take ends in silence, whatever its recipe left ringing.
+        int tail = Math.min(samples.length / 3, (int) (0.04 * Synth.RATE));
+        for (int k = 0; k < tail; k++) {
+            samples[samples.length - 1 - k] *= k / (float) tail;
+        }
+        return samples;
     }
 
     private static AudioNode[] pannedOf(Cue cue) {
@@ -176,6 +363,9 @@ public final class Sfx {
         synchronized (NODES) {
             NODES.clear();
         }
+        synchronized (ECHOES) {
+            ECHOES.clear();
+        }
     }
 
     /** How far each play may wander from the take's pitch. */
@@ -226,14 +416,7 @@ public final class Sfx {
         int n = takes(cue);
         AudioNode[] out = new AudioNode[n];
         for (int i = 0; i < n; i++) {
-            float[] samples = render(cue, i, new Random(cue.ordinal() * 977L + i * 131L));
-            Synth.normalize(samples, 0.9f);
-            // Every take ends in silence, whatever its recipe left ringing.
-            int tail = Math.min(samples.length / 3, (int) (0.04 * Synth.RATE));
-            for (int k = 0; k < tail; k++) {
-                samples[samples.length - 1 - k] *= k / (float) tail;
-            }
-            out[i] = Synth.node(samples, false);
+            out[i] = Synth.node(renderTake(cue, i), false);
         }
         return out;
     }

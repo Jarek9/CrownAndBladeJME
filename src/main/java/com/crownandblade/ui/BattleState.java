@@ -1405,8 +1405,10 @@ public class BattleState extends BaseAppState {
         if (placeTimer <= 0f) {
             placeTimer = 0.4f;
             surveyPlace();
+            surveyEcho();
         }
         ambience.update(tpf, fauna, clock.season(), weather);
+        Sfx.update(tpf);
 
         statsTimer += tpf;
         if (statsTimer >= 0.4f) {
@@ -1942,6 +1944,14 @@ public class BattleState extends BaseAppState {
     }
 
     private float placeTimer;
+
+    private final float[] echoProfile = new float[Sfx.REFLECTIONS * 3];
+
+    /** Listens for walls round the middle of the view; see {@link Echoes}. */
+    private void surveyEcho() {
+        com.crownandblade.audio.Echoes.survey(map, focus.x, focus.z, echoProfile);
+        Sfx.setEcho(echoProfile);
+    }
 
     /** Water at a point, the map's edge counting as more sea. */
     private boolean waterAt(float x, float z) {
@@ -2479,6 +2489,7 @@ public class BattleState extends BaseAppState {
     @Override
     protected void cleanup(Application app) {
         ambience.stop();
+        Sfx.setEcho(null);
         if (post != null) {
             app.getViewPort().removeProcessor(post);
             post = null;
