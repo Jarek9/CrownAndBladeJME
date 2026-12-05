@@ -1358,6 +1358,7 @@ public class BattleState extends BaseAppState {
         // The mix follows the camera: how close it is, and what is in earshot.
         heat = Math.max(0f, heat - tpf * 0.07f);
         Soundtrack.setIntensity(heat);
+        Soundtrack.setSeason(clock.season());
         float close = 1f - (float) (Math.log(zoom / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN));
         ambience.setCloseness(close);
         ambience.setBattle(heat);

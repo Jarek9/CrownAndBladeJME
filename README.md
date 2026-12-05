@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update76** (2026-12-05)
+Ostatnia aktualizacja: **update78** (2026-12-05)
 
 ---
 
@@ -176,6 +176,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - w każdym takcie ok. 200 kliknięć tymbalu na sekundę, więc słychać brzęczenie, a nie gwizd;
   - każde kliknięcie rezonuje w paśmie 3,5–5 kHz, słabiej przy 2,7 kHz i do 7 kHz.
   - Śpiewa 6 owadów we wspólnym takcie, a dwa z nich powoli rozjeżdżają się w czasie. Pętla trwa 20 s i nie ma słyszalnego szwu. Cykady są też nieco głośniejsze niż wcześniej.
+- Muzyka pór roku (update78): każda pora roku ma w bitwie własną muzykę pola, w tym samym tempie i długości co warstwa wojenna, więc bębny nadal wchodzą w takt:
+  - wiosna: skala miksolidyjska (jaśniejsza), falujące arpeggia harfy, lekki bęben i flet prosty o oktawę wyżej;
+  - lato: dotychczasowa muzyka pola (lutnia i flet, skala dorycka);
+  - jesień: skala eolska (ciemniejsza), wolna lutnia na ćwierćnutach, mocniejszy bordun, niska melodia długich nut;
+  - zima: niemal bez ruchu, zimny niski bordun i pojedyncze dźwięki jak dzwonki z cichymi odpowiedziami;
+  - przy zmianie pory roku muzyka płynnie przechodzi w nową, a utwór dla nowej pory komponuje się w tle przy pierwszej potrzebie.
 - Pożary (update76):
   - płonący dach ma sześć języków ognia, które podskakują i opadają, każdy w swoim rytmie;
   - nad pożarem unosi się gruby czarny słup dymu i obok drugi, brunatny. Dym zaczyna się przed dachem, więc obrazek domu go nie zasłania (wcześniej dym był prawie niewidoczny);
@@ -278,7 +284,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
 - [x] Panorama pętli otoczenia i bitwy (update75).
 - [ ] Pogłos w dolinach i przy klifach.
-- [ ] Bogatsza muzyka: motywy pór roku, narastające napięcie w bitwie.
+- [x] Muzyka pór roku z warstwą wojenną w tym samym takcie (update78).
 - [x] Most na minimapie (update65).
 
 **Optymalizacja**
@@ -292,7 +298,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update76** | Pożary: płomienie z migotaniem, słupy dymu przed dachem (`WorldSprites.flames`), unoszone wiatrem żarzące się iskry (`Sparks.ember`), mocniejsza łuna, trzask ognia przy płonących domach (`Ambience` pętla CAMP). |
+| **update78** | Muzyka pór roku: `Music.Track.SPRING/AUTUMN/WINTER`, tryby miksolidyjski i eolski, nowe partie (`slowLute`, `bells`, `slowMelody`, `melodyAt`), `Soundtrack.setSeason` z przejściem i komponowaniem na żądanie. (Zawartość update76 trafiła do repozytorium jako „update77”.) |
+| update76 | Pożary: płomienie z migotaniem, słupy dymu przed dachem (`WorldSprites.flames`), unoszone wiatrem żarzące się iskry (`Sparks.ember`), mocniejsza łuna, trzask ognia przy płonących domach (`Ambience` pętla CAMP). |
 | update75 | Obrys zaznaczonego oddziału (`Sprite.frag`, `Texel`, powiększone quady), panorama pętli otoczenia i bitwy (`Ambience.setPlacePans/setBattlePan`, pozycjonowane pętle, `Sfx.listener()`). |
 | update74 | Poprawki od gracza: muł kupca przebiera nogami w marszu i nie pochyla łba co chwilę (`Pedlars.followMule`, `muleStill`), płaszcze widoczne na żołnierzach (`Figure.Body.CLOAKED`, `CLOTH_WOOL`). Smugi strzał (`ProjectileMesh`). |
 | update73 | Cykady od nowa, według nagrania terenowego: wspólny takt ok. 6 Hz, kliknięcia ok. 200 Hz, rezonatory 2,7–6 kHz (`Ambience.cicadas`, `Cicada`, `Ring`). Błysk trafionej postaci (`Unit.flash`, `Sprite.frag`), kurz w miejscu starcia. |
@@ -349,9 +356,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Muzyka**: motywy pór roku, narastające napięcie w bitwie, krótkie fanfary zwycięstwa i porażki.
-2. **Optymalizacja**: pomiar kosztu przebiegu obrazu i rysowania sprite'ów, mniej przebudów siatek co klatkę.
-3. **Interfejs**: ikony w panelu rozkazów, czytelniejsze karty wiosek i jednostek.
+1. **Optymalizacja**: pomiar kosztu przebiegu obrazu i rysowania sprite'ów, mniej przebudów siatek co klatkę.
+2. **Interfejs**: ikony w panelu rozkazów, czytelniejsze karty wiosek i jednostek.
 
 ---
 

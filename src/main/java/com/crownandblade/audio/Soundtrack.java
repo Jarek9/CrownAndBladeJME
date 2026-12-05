@@ -38,12 +38,14 @@ public final class Soundtrack extends BaseAppState {
     private final Map<Music.Track, Float> levels = new EnumMap<>(Music.Track.class);
 
     private Mood mood = Mood.SILENT;
+    /** The field music of the season the battle is in. */
+    private Music.Track field = Music.Track.FIELD;
+    private final long seed = System.nanoTime();
     private float intensity, shownIntensity;
     private static float musicVolume = 0.6f;
 
     public Soundtrack() {
         instance = this;
-        long seed = System.nanoTime();
         for (Music.Track t : new Music.Track[]{Music.Track.TITLE, Music.Track.MAP,
             Music.Track.FIELD, Music.Track.WAR}) {
             rendered.put(t, worker.submit(() -> Music.render(t, seed)));
@@ -70,6 +72,45 @@ public final class Soundtrack extends BaseAppState {
             if (next != Mood.BATTLE) {
                 instance.intensity = 0f;
             }
+        }
+    }
+
+    /**
+     * The season in the region: each has its own field music, all at the
+     * war layer's tempo and length so the drums still fall in step. A new
+     * season crossfades; its music is composed the first time it is needed.
+     */
+    public static void setSeason(com.crownandblade.core.GameClock.Season season) {
+        if (instance == null) {
+            return;
+        }
+        Music.Track want;
+        switch (season) {
+            case SPRING:
+                want = Music.Track.SPRING;
+                break;
+            case AUTUMN:
+                want = Music.Track.AUTUMN;
+                break;
+            case WINTER:
+                want = Music.Track.WINTER;
+                break;
+            case SUMMER:
+            default:
+                want = Music.Track.FIELD;
+                break;
+        }
+        if (want != instance.field) {
+            instance.field = want;
+            instance.compose(want);
+        }
+    }
+
+    /** Starts composing a track on the background thread if it is not yet. */
+    private void compose(Music.Track t) {
+        if (!rendered.containsKey(t)) {
+            final long s = seed;
+            rendered.put(t, worker.submit(() -> Music.render(t, s)));
         }
     }
 
@@ -122,9 +163,9 @@ public final class Soundtrack extends BaseAppState {
                 // The war layer starts in step with the field layer, so the
                 // drums fall on the same beats the lute is playing.
                 if (t == Music.Track.WAR) {
-                    AudioNode field = nodes.get(Music.Track.FIELD);
-                    if (field != null) {
-                        node.setTimeOffset(field.getPlaybackTime());
+                    AudioNode under = nodes.get(field);
+                    if (under != null) {
+                        node.setTimeOffset(under.getPlaybackTime());
                     }
                 }
                 node.play();
@@ -133,7 +174,7 @@ public final class Soundtrack extends BaseAppState {
                 node.setVolume(level * master);
                 // Stopped only when it has faded fully and is not the field
                 // layer under a battle that may need it back in a moment.
-                if (level <= 0.001f && target == 0f && !(mood == Mood.BATTLE)) {
+                if (level <= 0.001f && target == 0f && (mood != Mood.BATTLE || isField(t))) {
                     node.stop();
                     nodes.remove(t);
                 }
@@ -148,7 +189,7 @@ public final class Soundtrack extends BaseAppState {
             case MAP:
                 return t == Music.Track.MAP ? 1f : 0f;
             case BATTLE:
-                if (t == Music.Track.FIELD) {
+                if (t == field) {
                     return 1f - 0.45f * shownIntensity;
                 }
                 if (t == Music.Track.WAR) {
@@ -160,6 +201,11 @@ public final class Soundtrack extends BaseAppState {
             default:
                 return 0f;
         }
+    }
+
+    private static boolean isField(Music.Track t) {
+        return t == Music.Track.FIELD || t == Music.Track.SPRING || t == Music.Track.AUTUMN
+                || t == Music.Track.WINTER;
     }
 
     private AudioNode load(Music.Track t) {

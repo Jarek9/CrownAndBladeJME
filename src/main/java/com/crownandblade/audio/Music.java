@@ -25,8 +25,15 @@ public final class Music {
     public enum Track {
         TITLE(92, 16, 0.85f),
         MAP(76, 16, 0.70f),
+        /** The field music of summer; the other seasons have their own below. */
         FIELD(72, 24, 0.55f),
-        WAR(72, 24, 0.75f);
+        WAR(72, 24, 0.75f),
+        /** Spring: bright and quick, the recorder high over rippling harp. */
+        SPRING(72, 24, 0.55f),
+        /** Autumn: slower and darker, a lower mode, the drone to the fore. */
+        AUTUMN(72, 24, 0.55f),
+        /** Winter: sparse bell-like notes over a cold low drone. */
+        WINTER(72, 24, 0.50f);
 
         final double bpm;
         final int bars;
@@ -45,6 +52,13 @@ public final class Music {
 
     /** D Dorian in semitones above the tonic. */
     private static final int[] DORIAN = {0, 2, 3, 5, 7, 9, 10};
+    /** D Aeolian: Dorian with the sixth lowered - the darker colour of autumn. */
+    private static final int[] AEOLIAN = {0, 2, 3, 5, 7, 8, 10};
+    /** D Mixolydian: a major third - the brighter colour of spring. */
+    private static final int[] MIXOLYDIAN = {0, 2, 4, 5, 7, 9, 10};
+
+    /** The mode the track being rendered is in; one render thread at a time. */
+    private static final ThreadLocal<int[]> MODE = ThreadLocal.withInitial(() -> DORIAN);
 
     /** D3. */
     private static final double TONIC = 146.83;
@@ -69,8 +83,30 @@ public final class Music {
         double total = track.seconds();
         float[] out = new float[(int) (total * Synth.RATE)];
         int[] chords = chords(track, rng);
+        MODE.set(track == Track.AUTUMN ? AEOLIAN : (track == Track.SPRING ? MIXOLYDIAN : DORIAN));
 
         switch (track) {
+            case SPRING:
+                // Harp rippling in eighths, a quick light drum, and the
+                // recorder up an octave.
+                drone(out, total, 0.04);
+                harp(out, chords, beat, 0, track.bars, 0.13, rng);
+                drums(out, beat, 4, track.bars, false, 0.16, rng);
+                melodyAt(out, chords, beat, 4, 12, 0.15, rng, TONIC * 2);
+                melodyAt(out, chords, beat, 16, track.bars, 0.15, rng, TONIC * 2);
+                break;
+            case AUTUMN:
+                // The drone forward, the lute slow, the tune low and long.
+                drone(out, total, 0.09);
+                slowLute(out, chords, beat, 0, track.bars, 0.16, rng);
+                slowMelody(out, chords, beat, 8, track.bars, 0.17, rng, TONIC);
+                break;
+            case WINTER:
+                // Almost still: a cold low drone and single bell notes.
+                drone(out, total, 0.06);
+                bells(out, chords, beat, 0, track.bars, 0.16, rng);
+                slowMelody(out, chords, beat, 12, 20, 0.10, rng, TONIC * 2);
+                break;
             case TITLE:
                 drone(out, total, 0.10);
                 harp(out, chords, beat, 0, 4, 0.20, rng);
@@ -125,7 +161,7 @@ public final class Music {
     private static double pitch(int degree, double base) {
         int octave = Math.floorDiv(degree, 7);
         int step = Math.floorMod(degree, 7);
-        return base * Math.pow(2, octave + DORIAN[step] / 12.0);
+        return base * Math.pow(2, octave + MODE.get()[step] / 12.0);
     }
 
     // --------------------------------------------------------- instruments
@@ -170,6 +206,45 @@ public final class Music {
             // Bass string on the downbeat.
             Synth.pluck(out, bar * 4 * beat, beat * 4, pitch(root, TONIC * 0.5), level * 1.2,
                     0.3, 0.998, rng.nextLong());
+        }
+    }
+
+    /** Lute in autumn: chord tones on the beat, not the eighth, ringing long. */
+    private static void slowLute(float[] out, int[] chords, double beat, int from, int to,
+                                 double level, Random rng) {
+        int[] pattern = {0, 4, 2, 4};
+        for (int bar = from; bar < to && bar < chords.length; bar++) {
+            int root = chords[bar];
+            for (int q = 0; q < 4; q++) {
+                double at = (bar * 4 + q) * beat + rng.nextDouble() * 0.012;
+                Synth.pluck(out, at, beat * 3.2, pitch(root + pattern[q], TONIC), level * (q == 0 ? 1.1 : 0.8),
+                        0.4, 0.9975, rng.nextLong());
+            }
+            Synth.pluck(out, bar * 4 * beat, beat * 4, pitch(root, TONIC * 0.5), level * 1.2,
+                    0.3, 0.998, rng.nextLong());
+        }
+    }
+
+    /**
+     * Winter bells: one note of the chord every two beats, high and left to
+     * ring out, now and then a second answering it softly.
+     */
+    private static void bells(float[] out, int[] chords, double beat, int from, int to,
+                              double level, Random rng) {
+        for (int bar = from; bar < to && bar < chords.length; bar++) {
+            int root = chords[bar];
+            for (int h = 0; h < 2; h++) {
+                double at = (bar * 4 + h * 2) * beat + rng.nextDouble() * 0.02;
+                int degree = root + 7 + (rng.nextInt(3) * 2);
+                double f = pitch(degree, TONIC);
+                Synth.pluck(out, at, beat * 6, f, level, 0.9, 0.9996, rng.nextLong());
+                // A sine an octave up gives the plucked string a bell's shimmer.
+                Synth.tone(out, at, beat * 4, f * 2.0, level * 0.10, Synth.Wave.SINE, 0.004, beat * 1.4);
+                if (rng.nextFloat() < 0.3f) {
+                    Synth.pluck(out, at + beat, beat * 5, pitch(degree - 2, TONIC), level * 0.55, 0.9, 0.9995,
+                            rng.nextLong());
+                }
+            }
         }
     }
 
@@ -271,7 +346,7 @@ public final class Music {
                     t += len;
                     continue;
                 }
-                double f = pitch(degree, TONIC);
+                double f = pitch(degree, melodyBase);
                 recorder(voice, t * beat, len * beat * 0.95, f, level);
                 t += len;
             }
@@ -279,6 +354,49 @@ public final class Music {
         // The breath is part of the sound but not its treble: a wooden
         // flute is soft-edged.
         Synth.lowPass(voice, 3200);
+        for (int i = 0; i < out.length; i++) {
+            out[i] += voice[i] * 1.2f;
+        }
+    }
+
+    /** The recorder tune pitched round another base: higher for spring. */
+    private static void melodyAt(float[] out, int[] chords, double beat, int from, int to,
+                                 double level, Random rng, double base) {
+        double keep = melodyBase;
+        melodyBase = base;
+        try {
+            melody(out, chords, beat, from, to, level, rng, true);
+        } finally {
+            melodyBase = keep;
+        }
+    }
+
+    /** The base the recorder is pitched from; the tonic unless a track says otherwise. */
+    private static double melodyBase = TONIC;
+
+    /**
+     * A slow tune of long notes on chord tones, moving by step: for autumn's
+     * low recorder and winter's few high notes.
+     */
+    private static void slowMelody(float[] out, int[] chords, double beat, int from, int to,
+                                   double level, Random rng, double base) {
+        float[] voice = new float[out.length];
+        int degree = 7;
+        for (int bar = from; bar < to && bar < chords.length; bar++) {
+            int root = chords[bar];
+            double[] rhythm = bar % 2 == 0 ? new double[]{2, 1, 1} : new double[]{3, 1};
+            double t = bar * 4;
+            for (int n = 0; n < rhythm.length; n++) {
+                degree = n == 0 ? nearestChordTone(degree, root) : degree + (rng.nextBoolean() ? 1 : -1);
+                if ((bar - from) % 4 == 3 && n == rhythm.length - 1) {
+                    degree = 7;
+                }
+                degree = Math.max(4, Math.min(11, degree));
+                recorder(voice, t * beat, rhythm[n] * beat * 0.97, pitch(degree, base), level);
+                t += rhythm[n];
+            }
+        }
+        Synth.lowPass(voice, 2600);
         for (int i = 0; i < out.length; i++) {
             out[i] += voice[i] * 1.2f;
         }
