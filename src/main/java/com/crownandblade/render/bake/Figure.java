@@ -863,8 +863,12 @@ public final class Figure {
             if (!woman) {
                 cap(hip, knee, 0.075, 0.062, legs);
                 cap(knee, ankle, 0.060, 0.046, shins);
-            } else {
-                cap(knee, ankle, 0.05, 0.042, SKIN.shade(0.9));
+            } else if (p.kneesUp) {
+                // Seated, the skirt lies over her lap and falls over her
+                // shins to the ankle; standing, the legs are not drawn at
+                // all, so nothing of them shows below the hem but the shoes.
+                cap(hip, knee, 0.095, 0.09, TUNIC);
+                cap(knee, ankle.add(V.of(0, 0.07, 0)), 0.088, 0.10, TUNIC);
             }
             V toe = ankle.add(V.of(0, -0.025, 0.12));
             cap(ankle.add(V.of(0, -0.01, -0.02)), toe, 0.048, 0.040, BOOTS);
@@ -872,12 +876,27 @@ public final class Figure {
 
         // Hips and skirt or dress.
         if (woman) {
-            V hem = V.of((p.footL.x + p.footR.x) * 0.3, 0.14, (p.footL.z + p.footR.z) * 0.5 + 0.02);
+            V hem = V.of((p.footL.x + p.footR.x) * 0.4, 0.11, (p.footL.z + p.footR.z) * 0.5 + 0.02);
             // A fitted bodice, the waist drawn in by the belt, and a skirt
             // that flares from the hips - not the bottle it used to be.
-            r.capsule(w(pelvis.add(V.of(0, 0.0, 0))), w(hem), 0.145 * s, 0.235 * s, TUNIC);
-            ell(hem.add(V.of(0, -0.04, 0)), V.of(0.235, 0, 0), V.of(0, 0.03, 0), V.of(0, 0, 0.235), TUNIC_DARK);
-            cap(pelvis.add(V.of(0, 0.02, 0.10)), hem.add(V.of(0, 0.08, 0.16)), 0.085, 0.12, APRON);
+            // The bell ends in a flat hem a hand above the ground rather
+            // than a round one that swallowed the feet: the shoes peep out
+            // under it and step forward of it as she walks.
+            double t = pelvis.y - hem.y > 0.05
+                    ? Math.max(0, Math.min(1, (pelvis.y - 0.30) / (pelvis.y - hem.y))) : 1.0;
+            V bell = pelvis.lerp(hem, t);
+            bell = V.of(bell.x, Math.max(bell.y, 0.30), bell.z);
+            r.capsule(w(pelvis), w(bell), 0.145 * s, 0.21 * s, TUNIC);
+            ell(V.of(hem.x, 0.165, hem.z), V.of(0.232, 0, 0), V.of(0, 0.075, 0), V.of(0, 0, 0.232), TUNIC);
+            ell(V.of(hem.x, 0.115, hem.z), V.of(0.24, 0, 0), V.of(0, 0.026, 0), V.of(0, 0, 0.24), TUNIC_DARK);
+            if (p.kneesUp) {
+                // Seated, the apron lies along her lap instead of ending in
+                // a pale ball in front of her.
+                V lap = kneeL.lerp(kneeR, 0.5).add(V.of(0, 0.07, 0));
+                cap(pelvis.add(V.of(0, 0.04, 0.10)), lap, 0.085, 0.10, APRON);
+            } else {
+                cap(pelvis.add(V.of(0, 0.02, 0.10)), hem.add(V.of(0, 0.08, 0.16)), 0.085, 0.12, APRON);
+            }
         } else {
             ell(pelvis.add(V.of(0, 0.0, 0)), V.of(0.155, 0, 0), V.of(0, 0.11, 0), V.of(0, 0, 0.115),
                     armoured ? MAIL : TUNIC_DARK);

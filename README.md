@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update81** (2026-12-05)
+Ostatnia aktualizacja: **update82** (2026-12-05)
 
 ---
 
@@ -207,6 +207,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Ostrzejsze światło (`Raster.punch`): mniej światła rozproszonego, więcej słońca i mniejszy, słabszy połysk metalu. Postać ma stronę jasną i cienistą, a hełmy nie świecą już na biało.
 - Zwierzęta (owce, wilki, jelenie, muł) są wypiekane w gęstości postaci (32 piksele na jednostkę).
 - `Sprite.frag` próbkuje atlas z ujemnym przesunięciem poziomu mipmap (`SHARPEN_BIAS`), więc pomniejszone sprite'y nie rozmywają się.
+- Suknie wieśniaczek (update82) sięgają kostek i kończą się płaskim rąbkiem tuż nad ziemią. Nogi nie są rysowane, więc spod sukni widać tylko buty, także w kroku. Na siedząco suknia i fartuch leżą na kolanach i opadają na łydki (`Figure.render`).
 - Atlas nadal mieści się na 3 stronach. Pierwsze wypiekanie po zmianie trwa ok. 63 s zamiast 60 s na 2 rdzeniach.
 
 **UI**
@@ -312,7 +313,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update81** | Ostrzejsze postacie: większa skala ludzi i zwierząt, ciemny kontur przy wypiekaniu, twardsze światło, ujemne przesunięcie mipmap w `Sprite.frag`, szersze odstępy w szyku. |
+| **update82** | Suknie wieśniaczek do kostek: spod rąbka widać tylko buty, nie łydki; na siedząco suknia i fartuch na kolanach. |
+| update81 | Ostrzejsze postacie: większa skala ludzi i zwierząt, ciemny kontur przy wypiekaniu, twardsze światło, ujemne przesunięcie mipmap w `Sprite.frag`, szersze odstępy w szyku. |
 | update80 | Ikony w panelu rozkazów (`CommandIcons`, `IconComponent` w przyciskach, nazwa wyrównana do lewej za ikoną). |
 | update79 | Optymalizacja: wspólna przebudowa kawałków lasu i pierwszeństwo kadru (`VegetationMesh.rebuild(int[]...)`), pomijanie sprite'ów poza kadrem (`WorldSprites.setView`), rzadsze szukanie grobli (`causewayLooked`), zapamiętany `marshShare`. Test wydajności `PerfRun`. |
 | update78 | Muzyka pór roku: `Music.Track.SPRING/AUTUMN/WINTER`, tryby miksolidyjski i eolski, nowe partie (`slowLute`, `bells`, `slowMelody`, `melodyAt`), `Soundtrack.setSeason` z przejściem i komponowaniem na żądanie. (Zawartość update76 trafiła do repozytorium jako „update77”.) |
