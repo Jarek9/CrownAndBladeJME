@@ -246,6 +246,7 @@ public class WorldMapState extends BaseAppState {
 
     @Override
     protected void initialize(Application app) {
+        Soundtrack.setProgress(campaign.conqueredCount());
         Soundtrack.play(Soundtrack.Mood.MAP);
         width = app.getCamera().getWidth();
         height = app.getCamera().getHeight();

@@ -47,7 +47,8 @@ public final class Soundtrack extends BaseAppState {
     public Soundtrack() {
         instance = this;
         for (Music.Track t : new Music.Track[]{Music.Track.TITLE, Music.Track.MAP,
-            Music.Track.FIELD, Music.Track.WAR, Music.Track.FRAY}) {
+            Music.Track.FIELD, Music.Track.WAR, Music.Track.FRAY,
+            Music.Track.MAP_DRUMS, Music.Track.MAP_LUTE, Music.Track.MAP_HORNS}) {
             rendered.put(t, worker.submit(() -> Music.render(t, seed)));
         }
         musicVolume = Float.parseFloat(Config.get(KEY, "0.6"));
@@ -114,6 +115,22 @@ public final class Soundtrack extends BaseAppState {
         }
     }
 
+    /** Regions won so far; the map theme gains a voice at each of these. */
+    private static final int[] MAP_LAYER_AT = {2, 6, 15};
+
+    private int conquered;
+
+    /**
+     * How far the campaign has gone, in regions won: the map theme starts
+     * alone, a harp and a tune over a drone, and gains a drum, then a lute,
+     * then horns as the land falls to the player.
+     */
+    public static void setProgress(int regionsWon) {
+        if (instance != null) {
+            instance.conquered = Math.max(0, regionsWon);
+        }
+    }
+
     /** How much fighting there is, 0..1; drives the war layer. */
     public static void setIntensity(float value) {
         if (instance != null) {
@@ -162,6 +179,16 @@ public final class Soundtrack extends BaseAppState {
                 }
                 // The war layer starts in step with the field layer, so the
                 // drums fall on the same beats the lute is playing.
+                if (t.overMap()) {
+                    // The map's layers in step with the map theme.
+                    AudioNode under = nodes.get(Music.Track.MAP);
+                    if (under == null) {
+                        levels.put(t, 0f);
+                        nodes.remove(t);
+                        continue;
+                    }
+                    node.setTimeOffset(under.getPlaybackTime());
+                }
                 if (t == Music.Track.WAR || t == Music.Track.FRAY) {
                     AudioNode under = nodes.get(field);
                     if (under != null) {
@@ -187,7 +214,25 @@ public final class Soundtrack extends BaseAppState {
             case TITLE:
                 return t == Music.Track.TITLE ? 1f : 0f;
             case MAP:
-                return t == Music.Track.MAP ? 1f : 0f;
+                if (t == Music.Track.MAP) {
+                    // Making room as the voices come in: all four together
+                    // stay just under full scale.
+                    int voices = 0;
+                    for (int at : MAP_LAYER_AT) {
+                        voices += conquered >= at ? 1 : 0;
+                    }
+                    return 1f - 0.05f * voices;
+                }
+                if (t == Music.Track.MAP_DRUMS) {
+                    return conquered >= MAP_LAYER_AT[0] ? 0.7f : 0f;
+                }
+                if (t == Music.Track.MAP_LUTE) {
+                    return conquered >= MAP_LAYER_AT[1] ? 0.7f : 0f;
+                }
+                if (t == Music.Track.MAP_HORNS) {
+                    return conquered >= MAP_LAYER_AT[2] ? 0.65f : 0f;
+                }
+                return 0f;
             case BATTLE:
                 if (t == field) {
                     return 1f - 0.45f * shownIntensity;

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update113** (2026-12-05)
+Ostatnia aktualizacja: **update114** (2026-12-05)
 
 ---
 
@@ -307,6 +307,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update113: dźwięk przelotu. Przelot zaczyna się powiewem `GUST`. `Ambience.setAltitude` podbija wiatr i podnosi jego ton na wysokości, a wycisza ziemię (morze, rzekę, liście, żaby, wieś, cykady, ognisko). W miarę opadania kamery wiatr słabnie i ziemia narasta. Na czas przelotu i 1,5 s po nim miks reaguje szybciej, żeby nadążał za kamerą. Pomiar: wiatr 0,145 → 0,065, a morze i ognisko od zera do pełnego poziomu przy lądowaniu.
 - Poprawka błędu z update97: strzała myśliwego do zwierzyny nie ma strzelca, a zdarzenie `IMPACT` odwoływało się do jego frakcji, co kończyło się `NullPointerException` w `Conflict.advance`.
 
+**Muzyka mapy rośnie z kampanią (update114)**
+- Do tematu mapy świata (dron, harfa, melodia) dochodzą kolejne głosy, wszystkie w jego tempie, długości i na jego akordach (`Music.Track.MAP_DRUMS`, `MAP_LUTE`, `MAP_HORNS`):
+  - od 2 podbitych regionów: procesyjny bęben;
+  - od 6: lutnia;
+  - od 15: rogi co cztery takty.
+- Warstwy startują równo z tematem (`setTimeOffset`). Nowy głos wchodzi płynnie w ciągu 2,2 s, akurat gdy na mapie spada chorągiew.
+- Temat lekko ścisza się z każdym głosem, żeby pełny miks nie przesterował (szczyt 0,98). `Soundtrack.setProgress` ustawia `WorldMapState`.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -452,7 +460,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update113** | Dźwięk przelotu: wiatr na wysokości przechodzi w odgłosy ziemi przy opadaniu kamery. |
+| **update114** | Muzyka mapy: bęben, lutnia i rogi dochodzą z postępem kampanii (2/6/15 regionów). |
+| update113 | Dźwięk przelotu: wiatr na wysokości przechodzi w odgłosy ziemi przy opadaniu kamery. |
 | update112 | Przelot na starcie: nazwy wiosek w barwach właścicieli unoszą się nad mapą i gasną przy lądowaniu kamery. |
 | update111 | Przelot kamery nad regionem na starcie bitwy (pomijany); poprawka NPE przy strzale myśliwego. |
 | update110 | Ekran ładowania: 12 porad z rozgrywki w 10 językach, zmienianych co 4,5 s. |
@@ -545,7 +554,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Mapa świata**: muzyka mapy reaguje na postęp kampanii, czyli z każdym podbitym regionem dochodzi kolejny głos (bęben, róg, smyczki), aż przy ostatnich regionach temat brzmi w pełni.
+1. **Bitwa**: muzyka pola po zdobyciu wioski na chwilę przechodzi w jasny, durowy zwrot (mixolidyjski) zamiast samego zewu rogów, a potem wraca do pory roku.
 
 ---
 

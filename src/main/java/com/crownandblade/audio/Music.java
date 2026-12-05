@@ -39,7 +39,20 @@ public final class Music {
          * driving pulse, horns hammering one low note, a crash every phrase.
          * Same tempo and length as WAR, so the two lock together.
          */
-        FRAY(72, 24, 0.72f);
+        FRAY(72, 24, 0.72f),
+        /**
+         * The map theme grows with the campaign: these play over MAP, in its
+         * tempo, length and chords, and come in one by one as regions fall -
+         * a processional drum, then the lute, then the horns.
+         */
+        MAP_DRUMS(76, 16, 0.42f),
+        MAP_LUTE(76, 16, 0.40f),
+        MAP_HORNS(76, 16, 0.40f);
+
+        /** True for the layers laid over the map theme. */
+        public boolean overMap() {
+            return this == MAP_DRUMS || this == MAP_LUTE || this == MAP_HORNS;
+        }
 
         final double bpm;
         final int bars;
@@ -88,7 +101,10 @@ public final class Music {
         double beat = 60.0 / track.bpm;
         double total = track.seconds();
         float[] out = new float[(int) (total * Synth.RATE)];
-        int[] chords = chords(track, rng);
+        // The map's layers take the map theme's own chords, so they agree
+        // with it bar for bar.
+        int[] chords = track.overMap()
+                ? chords(Track.MAP, new Random(seed * 31 + Track.MAP.ordinal())) : chords(track, rng);
         MODE.set(track == Track.AUTUMN ? AEOLIAN : (track == Track.SPRING ? MIXOLYDIAN : DORIAN));
 
         switch (track) {
@@ -131,6 +147,18 @@ public final class Music {
                 lute(out, chords, beat, 0, track.bars, 0.15, rng);
                 melody(out, chords, beat, 8, 16, 0.16, rng, true);
                 harp(out, chords, beat, 16, track.bars, 0.12, rng);
+                break;
+            case MAP_DRUMS:
+                // A slow processional: the band on the road between regions.
+                drums(out, beat, 0, track.bars, false, 0.30, rng);
+                break;
+            case MAP_LUTE:
+                lute(out, chords, beat, 0, track.bars, 0.16, rng);
+                break;
+            case MAP_HORNS:
+                for (int bar = 0; bar < track.bars; bar += 4) {
+                    brassCall(out, beat, bar, 0.18);
+                }
                 break;
             case FRAY:
                 greatDrums(out, beat, track.bars, 0.50, rng);
