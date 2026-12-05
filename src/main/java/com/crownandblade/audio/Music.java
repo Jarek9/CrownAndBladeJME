@@ -33,7 +33,13 @@ public final class Music {
         /** Autumn: slower and darker, a lower mode, the drone to the fore. */
         AUTUMN(72, 24, 0.55f),
         /** Winter: sparse bell-like notes over a cold low drone. */
-        WINTER(72, 24, 0.50f);
+        WINTER(72, 24, 0.50f),
+        /**
+         * The thick of a battle, over the war drums: great drums in a
+         * driving pulse, horns hammering one low note, a crash every phrase.
+         * Same tempo and length as WAR, so the two lock together.
+         */
+        FRAY(72, 24, 0.72f);
 
         final double bpm;
         final int bars;
@@ -126,6 +132,13 @@ public final class Music {
                 melody(out, chords, beat, 8, 16, 0.16, rng, true);
                 harp(out, chords, beat, 16, track.bars, 0.12, rng);
                 break;
+            case FRAY:
+                greatDrums(out, beat, track.bars, 0.50, rng);
+                hornOstinato(out, beat, track.bars, 0.15);
+                for (int bar = 0; bar < track.bars; bar += 4) {
+                    crash(out, bar * 4 * beat, 0.30, rng.nextLong());
+                }
+                break;
             case WAR:
             default:
                 warDrone(out, total);
@@ -135,7 +148,7 @@ public final class Music {
                 }
                 break;
         }
-        Synth.reverb(out, track == Track.WAR ? 0.55 : 0.72, 0.45, 0.30, true);
+        Synth.reverb(out, track == Track.WAR || track == Track.FRAY ? 0.55 : 0.72, 0.45, 0.30, true);
         Synth.normalize(out, 0.92f);
         Synth.saturate(out, 1.4f);
         Synth.normalize(out, track.level);
@@ -286,6 +299,47 @@ public final class Music {
                 }
             }
         }
+    }
+
+    /**
+     * Great drums for the thick of the fight: a deep boom on every beat, the
+     * off-beats doubled on the last bar of each phrase, building to the
+     * crash that opens the next.
+     */
+    private static void greatDrums(float[] out, double beat, int bars, double level, Random rng) {
+        for (int bar = 0; bar < bars; bar++) {
+            boolean build = bar % 4 == 3;
+            for (int q = 0; q < 4; q++) {
+                double at = (bar * 4 + q) * beat + rng.nextDouble() * 0.004;
+                Synth.drum(out, at, 44 + rng.nextDouble() * 4, level * (q == 0 ? 1.0 : 0.8), 0.26, 0.5, rng.nextLong());
+                if (build || q == 3) {
+                    Synth.drum(out, at + beat * 0.5, 52, level * 0.55, 0.18, 0.6, rng.nextLong());
+                }
+                if (build && q >= 2) {
+                    Synth.drum(out, at + beat * 0.25, 58, level * 0.4, 0.12, 0.7, rng.nextLong());
+                    Synth.drum(out, at + beat * 0.75, 62, level * 0.45, 0.12, 0.7, rng.nextLong());
+                }
+            }
+        }
+    }
+
+    /** Horns on one low note, short and hard on the off-beats: urgency, not tune. */
+    private static void hornOstinato(float[] out, double beat, int bars, double level) {
+        for (int bar = 0; bar < bars; bar++) {
+            double base = bar % 8 < 4 ? TONIC * 0.5 : TONIC * 0.5 * 9 / 8.0;
+            for (int q = 0; q < 4; q++) {
+                double at = (bar * 4 + q + 0.5) * beat;
+                Synth.brass(out, at, beat * 0.4, base, level, 0.03, 0.12);
+            }
+        }
+    }
+
+    /** A crash: a burst of bright noise ringing down, like a cymbal or a shield struck. */
+    private static void crash(float[] out, double at, double level, long seed) {
+        float[] c = Synth.buffer(2.2);
+        Synth.tone(c, 0, 2.2, 1000.0 + (seed & 511), 1.0, Synth.Wave.NOISE, 0.002, 0.55);
+        Synth.highPass(c, 3500);
+        Synth.mix(out, c, at, level);
     }
 
     /** Two horns calling a fourth apart, the sound of a host on the move. */

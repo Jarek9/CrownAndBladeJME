@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update97** (2026-12-05)
+Ostatnia aktualizacja: **update98** (2026-12-05)
 
 ---
 
@@ -195,6 +195,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Ogon to osobna wersja dźwięku (`Sfx.woods`): stłumione wysokie tony (filtr ok. 2,3 kHz) i 60 rozproszonych odbić w pierwszych 0,45 s, coraz rzadszych i cichszych.
   - Siłę ustala `BattleState.surveyPlace` z gęstości lasu w promieniu ok. 9 m od środka widoku (`Sfx.setForest`). Pojedyncze drzewa nie dają nic; potrzebny jest las.
   - W próbie 5 regionów ogon słychać w 23–48% miejsc na lądzie, wyraźnie w 9–31%.
+- Trzecia warstwa muzyki bitwy (update98): `Music.Track.FRAY`. Ma to samo tempo i długość co warstwa wojenna i startuje z nią w takt.
+  - Wielkie bębny bijące na każdą miarę, z zagęszczeniem w ostatnim takcie każdej frazy.
+  - Rogi powtarzające krótko jeden niski dźwięk na słabe części taktu.
+  - Uderzenie talerza na początku każdej frazy.
+  - Muzyka narasta trzystopniowo: spokojna muzyka pola, przy pierwszych starciach bębny warstwy wojennej, a przy zaciętej walce (natężenie od 0,45) dochodzą wielkie bębny, w pełni przy ok. 0,85.
 - Muzyka pór roku (update78): każda pora roku ma w bitwie własną muzykę pola, w tym samym tempie i długości co warstwa wojenna, więc bębny nadal wchodzą w takt:
   - wiosna: skala miksolidyjska (jaśniejsza), falujące arpeggia harfy, lekki bęben i flet prosty o oktawę wyżej;
   - lato: dotychczasowa muzyka pola (lutnia i flet, skala dorycka);
@@ -381,7 +386,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update97** | Okruchy walki (`Debris`): drzazgi z włóczni i tarcz, grudy ziemi, błoto, śnieg i bryzgi wody przy chybionych strzałach i upadkach (`Conflict.Event.weapon`, `EventKind.IMPACT`). |
+| **update98** | Muzyka bitwy narasta w trzech stopniach: nowa warstwa `FRAY` (wielkie bębny, rogi, talerz) dochodzi przy zaciętej walce. |
+| update97 | Okruchy walki (`Debris`): drzazgi z włóczni i tarcz, grudy ziemi, błoto, śnieg i bryzgi wody przy chybionych strzałach i upadkach (`Conflict.Event.weapon`, `EventKind.IMPACT`). |
 | update96 | Odrzut po trafieniu (krok w tył od przeciwnika, lekkie ugięcie, powrót w ok. 0,3 s) i upadek w tył po śmiertelnym ciosie (`Unit.recoil*`, `WorldSprites.figure`). |
 | update95 | Odgłos marszu zależny od podłoża (trawa, błoto, bruk/most, śnieg, bród). Poprawka: region bez wiosek lub z jedną wioską (kolejne, łagodniejsze przejścia rozmieszczania osad; `Region.conquest` przy braku osad zwraca 100%). |
 | update94 | Pogłos w gęstym lesie: krótki, miękki ogon dźwięków zależny od gęstości lasu wokół słuchacza (`Sfx.setForest`, `Sfx.woods`). |
@@ -458,7 +464,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Muzyka bitwy**: narastanie bębnów, gdy starcie się zaostrza.
+1. **Interfejs bitwy**: pasek stosunku sił nad starciem (ile ludzi zostało po każdej stronie).
+2. **Zwycięstwo**: krótka fanfara i chorągwie nad zdobytą wioską.
 
 ---
 

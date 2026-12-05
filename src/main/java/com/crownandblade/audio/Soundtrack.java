@@ -47,7 +47,7 @@ public final class Soundtrack extends BaseAppState {
     public Soundtrack() {
         instance = this;
         for (Music.Track t : new Music.Track[]{Music.Track.TITLE, Music.Track.MAP,
-            Music.Track.FIELD, Music.Track.WAR}) {
+            Music.Track.FIELD, Music.Track.WAR, Music.Track.FRAY}) {
             rendered.put(t, worker.submit(() -> Music.render(t, seed)));
         }
         musicVolume = Float.parseFloat(Config.get(KEY, "0.6"));
@@ -162,7 +162,7 @@ public final class Soundtrack extends BaseAppState {
                 }
                 // The war layer starts in step with the field layer, so the
                 // drums fall on the same beats the lute is playing.
-                if (t == Music.Track.WAR) {
+                if (t == Music.Track.WAR || t == Music.Track.FRAY) {
                     AudioNode under = nodes.get(field);
                     if (under != null) {
                         node.setTimeOffset(under.getPlaybackTime());
@@ -196,6 +196,12 @@ public final class Soundtrack extends BaseAppState {
                     // Never fully off once fighting has started: the drums
                     // stay faintly under the field music for a while.
                     return shownIntensity < 0.03f ? 0f : 0.15f + 0.85f * shownIntensity;
+                }
+                if (t == Music.Track.FRAY) {
+                    // The great drums come in only when the fighting is
+                    // fierce, and swell to full in the thick of it.
+                    float k = Math.max(0f, Math.min(1f, (shownIntensity - 0.45f) / 0.4f));
+                    return k * k * (3f - 2f * k);
                 }
                 return 0f;
             default:
