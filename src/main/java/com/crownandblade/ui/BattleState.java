@@ -488,7 +488,63 @@ public class BattleState extends BaseAppState {
         fontSize = Math.max(16f, height * 0.026f);
         Soundtrack.play(Soundtrack.Mood.BATTLE);
 
-        WorldMap world = new WorldMap(campaign.worldSeed());
+        // The region is built over several frames behind a loading screen,
+        // one stage a frame, so the screen can say how far it has got
+        // instead of the window hanging on the world map for seconds.
+        world = new WorldMap(campaign.worldSeed());
+        loader = new LoadingScreen(((SimpleApplication) app).getGuiNode(), app.getAssetManager(),
+                width, height, fontSize, world, campaign, region, STAGES);
+        loadStage = -1;
+    }
+
+    /** What the loading screen says each stage is doing, and its share of the wait. */
+    private static final String[] STAGES = {"load.land", "load.terrain", "load.scenery", "load.band"};
+
+    /** The campaign chart, needed while the region is built. */
+    private WorldMap world;
+    /** Shown while the region is built; null once it is ready. */
+    private LoadingScreen loader;
+    /** The stage just run; -1 before the first. */
+    private int loadStage;
+
+    /**
+     * One step of building the region, run once a frame while the loading
+     * screen is up. The first frame only shows the screen.
+     *
+     * @return true while there is more to build
+     */
+    private boolean loadStep() {
+        Application app = getApplication();
+        if (loadStage >= 0) {
+            switch (loadStage) {
+                case 0:
+                    loadLand(app);
+                    break;
+                case 1:
+                    loadTerrain(app);
+                    break;
+                case 2:
+                    loadScenery(app);
+                    break;
+                default:
+                    loadBand(app);
+                    break;
+            }
+        }
+        loadStage++;
+        if (loadStage >= STAGES.length) {
+            loader.detach();
+            loader = null;
+            world = null;
+            bindInputs();
+            return false;
+        }
+        loader.stage(loadStage);
+        return true;
+    }
+
+    /** The map, the villages, the houses and the bands. */
+    private void loadLand(Application app) {
         map = new BattleMap(world, campaign, region);
 
         worldNode = new Node("battle-world");
@@ -535,6 +591,10 @@ public class BattleState extends BaseAppState {
         regionState.setTraits(traits);
         weather.setRainfall(traits.rainfall());
 
+    }
+
+    /** The ground: its mesh, its wear, its floods and streams. */
+    private void loadTerrain(Application app) {
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());
@@ -550,6 +610,10 @@ public class BattleState extends BaseAppState {
         }
         worldNode.attachChild(terrain);
 
+    }
+
+    /** The land round the region, the woods and the animals. */
+    private void loadScenery(Application app) {
         surround = TerrainMesh.buildSurround(app.getAssetManager(), world, campaign, region);
         worldNode.attachChild(surround);
 
@@ -571,8 +635,10 @@ public class BattleState extends BaseAppState {
             fauna.settle(traits);
         }
         rebuildAnimals();
+    }
 
-
+    /** The people on the field, the effects, the camera and the interface. */
+    private void loadBand(Application app) {
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
         com.crownandblade.render.Smoke smoke = new com.crownandblade.render.Smoke(app.getAssetManager());
         worldNode.attachChild(smoke.geometry());
@@ -964,6 +1030,13 @@ public class BattleState extends BaseAppState {
     // ---------------------------------------------------------------- input
     @Override
     protected void onEnable() {
+        if (loader == null && map != null) {
+            bindInputs();
+        }
+    }
+
+    /** The keys and the mouse, once the region is built. */
+    private void bindInputs() {
         InputManager im = getApplication().getInputManager();
         im.addMapping(IN_BACK, new KeyTrigger(KeyInput.KEY_ESCAPE));
         im.addMapping(IN_FORWARD, new KeyTrigger(KeyInput.KEY_W), new KeyTrigger(KeyInput.KEY_UP));
@@ -1031,6 +1104,11 @@ public class BattleState extends BaseAppState {
 
     @Override
     public void update(float tpf) {
+        if (loader != null) {
+            loader.update(tpf);
+            loadStep();
+            return;
+        }
         // Building the map blocks the main thread, so the first frame after it
         // carries the whole build time as tpf. Anything integrating movement
         // over that timestep produces garbage; clamp it before it spreads.
@@ -2672,6 +2750,10 @@ public class BattleState extends BaseAppState {
 
     @Override
     protected void cleanup(Application app) {
+        if (loader != null) {
+            loader.detach();
+            loader = null;
+        }
         ambience.stop();
         Sfx.setEcho(null);
         Sfx.setForest(0f);
