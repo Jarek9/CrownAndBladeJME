@@ -524,6 +524,10 @@ public class BattleState extends BaseAppState {
             int renown = Math.min(4, campaign.conqueredCount() / 2);
             int came = band.welcome(campaign.retinue(), renown);
             arrivals = new int[]{came, renown};
+            // The band marches in from the side it came from on the world
+            // map and makes camp where it was to wake up.
+            float[] way = campaign.approach(region);
+            marchingIn = regionState.marchIn(way[0], way[1]);
         }
         // The region's character, set again on every load: it bends the
         // soil, the winters, the rain and the outlaws while the game runs.
@@ -1439,6 +1443,7 @@ public class BattleState extends BaseAppState {
         if (forces != null) {
             forces.update(tpf, commanded());
         }
+        updateMarchIn();
 
         statsTimer += tpf;
         if (statsTimer >= 0.4f) {
@@ -2390,6 +2395,22 @@ public class BattleState extends BaseAppState {
     private RegionTraits traits;
     /** Veterans and volunteers who joined at the start, for the opening news. */
     private int[] arrivals;
+
+    /** The camp ground the band is marching in to, or null once there or turned aside. */
+    private float[] marchingIn;
+
+    /** Pitches camp when the band that marched in reaches its ground. */
+    private void updateMarchIn() {
+        if (marchingIn == null) {
+            return;
+        }
+        if (!band.headingFor(marchingIn[0], marchingIn[1]) || !band.captain.alive()) {
+            marchingIn = null;
+        } else if (band.captain.distanceTo(marchingIn[0], marchingIn[1]) < 3.5f) {
+            band.pitchCamp();
+            marchingIn = null;
+        }
+    }
     private boolean pausedByHelp;
 
     private void openHelp() {

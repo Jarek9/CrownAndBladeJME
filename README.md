@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update102** (2026-12-05)
+Ostatnia aktualizacja: **update103** (2026-12-05)
 
 ---
 
@@ -262,6 +262,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Wybór regionu nie przenosi od razu do bitwy. Chorągiewka w barwach gracza wyrusza z najbliższego zdobytego regionu (przy pierwszym regionie: od brzegu mapy) i w ok. 1,8 s przechodzi łukiem do celu, zostawiając kropkowany szlak jak na starej mapie. Na start gra róg, na koniec uderza bęben, potem ładuje się bitwa.
 - Kliknięcie w trakcie pomija przemarsz. Na pasku stanu widać „Przemarsz do …”.
 
+**Wkroczenie do regionu (update103)**
+- Na początku bitwy drużyna nie czeka już rozbita w obozie. Wkracza kolumną, parami za wodzem, ok. 55 jednostek od miejsca obozu (albo od brzegu mapy, jeśli jest bliżej) i to od strony, z której przyszła chorągiewka na mapie świata (`Campaign.approach`, ten sam kierunek dla mapy świata i bitwy). Marsz trwa ok. 2 dni gry (~16 s przy tempie x1).
+- Na miejscu sama rozbija obóz i rozpala ognisko. Każdy inny rozkaz po drodze przerywa wkroczenie (`Region.marchIn`, `Warband.headingFor`).
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -407,7 +411,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update102** | Mapa świata: animowany przemarsz chorągiewki z kropkowanym szlakiem przed bitwą, róg i bęben, kliknięcie pomija. |
+| **update103** | Wkroczenie do regionu: drużyna wchodzi kolumną od strony, z której przyszła na mapie świata, i rozbija obóz na miejscu. |
+| update102 | Mapa świata: animowany przemarsz chorągiewki z kropkowanym szlakiem przed bitwą, róg i bęben, kliknięcie pomija. |
 | update101 | Zdobycie wioski: chorągiew wjeżdżająca na maszt, proporce na dachach przez 25 s, krótki zew rogów `CAPTURE` dla gracza. |
 | update100 | Pasek sił u góry ekranu w czasie walki drużyny gracza (`ForceBar`): ludzie stojący po obu stronach w barwach frakcji, imię wodza lub nazwa wioski wroga. |
 | update99 | Broń i żywność na ziemi nie są zbierane samoczynnie. Prawy klik wysyła wodza, który podnosi przedmiot (`Warband.orderFetch/fetching`); wieśniacy znoszą tylko drewno. |
@@ -489,13 +494,14 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: przy wejściu do regionu drużyna gracza wkracza na mapę z jej brzegu (od strony, z której przyszła na mapie świata), zamiast pojawiać się na miejscu.
+1. **Zwycięstwo w regionie**: po podbiciu regionu drużyna odmaszerowuje kolumną ze sceny przed przejściem na mapę świata, a na mapie świata chorągiewka ląduje na zdobytym polu.
 
 ---
 
 ## Testy (headless, katalog `build/test`)
 
 - `SaveTest`: zapis i odczyt stanu.
+- `MarchInTest` (update103): drużyna startuje od strony podejścia i dochodzi do obozu w regionach 0, 1, 5, 6, 12.
 - `HeadlessAudio`: pełna symulacja bez dźwięku.
 - `RivalTest3`: postęp rywala.
 - `BalanceTest -Ddays=N <regiony>`: balans ekonomii, zdarzeń i mostów.

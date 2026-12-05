@@ -120,6 +120,31 @@ public class Campaign {
     }
 
     /**
+     * The way a band marching to a region comes from, in grid steps (column,
+     * row): toward the nearest region already held, or, before any is, from
+     * below and to the left, as if landing from the sea. The world map draws
+     * the march along it and the battle brings the band in from that side.
+     */
+    public float[] approach(int region) {
+        int from = -1;
+        float best = Float.MAX_VALUE;
+        for (int r = 0; r < GRID * GRID; r++) {
+            if (r != region && conquered[r]) {
+                float dc = column(r) - column(region), dr = row(r) - row(region);
+                float d = dc * dc + dr * dr;
+                if (d < best) {
+                    best = d;
+                    from = r;
+                }
+            }
+        }
+        if (from < 0) {
+            return new float[] {-0.9f, 1.3f};
+        }
+        return new float[] {column(from) - column(region), row(from) - row(region)};
+    }
+
+    /**
      * Marks a region as taken and opens its orthogonal neighbours.
      */
     public void conquer(int region) {

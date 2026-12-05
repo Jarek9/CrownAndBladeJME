@@ -218,29 +218,12 @@ public class WorldMapState extends BaseAppState {
         m.region = region;
         float tx = mapX + (Campaign.column(region) + 0.5f) * cell;
         float ty = mapY + (Campaign.GRID - 1 - Campaign.row(region) + 0.5f) * cell;
-        // From the nearest region already held; with none, from the edge
-        // of the chart nearest the target, as if landing from the sea.
-        int from = -1;
-        float best = Float.MAX_VALUE;
-        for (int r = 0; r < Campaign.GRID * Campaign.GRID; r++) {
-            if (r != region && campaign.isConquered(r)) {
-                float dc = Campaign.column(r) - Campaign.column(region), dr = Campaign.row(r) - Campaign.row(region);
-                float d = dc * dc + dr * dr;
-                if (d < best) {
-                    best = d;
-                    from = r;
-                }
-            }
-        }
-        if (from >= 0) {
-            m.x0 = mapX + (Campaign.column(from) + 0.5f) * cell;
-            m.y0 = mapY + (Campaign.GRID - 1 - Campaign.row(from) + 0.5f) * cell;
-        } else {
-            // From below and to the left, kept on the chart.
-            float edge = cell * 0.15f, size = cell * Campaign.GRID;
-            m.x0 = Math.max(mapX + edge, Math.min(mapX + size - edge, tx - cell * 0.9f));
-            m.y0 = Math.max(mapY + edge, Math.min(mapY + size - edge, ty - cell * 1.3f));
-        }
+        // From the nearest region already held; with none, from below and
+        // to the left, kept on the chart. Rows run down the screen.
+        float[] way = campaign.approach(region);
+        float edge = cell * 0.15f, size = cell * Campaign.GRID;
+        m.x0 = Math.max(mapX + edge, Math.min(mapX + size - edge, tx + way[0] * cell));
+        m.y0 = Math.max(mapY + edge, Math.min(mapY + size - edge, ty - way[1] * cell));
         m.x1 = tx;
         m.y1 = ty;
         m.node = new Node("march");

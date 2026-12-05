@@ -355,6 +355,72 @@ public final class Region implements java.io.Serializable {
         return best;
     }
 
+    /** Farthest from its camp the player's band starts, marching in. */
+    private static final float ENTRY_REACH = 55f;
+
+    /**
+     * Brings the player's band in from the side it came from instead of
+     * finding it already camped: the men are set down on that side, up to
+     * {@link #ENTRY_REACH} off (at the edge of the map when it is nearer),
+     * in a short column, and ordered to march to the camp ground chosen for
+     * them. The camp itself does not move.
+     *
+     * @param dx direction toward where the band came from, along x
+     * @param dz the same along z
+     * @return the camp ground the band marches to, or null when it was
+     *     left where it stood
+     */
+    public float[] marchIn(float dx, float dz) {
+        float len = (float) Math.hypot(dx, dz);
+        if (len < 1e-3f || !player.captain.alive()) {
+            return null;
+        }
+        dx /= len;
+        dz /= len;
+        float cx = player.captain.x, cz = player.captain.z;
+        float span = BattleMap.span(), margin = 4f;
+        // How far the ray from the camp runs before it leaves the map.
+        float edge = Float.MAX_VALUE;
+        if (dx > 1e-4f) {
+            edge = Math.min(edge, (span - margin - cx) / dx);
+        } else if (dx < -1e-4f) {
+            edge = Math.min(edge, (margin - cx) / dx);
+        }
+        if (dz > 1e-4f) {
+            edge = Math.min(edge, (span - margin - cz) / dz);
+        } else if (dz < -1e-4f) {
+            edge = Math.min(edge, (margin - cz) / dz);
+        }
+        int home = paths.componentAt(cx, cz);
+        for (float d = Math.min(ENTRY_REACH, edge); d > 14f; d -= 2f) {
+            float x = cx + dx * d, z = cz + dz * d;
+            if (!Unit.passable(map, x, z, false) || paths.componentAt(x, z) != home) {
+                continue;
+            }
+            player.captain.x = x;
+            player.captain.z = z;
+            player.captain.face(-dx, -dz);
+            // The men in pairs behind him, on dry ground or at his heels.
+            int k = 0;
+            for (Warband.Soldier s : player.soldiers()) {
+                float back = 1.6f + (k / 2) * 1.3f;
+                float side = (k % 2 == 0 ? -0.7f : 0.7f);
+                float sx = x + dx * back - dz * side, sz = z + dz * back + dx * side;
+                if (!Unit.passable(map, sx, sz, false)) {
+                    sx = x;
+                    sz = z;
+                }
+                s.x = sx;
+                s.z = sz;
+                s.face(-dx, -dz);
+                k++;
+            }
+            player.orderMove(cx, cz);
+            return new float[] {cx, cz};
+        }
+        return null;
+    }
+
     private boolean farFromAll(float[] p, float min) {
         for (Settlement s : settlements.all()) {
             float dx = s.x - p[0], dz = s.z - p[1];

@@ -740,6 +740,11 @@ public final class Warband implements java.io.Serializable {
                 && Math.abs(orderX - l.x) < 0.5f && Math.abs(orderZ - l.z) < 0.5f;
     }
 
+    /** True while the band's move order still points at the given spot. */
+    public boolean headingFor(float x, float z) {
+        return order == Order.MOVE && Math.abs(orderX - x) < 0.5f && Math.abs(orderZ - z) < 0.5f;
+    }
+
     public void orderMove(float tx, float tz) {
         fetch = null;
         forced = false;
