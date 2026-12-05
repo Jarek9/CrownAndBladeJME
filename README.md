@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update73** (2026-12-05)
+Ostatnia aktualizacja: **update74** (2026-12-05)
 
 ---
 
@@ -103,6 +103,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
     - gracz napada tylko w postawie agresywnej.
   - Skutki napadu: rabuś zabiera zapasy kupca, jego miecze i 12 żywności. Wioski rabusia tracą 5% lojalności, a następny kupiec przychodzi po 30–45 dniach.
   - Eskorta: armia gracza (min. 3 ludzi) w promieniu 22 chroni kupca, więc nikt go nie rusza. Gdy dotrze pod eskortą do wioski gracza, wioska zyskuje 6% lojalności, a wioska niezależna 10% przekonania do gracza.
+  - Muł idzie krokiem dopasowanym do przebytej drogi. Na postoju stoi z podniesionym łbem, a pasie się dopiero po dłuższej przerwie (poprawka w update74).
   - Kupiec ma czerwony strój, własną kartę po kliknięciu i znacznik na minimapie. Gra ogłasza jego przybycie, napad, pochwałę i odejście.
 - Ucieczka przed napadem (update62). Na alarm wszyscy, którzy nie walczą, uciekają do gródka swojego pana (do 90 jednostek), a gdy go nie ma, do gęstego lasu po stronie przeciwnej niż napastnik. Dopiero gdy nie ma ani jednego, ani drugiego, zostają na placu. Bandyci zabierają wtedy 35% żywności zamiast 60%. Gracz dostaje komunikat o ucieczce ze swojej wioski.
 - Dożynki (update62). Późną jesienią (dni 118–140 roku) wieś z pełnymi spichrzami, bez alarmu i zarazy, raz w roku urządza święto.
@@ -175,6 +176,8 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - w każdym takcie ok. 200 kliknięć tymbalu na sekundę, więc słychać brzęczenie, a nie gwizd;
   - każde kliknięcie rezonuje w paśmie 3,5–5 kHz, słabiej przy 2,7 kHz i do 7 kHz.
   - Śpiewa 6 owadów we wspólnym takcie, a dwa z nich powoli rozjeżdżają się w czasie. Pętla trwa 20 s i nie ma słyszalnego szwu. Cykady są też nieco głośniejsze niż wcześniej.
+- Płaszcze (update74): żołnierz z płaszczem w statystykach nosi go też na sobie. Brązowa wełniana peleryna okrywa barki i plecy aż do kolan, ma kaptur i zapinkę (osobne klatki `Figure.Body.CLOAKED`).
+- Smugi strzał (update74): za lecącą strzałą ciągną się dwa jasne, coraz krótsze ślady.
 - Trafienie w walce (update73): trafiona postać na chwilę jaśnieje (`Unit.flash`, alfa powyżej 1 w `Sprite.frag`). Tam, gdzie żołnierze się starli, spod nóg unosi się kurz.
 - Dźwięk miejsca (update71): `BattleState.surveyPlace` kilka razy na sekundę bada teren w kadrze, a `Ambience` miesza pętle według tego, co widać:
   - przybój tam, gdzie morze styka się z lądem (fale z narastaniem, uderzeniem i szumem cofającej się wody), ciszej nad otwartym morzem, głośniej w sztormie;
@@ -204,6 +207,8 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 | P4 | `BalanceTest`: w regionach OUTLAWS (G1, E1) minimalna lojalność spada do 0.00–0.18. Bandy mogą być za silne. | średnia | do obserwacji |
 | P5 | Zapasy żywności w dużych regionach (G1) przekraczają 2000, mimo limitu spichlerza dla osady (sumarycznie). | niska | do obserwacji |
 | P6 | Ostrzeżenie `inStream parameter is null` w testach bez dźwięku jest nieszkodliwe. | – | znane |
+| P10 | Muł kupca w marszu nie ruszał nogami i co chwilę opuszczał łeb (zgłoszenie gracza). Przyczyna: zbyt duży próg ruchu, przez który klatki marszu przeplatały się z pasieniem. | niska | naprawione (update74) |
+| P11 | Żołnierze z płaszczem wyglądali tak samo jak ci bez niego (zgłoszenie gracza). | niska | naprawione (update74) |
 
 ---
 
@@ -259,7 +264,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Gęstszy deszcz i zamieć, kałuże na placach.
 - [x] Błysk przy trafieniu i kurz w miejscu starcia (update73).
 - [x] Cykady latem na wzór nagrania (update73).
-- [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, efektowne smugi strzał.
+- [x] Płaszcze widoczne na żołnierzach, smugi strzał (update74).
+- [ ] Postacie: obrys jednostek gracza.
 - [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
 - [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
 - [ ] Panorama i pogłos dla pętli otoczenia (źródło z lewej lub prawej strony ekranu, echo w dolinach).
@@ -277,7 +283,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update73** | Cykady od nowa, według nagrania terenowego: wspólny takt ok. 6 Hz, kliknięcia ok. 200 Hz, rezonatory 2,7–6 kHz (`Ambience.cicadas`, `Cicada`, `Ring`). Błysk trafionej postaci (`Unit.flash`, `Sprite.frag`), kurz w miejscu starcia. |
+| **update74** | Poprawki od gracza: muł kupca przebiera nogami w marszu i nie pochyla łba co chwilę (`Pedlars.followMule`, `muleStill`), płaszcze widoczne na żołnierzach (`Figure.Body.CLOAKED`, `CLOTH_WOOL`). Smugi strzał (`ProjectileMesh`). |
+| update73 | Cykady od nowa, według nagrania terenowego: wspólny takt ok. 6 Hz, kliknięcia ok. 200 Hz, rezonatory 2,7–6 kHz (`Ambience.cicadas`, `Cicada`, `Ring`). Błysk trafionej postaci (`Unit.flash`, `Sprite.frag`), kurz w miejscu starcia. |
 | update72 | Wiatr: kołysanie roślin w shaderze sprite'ów (`SWAY`, `TexCoord2`, `Sprites.setWind`), fale wiatru na łąkach. Rozmycie tilt-shift ograniczone do wąskiego paska przy krawędziach (uwaga gracza). |
 | update71 | Dźwięk miejsca: pętle `SURF`, `RIVER`, `LEAVES`, `FROGS`, `VILLAGE` w `Ambience`, `setPlace`, badanie kadru w `BattleState.surveyPlace`, dźwięki wsi (topór, młotek, nowy `BARK`). |
 | update70 | Woda III i atmosfera: przybój morza i jezior, odbicia chmur na wodzie, mgła przy ziemi dla terenu i sprite'ów (`mist`, uniform `Mist`, `Sprites.setClouds(time, clouds, mist)`), mgła według pory roku i wilgoci. |
@@ -331,7 +338,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Postacie i walka**: obrys jednostek gracza, smugi strzał.
+1. **Postacie**: obrys jednostek gracza przy zaznaczeniu.
 2. **Dźwięk bitwy i panorama**: bitwa słyszana z kierunku, w którym się toczy, okrzyki przy szarży, echo w dolinach.
 3. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
 

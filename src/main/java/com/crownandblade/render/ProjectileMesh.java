@@ -20,6 +20,9 @@ public final class ProjectileMesh {
     private static final float LENGTH = 1.0f;
     private static final float BOW_HEIGHT = 1.35f;
     private static final ColorRGBA PLAIN = new ColorRGBA(1f, 1f, 1f, 1f);
+    /** Overbright on purpose: vertex colour past one saturates toward white. */
+    private static final ColorRGBA TRAIL1 = new ColorRGBA(1.9f, 1.9f, 1.8f, 1f);
+    private static final ColorRGBA TRAIL2 = new ColorRGBA(2.6f, 2.6f, 2.5f, 1f);
     private static final ColorRGBA PIGEON = new ColorRGBA(1.6f, 1.6f, 1.6f, 1f);
 
     /** Camera axes; must match the battle camera like everything billboarded. */
@@ -59,6 +62,17 @@ public final class ProjectileMesh {
             double angle = Math.atan2(sy, sx);
             int bucket = (int) Math.round(angle / (Math.PI * 2) * SpriteFactory.ARROW_ANGLES);
             batch.add(SpriteFactory.arrow(bucket), x, y, z, LENGTH, PLAIN);
+            // A pale streak behind it: where it was a moment ago, fainter
+            // and shorter, so a volley reads as flight, not hanging sticks.
+            for (int k = 1; k <= 2; k++) {
+                float tk = t - 0.045f * k;
+                if (tk <= 0f) {
+                    break;
+                }
+                float xk = a.x0 + dx * tk, zk = a.z0 + dz * tk;
+                float yk = g0 + (g1 - g0) * tk + 4f * arc * tk * (1f - tk);
+                batch.add(SpriteFactory.arrow(bucket), xk, yk, zk, LENGTH * (1f - 0.22f * k), k == 1 ? TRAIL1 : TRAIL2);
+            }
         }
         return batch.build(assets, "arrows");
     }

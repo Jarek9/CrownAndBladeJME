@@ -16,7 +16,9 @@ package com.crownandblade.render.bake;
 public final class Figure {
 
     public enum Body {
-        MAN(1.00), WOMAN(0.95), SOLDIER(1.04), CAPTAIN(1.16);
+        MAN(1.00), WOMAN(0.95), SOLDIER(1.04), CAPTAIN(1.16),
+        /** A soldier in a wool cloak from the villages' flocks. */
+        CLOAKED(1.04);
 
         public final double scale;
 
@@ -85,6 +87,13 @@ public final class Figure {
     private static final Mat TUNIC_DARK = Mat.team(0.62);
     private static final Mat TABARD = Mat.team(1.0);
     private static final Mat CLOAK = Mat.team(0.72);
+    /** Undyed wool: the oatmeal grey-brown of the fleece it was spun from. */
+    private static final Mat CLOTH_WOOL = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double weave = 0.92 + 0.08 * Math.sin(y * 260) * Math.sin(x * 210 + z * 190);
+        out[0] = 0.47 * weave;
+        out[1] = 0.39 * weave;
+        out[2] = 0.29 * weave;
+    });
     private static final Mat PLUME = Mat.team(1.1);
 
     // ---------------------------------------------------------------- pose
@@ -814,7 +823,7 @@ public final class Figure {
 
     private void render(Body body, Item item, Pose p, int variant) {
         boolean woman = body == Body.WOMAN;
-        boolean armoured = body == Body.SOLDIER || body == Body.CAPTAIN;
+        boolean armoured = body == Body.SOLDIER || body == Body.CAPTAIN || body == Body.CLOAKED;
 
         if (p.pool > 0) {
             boolean shadow = r.castShadow;
@@ -914,6 +923,22 @@ public final class Figure {
             ell(mid, side.mul(0.24), top.sub(low).mul(0.5), front.mul(0.05), CLOAK);
             ell(top, side.mul(0.22), up.mul(0.05), front.mul(0.10), CLOAK);
         }
+        if (body == Body.CLOAKED) {
+            // A wool cloak: a short mantle over the shoulders and upper arms,
+            // seen from any side, a hood gathered at the nape, and the heavy
+            // cloth falling down the back to the knees; pinned at the throat.
+            V top = neck.add(front.mul(-0.05));
+            V low = pelvis.add(V.of(0, -0.36, -0.20));
+            V mid = top.lerp(low, 0.5).add(front.mul(-0.08));
+            ell(mid, side.mul(0.25), top.sub(low).mul(0.52), front.mul(0.07), CLOTH_WOOL);
+            ell(low.add(V.of(0, 0.04, 0)), side.mul(0.235), up.mul(0.05), front.mul(0.065), CLOTH_WOOL.shade(0.85));
+            V mantle = pelvis.add(up.mul(0.40));
+            ell(mantle, side.mul(0.25), up.mul(0.13), front.mul(0.165), CLOTH_WOOL.shade(1.05));
+            ell(mantle.add(up.mul(-0.10)), side.mul(0.235), up.mul(0.06), front.mul(0.155), CLOTH_WOOL.shade(0.9));
+            // The folds of the hood behind the neck.
+            ell(neck.add(front.mul(-0.10)).add(up, 0.03), side.mul(0.12), up.mul(0.07), front.mul(0.07), CLOTH_WOOL.shade(0.92));
+            ball(neck.add(front, 0.10).add(up, -0.04), 0.026, IRON);
+        }
         if (item == Item.BOW) {
             // Quiver across the back.
             V qa = pelvis.add(up.mul(0.15)).add(front, -0.15).add(side, 0.06);
@@ -1001,6 +1026,7 @@ public final class Figure {
                 ball(head.add(front.mul(-0.11)).add(up, -0.05), 0.04, SCARF);
                 break;
             case SOLDIER:
+            case CLOAKED:
                 // Kettle hat: dome and a wide brim.
                 ell(head.add(up.mul(0.035)), side.mul(0.118), up.mul(0.10), front.mul(0.118), IRON);
                 ell(head.add(up.mul(0.025)), side.mul(0.17), up.mul(0.014), front.mul(0.17), IRON);

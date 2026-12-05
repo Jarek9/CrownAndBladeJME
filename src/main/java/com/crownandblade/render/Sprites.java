@@ -486,6 +486,7 @@ public final class Sprites {
         for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW,
             Figure.Item.SPEAR, Figure.Item.SWORD}) {
             planFigure(jobs, Figure.Body.SOLDIER, item, FIGHT_ANIMS);
+            planFigure(jobs, Figure.Body.CLOAKED, item, FIGHT_ANIMS);
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, FIGHT_ANIMS);
     }

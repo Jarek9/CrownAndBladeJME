@@ -146,7 +146,9 @@ public final class WorldSprites {
             body = Figure.Body.CAPTAIN;
             item = Figure.Item.SWORD;
         } else {
-            body = Figure.Body.SOLDIER;
+            // A man issued a wool cloak wears it.
+            body = u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak
+                    ? Figure.Body.CLOAKED : Figure.Body.SOLDIER;
             item = itemOf(u.weapon);
         }
         Sprites.FigureSheet sheet = sprites.figure(body, item);
@@ -352,9 +354,18 @@ public final class WorldSprites {
             if (p.gone) {
                 continue;
             }
-            Frame mule = p.muleMoving
-                    ? sprites.mule(Animals.Anim.WALK, p.muleFacing, (int) (p.muleWalk * 6f))
-                    : sprites.mule(Animals.Anim.GRAZE, p.muleFacing, ((int) (realTime * 3f) / 4) % 2 == 0 ? 0 : (int) (realTime * 3f));
+            // Walking: the legs step with the ground covered, a full stride
+            // cycle to about a unit. Halted: it stands, and only after a
+            // while at a stop drops its head to graze.
+            Frame mule;
+            if (p.muleMoving) {
+                mule = sprites.mule(Animals.Anim.WALK, p.muleFacing,
+                        (int) (p.muleWalk * Animals.Anim.WALK.frames / 1.1f));
+            } else if (p.muleStill > 0.5f) {
+                mule = sprites.mule(Animals.Anim.GRAZE, p.muleFacing, (int) (realTime * 2.5f));
+            } else {
+                mule = sprites.mule(Animals.Anim.WALK, p.muleFacing, 0);
+            }
             batch.add(mule, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, FIGURE_SCALE * 1.1f,
                     ColorRGBA.White, LIFT_FIGURE);
             figure(p, map.elevationAt(p.x, p.z), PEDLAR_CLOTH, 1f);
@@ -501,7 +512,8 @@ public final class WorldSprites {
 
     /** A fighting man's seated frame, for the crossing. */
     private Frame seated(Unit u) {
-        Figure.Body body = u instanceof Warband.Captain ? Figure.Body.CAPTAIN : Figure.Body.SOLDIER;
+        Figure.Body body = u instanceof Warband.Captain ? Figure.Body.CAPTAIN
+                : (u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak ? Figure.Body.CLOAKED : Figure.Body.SOLDIER);
         Figure.Item item = u instanceof Warband.Captain ? Figure.Item.SWORD : itemOf(u.weapon);
         return sprites.figure(body, item).frame(Figure.Anim.SIT, u.facing, 0);
     }

@@ -68,6 +68,8 @@ public final class Pedlars implements java.io.Serializable {
         public int muleFacing;
         public float muleWalk;
         public boolean muleMoving;
+        /** Game days the mule has stood still; it starts to graze after a while. */
+        public float muleStill;
 
         Pedlar(String name, float x, float z) {
             this.name = name;
@@ -308,14 +310,19 @@ public final class Pedlars implements java.io.Serializable {
     private static void followMule(Pedlar p, float px, float pz, float gameDays) {
         float dx = p.x - p.muleX, dz = p.z - p.muleZ;
         float d = (float) Math.hypot(dx, dz);
-        p.muleMoving = d > 1.7f;
-        if (p.muleMoving) {
+        if (d > 1.6f) {
             float pull = d - 1.6f;
             p.muleX += dx / d * pull;
             p.muleZ += dz / d * pull;
             p.muleFacing = Unit.direction(dx, dz);
             p.muleWalk += pull;
+            p.muleStill = 0f;
+        } else {
+            p.muleStill += gameDays;
         }
+        // Walking while it was pulled along a moment ago; a short stop at
+        // the edge of a frame is not a halt, or the legs would stutter.
+        p.muleMoving = p.muleStill < 0.06f;
     }
 
     /** Selling and buying in a village on his round. */
