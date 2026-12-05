@@ -528,7 +528,7 @@ public class BattleState extends BaseAppState {
         terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());
-        trackTexture.update(0f, map.tracks(), false);
+        trackTexture.update(0f, map.tracks(), settlements.mask(), false);
         terrain.getMaterial().setTexture("WearMap", trackTexture.texture());
         if (map.riverCount() > 0) {
             // Rivers can rise over their meadows: the ground shader draws the water.
@@ -1096,7 +1096,7 @@ public class BattleState extends BaseAppState {
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
         map.tracks().advance(elapsed);
         soak(elapsed);
-        trackTexture.update(tpf, map.tracks(), clock.isPaused());
+        trackTexture.update(tpf, map.tracks(), settlements.mask(), clock.isPaused());
         if (floodTexture != null) {
             com.crownandblade.world.Floods floods = regionState.floods();
             floodTexture.update(floods);

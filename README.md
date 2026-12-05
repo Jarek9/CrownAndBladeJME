@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update90** (2026-12-05)
+Ostatnia aktualizacja: **update91** (2026-12-05)
 
 ---
 
@@ -311,6 +311,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
   - Krople to smugi wzdłuż kierunku lotu. Płatki są okrągłe, różnej wielkości i każdy waha się po swojemu. Wiatr znosi je mocniej w czasie zawiei.
   - Zastępuje to ok. 520 cząstek, z których co klatkę na nowo budowano siatkę na procesorze (`WeatherMesh` usunięty, `Weather` nie trzyma już cząstek).
   - Kałuże na wydeptanych drogach po deszczu mają kręgi od spadających kropli, dopóki pada.
+- [x] Mokre place wiosek (update91). Tekstura śladów (`TrackTexture`) niesie w kanale G bruk placów, odczytywany z `VillageMask.paving` co 6 s. W kanale R jak dotąd jest wydeptanie.
+  - Po deszczu kocie łby ciemnieją i lśnią, a między nimi zbierają się kałuże z odbiciem nieba. Gdy pada, w kałużach rozchodzą się kręgi (wspólna funkcja `rainRings`).
+  - W ulewie, przy bliskim widoku, krople rozpryskują się na ziemi drobnymi, białymi błyskami, za każdym razem w innym miejscu.
 - [x] Miękkie cienie rzucane przez wzgórza i urwiska (update89). `TerrainTexture.Shadows` liczy je raz na mapę: z co drugiego wierzchołka prowadzi promień ku słońcu ponad wysokościami terenu.
   - Krawędź cienia jest ostra u stóp skały i rozmywa się dalej od niej.
   - Kierunek światła jest ten sam, ale słońce dla cieni stoi niżej (ok. 35° zamiast 60°). Przy wysokim słońcu cień rzucałaby tylko pionowa ściana; tak zbocze kładzie cień w dolinę.
@@ -354,7 +357,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update90** | Deszcz i śnieg na karcie graficznej (`Precipitation`, `Precip.vert/frag`): ulewa jako gęsta zasłona smug, śnieżyca jako wir płatków, gęstość z natężenia, bez przebudowy siatki co klatkę; kręgi od kropli w kałużach. |
+| **update91** | Kałuże na brukowanych placach wiosek (bruk w kanale G `TrackTexture`), mokry, lśniący bruk, rozbryzgi kropli na ziemi w ulewie. |
+| update90 | Deszcz i śnieg na karcie graficznej (`Precipitation`, `Precip.vert/frag`): ulewa jako gęsta zasłona smug, śnieżyca jako wir płatków, gęstość z natężenia, bez przebudowy siatki co klatkę; kręgi od kropli w kałużach. |
 | update89 | Miękkie cienie rzucane przez wzgórza i urwiska, wypiekane w teksturze terenu (`TerrainTexture.Shadows`); drzewa w cieniu przyciemnione (`TerrainTexture.sunlight`). |
 | update88 | Szybsze szukanie tras: nieosiągalny cel zamieniany na najbliższą osiągalną komórkę zamiast zalewania lądu, kopiec liczb `long` zamiast `PriorityQueue` (`Pathfinder`, trasa ok. 2 razy szybciej). |
 | update87 | Echo od zboczy i klifów: pomiar ścian wokół słuchacza (`Echoes.survey`), opóźnione, stłumione odbicia głośnych dźwięków z kierunku ściany, podwójne odbicie w dolinach (`Sfx.setEcho`, `Sfx.update`, `Sfx.wet`). |
@@ -425,7 +429,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
 1. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
-2. **Pogoda**: kałuże także na brukowanych placach wiosek, rozbryzgi kropli na ziemi, szron i zaspy przy płotach zimą.
+2. **Zima**: szron na trawie w mroźne dni i zaspy nawiane pod płoty i ściany chat.
 
 ---
 

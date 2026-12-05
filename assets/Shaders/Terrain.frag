@@ -38,6 +38,18 @@ float hash(vec2 p) {
     return fract(p.x * p.y);
 }
 
+// Rings spreading where raindrops land on still water: each cell of the
+// surface has its own drop on its own clock, and only some cells are struck
+// at a time, more of them the harder it rains.
+float rainRings(vec2 p, float rate, float rain) {
+    vec2 rc = floor(p);
+    float rh = hash(rc + 1.9);
+    vec2 rf = fract(p) - (vec2(hash(rc + 4.4), hash(rc + 8.2)) * 0.5 + 0.25);
+    float age = fract(m_Time * rate + rh);
+    float ring = 1.0 - smoothstep(0.0, 0.05, abs(length(rf) - age * 0.40));
+    return ring * (1.0 - age) * step(1.0 - rain * 0.9, hash(rc + floor(m_Time * rate + rh)));
+}
+
 float noise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
@@ -287,7 +299,25 @@ void main() {
         // Paths worn by feet: bare packed earth where people walk most,
         // ragged at the edges where the grass fights back. In winter the
         // same feet trample the snow into grey-brown slush.
-        float w = texture2D(m_WearMap, texCoord).r;
+        vec4 worn = texture2D(m_WearMap, texCoord);
+        float w = worn.r;
+        // The village square in the wet: the cobbles darken and shine, and
+        // rain pools in the hollows between them - the squares hold water
+        // longer than the beaten paths, being paved.
+        float paved = worn.g;
+        if (paved > 0.05 && m_Wet > 0.0) {
+            vec2 sp = worldPos.xz;
+            float blob = cnoise(sp * 0.55 + 41.0) * 0.6 + cnoise(sp * 1.7 + 3.0) * 0.4;
+            float pool = smoothstep(0.62, 0.70, blob) * smoothstep(0.15, 0.6, m_Wet)
+                       * smoothstep(0.3, 0.8, paved);
+            float lumP = dot(rgb, vec3(0.30, 0.59, 0.11));
+            rgb = mix(rgb, rgb * 0.80 + vec3(0.02, 0.025, 0.03), paved * m_Wet * 0.8);
+            rgb += vec3(0.05, 0.055, 0.06) * smoothstep(0.55, 0.9, lumP) * paved * m_Wet;
+            rgb = mix(rgb, vec3(0.58, 0.63, 0.69), pool * 0.75);
+            if (m_Rain > 0.0 && pool > 0.05) {
+                rgb += vec3(0.16, 0.18, 0.20) * rainRings(sp * 2.2, 1.3, m_Rain) * pool;
+            }
+        }
         if (w > 0.03) {
             vec2 wp = worldPos.xz;
             float ragged = cnoise(wp * 1.3) * 0.6 + cnoise(wp * 3.7 + 5.1) * 0.4;
@@ -309,14 +339,7 @@ void main() {
                 // While it still rains, the puddles ring with the drops,
                 // the same rings as on open water but finer and quicker.
                 if (m_Rain > 0.0 && puddle > 0.05) {
-                    vec2 rp = wp * 2.2;
-                    vec2 rc = floor(rp);
-                    float rh = hash(rc + 1.9);
-                    vec2 rf = fract(rp) - (vec2(hash(rc + 4.4), hash(rc + 8.2)) * 0.5 + 0.25);
-                    float age = fract(m_Time * 1.3 + rh);
-                    float ring = 1.0 - smoothstep(0.0, 0.05, abs(length(rf) - age * 0.40));
-                    ring *= (1.0 - age) * step(1.0 - m_Rain * 0.9, hash(rc + floor(m_Time * 1.3 + rh)));
-                    rgb += vec3(0.16, 0.18, 0.20) * ring * puddle;
+                    rgb += vec3(0.16, 0.18, 0.20) * rainRings(wp * 2.2, 1.3, m_Rain) * puddle;
                 }
             }
         }
@@ -353,6 +376,20 @@ void main() {
         // Wet ground: darker and a touch richer, as soaked earth and grass are.
         float lumW = dot(rgb, vec3(0.30, 0.59, 0.11));
         rgb = mix(vec3(lumW), rgb, 1.0 + 0.18 * m_Wet) * (1.0 - 0.17 * m_Wet);
+    }
+    if (m_Rain > 0.3 && water <= 0.004 && m_Zoom < 70.0) {
+        // Close up in a downpour the drops splash where they land: a tiny
+        // white burst, gone in a tenth of a second, here and there and
+        // never twice in the same spot.
+        vec2 dp = worldPos.xz * 1.8;
+        vec2 dc = floor(dp);
+        float dh = hash(dc + 12.7);
+        float age = fract(m_Time * 2.6 + dh);
+        float struck = step(1.0 - (m_Rain - 0.3) * 0.5, hash(dc + floor(m_Time * 2.6 + dh) + 0.5));
+        vec2 at = vec2(hash(dc + 2.2), hash(dc + 6.6)) * 0.6 + 0.2;
+        float splash = (1.0 - smoothstep(0.0, 0.05 + age * 0.12, length(fract(dp) - at)))
+                     * (1.0 - smoothstep(0.0, 0.25, age)) * struck;
+        rgb += vec3(0.30, 0.32, 0.34) * splash * (1.0 - smoothstep(30.0, 70.0, m_Zoom));
     }
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
 #ifdef HAS_COLOR
