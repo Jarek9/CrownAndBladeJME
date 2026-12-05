@@ -36,7 +36,7 @@ public final class Warband implements java.io.Serializable {
     private static final float TRAIL_STEP = 0.6f;
     private static final int TRAIL = 260;
 
-    private static final float FOOD_PER_MAN_PER_DAY = 0.16f;
+    public static final float FOOD_PER_MAN_PER_DAY = 0.16f;
     private static final float START_FOOD = 40f;
 
     /** How close to a village the captain must stand to deal with it. */

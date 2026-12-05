@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update82** (2026-12-05)
+Ostatnia aktualizacja: **update83** (2026-12-05)
 
 ---
 
@@ -211,6 +211,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Atlas nadal mieści się na 3 stronach. Pierwsze wypiekanie po zmianie trwa ok. 63 s zamiast 60 s na 2 rdzeniach.
 
 **UI**
+- Karta zaznaczenia ze wskaźnikami (update83). Pod nagłówkiem w kolorze frakcji są paski z ikoną i opisem. Kolor paska przechodzi od czerwieni przez bursztyn do zieleni (`Picker.Gauge`, `StatsPanel.GaugeRow`, ikony `StatIcons`).
+  - wioska: lojalność, mieszkańcy (pasek niebieski, względem miejsc), żywność (pełny przy zapasie na ucztę), palisada;
+  - wódz: zdrowie, morale drużyny, żywność (pełny przy 20 dniach racji);
+  - żołnierz: zdrowie, morale, lojalność;
+  - wieśniak: zdrowie;
+  - owca, wilk i jeleń: głód i trawa.
+  Te liczby nie powtarzają się już w tekście pod paskami. Nagłówek karty wioski pokazuje jej nazwę, a karty wodza jego imię, jeśli je ma.
 - Ikony rozkazów (update80): każdy przycisk panelu rozkazów ma piktogram z lewej strony, a jego nazwa stoi tuż za nim (`CommandIcons`, Java2D, jasny tusz z ciemną obwódką czytelny w każdym motywie). Przykłady: namiot przy obozie, snop przy żywności, waga przy handlu, gołąb przy gołębiu pocztowym, chorągiew przy „Trzymaj”, skrzyżowane miecze przy postawie agresywnej, korona przy awansie, zwój przy wiadomościach, zawracająca strzałka przy odwrocie.
 - Panel rozkazów, karta armii z uzbrojeniem i minimapa z ikonami wodzów.
 - Pomoc klawiszy (F2) i ekran podsumowania zwycięstwa.
@@ -313,7 +320,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update82** | Suknie wieśniaczek do kostek: spod rąbka widać tylko buty, nie łydki; na siedząco suknia i fartuch na kolanach. |
+| **update83** | Karta zaznaczenia ze wskaźnikami: ikony i kolorowe paski zdrowia, lojalności, morale, żywności, mieszkańców i palisady; nazwa wioski i imię wodza w nagłówku. |
+| update82 | Suknie wieśniaczek do kostek: spod rąbka widać tylko buty, nie łydki; na siedząco suknia i fartuch na kolanach. |
 | update81 | Ostrzejsze postacie: większa skala ludzi i zwierząt, ciemny kontur przy wypiekaniu, twardsze światło, ujemne przesunięcie mipmap w `Sprite.frag`, szersze odstępy w szyku. |
 | update80 | Ikony w panelu rozkazów (`CommandIcons`, `IconComponent` w przyciskach, nazwa wyrównana do lewej za ikoną). |
 | update79 | Optymalizacja: wspólna przebudowa kawałków lasu i pierwszeństwo kadru (`VegetationMesh.rebuild(int[]...)`), pomijanie sprite'ów poza kadrem (`WorldSprites.setView`), rzadsze szukanie grobli (`causewayLooked`), zapamiętany `marshShare`. Test wydajności `PerfRun`. |
@@ -375,7 +383,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Interfejs**: czytelniejsze karty wiosek i jednostek (ikony i paski zamiast samych liczb).
+1. **Interfejs**: ikony także przy pozostałych wierszach karty (zapasy, broń, zajęcia) i dymki z podpowiedzią po najechaniu na pasek.
 2. **Mapa świata i ekran tytułowy**: ta sama oprawa co w bitwie (barwy, mgła, ruch wody).
 3. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
 4. **Pogłos**: echo dźwięków w dolinach i przy klifach.

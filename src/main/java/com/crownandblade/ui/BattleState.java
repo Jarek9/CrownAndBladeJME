@@ -2587,7 +2587,7 @@ public class BattleState extends BaseAppState {
             return;
         }
         Picker.Info info = Picker.info(selection, map, vegetation, fauna, clock.days());
-        stats.update(info.title, info.rows, info.accent);
+        stats.update(info.title, info.rows, info.accent, info.gauges);
     }
 
     /**

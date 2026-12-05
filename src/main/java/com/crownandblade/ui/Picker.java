@@ -311,6 +311,109 @@ public final class Picker {
         public String title = "";
         public String rows = "";
         public ColorRGBA accent = new ColorRGBA(0.42f, 0.38f, 0.30f, 1f);
+        /** The numbers that read better as a bar: health, loyalty, food. */
+        public final java.util.List<Gauge> gauges = new java.util.ArrayList<>();
+    }
+
+    /** One bar on the card: its picture, its words, how full it is. */
+    public static final class Gauge {
+
+        public final StatIcons.Icon icon;
+        public final String text;
+        public final float value;
+        public final ColorRGBA colour;
+
+        Gauge(StatIcons.Icon icon, String text, float value, ColorRGBA colour) {
+            this.icon = icon;
+            this.text = text;
+            this.value = Math.max(0f, Math.min(1f, value));
+            this.colour = colour;
+        }
+    }
+
+    private static final ColorRGBA BAR_BAD = new ColorRGBA(0.82f, 0.26f, 0.18f, 1f);
+    private static final ColorRGBA BAR_MID = new ColorRGBA(0.90f, 0.68f, 0.20f, 1f);
+    private static final ColorRGBA BAR_GOOD = new ColorRGBA(0.42f, 0.74f, 0.30f, 1f);
+    private static final ColorRGBA BAR_NEUTRAL = new ColorRGBA(0.46f, 0.64f, 0.88f, 1f);
+
+    /** Red when low, amber in the middle, green when full. */
+    private static ColorRGBA ramp(float v) {
+        v = Math.max(0f, Math.min(1f, v));
+        ColorRGBA c = new ColorRGBA();
+        if (v < 0.5f) {
+            c.interpolateLocal(BAR_BAD, BAR_MID, v * 2f);
+        } else {
+            c.interpolateLocal(BAR_MID, BAR_GOOD, (v - 0.5f) * 2f);
+        }
+        return c;
+    }
+
+    private static void gauge(Info info, StatIcons.Icon icon, String text, float value) {
+        info.gauges.add(new Gauge(icon, text, value, ramp(value)));
+    }
+
+    private static void gauges(Info info, Pick pick, Fauna fauna) {
+        switch (pick.kind) {
+            case VILLAGE: {
+                Settlement s = pick.settlement;
+                int pop = s.population();
+                gauge(info, StatIcons.Icon.LOYALTY, I18n.get("stats.loyalty", percent(s.loyalty)), s.loyalty);
+                info.gauges.add(new Gauge(StatIcons.Icon.PEOPLE, I18n.get("stats.population", pop, s.capacity),
+                        pop / (float) Math.max(1, s.capacity), BAR_NEUTRAL));
+                // Full at the store a village needs before it will feast.
+                gauge(info, StatIcons.Icon.FOOD, I18n.get("stats.food", Math.round(s.food)),
+                        s.food / Math.max(8f, pop * 8f));
+                if (s.palisade > 0f) {
+                    gauge(info, StatIcons.Icon.WALL, I18n.get("stats.palisade", percent(s.palisade)), s.palisade);
+                }
+                break;
+            }
+            case CAPTAIN: {
+                Warband b = pick.band;
+                if (b == null) {
+                    break;
+                }
+                Warband.Captain c = b.captain;
+                gauge(info, StatIcons.Icon.HEALTH, I18n.get("stats.health", c.health, c.maxHealth),
+                        c.health / (float) Math.max(1, c.maxHealth));
+                if (b.strength() > 0) {
+                    gauge(info, StatIcons.Icon.MORALE, I18n.get("stats.morale", percent(b.morale())), b.morale());
+                }
+                // Full at twenty days' rations for the whole band.
+                float days = b.food / Math.max(0.01f, (1 + b.strength()) * Warband.FOOD_PER_MAN_PER_DAY);
+                gauge(info, StatIcons.Icon.FOOD, I18n.get("stats.food", Math.round(b.food)), days / 20f);
+                break;
+            }
+            case SOLDIER: {
+                Warband.Soldier so = pick.soldier;
+                gauge(info, StatIcons.Icon.HEALTH, I18n.get("stats.health", so.health, so.maxHealth),
+                        so.health / (float) Math.max(1, so.maxHealth));
+                if (!so.deserted) {
+                    gauge(info, StatIcons.Icon.MORALE, I18n.get("stats.morale", Math.round(so.morale * 100f)),
+                            so.morale);
+                }
+                gauge(info, StatIcons.Icon.LOYALTY, I18n.get("stats.loyalty", Math.round(so.loyalty * 100f)),
+                        so.loyalty);
+                break;
+            }
+            case VILLAGER: {
+                Settlement.Villager v = pick.villager;
+                gauge(info, StatIcons.Icon.HEALTH, I18n.get("stats.health", v.health,
+                        Settlement.Villager.MAX_HEALTH), v.health / (float) Settlement.Villager.MAX_HEALTH);
+                break;
+            }
+            case SHEEP: {
+                Fauna.Sheep sh = pick.sheep;
+                // Hunger is the one bar where full is bad.
+                info.gauges.add(new Gauge(StatIcons.Icon.HUNGER, I18n.get("stats.hunger", percent(sh.hunger)),
+                        sh.hunger, ramp(1f - sh.hunger)));
+                float grass = fauna.grassAt(sh.x, sh.z);
+                gauge(info, StatIcons.Icon.GRASS, I18n.get("stats.grass", percent(grass)), grass);
+                break;
+            }
+            default:
+                break;
+        }
     }
 
     public static Info info(Pick pick, BattleMap map, Vegetation vegetation,
@@ -327,6 +430,7 @@ public final class Picker {
         }
         info.title = titleOf(pick);
         info.rows = describe(pick, map, vegetation, fauna, day);
+        gauges(info, pick, fauna);
         return info;
     }
 
@@ -345,8 +449,13 @@ public final class Picker {
                         + pick.villager.job.name().toLowerCase(Locale.ROOT)
                         + (pick.villager.female ? ".f" : ""));
             case VILLAGE:
-                return I18n.get("stats.village");
+                // The banner names the place itself, as a card in Age of
+                // Empires names the building, rather than the word "village".
+                return pick.settlement.name.isEmpty() ? I18n.get("stats.village") : pick.settlement.name;
             case CAPTAIN:
+                if (pick.band != null && !pick.band.captain.name.isEmpty()) {
+                    return pick.band.captain.name;
+                }
                 return pick.band != null && pick.band.lieutenant
                         ? I18n.get("stats.lieutenant") : I18n.get("stats.captain");
             case SOLDIER:
@@ -426,11 +535,9 @@ public final class Picker {
             return I18n.get("stats.none");
         }
         Warband.Captain c = band.captain;
-        return (c.name.isEmpty() ? "" : c.name + "\n")
+        return (c.name.isEmpty() ? "" : I18n.get(band.lieutenant ? "stats.lieutenant" : "stats.captain") + "\n")
                 + I18n.get("stats.owner", I18n.get(band.faction.key())) + "\n"
-                + I18n.get("stats.health", c.health, c.maxHealth) + "\n"
                 + I18n.get("stats.army", band.strength()) + "\n"
-                + I18n.get("stats.food", Math.round(band.food)) + "\n"
                 + I18n.get("stats.posture", I18n.get("posture."
                         + band.posture.name().toLowerCase(Locale.ROOT))) + "\n"
                 + I18n.get("stats.equipment", band.storedArms() == 0
@@ -442,15 +549,12 @@ public final class Picker {
 
     private static String describeSoldier(Warband.Soldier s) {
         return I18n.get("stats.owner", I18n.get(s.faction().key())) + "\n"
-                + I18n.get("stats.health", s.health, s.maxHealth) + "\n"
                 + I18n.get("stats.age", (int) (s.ageDays / 160)) + "\n"
-                + I18n.get("stats.loyalty", Math.round(s.loyalty * 100f)) + "\n"
                 + I18n.get("stats.equipment", s.weapon == null
                         ? I18n.get("equip.none")
                         : I18n.get("loot." + s.weapon.name().toLowerCase(Locale.ROOT)))
                 + (s.cloak ? ", " + I18n.get("equip.cloak") : "")
-                + (s.deserted ? "" : "\n" + I18n.get("stats.morale", Math.round(s.morale * 100f))
-                        + (s.veterancy() > 0 ? ", " + I18n.get("stats.vet" + s.veterancy(), s.kills) : ""))
+                + (s.deserted || s.veterancy() == 0 ? "" : "\n" + I18n.get("stats.vet" + s.veterancy(), s.kills))
                 + (s.deserted ? "\n" + I18n.get("stats.deserted") : "");
     }
 
@@ -466,9 +570,7 @@ public final class Picker {
 
     private static String describeSheep(Fauna.Sheep s, Fauna fauna) {
         return I18n.get(animalKey(s)) + "\n"
-                + I18n.get("stats.age", (int) s.ageDays) + "\n"
-                + I18n.get("stats.hunger", percent(s.hunger)) + "\n"
-                + I18n.get("stats.grass", percent(fauna.grassAt(s.x, s.z)));
+                + I18n.get("stats.age", (int) s.ageDays);
     }
 
     private static String describePlant(Vegetation.Plant p, Vegetation vegetation, double day) {
@@ -517,13 +619,9 @@ public final class Picker {
                     ? I18n.get("stats.persuaded", Math.round(Math.min(1f, s.persuasion) * 100f))
                     : I18n.get("stats.underattack"));
         }
-        return s.name + "\n"
-                + I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
-                + I18n.get("stats.loyalty", percent(s.loyalty)) + "\n"
-                + I18n.get("stats.population", s.population(), s.capacity) + "\n"
+        return I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
                 + (s.craft != null ? I18n.get("stats.craft", I18n.get(s.craft.key())) + "\n"
                         + I18n.get(s.craft.key() + ".levy") + "\n" : "")
-                + I18n.get("stats.food", Math.round(s.food)) + "\n"
                 + I18n.get("stats.wood", Math.round(s.wood)) + "\n"
                 + (s.wool >= 1f ? I18n.get("stats.wool", Math.round(s.wool)) + "\n" : "")
                 + (s.mill != null ? I18n.get("stats.mill") + "\n" : "")
@@ -533,7 +631,6 @@ public final class Picker {
                 + (s.mill == null && s.millTimber > 0f ? I18n.get("stats.millwork", percent(Math.min(1f, s.millTimber / com.crownandblade.world.Settlements.MILL_WOOD))) + "\n" : "")
                 + (s.commissioned > 0f ? I18n.get("stats.commissioned", Math.round(s.commissioned)) + "\n" : "")
                 + I18n.get("stats.boats", s.boats) + "\n"
-                + (s.palisade > 0f ? I18n.get("stats.palisade", percent(s.palisade)) + "\n" : "")
                 + (s.sickDays > 0f ? I18n.get("stats.sick", Math.round(s.sickDays)) + "\n" : "")
                 + (s.request != null ? I18n.get("stats.request", I18n.get("request."
                         + s.request.name().toLowerCase(Locale.ROOT))) + "\n" : "")
@@ -591,7 +688,6 @@ public final class Picker {
                         v.job == Settlement.Job.LUMBERJACK ? "load.timber" : "load.food",
                         Math.round(v.load * 10f) / 10f));
         return I18n.get("stats.owner", I18n.get(s.owner.key())) + "\n"
-                + I18n.get("stats.health", v.health, Settlement.Villager.MAX_HEALTH) + "\n"
                 + I18n.get("stats.age", (int) v.ageDays) + "\n"
                 + I18n.get("stats.equipment", equipment(v)) + "\n"
                 + load;
