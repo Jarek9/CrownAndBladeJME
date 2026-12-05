@@ -29,8 +29,10 @@ public final class Warband implements java.io.Serializable {
     public static final float MARCH_SPEED = 26f;
 
     /** Distance between ranks of the column, and between men in a rank. */
-    private static final float RANK_SPACING = 2.2f;
-    private static final float LANE_SPACING = 1.5f;
+    // Room for men drawn at the larger figure scale: closer than this they
+    // stand inside one another's outlines.
+    private static final float RANK_SPACING = 2.7f;
+    private static final float LANE_SPACING = 1.9f;
     private static final float TRAIL_STEP = 0.6f;
     private static final int TRAIL = 260;
 
@@ -1728,7 +1730,7 @@ public final class Warband implements java.io.Serializable {
                     // circle; his men fill the rest of it.
                     double seat = Math.atan2(captain.z - rallyZ, captain.x - rallyX);
                     double a = fire ? seat + Math.PI * 2 * following / (n + 1) : s.rank * 2.399;
-                    float r = fire ? 2.4f + n * 0.12f : 2.6f + (s.rank % 3) * 1.3f;
+                    float r = fire ? 3.2f + n * 0.17f : 3.2f + (s.rank % 3) * 1.6f;
                     tx = cx + (float) Math.cos(a) * r;
                     tz = cz + (float) Math.sin(a) * r;
                 } else {

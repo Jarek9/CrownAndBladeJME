@@ -139,7 +139,7 @@ public final class Picker {
         }
 
         for (Fauna.Sheep s : fauna.sheep()) {
-            float size = s.adult() ? 1f : 0.68f;
+            float size = (s.adult() ? 1f : 0.68f) * WorldSprites.ANIMAL_SCALE;
             float depth = frameDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
                     sprites.frameOf(s, realTime), size);
             if (depth < bestDepth) {

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update80** (2026-12-05)
+Ostatnia aktualizacja: **update81** (2026-12-05)
 
 ---
 
@@ -201,6 +201,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - gwar wsi z niewyraźnymi głosami i turkotem wozu, a do tego pojedyncze dźwięki: topór, młotek i szczekanie psa (nowy `Sfx.Cue.BARK`);
   - drobne dźwięki wymagają przybliżenia, morze słychać też z wysoka.
 
+**Postacie (update81)**
+- Ludzie są rysowani w skali 1,7 zamiast 1,3, a zwierzęta 1,25 raza większe (`WorldSprites.FIGURE_SCALE`, `ANIMAL_SCALE`). Tak jak w Stronghold i Age of Empires, człowiek sięga mniej więcej okapu chaty. Odstępy w szyku, w kręgu przy ognisku i wokół wodza są odpowiednio większe (`Warband.RANK_SPACING`, `LANE_SPACING`).
+- Ludzie i zwierzęta mają przy wypiekaniu ciemny kontur grubości 1,6 piksela atlasu, poza sylwetką i zabarwiony kolorem części, którą obrysowuje (`Raster.outline`, `Sprites.CONTOUR`).
+- Ostrzejsze światło (`Raster.punch`): mniej światła rozproszonego, więcej słońca i mniejszy, słabszy połysk metalu. Postać ma stronę jasną i cienistą, a hełmy nie świecą już na biało.
+- Zwierzęta (owce, wilki, jelenie, muł) są wypiekane w gęstości postaci (32 piksele na jednostkę).
+- `Sprite.frag` próbkuje atlas z ujemnym przesunięciem poziomu mipmap (`SHARPEN_BIAS`), więc pomniejszone sprite'y nie rozmywają się.
+- Atlas nadal mieści się na 3 stronach. Pierwsze wypiekanie po zmianie trwa ok. 63 s zamiast 60 s na 2 rdzeniach.
+
 **UI**
 - Ikony rozkazów (update80): każdy przycisk panelu rozkazów ma piktogram z lewej strony, a jego nazwa stoi tuż za nim (`CommandIcons`, Java2D, jasny tusz z ciemną obwódką czytelny w każdym motywie). Przykłady: namiot przy obozie, snop przy żywności, waga przy handlu, gołąb przy gołębiu pocztowym, chorągiew przy „Trzymaj”, skrzyżowane miecze przy postawie agresywnej, korona przy awansie, zwój przy wiadomościach, zawracająca strzałka przy odwrocie.
 - Panel rozkazów, karta armii z uzbrojeniem i minimapa z ikonami wodzów.
@@ -304,7 +312,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update80** | Ikony w panelu rozkazów (`CommandIcons`, `IconComponent` w przyciskach, nazwa wyrównana do lewej za ikoną). |
+| **update81** | Ostrzejsze postacie: większa skala ludzi i zwierząt, ciemny kontur przy wypiekaniu, twardsze światło, ujemne przesunięcie mipmap w `Sprite.frag`, szersze odstępy w szyku. |
+| update80 | Ikony w panelu rozkazów (`CommandIcons`, `IconComponent` w przyciskach, nazwa wyrównana do lewej za ikoną). |
 | update79 | Optymalizacja: wspólna przebudowa kawałków lasu i pierwszeństwo kadru (`VegetationMesh.rebuild(int[]...)`), pomijanie sprite'ów poza kadrem (`WorldSprites.setView`), rzadsze szukanie grobli (`causewayLooked`), zapamiętany `marshShare`. Test wydajności `PerfRun`. |
 | update78 | Muzyka pór roku: `Music.Track.SPRING/AUTUMN/WINTER`, tryby miksolidyjski i eolski, nowe partie (`slowLute`, `bells`, `slowMelody`, `melodyAt`), `Soundtrack.setSeason` z przejściem i komponowaniem na żądanie. (Zawartość update76 trafiła do repozytorium jako „update77”.) |
 | update76 | Pożary: płomienie z migotaniem, słupy dymu przed dachem (`WorldSprites.flames`), unoszone wiatrem żarzące się iskry (`Sparks.ember`), mocniejsza łuna, trzask ognia przy płonących domach (`Ambience` pętla CAMP). |

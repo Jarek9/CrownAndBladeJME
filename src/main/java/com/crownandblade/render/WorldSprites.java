@@ -31,9 +31,13 @@ public final class WorldSprites {
     /**
      * People are drawn a size larger than the houses would make them: at
      * a strategy game's distance a true-scale man is a speck, and the eye
-     * should find the soldiers first.
+     * should find the soldiers first. Stronghold and Age of Empires go
+     * further still, about half again on a house, and so do we: a man
+     * is drawn at roughly the height of a cottage's eaves.
      */
-    public static final float FIGURE_SCALE = 1.3f;
+    public static final float FIGURE_SCALE = 1.7f;
+    /** Animals take the same boost as people, a little less of it. */
+    public static final float ANIMAL_SCALE = 1.25f;
     private static final float LIFT_HOUSE = 2.6f;
     private static final float LIFT_SMALL = 1.0f;
 
@@ -361,9 +365,9 @@ public final class WorldSprites {
                 }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
-                float size = b.lieutenant ? 0.62f : 0.78f;
-                batch.add(sprites.banner((int) (realTime * 9f) + b.rank()), b.captain.x - 0.5f, g,
-                        b.captain.z - 0.5f, size, colour, LIFT_FIGURE - 0.2f);
+                float size = (b.lieutenant ? 0.62f : 0.78f) * FIGURE_SCALE / 1.3f;
+                batch.add(sprites.banner((int) (realTime * 9f) + b.rank()), b.captain.x - 0.6f, g,
+                        b.captain.z - 0.6f, size, colour, LIFT_FIGURE - 0.2f);
             }
         }
 
@@ -411,7 +415,7 @@ public final class WorldSprites {
         }
 
         for (Fauna.Carcass c : fauna.carcasses()) {
-            float size = c.adult ? 1f : 0.68f;
+            float size = (c.adult ? 1f : 0.68f) * ANIMAL_SCALE;
             float alpha = Math.min(1f, (Fauna.CARCASS_DAYS - c.ageDays) * 2f);
             int ft = (int) (c.ageDays * 40f);
             Frame fallen = c.wolf ? sprites.wolf(Animals.Anim.DEATH, c.facing, ft)
@@ -437,7 +441,7 @@ public final class WorldSprites {
         }
 
         for (Fauna.Sheep s : fauna.sheep()) {
-            float size = s.adult() ? 1f : 0.68f;
+            float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
             batch.add(frameOf(s, realTime), s.x, map.elevationAt(s.x, s.z), s.z, size,
                     ColorRGBA.White, LIFT_FIGURE * size);
         }
@@ -518,7 +522,7 @@ public final class WorldSprites {
     }
 
     /** Scale of a boat against the people in it. */
-    private static final float BOAT_SIZE = 0.85f;
+    private static final float BOAT_SIZE = 0.85f * FIGURE_SCALE / 1.3f;
 
     /**
      * Someone in a boat: the hull behind him, him, then the near side of the

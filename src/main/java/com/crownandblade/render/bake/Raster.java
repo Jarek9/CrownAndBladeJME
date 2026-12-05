@@ -58,6 +58,20 @@ public final class Raster {
     /** Ink strength multiplier; buildings take a lighter line than people. */
     public double ink = 1.0;
 
+    /**
+     * Width, in final pixels, of a dark contour drawn just outside the
+     * silhouette; 0 for none. This is the line Stronghold and Age of Empires
+     * put round every unit: it survives being shrunk on screen where an
+     * inner line does not, and it keeps a man readable against any ground.
+     */
+    public double outline = 0.0;
+
+    /**
+     * Harder light: less fill, more sun, so a figure has a lit side and a
+     * shadow side even at forty pixels tall rather than one flat pastel.
+     */
+    public boolean punch = false;
+
     public Raster(int width, int height, double scale, double originX, double originY) {
         this.width = width;
         this.height = height;
@@ -343,16 +357,20 @@ public final class Raster {
         double ndl = nx * L.x + ny * L.y + nz * L.z;
         // Wrapped diffuse: the terminator is softened, so the unlit side of a
         // small figure still shows form instead of going flat black.
-        double diffuse = Math.max(0, (ndl + 0.30) / 1.30);
+        double wrap = punch ? 0.12 : 0.30;
+        double diffuse = Math.max(0, (ndl + wrap) / (1.0 + wrap));
         double sky = 0.5 + 0.5 * ny;
         // Contact darkening: the bottom few centimetres pick up the ground's
         // shade, which plants a figure better than any outline does.
         double contact = wy < 0.12 ? 0.72 + 0.28 * Math.max(0, wy) / 0.12 : 1.0;
-        double light = (0.30 + 0.20 * sky + 0.78 * diffuse) * contact;
+        double light = punch ? (0.18 + 0.14 * sky + 0.92 * diffuse) * contact
+                : (0.30 + 0.20 * sky + 0.78 * diffuse) * contact;
         double spec = 0;
         if (m.spec > 0) {
             double ndh = Math.max(0, nx * HALF.x + ny * HALF.y + nz * HALF.z);
-            spec = m.spec * Math.pow(ndh, 18) * 0.9;
+            // Under the harder light a broad highlight turns a helmet into a
+            // white ball; a smaller, dimmer one reads as polish instead.
+            spec = punch ? m.spec * Math.pow(ndh, 30) * 0.55 : m.spec * Math.pow(ndh, 18) * 0.9;
         }
         if (m.team) {
             team[i] = (float) (light * base[0]);
@@ -413,7 +431,80 @@ public final class Raster {
                 teamMask[o] = (byte) to255(t / count);
             }
         }
+        if (outline > 0) {
+            applyOutline(argb, teamMask, alpha);
+        }
         resolveShadow(alpha, shadow);
+    }
+
+    /**
+     * Lays a dark contour under the edge of the figure: each pixel takes
+     * as much ink as the nearest solid neighbour within the outline width
+     * allows, tinted by that neighbour so a red tunic gets a deep red line
+     * and a face a brown one, the way a painter would ink it.
+     */
+    private void applyOutline(int[] argb, byte[] teamMask, double[] alpha) {
+        int reach = (int) Math.ceil(outline + 0.5);
+        // Offsets and weights of the brush, spread out from every solid
+        // pixel: the figure covers a small part of its canvas, so pushing
+        // ink from it is far cheaper than searching round every empty one.
+        int side = reach * 2 + 1;
+        int[] ox = new int[side * side], oy = new int[side * side];
+        double[] ow = new double[side * side];
+        int taps = 0;
+        for (int dy = -reach; dy <= reach; dy++) {
+            for (int dx = -reach; dx <= reach; dx++) {
+                double w = Math.min(1.0, outline + 0.5 - Math.sqrt(dx * dx + dy * dy));
+                if ((dx == 0 && dy == 0) || w <= 0) {
+                    continue;
+                }
+                ox[taps] = dx;
+                oy[taps] = dy;
+                ow[taps++] = w;
+            }
+        }
+        double[] cover = new double[alpha.length];
+        int[] tint = new int[alpha.length];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int n = y * width + x;
+                double an = alpha[n];
+                if (an <= 0) {
+                    continue;
+                }
+                for (int k = 0; k < taps; k++) {
+                    int tx = x + ox[k], ty = y + oy[k];
+                    if (tx < 0 || ty < 0 || tx >= width || ty >= height) {
+                        continue;
+                    }
+                    int o = ty * width + tx;
+                    double c = an * ow[k];
+                    if (c > cover[o] && alpha[o] < 0.999) {
+                        cover[o] = c;
+                        tint[o] = argb[n];
+                    }
+                }
+            }
+        }
+        for (int o = 0; o < alpha.length; o++) {
+            double c = cover[o];
+            if (c <= 0) {
+                continue;
+            }
+            double a = alpha[o];
+            double add = c * (1 - a);
+            double na = a + add;
+            int p = argb[o], q = tint[o];
+            double inkR = 0.035 + 0.22 * ((q >> 16) & 255) / 255.0;
+            double inkG = 0.030 + 0.22 * ((q >> 8) & 255) / 255.0;
+            double inkB = 0.030 + 0.22 * (q & 255) / 255.0;
+            double r = (((p >> 16) & 255) / 255.0 * a + inkR * add) / na;
+            double g = (((p >> 8) & 255) / 255.0 * a + inkG * add) / na;
+            double b = ((p & 255) / 255.0 * a + inkB * add) / na;
+            argb[o] = (to255(na) << 24) | (to255(r) << 16) | (to255(g) << 8) | to255(b);
+            teamMask[o] = (byte) to255((teamMask[o] & 255) / 255.0 * a / na);
+            alpha[o] = na;
+        }
     }
 
     private void applyInk() {

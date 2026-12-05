@@ -62,6 +62,9 @@ public final class Sprites {
      */
     public static final double FIGURE_SCALE = 32.0;
 
+    /** Width of the dark contour round people and animals, in atlas pixels. */
+    private static final double CONTOUR = 1.6;
+
     private static final int PAGE = 4096;
     private static final int PAD = 3;
 
@@ -375,6 +378,12 @@ public final class Sprites {
         int hitX0, hitX1, hitY0, hitY1;
         Frame frame;
 
+        /** People and beasts take the contour and the harder light. */
+        boolean living() {
+            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf")
+                    || key.equals("mule") || key.equals("deer");
+        }
+
         Job(String key, int index, double halfX, double maxY, double scale, Draw draw) {
             this.key = key;
             this.index = index;
@@ -386,6 +395,10 @@ public final class Sprites {
 
         void bake() {
             Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
+            if (living()) {
+                r.outline = CONTOUR;
+                r.punch = true;
+            }
             draw.into(r);
             int[] full = new int[r.width * r.height];
             byte[] t = new byte[full.length];
@@ -575,7 +588,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, SCALE,
+                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, FIGURE_SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
                 }
             }
@@ -599,7 +612,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * 8 + f, 1.1, 1.3, SCALE,
+                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * 8 + f, 1.1, 1.3, FIGURE_SCALE,
                             r -> Animals.wolf(r, anim, fr, d)));
                 }
             }
@@ -619,7 +632,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * 8 + f, 1.2, 1.6, SCALE,
+                    jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * 8 + f, 1.2, 1.6, FIGURE_SCALE,
                             r -> Animals.mule(r, anim, fr, d)));
                 }
             }
@@ -631,7 +644,7 @@ public final class Sprites {
                     for (int f = 0; f < anim.frames; f++) {
                         final int d = dir, fr = f;
                         int a = (st ? Animals.Anim.values().length : 0) + anim.ordinal();
-                        jobs.add(new Job("deer", (a * 8 + dir) * 8 + f, 1.3, 2.0, SCALE,
+                        jobs.add(new Job("deer", (a * 8 + dir) * 8 + f, 1.3, 2.0, FIGURE_SCALE,
                                 r -> Animals.deer(r, anim, fr, d, st)));
                     }
                 }

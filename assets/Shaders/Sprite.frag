@@ -21,8 +21,14 @@ varying vec3 worldPos;
 
 #import "Shaders/Clouds.glsllib"
 
+// The atlas is minified two or three times at the usual zoom, and plain
+// trilinear filtering then picks a mip level so soft that a man's contour
+// and face wash out. Leaning toward the finer level keeps the baked detail;
+// the frames were rendered supersampled, so they do not shimmer for it.
+#define SHARPEN_BIAS -0.65
+
 void main() {
-    vec4 aux = texture2D(m_AuxMap, texCoord);
+    vec4 aux = texture2D(m_AuxMap, texCoord, SHARPEN_BIAS);
     // Alpha carries three things: 0..1 fades the figure, the part past one
     // is a hit flash, and three or more asks for a rim round it.
     float a = teamColour.a;
@@ -38,7 +44,7 @@ void main() {
     }
     gl_FragColor = vec4(0.0, 0.0, 0.0, s);
 #else
-    vec4 c = texture2D(m_ColorMap, texCoord);
+    vec4 c = texture2D(m_ColorMap, texCoord, SHARPEN_BIAS);
     // Cut-out rather than blended, so sprites need no sorting against the
     // rest of the scene. Fading is a screen-door dither for the same reason.
     float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
