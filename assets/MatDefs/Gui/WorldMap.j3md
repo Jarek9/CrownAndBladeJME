@@ -1,0 +1,17 @@
+MaterialDef CnbWorldMap {
+
+    MaterialParameters {
+        Texture2D ColorMap
+        Texture2D MaskMap
+        Float Time
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Gui/Flat.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Gui/WorldMap.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}

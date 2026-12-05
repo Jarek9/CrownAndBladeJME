@@ -99,8 +99,14 @@ public final class WorldMapArt {
             float e = 1f / size * 2f;
             float hx = map.heightAt(clamp01(u + e), v) - map.heightAt(clamp01(u - e), v);
             float hy = map.heightAt(u, clamp01(v + e)) - map.heightAt(u, clamp01(v - e));
-            float shade = 1f - (hx + hy) * 7f;
-            shade = Math.max(0.6f, Math.min(1.35f, shade));
+            // Gentler than it was: at full strength every small rise drew a
+            // line and the chart read as crumpled paper rather than hills.
+            // Unknown land is copied from travellers' tales: its hills are
+            // sketched, not surveyed, so it takes only a hint of shading.
+            int cell = Campaign.index(Math.min(grid - 1, (int) (u * grid)), Math.min(grid - 1, (int) (v * grid)));
+            float relief = campaign.isUnlocked(cell) ? 4.5f : 1.6f;
+            float shade = 1f - (hx + hy) * relief;
+            shade = Math.max(0.72f, Math.min(1.25f, shade));
             r *= shade;
             g *= shade;
             b *= shade;
@@ -124,7 +130,7 @@ public final class WorldMapArt {
             b = shallow ? 0.66f : 0.58f + 0.03f * wave;
         }
         // Paper: a warm tone through everything and a faint grain.
-        float paper = 0.92f + 0.08f * noise(u * 400f, v * 400f) + 0.05f * (noise(u * 12f, v * 12f) - 0.5f);
+        float paper = 0.95f + 0.04f * noise(u * 400f, v * 400f) + 0.05f * (noise(u * 12f, v * 12f) - 0.5f);
         r = (r * 0.78f + 0.20f) * paper;
         g = (g * 0.78f + 0.17f) * paper;
         b = (b * 0.78f + 0.10f) * paper;
@@ -151,6 +157,46 @@ public final class WorldMapArt {
         g *= burn;
         b *= burn;
         return 0xFF000000 | (to255(r) << 16) | (to255(g) << 8) | to255(b);
+    }
+
+    /**
+     * The weather layer's mask, the same size as the chart: red for open
+     * water (half in the shallows by a coast), green for land not yet
+     * reached, feathered across region borders so the mist fades out.
+     */
+    public static BufferedImage paintMask(WorldMap map, Campaign campaign, int size) {
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        int grid = Campaign.GRID;
+        boolean[] unknown = new boolean[grid * grid];
+        for (int i = 0; i < unknown.length; i++) {
+            unknown[i] = !campaign.isUnlocked(i);
+        }
+        int[] px = new int[size * size];
+        IntStream.range(0, size).parallel().forEach(y -> {
+            for (int x = 0; x < size; x++) {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                float water = 0f;
+                if (isWater(map, u, v)) {
+                    float step = 4f / size;
+                    boolean shallow = !isWater(map, u + step, v) || !isWater(map, u - step, v)
+                            || !isWater(map, u, v + step) || !isWater(map, u, v - step);
+                    water = shallow ? 0.5f : 1f;
+                }
+                // Feathered: the share of nearby samples that fall on unknown ground.
+                float fog = 0f;
+                float reach = 0.22f / grid;
+                for (int k = 0; k < 9; k++) {
+                    float su = clamp01(u + ((k % 3) - 1) * reach), sv = clamp01(v + ((k / 3) - 1) * reach);
+                    int cx = Math.min(grid - 1, (int) (su * grid)), cy = Math.min(grid - 1, (int) (sv * grid));
+                    if (unknown[Campaign.index(cx, cy)]) {
+                        fog += 1f / 9f;
+                    }
+                }
+                px[y * size + x] = 0xFF000000 | (to255(water) << 16) | (to255(fog) << 8);
+            }
+        });
+        img.setRGB(0, 0, size, size, px, 0, size);
+        return img;
     }
 
     private static boolean isWater(WorldMap map, float u, float v) {

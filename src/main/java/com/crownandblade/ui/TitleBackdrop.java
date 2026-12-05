@@ -36,6 +36,9 @@ public final class TitleBackdrop {
     private final Node node = new Node("title-backdrop");
     private final Geometry[] clouds = new Geometry[2];
     private final Geometry scene;
+    /** Mist lying in the valleys between the ranges, drifting; a shader, not a picture. */
+    private final Geometry mist;
+    private final Material mistMat;
     private final float width, height;
     private float time;
 
@@ -53,6 +56,16 @@ public final class TitleBackdrop {
             clouds[i].setLocalTranslation(i * width, height * 0.45f, -19f);
             node.attachChild(clouds[i]);
         }
+        mistMat = new Material(assets, "MatDefs/Gui/TitleMist.j3md");
+        mistMat.setFloat("Time", 0f);
+        mistMat.setFloat("Aspect", width / height);
+        // Lit by the dusk: warm, and thin enough that the pines show through.
+        mistMat.setColor("Tint", new com.jme3.math.ColorRGBA(0.97f, 0.76f, 0.68f, 0.40f));
+        mist = new Geometry("title-mist", new Quad(width, height * 0.40f));
+        mist.setMaterial(mistMat);
+        mist.setQueueBucket(RenderQueue.Bucket.Gui);
+        mist.setLocalTranslation(0f, height * 0.10f, -19.5f);
+        node.attachChild(mist);
     }
 
     public Node node() {
@@ -62,6 +75,7 @@ public final class TitleBackdrop {
     /** Clouds drift and the view breathes very slowly, so the screen is never still. */
     public void update(float tpf) {
         time += tpf;
+        mistMat.setFloat("Time", time);
         float drift = (time * width * 0.008f) % width;
         clouds[0].setLocalTranslation(-drift, height * 0.45f, -19f);
         clouds[1].setLocalTranslation(width - drift, height * 0.45f, -19f);

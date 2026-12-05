@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update84** (2026-12-05)
+Ostatnia aktualizacja: **update85** (2026-12-05)
 
 ---
 
@@ -210,6 +210,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Suknie wieśniaczek (update82) sięgają kostek i kończą się płaskim rąbkiem tuż nad ziemią. Nogi nie są rysowane, więc spod sukni widać tylko buty, także w kroku. Na siedząco suknia i fartuch leżą na kolanach i opadają na łydki (`Figure.render`).
 - Atlas nadal mieści się na 3 stronach. Pierwsze wypiekanie po zmianie trwa ok. 63 s zamiast 60 s na 2 rdzeniach.
 
+**Mapa świata i ekran tytułowy (update85)**
+- Mapa kampanii rysowana jest własnym shaderem (`MatDefs/Gui/WorldMap.j3md`, `Shaders/Gui/WorldMap.frag`). Pergamin pozostaje spod spodu, a nad nim jest ta sama pogoda co w bitwie (wspólne `Clouds.glsllib`):
+  - morze w poznanych regionach faluje, błyszczy i ma przybój przy brzegu;
+  - po całej mapie suną cienie chmur;
+  - nad nieznanymi regionami zamiast płaskiej sepii przesuwa się powoli mgła z przerwami, przez które widać wyblakłą mapę; mgła rzednie przy granicy poznanych ziem i nie zakrywa ramy arkusza;
+  - całość przechodzi przez ten sam `grade()` co bitwa.
+- Maskę wody i nieznanych ziem maluje `WorldMapArt.paintMask` (granice regionów rozmyte). Cieniowanie wzgórz jest łagodniejsze, a w nieznanych ziemiach ledwie zaznaczone, więc mapa nie wygląda jak zmięty papier.
+- Ekran tytułowy i tło mapy: w dolinach między pasmami leży i powoli płynie mgła w barwach zmierzchu (`Shaders/Gui/TitleMist.frag`), przez którą prześwitują zamek i świerki.
+
 **UI**
 - Karta zaznaczenia ze wskaźnikami (update83). Pod nagłówkiem w kolorze frakcji są paski z ikoną i opisem. Kolor paska przechodzi od czerwieni przez bursztyn do zieleni (`Picker.Gauge`, `StatsPanel.GaugeRow`, ikony `StatIcons`).
   - wioska: lojalność, mieszkańcy (pasek niebieski, względem miejsc), żywność (pełny przy zapasie na ucztę), palisada;
@@ -322,7 +331,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update84** | Ikony przy wszystkich wierszach karty zaznaczenia (`StatIcons`: tarcza, miecz, kowadło, łódź, zwój, gwiazda i in.) oraz dymki z opisem po najechaniu na pasek. |
+| **update85** | Mapa świata z ruchem morza, cieniami chmur i płynącą mgłą nad nieznanymi regionami (shader `WorldMap.frag`); mgła w dolinach na ekranie tytułowym (`TitleMist.frag`). |
+| update84 | Ikony przy wszystkich wierszach karty zaznaczenia (`StatIcons`: tarcza, miecz, kowadło, łódź, zwój, gwiazda i in.) oraz dymki z opisem po najechaniu na pasek. |
 | update83 | Karta zaznaczenia ze wskaźnikami: ikony i kolorowe paski zdrowia, lojalności, morale, żywności, mieszkańców i palisady; nazwa wioski i imię wodza w nagłówku. |
 | update82 | Suknie wieśniaczek do kostek: spod rąbka widać tylko buty, nie łydki; na siedząco suknia i fartuch na kolanach. |
 | update81 | Ostrzejsze postacie: większa skala ludzi i zwierząt, ciemny kontur przy wypiekaniu, twardsze światło, ujemne przesunięcie mipmap w `Sprite.frag`, szersze odstępy w szyku. |
@@ -386,7 +396,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Mapa świata i ekran tytułowy**: ta sama oprawa co w bitwie (barwy, mgła, ruch wody).
+1. **Ekran tytułowy**: przyciski menu w stylu panelu rozkazów (drewno, ikony) zamiast szarych prostokątów.
 2. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
 3. **Pogłos**: echo dźwięków w dolinach i przy klifach.
 

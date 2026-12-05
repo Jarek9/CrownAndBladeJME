@@ -1,0 +1,22 @@
+MaterialDef CnbTitleMist {
+
+    MaterialParameters {
+        Float Time
+        Float Aspect
+        Color Tint
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Gui/Flat.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Gui/TitleMist.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend Alpha
+            DepthWrite Off
+        }
+    }
+}

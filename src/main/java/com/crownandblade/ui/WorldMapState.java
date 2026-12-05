@@ -99,7 +99,8 @@ public class WorldMapState extends BaseAppState {
         backdrop = new TitleBackdrop(app.getAssetManager(), width, height, campaign.worldSeed());
         ui.attachChild(backdrop.node());
 
-        mapMat = new Material(app.getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
+        mapMat = new Material(app.getAssetManager(), "MatDefs/Gui/WorldMap.j3md");
+        mapMat.setFloat("Time", 0f);
         mapGeom = new Geometry("worldmap", new Quad(mapSize, mapSize));
         mapGeom.setMaterial(mapMat);
         mapGeom.setLocalTranslation(mapX, mapY, 0f);
@@ -167,8 +168,14 @@ public class WorldMapState extends BaseAppState {
         if (backdrop != null) {
             backdrop.update(tpf);
         }
+        mapTime += tpf;
+        if (mapMat != null) {
+            mapMat.setFloat("Time", mapTime);
+        }
         updateMap(tpf);
     }
+
+    private float mapTime;
 
     private void updateMap(float tpf) {
         Vector2f cursor = getApplication().getInputManager().getCursorPosition();
@@ -251,6 +258,11 @@ public class WorldMapState extends BaseAppState {
         // Drawn as a parchment chart at about the size it is shown.
         int size = Math.max(256, Math.min(1024, Math.round(mapSize)));
         mapMat.setTexture("ColorMap", TitleBackdrop.texture(WorldMapArt.paint(map, campaign, size)));
+        // The mask is data, not colour: read linearly, or the sRGB decode
+        // would bend every feathered edge.
+        com.jme3.texture.Texture2D mask = TitleBackdrop.texture(WorldMapArt.paintMask(map, campaign, size));
+        mask.getImage().setColorSpace(com.jme3.texture.image.ColorSpace.Linear);
+        mapMat.setTexture("MaskMap", mask);
     }
 
     private void centre(Label label, float y) {
