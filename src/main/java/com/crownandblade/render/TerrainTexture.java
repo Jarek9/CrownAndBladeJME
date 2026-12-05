@@ -38,13 +38,14 @@ public final class TerrainTexture {
         float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
         float waterLine = map.waterLine();
         Low low = new Low(span);
+        Shadows shadows = shadowsOf(map);
         IntStream.range(0, size).parallel().forEach(ty -> {
             float[] c = new float[3];
             float[] w = new float[TERRAINS.length];
             for (int tx = 0; tx < size; tx++) {
                 float x = (tx + 0.5f) / size * span;
                 float z = (ty + 0.5f) / size * span;
-                texel(map, mask, low, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
+                texel(map, mask, low, shadows, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
             }
         });
         return out;
@@ -90,7 +91,95 @@ public final class TerrainTexture {
         }
     }
 
-    private static void texel(BattleMap map, VillageMask mask, Low low, float x, float z, float waterLine,
+    /**
+     * Shadows the hills cast, worked out once per vertex and read back
+     * bilinearly. From each point a ray climbs toward the sun over the
+     * height field; where the ground rises above it the point is in shade.
+     * How close the ray passed to the ground, against how far it had come,
+     * gives a soft edge: a crag casts a crisp shadow at its foot that blurs
+     * as it reaches out, as sunlight through air does.
+     */
+    private static final java.util.Map<BattleMap, Shadows> SHADOWS = new java.util.WeakHashMap<>();
+
+    /** The cast shadows over a map, worked out on first use and kept with it. */
+    private static Shadows shadowsOf(BattleMap map) {
+        synchronized (SHADOWS) {
+            Shadows s = SHADOWS.get(map);
+            if (s == null) {
+                s = new Shadows(map, (float) View.SUN.x, (float) View.SUN.y, (float) View.SUN.z);
+                SHADOWS.put(map, s);
+            }
+            return s;
+        }
+    }
+
+    /**
+     * How much of the sun reaches a point past the hills, 0 in full shadow
+     * to 1 in the open: the same shadows the ground is painted with, so a
+     * tree standing in them is shaded with them.
+     */
+    public static float sunlight(BattleMap map, float x, float z) {
+        return shadowsOf(map).at(x, z);
+    }
+
+    private static final class Shadows {
+
+        /** Vertices between samples: shadows are soft, so every other one is plenty. */
+        private static final int STEP = 2;
+        private final int n = (BattleMap.VERTS - 1) / STEP + 1;
+        private final float[] lit = new float[n * n];
+
+        Shadows(BattleMap map, float sunX, float sunY, float sunZ) {
+            float flat = (float) Math.hypot(sunX, sunZ);
+            float dx = sunX / flat, dz = sunZ / flat;
+            // The shadows fall from the same bearing as the light but from
+            // a lower sun - about 35 degrees instead of the sprites' 60.
+            // Under the high sun only a sheer face would cast a shadow at
+            // all; this lets a hillside throw one down into the valley, the
+            // long afternoon shadow that gives a painted map its depth.
+            float climb = Math.min(sunY / flat, 0.70f);
+            int max = BattleMap.VERTS - 1;
+            float top = Float.NEGATIVE_INFINITY;
+            for (int z = 0; z <= max; z += STEP) {
+                for (int x = 0; x <= max; x += STEP) {
+                    top = Math.max(top, map.elevationAt(x, z));
+                }
+            }
+            final float peak = top + 1f;
+            IntStream.range(0, n).parallel().forEach(j -> {
+                for (int i = 0; i < n; i++) {
+                    float x = i * STEP, z = j * STEP;
+                    float h = map.elevationAt(x, z) + 0.25f;
+                    float res = 1f;
+                    for (float t = 1.5f; t < 90f; t *= 1.12f) {
+                        float ray = h + t * climb;
+                        float px = x + dx * t, pz = z + dz * t;
+                        if (ray > peak || px < 0f || pz < 0f || px > max || pz > max) {
+                            break;
+                        }
+                        res = Math.min(res, 3.5f * (ray - map.elevationAt(px, pz)) / t);
+                        if (res <= 0f) {
+                            break;
+                        }
+                    }
+                    lit[j * n + i] = Math.max(0f, res);
+                }
+            });
+        }
+
+        float at(float x, float z) {
+            float cx = Math.max(0f, Math.min(n - 1.001f, x / STEP));
+            float cz = Math.max(0f, Math.min(n - 1.001f, z / STEP));
+            int x0 = (int) cx, z0 = (int) cz;
+            float fx = cx - x0, fz = cz - z0;
+            int i = z0 * n + x0;
+            float upper = lit[i] + (lit[i + 1] - lit[i]) * fx;
+            float lower = lit[i + n] + (lit[i + n + 1] - lit[i + n]) * fx;
+            return upper + (lower - upper) * fz;
+        }
+    }
+
+    private static void texel(BattleMap map, VillageMask mask, Low low, Shadows shadows, float x, float z, float waterLine,
                               float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o) {
         // Jittered lookup: borders between kinds of ground wander instead of
         // following the vertex grid.
@@ -278,7 +367,9 @@ public final class TerrainTexture {
             float occlusion = 1f - smooth(0f, 2.2f, cavity) * 0.28f + smooth(0f, 2.5f, -cavity) * 0.06f;
             // Warm where the sun strikes, cool in the shade: the painter's
             // trick that turns grey shading into light.
-            float sun = Math.max(0f, lit);
+            // Cast shadow takes the sun away but not the sky: shaded ground
+            // keeps its fill light and turns cool, it does not go black.
+            float sun = Math.max(0f, lit) * (0.30f + 0.70f * shadows.at(x, z));
             float light = (0.46f + 0.70f * sun) * occlusion;
             float warm = smooth(0.55f, 1.0f, sun), cool = 1f - smooth(0.2f, 0.7f, sun);
             r *= light * (1f + 0.06f * warm - 0.08f * cool);

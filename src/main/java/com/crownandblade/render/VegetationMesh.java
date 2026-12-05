@@ -47,7 +47,8 @@ public final class VegetationMesh {
             }
             Frame f = frame(p, season);
             float ground = map.elevationAt(p.x, p.z);
-            float shade = 0.86f + (p.vigour - 0.75f) * 0.55f;
+            float shade = (0.86f + (p.vigour - 0.75f) * 0.55f)
+                    * (0.74f + 0.26f * TerrainTexture.sunlight(map, p.x, p.z));
             batch.add(f, p.x, ground, p.z, scale, shade, shade, shade, 1f, lift(p.species) * scale);
         }
         batch.flush();
@@ -81,7 +82,8 @@ public final class VegetationMesh {
             }
             Frame f = frame(p, season);
             float ground = map.elevationAt(p.x, p.z);
-            float shade = 0.86f + (p.vigour - 0.75f) * 0.55f;
+            float shade = (0.86f + (p.vigour - 0.75f) * 0.55f)
+                    * (0.74f + 0.26f * TerrainTexture.sunlight(map, p.x, p.z));
             chunks[c].add(f, p.x, ground, p.z, scale, shade, shade, shade, 1f, lift(p.species) * scale);
         }
         for (int k = 0; k < count; k++) {

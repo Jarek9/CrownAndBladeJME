@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update88** (2026-12-05)
+Ostatnia aktualizacja: **update89** (2026-12-05)
 
 ---
 
@@ -305,7 +305,13 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 **Grafika i dźwięk**
 - [x] Końcowy przebieg obrazu: tilt-shift, korekcja barw, FXAA, F7 (update68).
 - [x] Szczegóły gruntu z bliska, wrzos bez schodków (update68).
-- [ ] Oświetlenie terenu w shaderze: słońce zależne od pory dnia, miękkie cienie wzgórz, mgła poranna w dolinach.
+- [x] Miękkie cienie rzucane przez wzgórza i urwiska (update89). `TerrainTexture.Shadows` liczy je raz na mapę: z co drugiego wierzchołka prowadzi promień ku słońcu ponad wysokościami terenu.
+  - Krawędź cienia jest ostra u stóp skały i rozmywa się dalej od niej.
+  - Kierunek światła jest ten sam, ale słońce dla cieni stoi niżej (ok. 35° zamiast 60°). Przy wysokim słońcu cień rzucałaby tylko pionowa ściana; tak zbocze kładzie cień w dolinę.
+  - W cieniu znika tylko słońce, nie światło nieba, więc ziemia ciemnieje i chłodnieje, ale nie czernieje.
+  - Drzewa i krzewy w cieniu są przyciemnione tym samym cieniem (`TerrainTexture.sunlight`), żeby nie świeciły na tle zacienionej ziemi.
+  - Koszt: ok. 25 ms na mapę przy pierwszym malowaniu terenu.
+- [ ] Pora dnia (złote światło rano i wieczorem, mgła poranna). Wstrzymane: doba trwa 8 s przy prędkości ×1, więc światło migałoby co kilka sekund.
 - [x] Rzeki: gładkie brzegi, łagodne koryto i brody, nurt w shaderze, rozlewiska jak woda (update69).
 - [x] Morze i jeziora: przybój, odbicia chmur (update70).
 - [x] Mgła przy ziemi zależna od pory roku i deszczu (update70).
@@ -342,7 +348,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update88** | Szybsze szukanie tras: nieosiągalny cel zamieniany na najbliższą osiągalną komórkę zamiast zalewania lądu, kopiec liczb `long` zamiast `PriorityQueue` (`Pathfinder`, trasa ok. 2 razy szybciej). |
+| **update89** | Miękkie cienie rzucane przez wzgórza i urwiska, wypiekane w teksturze terenu (`TerrainTexture.Shadows`); drzewa w cieniu przyciemnione (`TerrainTexture.sunlight`). |
+| update88 | Szybsze szukanie tras: nieosiągalny cel zamieniany na najbliższą osiągalną komórkę zamiast zalewania lądu, kopiec liczb `long` zamiast `PriorityQueue` (`Pathfinder`, trasa ok. 2 razy szybciej). |
 | update87 | Echo od zboczy i klifów: pomiar ścian wokół słuchacza (`Echoes.survey`), opóźnione, stłumione odbicia głośnych dźwięków z kierunku ściany, podwójne odbicie w dolinach (`Sfx.setEcho`, `Sfx.update`, `Sfx.wet`). |
 | update86 | Menu tytułowe i menu pauzy na dębowej desce (`MenuPlaque`) z ikonami przy przyciskach (nowe ikony `StatIcons`: róg, nuta, drzwi, księga, strzałki). |
 | update85 | Mapa świata z ruchem morza, cieniami chmur i płynącą mgłą nad nieznanymi regionami (shader `WorldMap.frag`); mgła w dolinach na ekranie tytułowym (`TitleMist.frag`). |
@@ -410,9 +417,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Oświetlenie terenu**: słońce zależne od pory dnia (złote rano i wieczorem), miękkie cienie wzgórz, mgła poranna w dolinach.
-2. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
-3. **Pogoda**: gęstszy deszcz i zamieć, kałuże na placach.
+1. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
+2. **Pogoda**: gęstszy deszcz i zamieć, kałuże na placach.
 
 ---
 
