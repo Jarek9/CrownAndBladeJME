@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update112** (2026-12-05)
+Ostatnia aktualizacja: **update113** (2026-12-05)
 
 ---
 
@@ -304,6 +304,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Nowa bitwa otwiera się widokiem całego regionu z wysoka. W ok. 2,4 s kamera opada na drużynę gracza: zoom maleje po krzywej logarytmicznej, a widok przesuwa się nad drużynę, więc ta ląduje na środku.
 - Każdy klawisz, klik albo kółko myszy od razu kończy przelot, a to naciśnięcie nie wywołuje nic więcej. Wczytana bitwa przelotu nie ma.
 - update112: w czasie przelotu nad wioskami unoszą się ich nazwy na półprzezroczystych tabliczkach, w rozjaśnionych barwach właścicieli. Pojawiają się w pierwszych chwilach, gasną, gdy kamera schodzi nisko, i znikają przy lądowaniu albo pominięciu przelotu. Nie wchodzą na dok ani na górny pasek.
+- update113: dźwięk przelotu. Przelot zaczyna się powiewem `GUST`. `Ambience.setAltitude` podbija wiatr i podnosi jego ton na wysokości, a wycisza ziemię (morze, rzekę, liście, żaby, wieś, cykady, ognisko). W miarę opadania kamery wiatr słabnie i ziemia narasta. Na czas przelotu i 1,5 s po nim miks reaguje szybciej, żeby nadążał za kamerą. Pomiar: wiatr 0,145 → 0,065, a morze i ognisko od zera do pełnego poziomu przy lądowaniu.
 - Poprawka błędu z update97: strzała myśliwego do zwierzyny nie ma strzelca, a zdarzenie `IMPACT` odwoływało się do jego frakcji, co kończyło się `NullPointerException` w `Conflict.advance`.
 
 **UI**
@@ -451,7 +452,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update112** | Przelot na starcie: nazwy wiosek w barwach właścicieli unoszą się nad mapą i gasną przy lądowaniu kamery. |
+| **update113** | Dźwięk przelotu: wiatr na wysokości przechodzi w odgłosy ziemi przy opadaniu kamery. |
+| update112 | Przelot na starcie: nazwy wiosek w barwach właścicieli unoszą się nad mapą i gasną przy lądowaniu kamery. |
 | update111 | Przelot kamery nad regionem na starcie bitwy (pomijany); poprawka NPE przy strzale myśliwego. |
 | update110 | Ekran ładowania: 12 porad z rozgrywki w 10 językach, zmienianych co 4,5 s. |
 | update109 | Ładowanie zapisanej bitwy: na desce data z zapisu, podbój, wioski gracza i stan drużyny. |
@@ -543,7 +545,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: dźwięk przelotu: na starcie cichy powiew wiatru na wysokości, przechodzący w odgłosy ziemi (ptaki, obóz) w miarę opadania kamery.
+1. **Mapa świata**: muzyka mapy reaguje na postęp kampanii, czyli z każdym podbitym regionem dochodzi kolejny głos (bęben, róg, smyczki), aż przy ostatnich regionach temat brzmi w pełni.
 
 ---
 

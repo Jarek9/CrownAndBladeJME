@@ -604,6 +604,8 @@ public class BattleState extends BaseAppState {
         focusGround = Math.max(0f, map.elevationAt(half, half));
         applyCamera();
         showIntroNames();
+        ambience.setAltitude(1f);
+        Sfx.play(Sfx.Cue.GUST, 0.8f);
     }
 
     /** The villages' names over the land during the opening flight, as on a chart. */
@@ -685,15 +687,18 @@ public class BattleState extends BaseAppState {
         zoom = zoomTarget = (float) (INTRO_ZOOM * Math.pow(introZoomEnd / INTRO_ZOOM, e));
         applyCamera();
         placeIntroNames(t);
+        ambience.setAltitude(1f - e);
         if (t >= 1f) {
             intro = -1f;
             clearIntroNames();
+            ambience.setAltitude(0f);
         }
     }
 
     private void endIntro() {
         intro = -1f;
         clearIntroNames();
+        ambience.setAltitude(0f);
         Warband b = commanded();
         if (b.captain.alive()) {
             focusTarget.set(b.x(), 0f, b.z());

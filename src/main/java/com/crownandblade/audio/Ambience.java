@@ -78,6 +78,20 @@ public final class Ambience {
         closeness = clamp(value);
     }
 
+    /**
+     * How high the camera flies above the land, 0 on it .. 1 high over the
+     * whole region, for the opening flight: up there the wind is loud and
+     * high-pitched and the land below is hardly heard; coming down, the wind
+     * drops and the shore, the woods, the birds and the camp come up.
+     */
+    public void setAltitude(float value) {
+        altitude = clamp(value);
+    }
+
+    private float altitude;
+    private boolean flying;
+    private float landedFor;
+
     /** How much fighting is in earshot, 0..1. */
     public void setBattle(float value) {
         battle = clamp(value);
@@ -124,7 +138,8 @@ public final class Ambience {
         float storm = weather == null ? 0f : weather.intensity();
         float far = 1f - closeness;
 
-        targets[Bed.BREEZE.ordinal()] = 0.035f + 0.05f * far + (season == GameClock.Season.WINTER ? 0.02f : 0f);
+        targets[Bed.BREEZE.ordinal()] = 0.035f + 0.05f * far + (season == GameClock.Season.WINTER ? 0.02f : 0f)
+                + 0.11f * altitude;
         targets[Bed.RAIN.ordinal()] = rain ? storm * (0.05f + 0.03f * closeness) : 0f;
         targets[Bed.STORM.ordinal()] = snow ? storm * 0.08f : 0f;
         targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
@@ -155,7 +170,20 @@ public final class Ambience {
                 * (season == GameClock.Season.WINTER ? 0.5f : 1f) * (1f + 0.5f * storm);
         targets[Bed.FROGS.ordinal()] = warm && !snow ? fen * (0.01f + 0.06f * closeness) * (rain ? 1.3f : 1f) : 0f;
         targets[Bed.VILLAGE.ordinal()] = village * (0.01f + 0.05f * closeness) * (1f - 0.7f * battle);
+        if (altitude > 0f) {
+            // High over the land only the wind is heard.
+            float below = 1f - altitude;
+            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.CICADAS, Bed.CAMP}) {
+                targets[b.ordinal()] *= below * below;
+            }
+        }
 
+        // Keep the quick mix a moment after landing, so the ground comes up
+        // with the camera rather than seconds after it.
+        flying = altitude > 0f || (flying && (landedFor += tpf) < 1.5f);
+        if (altitude > 0f) {
+            landedFor = 0f;
+        }
         gustTime += tpf;
         float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
                 + 0.10f * (float) Math.sin(gustTime * 1.13 + 1.7);
@@ -167,6 +195,10 @@ public final class Ambience {
             boolean feetBed = b == Bed.MARCH || b.ordinal() >= Bed.MARCH_MUD.ordinal();
             float rate = feetBed ? 2.5f : (b == Bed.BATTLE ? 0.8f
                     : (b.ordinal() >= Bed.SURF.ordinal() ? 0.9f : 0.35f));
+            if (altitude > 0f || flying) {
+                // The flight is quick: the mix keeps up with the camera.
+                rate = Math.max(rate, 2.2f);
+            }
             levels[i] += (targets[i] - levels[i]) * Math.min(1f, tpf * rate);
             if (levels[i] > 0.002f && beds[i] == null) {
                 float[] data = ready(b);
@@ -190,7 +222,7 @@ public final class Ambience {
                         : (b == Bed.RAIN ? 0.85f + 0.15f * gust : 1f);
                 beds[i].setVolume(levels[i] * master * shape);
                 if (b == Bed.BREEZE || b == Bed.STORM) {
-                    beds[i].setPitch(0.88f + 0.22f * gust);
+                    beds[i].setPitch(0.88f + 0.22f * gust + (b == Bed.BREEZE ? 0.25f * altitude : 0f));
                 }
             }
         }
