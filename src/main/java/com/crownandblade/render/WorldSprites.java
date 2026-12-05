@@ -507,8 +507,17 @@ public final class WorldSprites {
     }
 
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {
+        // A figure just struck blinks pale: alpha past one tells the sprite
+        // shader how much (see Sprite.frag). Not while fading away.
+        float a = alpha;
+        if (u.flash > 0f) {
+            if (alpha >= 1f) {
+                a = 1f + u.flash * 0.85f;
+            }
+            u.flash = Math.max(0f, u.flash - 0.18f);
+        }
         batch.add(frameOf(u), u.x, ground, u.z, FIGURE_SCALE,
-                colour.r, colour.g, colour.b, alpha, LIFT_FIGURE);
+                colour.r, colour.g, colour.b, a, LIFT_FIGURE);
     }
 
     private void structures(BattleMap map, Settlement s, float realTime) {

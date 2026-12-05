@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update72** (2026-12-05)
+Ostatnia aktualizacja: **update73** (2026-12-05)
 
 ---
 
@@ -170,6 +170,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Mokradła w teksturze terenu: oliwkowa turzyca w kępach, ciemne torfowe oczka z odbiciem nieba i obwódką błota. Na minimapie mają osobny kolor (update52).
 - Tabliczka z symbolem fachu (snop, ryba, łuk, topór, kilof) wisi nad każdą wyspecjalizowaną wioską, pod znacznikami kłopotów (update51).
 - Proceduralne dźwięki (`Sfx`) i ambient.
+- Cykady latem (update73) są syntezowane na wzór nagrania terenowego dostarczonego przez autora (`Summer.ogg`). Odtwarzają jego cechy zmierzone na spektrogramie:
+  - pulsowanie ok. 6 razy na sekundę, głośno przez nieco ponad połowę taktu;
+  - w każdym takcie ok. 200 kliknięć tymbalu na sekundę, więc słychać brzęczenie, a nie gwizd;
+  - każde kliknięcie rezonuje w paśmie 3,5–5 kHz, słabiej przy 2,7 kHz i do 7 kHz.
+  - Śpiewa 6 owadów we wspólnym takcie, a dwa z nich powoli rozjeżdżają się w czasie. Pętla trwa 20 s i nie ma słyszalnego szwu. Cykady są też nieco głośniejsze niż wcześniej.
+- Trafienie w walce (update73): trafiona postać na chwilę jaśnieje (`Unit.flash`, alfa powyżej 1 w `Sprite.frag`). Tam, gdzie żołnierze się starli, spod nóg unosi się kurz.
 - Dźwięk miejsca (update71): `BattleState.surveyPlace` kilka razy na sekundę bada teren w kadrze, a `Ambience` miesza pętle według tego, co widać:
   - przybój tam, gdzie morze styka się z lądem (fale z narastaniem, uderzeniem i szumem cofającej się wody), ciszej nad otwartym morzem, głośniej w sztormie;
   - szum rzeki z bulgotaniem wody na kamieniach;
@@ -251,7 +257,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Mgła przy ziemi zależna od pory roku i deszczu (update70).
 - [x] Wiatr: kołyszące się drzewa, fale na łąkach (update72).
 - [ ] Gęstszy deszcz i zamieć, kałuże na placach.
-- [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, kurz spod nóg, błysk przy trafieniu, efektowne smugi strzał.
+- [x] Błysk przy trafieniu i kurz w miejscu starcia (update73).
+- [x] Cykady latem na wzór nagrania (update73).
+- [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, efektowne smugi strzał.
 - [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
 - [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
 - [ ] Panorama i pogłos dla pętli otoczenia (źródło z lewej lub prawej strony ekranu, echo w dolinach).
@@ -269,7 +277,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update72** | Wiatr: kołysanie roślin w shaderze sprite'ów (`SWAY`, `TexCoord2`, `Sprites.setWind`), fale wiatru na łąkach. Rozmycie tilt-shift ograniczone do wąskiego paska przy krawędziach (uwaga gracza). |
+| **update73** | Cykady od nowa, według nagrania terenowego: wspólny takt ok. 6 Hz, kliknięcia ok. 200 Hz, rezonatory 2,7–6 kHz (`Ambience.cicadas`, `Cicada`, `Ring`). Błysk trafionej postaci (`Unit.flash`, `Sprite.frag`), kurz w miejscu starcia. |
+| update72 | Wiatr: kołysanie roślin w shaderze sprite'ów (`SWAY`, `TexCoord2`, `Sprites.setWind`), fale wiatru na łąkach. Rozmycie tilt-shift ograniczone do wąskiego paska przy krawędziach (uwaga gracza). |
 | update71 | Dźwięk miejsca: pętle `SURF`, `RIVER`, `LEAVES`, `FROGS`, `VILLAGE` w `Ambience`, `setPlace`, badanie kadru w `BattleState.surveyPlace`, dźwięki wsi (topór, młotek, nowy `BARK`). |
 | update70 | Woda III i atmosfera: przybój morza i jezior, odbicia chmur na wodzie, mgła przy ziemi dla terenu i sprite'ów (`mist`, uniform `Mist`, `Sprites.setClouds(time, clouds, mist)`), mgła według pory roku i wilgoci. |
 | update69 | Woda II: gładkie linie brzegowe rzek (`waterLevelAt`, `riverSurface`, `groundAt`), ciągły profil koryta i zboczy doliny (`Rivers.cut`), łagodne i suche brody (`placeFords`), nurt rzek (`riverFlow`, `FlowTexture`, `HAS_FLOW`), nowy wygląd rozlewisk. |
@@ -322,7 +331,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
+1. **Postacie i walka**: obrys jednostek gracza, smugi strzał.
 2. **Dźwięk bitwy i panorama**: bitwa słyszana z kierunku, w którym się toczy, okrzyki przy szarży, echo w dolinach.
 3. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
 

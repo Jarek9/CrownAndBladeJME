@@ -102,7 +102,7 @@ public final class Ambience {
         // cicadas in the grass. It hushes under rain, and the battle din and
         // the wind from high up push it back without ever quite silencing it.
         targets[Bed.CICADAS.ordinal()] = season == GameClock.Season.SUMMER && !rain && !snow
-                ? (0.020f + 0.040f * closeness) * (1f - 0.6f * battle) : 0f;
+                ? (0.028f + 0.050f * closeness) * (1f - 0.6f * battle) : 0f;
 
         boolean warm = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
         // The place: waves on the beach, the stream, leaves, frogs in the
@@ -556,88 +556,141 @@ public final class Ambience {
     }
 
     /**
-     * Cicadas: three singers, each a high tone cut by a soft pulse and
-     * chirping in bursts with pauses between - together, a natural chorus.
+     * Cicadas: the dense, dry chorus of a hot afternoon. Modelled on a field
+     * recording rather than guessed at:
      *
-     * Rendered a little longer than the loop and the tail crossfaded into
-     * the head, so the bursts, which follow no fixed period, still loop
-     * without a seam.
+     * - the song throbs about six times a second, loud for a little over
+     *   half of each beat and nearly silent between;
+     * - within each beat the tymbal clicks about two hundred times a
+     *   second, so the sound is a buzz, not a whistle;
+     * - each click rings briefly in the insect's body: most of the energy
+     *   between 3.5 and 5 kHz, a weaker band near 2.7 kHz and a hiss up to
+     *   7 kHz.
+     *
+     * Several singers, each with its own pitch and its beat a touch faster
+     * or slower than the others', so the chorus drifts in and out of step.
+     * Every beat rate fits the loop a whole number of times, and the tail is
+     * crossfaded into the head, so it loops without a seam.
      */
     private static float[] cicadas() {
         Random r = new Random(61);
-        double len = 18.0, fade = 1.5;
+        double len = 20.0, fade = 1.0;
         int n = (int) (len * Synth.RATE), extra = (int) (fade * Synth.RATE);
         float[] raw = new float[n + extra];
-        Cicada[] chorus = {new Cicada(r), new Cicada(r), new Cicada(r)};
-        for (int i = 0; i < raw.length; i++) {
-            double t = i / (double) Synth.RATE;
-            double v = 0;
-            for (Cicada c : chorus) {
-                v += c.next(t);
+        int singers = 6;
+        // They keep to one beat, as a chorus in a hot afternoon does - two
+        // run a beat a loop faster or slower, slipping out of step and back.
+        double common = Math.round(6.0 * len) / len, phase0 = r.nextDouble();
+        for (int k = 0; k < singers; k++) {
+            double beat = common + (k == 4 ? 1.0 / len : (k == 5 ? -1.0 / len : 0.0));
+            Cicada c = new Cicada(r, beat, phase0 + (r.nextDouble() - 0.5) * 0.10,
+                    k == 0 ? 1.0 : 0.45 + r.nextDouble() * 0.4);
+            for (int i = 0; i < raw.length; i++) {
+                raw[i] += (float) c.next();
             }
-            raw[i] = (float) v;
         }
+        // The air between: a faint hiss in the same band, so the chorus is
+        // never quite silent between the beats.
+        float[] air = Synth.buffer(len + fade);
+        Synth.tone(air, 0, len + fade, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        Synth.bandPass(air, 4300, 1.2);
+        Synth.mix(raw, air, 0, 0.10 * rms(raw) / Math.max(1e-9, rms(air)));
         float[] out = new float[n];
         System.arraycopy(raw, 0, out, 0, n);
         for (int i = 0; i < extra; i++) {
             double w = i / (double) extra;
             out[i] = (float) (raw[n + i] * (1 - w) + raw[i] * w);
         }
+        Synth.highPass(out, 2200);
+        Synth.lowPass(out, 7500);
         Synth.normalize(out, 0.55f);
         return out;
     }
 
-    private static final double CICADA_GAIN = 0.35;
+    private static double rms(float[] a) {
+        double sum = 0;
+        for (float v : a) {
+            sum += v * v;
+        }
+        return Math.sqrt(sum / Math.max(1, a.length));
+    }
 
-    /**
-     * A single cicada: a high tone (3.8-4.7 kHz) cut by a soft pulse of
-     * about 16-26 Hz, chirping in bursts with pauses.
-     */
+    /** One cicada: a beat, a click train inside it, and the ring of each click. */
     private static final class Cicada {
+        private final double beat, duty, clickRate, gain;
+        private final Ring[] rings;
         private final Random rng;
-        private double freq;
-        private double pulseRate;
-        private boolean chirping;
-        private double timer;
-        private double env;
-        private double phase;
-        private double pulsePhase;
+        private double beatPhase, clickPhase;
+        private int i;
 
-        Cicada(Random rng) {
+        Cicada(Random rng, double beat, double phase, double gain) {
             this.rng = rng;
-            freq = 3800 + rng.nextDouble() * 900;
-            pulseRate = 16 + rng.nextDouble() * 10;
-            // Different starting phases for each singer.
-            timer = rng.nextDouble() * 2.0;
-            pulsePhase = rng.nextDouble();
+            this.gain = gain;
+            this.beat = beat;
+            duty = 0.55 + rng.nextDouble() * 0.10;
+            clickRate = 200 + rng.nextDouble() * 18;
+            beatPhase = phase;
+            double body = 4500 + rng.nextDouble() * 450;
+            rings = new Ring[]{
+                new Ring(body, 14, 1.0),
+                new Ring(body * 0.82, 12, 0.6),
+                new Ring(2700 + rng.nextDouble() * 200, 10, 0.12),
+                new Ring(5800 + rng.nextDouble() * 400, 8, 0.15)
+            };
         }
 
-        double next(double t) {
-            timer -= 1.0 / Synth.RATE;
-            if (timer <= 0) {
-                chirping = !chirping;
-                if (chirping) {
-                    // A burst of chirping, each one a little different.
-                    timer = 0.6 + rng.nextDouble() * 1.6;
-                    freq = 3800 + rng.nextDouble() * 900;
-                    pulseRate = 16 + rng.nextDouble() * 10;
-                } else {
-                    timer = 0.4 + rng.nextDouble() * 2.4;
-                }
+        double next() {
+            i++;
+            beatPhase += beat / Synth.RATE;
+            double p = beatPhase - Math.floor(beatPhase);
+            // On for a little over half the beat, with a quick swell and a
+            // slower fall, nearly silent between.
+            double gate;
+            if (p < 0.06) {
+                gate = p / 0.06;
+            } else if (p < duty) {
+                gate = 1.0;
+            } else if (p < duty + 0.12) {
+                gate = 1.0 - (p - duty) / 0.12;
+            } else {
+                gate = 0.0;
             }
-            // Soft attack and release of each burst.
-            env += ((chirping ? 1.0 : 0.0) - env) * 0.002;
-            if (env < 0.001) {
-                return 0;
+            gate = gate * gate * (3 - 2 * gate) * 0.95 + 0.012;
+            double kick = 0;
+            clickPhase += clickRate * (1 + 0.015 * (rng.nextDouble() - 0.5)) / Synth.RATE;
+            if (clickPhase >= 1.0) {
+                clickPhase -= 1.0;
+                kick = gate * (0.7 + 0.3 * rng.nextDouble());
             }
-            pulsePhase += pulseRate / Synth.RATE;
-            double pulse = Math.max(0, Math.sin(2 * Math.PI * pulsePhase));
-            // Rounded pulses rather than a saw.
-            pulse *= pulse;
-            // A slight drift of the tone.
-            double f = freq * (1 + 0.004 * Math.sin(2 * Math.PI * 2.3 * t));
-            phase += 2 * Math.PI * f / Synth.RATE;
-            return Math.sin(phase) * pulse * env * CICADA_GAIN;
+            // A breath of noise in the exciter keeps the ring from sounding
+            // like a pure electronic tone.
+            double x = kick + (rng.nextDouble() * 2 - 1) * 0.04 * gate;
+            double y = 0;
+            for (Ring ring : rings) {
+                y += ring.next(x);
+            }
+            return y * gain * 0.2;
+        }
+    }
+
+    /** A two-pole resonator: a click goes in, a short ring at one pitch comes out. */
+    private static final class Ring {
+        private final double a1, a2, b0;
+        private double y1, y2;
+
+        Ring(double freq, double q, double amp) {
+            double w = 2 * Math.PI * freq / Synth.RATE;
+            double rr = Math.exp(-Math.PI * (freq / q) / Synth.RATE);
+            a1 = -2 * rr * Math.cos(w);
+            a2 = rr * rr;
+            b0 = amp * (1 - rr);
+        }
+
+        double next(double x) {
+            double y = b0 * x - a1 * y1 - a2 * y2;
+            y2 = y1;
+            y1 = y;
+            return y;
         }
     }
 

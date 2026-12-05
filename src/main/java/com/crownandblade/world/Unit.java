@@ -152,12 +152,16 @@ public abstract class Unit implements java.io.Serializable {
         return 0f;
     }
 
+    /** A blow just landed: the figure blinks pale for a moment. Drawing only. */
+    public transient float flash;
+
     /** Applies a blow; true when it killed. */
     public boolean wound(int amount) {
         if (!alive()) {
             return false;
         }
         health -= Math.max(1, Math.round(amount * (1f - armour())));
+        flash = 1f;
         if (health <= 0) {
             health = 0;
             deadDays = 0f;

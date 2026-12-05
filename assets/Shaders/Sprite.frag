@@ -23,7 +23,7 @@ varying vec3 worldPos;
 void main() {
     vec4 aux = texture2D(m_AuxMap, texCoord);
 #ifdef SHADOW_PASS
-    float s = aux.a * teamColour.a;
+    float s = aux.a * min(1.0, teamColour.a);
     if (s < 0.01) {
         discard;
     }
@@ -37,6 +37,9 @@ void main() {
         discard;
     }
     vec3 rgb = c.rgb + aux.r * teamColour.rgb;
+    // Alpha past one is a hit: the figure blinks pale for a moment.
+    float hit = max(0.0, teamColour.a - 1.0);
+    rgb = mix(rgb, vec3(1.0, 0.96, 0.90), hit * 0.6);
 #ifdef HAS_TINT
     rgb *= m_Tint.rgb;
 #endif

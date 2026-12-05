@@ -1362,6 +1362,7 @@ public class BattleState extends BaseAppState {
         boolean alive = band != null && band.captain.alive();
         ambience.setCamp(alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f);
         ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f);
+        clashDust -= tpf;
         placeTimer -= tpf;
         if (placeTimer <= 0f) {
             placeTimer = 0.4f;
@@ -1982,6 +1983,8 @@ public class BattleState extends BaseAppState {
         return near * near * height;
     }
 
+    private float clashDust;
+
     /** Sounds for what the player can hear, news for what matters anywhere. */
     private void handleEvents() {
         for (Conflict.Event e : regionState.conflict.drainEvents()) {
@@ -1993,6 +1996,11 @@ public class BattleState extends BaseAppState {
                     // drown out the swords.
                     if (e.armed && ear > 0f) {
                         sparks.clash(e.x, e.z);
+                    }
+                    if (ear > 0f && clashDust <= 0f) {
+                        // Feet scuffing the ground where men close.
+                        dust.puff(e.x, e.z, 1);
+                        clashDust = 0.15f;
                     }
                     if (e.armed && clashCooldown <= 0f && ear > 0f) {
                         Sfx.play(Sfx.Cue.CLASH, ear, panOf(e.x, e.z));
