@@ -493,12 +493,26 @@ public class BattleState extends BaseAppState {
         // instead of the window hanging on the world map for seconds.
         world = new WorldMap(campaign.worldSeed());
         loader = new LoadingScreen(((SimpleApplication) app).getGuiNode(), app.getAssetManager(),
-                width, height, fontSize, world, campaign, region, STAGES);
+                width, height, fontSize, world, campaign, region, STAGES[0]);
         loadStage = -1;
     }
 
     /** What the loading screen says each stage is doing, and its share of the wait. */
-    private static final String[] STAGES = {"load.land", "load.terrain", "load.scenery", "load.band"};
+    private static final String[] STAGES = {"load.land", "load.shadows", "load.terrain", "load.tracks",
+        "load.scenery", "load.band"};
+
+    /**
+     * Each stage's share of the wait, as measured: painting the ground is
+     * most of it, so it runs a band of rows a frame and the bar moves on
+     * through it rather than stopping.
+     */
+    private static final float[] STAGE_WEIGHTS = {0.22f, 0.05f, 0.50f, 0.06f, 0.15f, 0.02f};
+
+    /** Rows of the ground's texture painted in one frame while loading. */
+    private static final int PAINT_ROWS = 160;
+
+    /** The ground's texture being painted while loading. */
+    private com.crownandblade.render.TerrainTexture.Painter groundPainter;
 
     /** The campaign chart, needed while the region is built. */
     private WorldMap world;
@@ -506,6 +520,11 @@ public class BattleState extends BaseAppState {
     private LoadingScreen loader;
     /** The stage just run; -1 before the first. */
     private int loadStage;
+
+    /** True until the region is built and the battle takes input. */
+    public boolean isLoading() {
+        return !isInitialized() || loader != null;
+    }
 
     /**
      * One step of building the region, run once a frame while the loading
@@ -515,15 +534,22 @@ public class BattleState extends BaseAppState {
      */
     private boolean loadStep() {
         Application app = getApplication();
+        boolean again = false;
         if (loadStage >= 0) {
             switch (loadStage) {
                 case 0:
                     loadLand(app);
                     break;
                 case 1:
-                    loadTerrain(app);
+                    groundPainter = TerrainMesh.painter(map, settlements.mask());
                     break;
                 case 2:
+                    again = groundPainter.paint(PAINT_ROWS);
+                    break;
+                case 3:
+                    loadTerrain(app);
+                    break;
+                case 4:
                     loadScenery(app);
                     break;
                 default:
@@ -531,7 +557,9 @@ public class BattleState extends BaseAppState {
                     break;
             }
         }
-        loadStage++;
+        if (!again) {
+            loadStage++;
+        }
         if (loadStage >= STAGES.length) {
             loader.detach();
             loader = null;
@@ -539,7 +567,14 @@ public class BattleState extends BaseAppState {
             bindInputs();
             return false;
         }
-        loader.stage(loadStage);
+        float done = 0f;
+        for (int k = 0; k < loadStage; k++) {
+            done += STAGE_WEIGHTS[k];
+        }
+        if (loadStage == 2 && groundPainter != null) {
+            done += STAGE_WEIGHTS[2] * groundPainter.progress();
+        }
+        loader.progress(done, STAGES[loadStage]);
         return true;
     }
 
@@ -595,7 +630,8 @@ public class BattleState extends BaseAppState {
 
     /** The ground: its mesh, its wear, its floods and streams. */
     private void loadTerrain(Application app) {
-        terrain = TerrainMesh.build(app.getAssetManager(), map, settlements.mask());
+        terrain = TerrainMesh.build(app.getAssetManager(), map, groundPainter.result(), groundPainter.size());
+        groundPainter = null;
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());
         trackTexture.update(0f, map.tracks(), settlements, false);

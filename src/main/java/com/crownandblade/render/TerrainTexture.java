@@ -33,22 +33,70 @@ public final class TerrainTexture {
     private static final WorldMap.Terrain[] TERRAINS = WorldMap.Terrain.values();
 
     public static byte[] paint(BattleMap map, VillageMask mask, int size) {
-        byte[] out = new byte[size * size * 4];
-        float span = BattleMap.span();
-        float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
-        float waterLine = map.waterLine();
-        Low low = new Low(span);
-        Shadows shadows = shadowsOf(map);
-        IntStream.range(0, size).parallel().forEach(ty -> {
-            float[] c = new float[3];
-            float[] w = new float[TERRAINS.length];
-            for (int tx = 0; tx < size; tx++) {
-                float x = (tx + 0.5f) / size * span;
-                float z = (ty + 0.5f) / size * span;
-                texel(map, mask, low, shadows, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
-            }
-        });
-        return out;
+        Painter p = new Painter(map, mask, size);
+        p.paint(size);
+        return p.result();
+    }
+
+    /**
+     * The painting done a band of rows at a time, so a loading screen can
+     * show it advancing: the slow noises and the hill shadows are worked out
+     * when it is made, the texels as the bands are asked for.
+     */
+    public static final class Painter {
+        private final BattleMap map;
+        private final VillageMask mask;
+        private final int size;
+        private final byte[] out;
+        private final float span = BattleMap.span();
+        private final float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
+        private final float waterLine;
+        private final Low low;
+        private final Shadows shadows;
+        private int row;
+
+        public Painter(BattleMap map, VillageMask mask, int size) {
+            this.map = map;
+            this.mask = mask;
+            this.size = size;
+            this.out = new byte[size * size * 4];
+            this.waterLine = map.waterLine();
+            this.low = new Low(span);
+            this.shadows = shadowsOf(map);
+        }
+
+        /**
+         * Paints up to the given number of further rows.
+         *
+         * @return true while rows remain
+         */
+        public boolean paint(int rows) {
+            int end = Math.min(size, row + rows);
+            IntStream.range(row, end).parallel().forEach(ty -> {
+                float[] c = new float[3];
+                float[] w = new float[TERRAINS.length];
+                for (int tx = 0; tx < size; tx++) {
+                    float x = (tx + 0.5f) / size * span;
+                    float z = (ty + 0.5f) / size * span;
+                    texel(map, mask, low, shadows, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
+                }
+            });
+            row = end;
+            return row < size;
+        }
+
+        /** Share of the rows painted, 0..1. */
+        public float progress() {
+            return row / (float) size;
+        }
+
+        public int size() {
+            return size;
+        }
+
+        public byte[] result() {
+            return out;
+        }
     }
 
     /**

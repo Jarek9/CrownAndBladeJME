@@ -58,6 +58,17 @@ public final class TerrainMesh {
 
     // ------------------------------------------------------- playable region
     public static Geometry build(AssetManager assets, BattleMap map, VillageMask mask) {
+        int size = (int) BattleMap.span() * TerrainTexture.DENSITY;
+        return build(assets, map, TerrainTexture.paint(map, mask, size), size);
+    }
+
+    /** The painter for the ground's texture, to be run band by band before {@link #build}. */
+    public static TerrainTexture.Painter painter(BattleMap map, VillageMask mask) {
+        return new TerrainTexture.Painter(map, mask, (int) BattleMap.span() * TerrainTexture.DENSITY);
+    }
+
+    /** The ground with its texture already painted. */
+    public static Geometry build(AssetManager assets, BattleMap map, byte[] rgba, int size) {
         int n = BattleMap.VERTS;
         float span = BattleMap.span();
         float[] pos = new float[n * n * 3];
@@ -83,8 +94,6 @@ public final class TerrainMesh {
 
         // The ground is painted, not vertex-coloured: four texels to a world
         // unit carry detail and light the one-unit grid never could.
-        int size = (int) span * TerrainTexture.DENSITY;
-        byte[] rgba = TerrainTexture.paint(map, mask, size);
         Image image = new Image(Image.Format.RGBA8, size, size,
                 BufferUtils.createByteBuffer(rgba), ColorSpace.Linear);
         Texture2D texture = new Texture2D(image);

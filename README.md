@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update107** (2026-12-05)
+Ostatnia aktualizacja: **update108** (2026-12-05)
 
 ---
 
@@ -294,6 +294,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - W tym czasie widać ekran ładowania (`LoadingScreen`): wieczorne niebo z ekranu tytułowego, a na dębowej desce nazwę regionu, miniaturę jego terenu i cechy z opisem.
 - Pod deską jest pasek postępu, który napełnia się według zmierzonego udziału etapów (22/58/15/5%), i napis, co się właśnie dzieje (`load.*` w 10 językach).
 - Klawisze i mysz podpinają się dopiero po zbudowaniu regionu.
+- update108: malowanie tekstury terenu (ok. 50% czekania) idzie pasami po 160 wierszy na klatkę (`TerrainTexture.Painter`, `TerrainMesh.painter` / `build(..., rgba, size)`), więc pasek rośnie płynnie przez kilkanaście klatek.
+  - Etapy: ziemie i osady → cienie wzgórz → kształtowanie terenu (pasami) → drogi i nurt rzek → lasy i zwierzyna → drużyna.
+  - `BattleState.isLoading()` mówi, czy bitwa jeszcze się buduje (używają go testy headless).
 
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
@@ -440,7 +443,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update107** | Ekran ładowania bitwy: deska z nazwą regionu, miniaturą i cechami, pasek postępu i nazwa etapu; budowa regionu w 4 etapach po klatce. |
+| **update108** | Ładowanie: tekstura terenu malowana pasami po klatce, pasek postępu rośnie płynnie, 6 etapów z własnymi napisami. |
+| update107 | Ekran ładowania bitwy: deska z nazwą regionu, miniaturą i cechami, pasek postępu i nazwa etapu; budowa regionu w 4 etapach po klatce. |
 | update106 | Mapa świata: karta regionu z miniaturą terenu, liczbą wiosek i rywali, trudnością, udziałem terenu i opisem cech. |
 | update105 | Mapa świata: nowo otwarte regiony wyłaniają się płatami spod mgły, sepia przechodzi w kolor, podmuch wiatru. |
 | update104 | Po zwycięstwie drużyna odmaszerowuje kolumną (kamera za nią), a na mapie świata chorągiew spada na zdobyte pole z bębnem i kurzem. |
@@ -527,7 +531,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Ładowanie**: najdłuższy etap (teren, ok. 60% czasu) rozbić na mniejsze kroki (siatka, tekstura śladów, powodzie, nurt), żeby pasek postępu rósł płynniej.
+1. **Ładowanie**: przy wczytywaniu zapisanej bitwy pokazać na desce stan z zapisu (dzień, pora roku, podbój w %), a nie tylko cechy regionu.
 
 ---
 

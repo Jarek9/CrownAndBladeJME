@@ -30,22 +30,16 @@ import com.simsilica.lemur.component.IconComponent;
  */
 final class LoadingScreen {
 
-    /** Rough share of the wait each stage takes, measured; the bar follows it. */
-    private static final float[] WEIGHTS = {0.22f, 0.58f, 0.15f, 0.05f};
-
     private static final int PREVIEW = 200;
 
     private final Node root = new Node("loading");
     private final TitleBackdrop backdrop;
-    private final String[] stages;
     private final Label doing;
     private final Geometry fill;
     private final float barWidth;
-    private float shown, target;
 
     LoadingScreen(Node parent, AssetManager assets, float width, float height, float fontSize,
-                  WorldMap world, Campaign campaign, int region, String[] stages) {
-        this.stages = stages;
+                  WorldMap world, Campaign campaign, int region, String first) {
         backdrop = new TitleBackdrop(assets, width, height, campaign.worldSeed());
         root.attachChild(backdrop.node());
 
@@ -107,7 +101,7 @@ final class LoadingScreen {
         this.width = width;
 
         parent.attachChild(root);
-        stage(0);
+        progress(0f, first);
     }
 
     private final float barX, doingY, width;
@@ -121,20 +115,18 @@ final class LoadingScreen {
         return g;
     }
 
-    /** The stage about to run: the bar fills to where it starts, the line names it. */
-    void stage(int i) {
-        float done = 0f;
-        for (int k = 0; k < i && k < WEIGHTS.length; k++) {
-            done += WEIGHTS[k];
+    /**
+     * How far the build has got, 0..1, and what it is doing now. Each step
+     * blocks its frame, so the bar is set at once rather than eased.
+     */
+    void progress(float done, String key) {
+        fill.setLocalScale(Math.max(0.001f, barWidth * Math.min(1f, done)), 1f, 1f);
+        String text = I18n.get(key);
+        if (!text.equals(doing.getText())) {
+            doing.setText(text);
+            float w = doing.getPreferredSize().x;
+            doing.setLocalTranslation(width * 0.5f - w * 0.5f, doingY, 6f);
         }
-        target = Math.min(1f, done);
-        // A stage blocks the frame, so the bar is set at once rather than eased.
-        shown = target;
-        fill.setLocalScale(Math.max(0.001f, barWidth * shown), 1f, 1f);
-        String text = I18n.get(stages[Math.min(i, stages.length - 1)]);
-        doing.setText(text);
-        float w = doing.getPreferredSize().x;
-        doing.setLocalTranslation(width * 0.5f - w * 0.5f, doingY, 6f);
     }
 
     void update(float tpf) {
