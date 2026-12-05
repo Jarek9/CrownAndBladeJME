@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update110** (2026-12-05)
+Ostatnia aktualizacja: **update111** (2026-12-05)
 
 ---
 
@@ -300,6 +300,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update110: pod paskiem postępu wyświetla się losowa porada z rozgrywki (`loadtip.1`–`loadtip.12` w 10 językach), zmieniana co 4,5 s według zegara rzeczywistego. Porady dotyczą m.in. obozu, brodów, marszu forsownego, zbierania łupów, głodu i dezercji, deszczu, kamiennych kręgów, poruczników, weteranów, postaw, gołębi i warunku zwycięstwa.
 - update109: przy wczytywaniu zapisanej bitwy deska pokazuje pod miniaturą stan z zapisu: datę (rok, pora roku, dzień), podbój w % wobec progu zwycięstwa, wioski pod sztandarem gracza oraz liczbę ludzi i żywność drużyny (`load.saved`, `load.savedband`).
 
+**Przelot kamery na starcie (update111)**
+- Nowa bitwa otwiera się widokiem całego regionu z wysoka. W ok. 2,4 s kamera opada na drużynę gracza: zoom maleje po krzywej logarytmicznej, a widok przesuwa się nad drużynę, więc ta ląduje na środku.
+- Każdy klawisz, klik albo kółko myszy od razu kończy przelot, a to naciśnięcie nie wywołuje nic więcej. Wczytana bitwa przelotu nie ma.
+- Poprawka błędu z update97: strzała myśliwego do zwierzyny nie ma strzelca, a zdarzenie `IMPACT` odwoływało się do jego frakcji, co kończyło się `NullPointerException` w `Conflict.advance`.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -445,7 +450,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update110** | Ekran ładowania: 12 porad z rozgrywki w 10 językach, zmienianych co 4,5 s. |
+| **update111** | Przelot kamery nad regionem na starcie bitwy (pomijany); poprawka NPE przy strzale myśliwego. |
+| update110 | Ekran ładowania: 12 porad z rozgrywki w 10 językach, zmienianych co 4,5 s. |
 | update109 | Ładowanie zapisanej bitwy: na desce data z zapisu, podbój, wioski gracza i stan drużyny. |
 | update108 | Ładowanie: tekstura terenu malowana pasami po klatce, pasek postępu rośnie płynnie, 6 etapów z własnymi napisami. |
 | update107 | Ekran ładowania bitwy: deska z nazwą regionu, miniaturą i cechami, pasek postępu i nazwa etapu; budowa regionu w 4 etapach po klatce. |
@@ -535,7 +541,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: krótki „przelot” kamery nad regionem na samym starcie (od widoku całości do obozu gracza, ok. 2 s, pomijany kliknięciem).
+1. **Bitwa**: na starcie, podczas przelotu, nad wioskami regionu na chwilę unoszą się ich nazwy w barwach właścicieli (jak opisy na mapie), znikające przy lądowaniu kamery.
 
 ---
 

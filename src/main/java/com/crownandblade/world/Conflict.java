@@ -167,7 +167,9 @@ public final class Conflict implements java.io.Serializable {
             if (a.age >= a.duration) {
                 arrows.remove(i);
                 boolean struck = a.damage > 0 && a.target.distanceTo(a.x1, a.z1) < 1.6f;
-                Event impact = new Event(EventKind.IMPACT, a.x1, a.z1, a.shooter.faction(), null);
+                // A hunter's shot at game is drawn too, but has no shooter.
+                Event impact = new Event(EventKind.IMPACT, a.x1, a.z1,
+                        a.shooter == null ? null : a.shooter.faction(), null);
                 impact.armed = struck;
                 events.add(impact);
                 if (struck) {

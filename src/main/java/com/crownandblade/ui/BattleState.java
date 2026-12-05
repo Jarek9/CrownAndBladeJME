@@ -235,6 +235,14 @@ public class BattleState extends BaseAppState {
                 shiftHeld = pressed;
                 return;
             }
+            if (intro >= 0f) {
+                // Any key or click during the opening flight ends it; that
+                // press does nothing else.
+                if (pressed) {
+                    endIntro();
+                }
+                return;
+            }
             // While the menu is up, the map behind it does not take clicks;
             // nor does it under the dock or the top bar.
             if ((IN_MINIMAP.equals(name) || IN_ORDER.equals(name)) && pressed && overInterface()) {
@@ -452,6 +460,10 @@ public class BattleState extends BaseAppState {
     private final AnalogListener analog = new AnalogListener() {
         @Override
         public void onAnalog(String name, float value, float tpf) {
+            if (intro >= 0f) {
+                endIntro();
+                return;
+            }
             switch (name) {
                 case IN_ZOOM_IN:
                     zoomAtCursor((float) Math.exp(-value * ZOOM_STEP));
@@ -567,6 +579,61 @@ public class BattleState extends BaseAppState {
     /** The stage just run; -1 before the first. */
     private int loadStage;
 
+    // ---------------------------------------------------------------- intro
+
+    /*
+     * A new battle opens with the camera high over the whole region, the
+     * way a general first sees a country on the map, and glides down onto
+     * the player's band in a couple of seconds: the lie of the land first,
+     * then the men. Any key, click or turn of the wheel lands it at once.
+     */
+    private static final float INTRO_SECONDS = 2.4f;
+    private static final float INTRO_ZOOM = 300f;
+
+    /** Seconds into the opening flight; negative when there is none. */
+    private float intro = -1f;
+    private float introZoomEnd;
+
+    private void startIntro() {
+        intro = 0f;
+        introZoomEnd = zoomTarget;
+        float half = BattleMap.span() * 0.5f;
+        focus.set(half, 0f, half);
+        focusTarget.set(focus);
+        zoom = zoomTarget = INTRO_ZOOM;
+        focusGround = Math.max(0f, map.elevationAt(half, half));
+        applyCamera();
+    }
+
+    private void stepIntro(float tpf) {
+        intro += Math.min(tpf, 0.05f);
+        float t = Math.min(1f, intro / INTRO_SECONDS);
+        float e = t * t * (3f - 2f * t);
+        float half = BattleMap.span() * 0.5f;
+        Warband b = commanded();
+        float bx = b.captain.alive() ? b.x() : half, bz = b.captain.alive() ? b.z() : half;
+        // Zoom falls along a log curve, so the descent feels even all the
+        // way down instead of crawling at the end; the view slides across
+        // a little ahead of it, so the band is in the middle on landing.
+        float slide = Math.min(1f, e * 1.25f);
+        focus.set(half + (bx - half) * slide, 0f, half + (bz - half) * slide);
+        focusTarget.set(focus);
+        zoom = zoomTarget = (float) (INTRO_ZOOM * Math.pow(introZoomEnd / INTRO_ZOOM, e));
+        applyCamera();
+        if (t >= 1f) {
+            intro = -1f;
+        }
+    }
+
+    private void endIntro() {
+        intro = -1f;
+        Warband b = commanded();
+        if (b.captain.alive()) {
+            focusTarget.set(b.x(), 0f, b.z());
+        }
+        zoomTarget = introZoomEnd;
+    }
+
     /** True until the region is built and the battle takes input. */
     public boolean isLoading() {
         return !isInitialized() || loader != null;
@@ -611,6 +678,9 @@ public class BattleState extends BaseAppState {
             loader = null;
             world = null;
             bindInputs();
+            if (resume == null) {
+                startIntro();
+            }
             return false;
         }
         float done = 0f;
@@ -1205,6 +1275,9 @@ public class BattleState extends BaseAppState {
             edgeScroll(tpf);
         }
 
+        if (intro >= 0f) {
+            stepIntro(tpf);
+        }
         boolean moved = false;
         if (Math.abs(zoomTarget - zoom) > 0.01f) {
             // Exponential approach: identical feel at 30 and at 240 fps.
