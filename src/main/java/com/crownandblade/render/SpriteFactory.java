@@ -34,41 +34,6 @@ public final class SpriteFactory {
         CACHE.clear();
     }
 
-    // ------------------------------------------------------------- weather
-    public static Shape raindrop() {
-        return CACHE.computeIfAbsent("raindrop", k -> buildRaindrop());
-    }
-
-    public static Shape snowflake() {
-        return CACHE.computeIfAbsent("snowflake", k -> buildSnowflake());
-    }
-
-    private static Shape buildRaindrop() {
-        Shape.Builder b = Shape.builder();
-        ColorRGBA core = new ColorRGBA(0.66f, 0.76f, 0.94f, 1f);
-        ColorRGBA tail = new ColorRGBA(0.42f, 0.52f, 0.74f, 1f);
-        // A streak, not a droplet: at speed a drop is a smear, and a round
-        // bead reads as hail.
-        b.line(0.05, 0.02, -0.04, 0.90, 0.035, tail);
-        b.line(0.05, 0.02, 0.00, 0.42, 0.045, core);
-        b.ellipse(0.05, 0.03, 0.045, 0.06, core);
-        return b.build();
-    }
-
-    private static Shape buildSnowflake() {
-        Shape.Builder b = Shape.builder();
-        ColorRGBA white = new ColorRGBA(0.97f, 0.98f, 1.0f, 1f);
-        ColorRGBA halo = new ColorRGBA(0.82f, 0.88f, 0.98f, 1f);
-        b.ellipse(0, 0.5, 0.42, 0.42, halo);
-        for (int i = 0; i < 3; i++) {
-            double a = i * Math.PI / 3;
-            double dx = Math.cos(a) * 0.34, dy = Math.sin(a) * 0.34;
-            b.line(-dx, 0.5 - dy, dx, 0.5 + dy, 0.09, white);
-        }
-        b.ellipse(0, 0.5, 0.13, 0.13, white);
-        return b.build();
-    }
-
     // ------------------------------------------------------------- village
     public static Shape remnant(Remnants.Kind kind, int variant) {
         int form = Math.floorMod(variant, 4);

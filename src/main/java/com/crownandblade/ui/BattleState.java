@@ -17,7 +17,7 @@ import com.crownandblade.render.RemnantMesh;
 import com.crownandblade.render.SettlementMesh;
 import com.crownandblade.render.VegetationMesh;
 import com.crownandblade.render.WarbandMesh;
-import com.crownandblade.render.WeatherMesh;
+import com.crownandblade.render.Precipitation;
 import com.crownandblade.world.Fauna;
 import com.crownandblade.world.RegionTraits;
 import com.crownandblade.world.Vegetation;
@@ -158,7 +158,8 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Leaves leaves;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
-    private Geometry weatherGeom;
+    /** Rain and snow, moved on the card; built on the first frame. */
+    private Precipitation precipitation;
     private Geometry remnantGeom;
     private int builtRemnantRevision = Integer.MIN_VALUE;
     private Geometry arrowGeom;
@@ -1207,15 +1208,12 @@ public class BattleState extends BaseAppState {
         }
         checkOutcome();
 
-        weather.advance(tpf, focus.x, focus.z);
-        if (weatherGeom != null) {
-            weatherGeom.removeFromParent();
-            weatherGeom = null;
+        weather.advance(tpf);
+        if (precipitation == null) {
+            precipitation = new Precipitation(getApplication().getAssetManager());
+            worldNode.attachChild(precipitation.node());
         }
-        if (weather.isFalling()) {
-            weatherGeom = WeatherMesh.build(getApplication().getAssetManager(), weather);
-            worldNode.attachChild(weatherGeom);
-        }
+        precipitation.update(weather, realTime, focus.x, map.groundAt(focus.x, focus.z), focus.z, zoom, airWind());
 
         for (java.util.Iterator<float[]> it = worldSprites.burning.iterator(); it.hasNext();) {
             float[] f = it.next();

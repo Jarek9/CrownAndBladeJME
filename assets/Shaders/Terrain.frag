@@ -306,6 +306,18 @@ void main() {
                 float rim = smoothstep(0.46, 0.56, w * 0.55 + blob * 0.55) * m_Wet * (1.0 - puddle);
                 rgb *= 1.0 - 0.18 * rim;
                 rgb = mix(rgb, vec3(0.56, 0.61, 0.67), puddle * 0.72);
+                // While it still rains, the puddles ring with the drops,
+                // the same rings as on open water but finer and quicker.
+                if (m_Rain > 0.0 && puddle > 0.05) {
+                    vec2 rp = wp * 2.2;
+                    vec2 rc = floor(rp);
+                    float rh = hash(rc + 1.9);
+                    vec2 rf = fract(rp) - (vec2(hash(rc + 4.4), hash(rc + 8.2)) * 0.5 + 0.25);
+                    float age = fract(m_Time * 1.3 + rh);
+                    float ring = 1.0 - smoothstep(0.0, 0.05, abs(length(rf) - age * 0.40));
+                    ring *= (1.0 - age) * step(1.0 - m_Rain * 0.9, hash(rc + floor(m_Time * 1.3 + rh)));
+                    rgb += vec3(0.16, 0.18, 0.20) * ring * puddle;
+                }
             }
         }
     }

@@ -1,0 +1,37 @@
+MaterialDef CnbPrecip {
+
+    MaterialParameters {
+        Float Time
+        Vector3 Focus
+        Float Box
+        Float Height
+        Float Fall
+        Vector2 Drift
+        Float Density
+        Float Width
+        Float Length
+        Float Alpha
+        Color Color
+        Boolean Snow
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Precip.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Precip.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+            ViewMatrix
+        }
+
+        Defines {
+            SNOW : Snow
+        }
+
+        RenderState {
+            Blend Alpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}
