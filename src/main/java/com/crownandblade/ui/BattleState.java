@@ -78,6 +78,11 @@ public class BattleState extends BaseAppState {
     private static final String IN_MINIMAP = "cnb-battle-minimap";
     private static final String IN_MUTE = "cnb-battle-mute";
     private static final String IN_FONT = "cnb-battle-font";
+    private static final String IN_FX = "cnb-battle-fx";
+    /** The finishing pass, kept on or off for the whole session. */
+    private static boolean lookEffects = true;
+    private com.jme3.post.FilterPostProcessor post;
+    private com.crownandblade.render.DioramaFilter diorama;
     private static final String IN_CAMP = "cnb-battle-camp";
     private static final String IN_RECRUIT = "cnb-battle-recruit";
     private static final String IN_FOOD = "cnb-battle-food";
@@ -378,6 +383,15 @@ public class BattleState extends BaseAppState {
                 case IN_MUTE:
                     Sfx.setMuted(!Sfx.isMuted());
                     break;
+                case IN_FX:
+                    // F7: the finishing pass on or off - for slow machines,
+                    // or for anyone who wants the plain picture.
+                    lookEffects = !lookEffects;
+                    if (diorama != null) {
+                        diorama.setEnabled(lookEffects);
+                    }
+                    log.post(I18n.get(lookEffects ? "msg.fx.on" : "msg.fx.off"));
+                    break;
                 case IN_FONT:
                     // F steps through the interface themes: every panel,
                     // rule and line of text changes together.
@@ -569,6 +583,17 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(leaves.geometry());
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
+        // The finishing pass: smoothed edges, the model-on-a-table softening
+        // and the colour grade.
+        post = new com.jme3.post.FilterPostProcessor(app.getAssetManager());
+        com.jme3.post.filters.FXAAFilter fxaa = new com.jme3.post.filters.FXAAFilter();
+        fxaa.setSubPixelShift(1f / 4f);
+        fxaa.setReduceMul(1f / 8f);
+        post.addFilter(fxaa);
+        diorama = new com.crownandblade.render.DioramaFilter();
+        diorama.setEnabled(lookEffects);
+        post.addFilter(diorama);
+        app.getViewPort().addProcessor(post);
 
         // Open on the player's own camp: the first thing to see is what he
         // commands, not the middle of an empty map.
@@ -713,6 +738,11 @@ public class BattleState extends BaseAppState {
         Vector3f eye = look.add(new Vector3f(1f, 1.15f, 1f).normalizeLocal().mult(1200f));
         cam.setLocation(eye);
         cam.lookAt(look, Vector3f.UNIT_Y);
+        if (diorama != null) {
+            // Sharp at the ground in the middle of the view; the softening
+            // scales with the zoom, so the look is the same at any height.
+            diorama.setFocus(1200f, zoom * 1.25f);
+        }
     }
 
     private void setZoomTarget(float value) {
@@ -914,6 +944,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_MINIMAP, new MouseButtonTrigger(MouseInput.BUTTON_LEFT));
         im.addMapping(IN_MUTE, new KeyTrigger(KeyInput.KEY_M));
         im.addMapping(IN_FONT, new KeyTrigger(KeyInput.KEY_F));
+        im.addMapping(IN_FX, new KeyTrigger(KeyInput.KEY_F7));
         im.addMapping(IN_ORDER, new MouseButtonTrigger(MouseInput.BUTTON_RIGHT));
         im.addMapping(IN_CAMP, new KeyTrigger(KeyInput.KEY_C));
         im.addMapping(IN_RECRUIT, new KeyTrigger(KeyInput.KEY_R));
@@ -941,7 +972,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NO, new KeyTrigger(KeyInput.KEY_N));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
-                IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
+                IN_MINIMAP, IN_MUTE, IN_FONT, IN_FX, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
                 IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
@@ -2279,6 +2310,11 @@ public class BattleState extends BaseAppState {
     @Override
     protected void cleanup(Application app) {
         ambience.stop();
+        if (post != null) {
+            app.getViewPort().removeProcessor(post);
+            post = null;
+            diorama = null;
+        }
         if (terrain != null) {
             terrain.removeFromParent();
             terrain = null;
@@ -2571,6 +2607,26 @@ public class BattleState extends BaseAppState {
         map.tracks().setWet(wetness);
         terrain.getMaterial().setFloat("Wet", wetness);
         terrain.getMaterial().setFloat("Rain", raining ? Math.min(1f, weather.intensity() + 0.3f) : 0f);
+        if (diorama != null) {
+            // Warm light in summer and autumn, cold in winter; rain greys it all.
+            float warmth;
+            switch (clock.season()) {
+                case SPRING:
+                    warmth = 0.3f;
+                    break;
+                case SUMMER:
+                    warmth = 0.6f;
+                    break;
+                case AUTUMN:
+                    warmth = 0.9f;
+                    break;
+                default:
+                    warmth = -0.7f;
+                    break;
+            }
+            float grey = weather.isFalling() ? 0.5f + 0.5f * weather.intensity() : 0f;
+            diorama.setGrade(warmth * (1f - 0.6f * grey), 1.08f - 0.16f * grey);
+        }
     }
 
     /** Wind for the chimney smoke: brisk under rain or snow, light otherwise. */

@@ -1,0 +1,37 @@
+MaterialDef CnbDiorama {
+
+    MaterialParameters {
+        Int BoundDrawBuffer
+        Int NumSamples
+        Int NumSamplesDepth
+        Texture2D Texture
+        Texture2D DepthTexture
+        // Linear depth of the ground in the middle of the view, and the depth
+        // span over which the picture goes from sharp to fully soft.
+        Float FocusDistance
+        Float FocusSpan
+        // Widest blur, in pixels, at the very edge of the depth range.
+        Float MaxBlur : 3.0
+        // 0 none .. 1 full: how much of the tilt-shift look to apply.
+        Float Strength : 1.0
+        // Light grade: warmth of the sunlit parts, cool of the shade, and saturation.
+        Float Warmth : 0.0
+        Float Saturation : 1.0
+        Vector2 Resolution
+    }
+
+    Technique {
+        VertexShader   GLSL300 GLSL150 GLSL100 : Common/MatDefs/Post/Post.vert
+        FragmentShader GLSL300 GLSL150 GLSL100 : Shaders/Post/Diorama.frag
+
+        WorldParameters {
+            FrustumNearFar
+        }
+
+        Defines {
+            BOUND_DRAW_BUFFER: BoundDrawBuffer
+            RESOLVE_MS : NumSamples
+            RESOLVE_DEPTH_MS : NumSamplesDepth
+        }
+    }
+}

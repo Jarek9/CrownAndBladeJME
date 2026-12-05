@@ -152,6 +152,38 @@ void main() {
             float stem = step(0.93, chash(floor(gp * 5.0)));
             rgb = mix(rgb, rgb * vec3(1.15, 1.18, 0.95), stem * 0.6 * grassy * close);
         }
+        // Close up, every kind of ground gets a grain of its own and a
+        // little relief: the painted texture holds four texels to a unit,
+        // which from near is a smooth wash. Bare earth and sand get a
+        // scatter of pebbles; heather gets its dark and flowering clumps.
+        float near = 1.0 - smoothstep(18.0, 60.0, m_Zoom);
+        if (near > 0.0) {
+            vec2 gp = worldPos.xz;
+            float n1 = cnoise(gp * 3.1);
+            float n2 = cnoise(gp * 8.3 + 7.1);
+            // Relief from a slow height noise, lit from the upper left.
+            float h0 = cnoise(gp * 1.6 + 2.3);
+            float hx = cnoise((gp + vec2(0.15, 0.0)) * 1.6 + 2.3);
+            float hz = cnoise((gp + vec2(0.0, 0.15)) * 1.6 + 2.3);
+            float relief = ((h0 - hx) * 0.6 + (h0 - hz) * 0.4) * 2.2;
+            float bare = 1.0 - grassy;
+            rgb *= 1.0 + ((n1 - 0.5) * 0.10 + (n2 - 0.5) * 0.08 * bare + relief * 0.10) * near;
+            float pebble = step(0.955, chash(floor(gp * 6.0))) * bare
+                         * (1.0 - smoothstep(0.30, 0.42, dot(rgb, vec3(0.30, 0.59, 0.11)) - 0.35));
+            vec2 pf = fract(gp * 6.0) - 0.5;
+            float round = 1.0 - smoothstep(0.18, 0.30, length(pf));
+            rgb = mix(rgb, rgb * vec3(1.20, 1.17, 1.10), pebble * round * 0.55 * near);
+            rgb = mix(rgb, rgb * 0.78, pebble * (1.0 - round) * step(length(pf + vec2(0.06, -0.06)), 0.3) * 0.3 * near);
+            // Heather: purple-brown ground. Darker woody clumps and pink
+            // flower heads in the light.
+            float heathy = smoothstep(0.0, 0.05, rgb.r - rgb.g) * smoothstep(-0.02, 0.04, rgb.b - rgb.g * 0.75);
+            if (heathy > 0.0) {
+                float clump = cnoise(gp * 4.2 + 13.0);
+                float bloom = step(0.80, chash(floor(gp * 9.0) + 3.0)) * smoothstep(0.45, 0.65, clump);
+                rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.30, clump) * heathy * near;
+                rgb = mix(rgb, vec3(0.62, 0.36, 0.52) * (0.8 + 0.4 * n2), bloom * 0.45 * heathy * near);
+            }
+        }
         // Cliffs: the painted texture is laid from straight above, so on a
         // steep face it smears into streaks. Strata drawn here in world
         // space - along the face, not down it - give the rock its grain.

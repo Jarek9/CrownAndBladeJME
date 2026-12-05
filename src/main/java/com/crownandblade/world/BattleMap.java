@@ -425,9 +425,16 @@ public final class BattleMap implements java.io.Serializable {
         if (moor == null) {
             return 0f;
         }
-        int ix = Math.max(0, Math.min(VERTS - 1, Math.round(x)));
-        int iz = Math.max(0, Math.min(VERTS - 1, Math.round(z)));
-        return moor[iz * VERTS + ix];
+        // Bilinear between the vertices: read the nearest one and the heath
+        // is painted in one-unit squares, a staircase along every edge.
+        int max = VERTS - 1;
+        float cx = Math.max(0f, Math.min(max, x)), cz = Math.max(0f, Math.min(max, z));
+        int x0 = (int) cx, z0 = (int) cz;
+        int x1 = Math.min(max, x0 + 1), z1 = Math.min(max, z0 + 1);
+        float fx = cx - x0, fz = cz - z0;
+        float top = moor[z0 * VERTS + x0] + (moor[z0 * VERTS + x1] - moor[z0 * VERTS + x0]) * fx;
+        float bot = moor[z1 * VERTS + x0] + (moor[z1 * VERTS + x1] - moor[z1 * VERTS + x0]) * fx;
+        return top + (bot - top) * fz;
     }
 
     /** Share of the dry land that is heather moor, 0..1. */

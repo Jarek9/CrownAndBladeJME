@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update66** (2026-12-04)
+Ostatnia aktualizacja: **update68** (2026-12-05)
 
 ---
 
@@ -90,6 +90,20 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
 - Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
 - Działa handel, rekrutacja i oddawanie broni.
+- Wędrowni kupcy (`Pedlars`, update67). Co 25–40 dni (nie zimą) z krawędzi mapy przychodzi kupiec z mułem jucznym. Niesie 3–5 mieczy i 6–11 sztab żelaza.
+  - Odwiedza 2–3 wioski, kolejno najbliższe, i zostaje w każdej na dzień. Potem odchodzi krawędzią mapy najbliższą ostatniej wiosce.
+  - W wioskach handluje:
+    - sprzedaje żelazo wioskom bez kopalni, które mają go mniej niż 6 (2.5 żywności za sztabę);
+    - sprzedaje miecz wiosce, która ma za mało broni (6 żywności);
+    - kupuje nadwyżkę wełny.
+  - Gracz kupuje miecze dla ludzi bez broni po 10 żywności: podchodzi wodzem i naciska T.
+  - Napady na kupca:
+    - bandy ruszają na niego z odległości do 170 jednostek;
+    - głodny rywal napada go w promieniu 80;
+    - gracz napada tylko w postawie agresywnej.
+  - Skutki napadu: rabuś zabiera zapasy kupca, jego miecze i 12 żywności. Wioski rabusia tracą 5% lojalności, a następny kupiec przychodzi po 30–45 dniach.
+  - Eskorta: armia gracza (min. 3 ludzi) w promieniu 22 chroni kupca, więc nikt go nie rusza. Gdy dotrze pod eskortą do wioski gracza, wioska zyskuje 6% lojalności, a wioska niezależna 10% przekonania do gracza.
+  - Kupiec ma czerwony strój, własną kartę po kliknięciu i znacznik na minimapie. Gra ogłasza jego przybycie, napad, pochwałę i odejście.
 - Ucieczka przed napadem (update62). Na alarm wszyscy, którzy nie walczą, uciekają do gródka swojego pana (do 90 jednostek), a gdy go nie ma, do gęstego lasu po stronie przeciwnej niż napastnik. Dopiero gdy nie ma ani jednego, ani drugiego, zostają na placu. Bandyci zabierają wtedy 35% żywności zamiast 60%. Gracz dostaje komunikat o ucieczce ze swojej wioski.
 - Dożynki (update62). Późną jesienią (dni 118–140 roku) wieś z pełnymi spichrzami, bez alarmu i zarazy, raz w roku urządza święto.
   - Wszyscy stają w kręgu wokół dużego ogniska na placu, z poświatą i dymem.
@@ -122,6 +136,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Bandy (`Bandits`), zwierzęta (`Fauna`) i porucznicy.
 
 **Grafika i dźwięk**
+- Końcowy przebieg obrazu (update68, `DioramaFilter` + `Shaders/Post/Diorama.frag`, FXAA z jme3-effects):
+  - efekt „makiety na stole” (tilt-shift): środek widoku jest ostry, a bliższy i dalszy teren łagodnie się rozmywa. Rozmycie zależy od głębi, więc wzgórza zachowują się poprawnie, a jego zakres rośnie z oddaleniem kamery;
+  - lekkie wyostrzenie środka i wygładzanie krawędzi (FXAA);
+  - korekcja barw według pory roku: wiosną i latem ciepłe światło, jesienią złote, zimą chłodne; w deszczu obraz szarzeje;
+  - przełącznik efektów pod klawiszem F7 (opis jest na liście klawiszy F2).
+- Z bliska każdy grunt ma ziarno i drobną rzeźbę (update68). Goła ziemia i piasek mają kamyki, a wrzos ciemne kępy i różowe kwiaty.
 - Teren jest wypiekany do tekstury z shaderem: mokro, deszcz, ślady.
 - Dym, iskry, poświata i pył.
 - Animowane figury: 16 klatek na 8 kierunków.
@@ -158,7 +178,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 
 ## 3. Planowane funkcjonalności (backlog)
 
-Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 opcje gracza, 6 grafika, 7 optymalizacja.
+Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 opcje gracza, 6 grafika, 7 optymalizacja. Od update68 kolejne iteracje skupiają się na oprawie wizualno-dźwiękowej (6) oraz optymalizacji i refaktoryzacji (7).
 
 **Świat**
 - [x] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby (update52).
@@ -180,6 +200,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Młyn wodny przy rzece jako bonus do żywności (update65).
 
 **NPC**
+- [x] Wędrowni kupcy na drogach: handel, napady band i rywali, eskorta gracza (update67).
 - [ ] Wieśniacy przechodzą mostem na pola i do lasów po drugiej stronie rzeki (widoczne codzienne przeprawy).
 - [x] Rybacy na brzegu rzeki. Brzegi rzek od dawna są łowiskami: w 17 wioskach rybacy łowią wyłącznie z brzegu rzeki (sprawdzone w update66).
 - [x] Mieszkańcy uciekają do gródka lub lasu przy napadzie (update62).
@@ -196,7 +217,16 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Rozkaz „Broń przeprawy” dla gracza.
 - [x] Zlecenie wiosce budowy mostu, grobli lub młyna w zamian za żywność (update66).
 
-**Grafika**
+**Grafika i dźwięk**
+- [x] Końcowy przebieg obrazu: tilt-shift, korekcja barw, FXAA, F7 (update68).
+- [x] Szczegóły gruntu z bliska, wrzos bez schodków (update68).
+- [ ] Oświetlenie terenu w shaderze: słońce zależne od pory dnia, miękkie cienie wzgórz, mgła poranna w dolinach.
+- [ ] Woda: kolor zależny od głębi, piana przy brzegach i brodach, nurt rzeki w shaderze, odbicia nieba.
+- [ ] Pogoda: krople deszczu na ekranie, płatki śniegu, mgła, wiatr kołyszący drzewami i zbożem.
+- [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, kurz spod nóg, błysk przy trafieniu, efektowne smugi strzał.
+- [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
+- [ ] Dźwięk przestrzenny: odległość i panorama dla otoczenia (fale, rzeka, las, wieś), pogłos w dolinach.
+- [ ] Bogatsza muzyka: motywy pór roku, narastające napięcie w bitwie.
 - [ ] Odbicia i piana przy brodach, przepływ wody w shaderze.
 - [x] Most na minimapie (update65).
 
@@ -211,7 +241,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update66** | Groble przez bagna (`Roads.causewayRoute/layCauseway`, `BattleMap.buildCauseway/causeways`, `Settlements.causeways`, bale w `BridgeMesh`, minimapa, komunikaty). Błotnista droga przez bagno (`Unit`, `Pathfinder`). Zlecenia budowy w panelu handlu (`Settlements.works/commission`, `Warband.WORKS_PRICE`). Postęp budów na karcie wsi. Ochrona przed otwarciem panelu handlu poza zasięgiem. |
+| **update68** | Oprawa I: `DioramaFilter` (tilt-shift wg głębi, wyostrzenie, korekcja barw pór roku i deszczu), FXAA, klawisz F7. Ziarno i rzeźba gruntu z bliska, kępy i kwiaty wrzosu w shaderze terenu. Dwuliniowe `moorAt` (koniec schodków na wrzosowiskach). |
+| update67 | Wędrowni kupcy: `Pedlars` (przybycie, trasa, handel w wioskach, napady, eskorta, odejście), sprite muła jucznego (`Animals.mule`), postać kupca w `WorldSprites`, karta `Picker.Kind.PEDLAR`, minimapa, komunikaty, zakup mieczy klawiszem T, cele band (`Bandits`) i głodnych rywali (`Rival.robPedlar`), `Warband.receiveArms`. |
+| update66 | Groble przez bagna (`Roads.causewayRoute/layCauseway`, `BattleMap.buildCauseway/causeways`, `Settlements.causeways`, bale w `BridgeMesh`, minimapa, komunikaty). Błotnista droga przez bagno (`Unit`, `Pathfinder`). Zlecenia budowy w panelu handlu (`Settlements.works/commission`, `Warband.WORKS_PRICE`). Postęp budów na karcie wsi. Ochrona przed otwarciem panelu handlu poza zasięgiem. |
 | update65 | Młyny wodne (`Settlements.mills`, `millSite`, `BattleMap.riverPointNear`, `Structures.mill`, karta, komunikat), zbiory ×1.2. Zasadzki i kryjówki band w trzcinie (`Concealment.cover`). Mosty na minimapie. Okienkowe `Pathfinder.refresh` przy mostach. |
 | update64 | Życie na jeziorach: `BattleMap.isLake/isFishingWater`, łodzie rybackie i wyskakujące ryby na jeziorach. Optymalizacja tekstury terenu: wolne szumy liczone na siatce co pół jednostki, ok. 20% szybciej. |
 | update63 | Jeziora: wypełnianie zagłębień algorytmem priority-flood, wybór głębokich i dużych zagłębień w głębi lądu, płaskie dno, woda w `riverDepth`, komunikat startowy. Mokradła liczone przed jeziorami. |
@@ -256,10 +288,13 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 ## 5. Kolejne zadania rozwojowe (następna iteracja)
 
-1. **Wędrowni kupcy na drogach**: karawany między wioskami, które bandy i rywale mogą napadać, a gracz może ich chronić.
-2. **Rywal i brody**: wybór brodu do natarcia, unikanie ataku przez bród na broniony brzeg.
-3. **Naprawa P1** (zawieszone oblężenie rywala).
-4. Wieśniacy widocznie przechodzą mostem na pola i do lasów po drugiej stronie rzeki.
+Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
+
+1. **Oświetlenie terenu**: słońce zależne od pory dnia, miękkie cienie wzgórz, poranna mgła w dolinach.
+2. **Woda**: kolor zależny od głębi, piana przy brzegach i brodach, widoczny nurt rzek.
+3. **Dźwięk**: przestrzenne otoczenie (fale, rzeka, las, wieś) według położenia kamery, bogatsze bitwy.
+4. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
+5. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
 
 ---
 
@@ -277,6 +312,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `PedlarTest -Ddays=N [-Descort=1] <region>` (update67): przybycia, napady, pochwały i odejścia kupców; z `-Descort` armia gracza idzie obok kupca.
+- `PedlarSave` (update67): zapis i odczyt regionu z kupcem w drodze.
 - `CausewayProbe` (update66): kandydaci na groble we wszystkich 25 regionach.
 - `CausewayDbg -Ddays=N <region>` (update66): plany grobli, postęp drewna i zbudowane groble.
 - `CommissionTest <region>` (update66): opłacone budowy i dzień ich ukończenia.
