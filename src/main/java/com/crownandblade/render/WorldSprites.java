@@ -611,21 +611,42 @@ public final class WorldSprites {
 
     private void flames(Settlement.House h, float ground, float realTime) {
         int seed = (int) (h.x * 13 + h.z * 7);
-        for (int k = 0; k < 4; k++) {
-            float ox = (float) Math.cos(seed + k * 1.9) * 1.1f;
-            float oz = (float) Math.sin(seed + k * 1.9) * 0.9f;
-            float y = ground + 1.4f + (k % 2) * 0.9f;
-            float size = 1.1f + 0.3f * (k % 3);
+        // Tongues of flame along the roof, each leaping and sinking on its
+        // own clock; the middle ones the tallest.
+        for (int k = 0; k < 6; k++) {
+            float ox = (float) Math.cos(seed + k * 1.9) * 1.2f;
+            float oz = (float) Math.sin(seed + k * 1.9) * 1.0f;
+            float leap = 0.85f + 0.25f * (float) Math.sin(realTime * (6.5f + k * 1.3f) + k * 2.1f);
+            float y = ground + 1.3f + (k % 2) * 0.9f + (k == 2 || k == 3 ? 0.4f : 0f);
+            float size = (1.05f + 0.3f * (k % 3)) * leap;
             batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
                     size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
         }
         if (glow != null) {
-            glow.pool(h.x, ground, h.z, 8f, 0.42f, realTime, (h.x * 0.07f) % 1f);
+            // The fire lights the ground round it, and the light breathes.
+            glow.pool(h.x, ground, h.z, 11f, 0.62f, realTime, (h.x * 0.07f) % 1f);
         }
+        // Smoke and embers start at the front of the roof, where the flames
+        // are drawn, so the house picture does not hide them.
+        float fx = h.x + 0.55f * LIFT_HOUSE * 0.6f, fy = ground + 0.63f * LIFT_HOUSE * 0.6f;
+        float fz = h.z + 0.55f * LIFT_HOUSE * 0.6f;
         if (smoke != null) {
-            // A burning roof throws up a thick, dark column.
-            smoke.column(h.x, ground + 3.2f, h.z, realTime * 1.6f, (h.x * 0.07f) % 1f, 7, 1.1f, 0.55f, 0.30f);
+            // A burning roof throws up a thick black column, and a browner
+            // one beside it.
+            float seedF = (h.x * 0.07f) % 1f;
+            smoke.column(fx, fy + 3.0f, fz, realTime * 1.4f, seedF, 9, 1.7f, 0.95f, 0.18f);
+            smoke.column(fx + 0.8f, fy + 2.6f, fz - 0.5f, realTime * 1.2f, (seedF + 0.37f) % 1f, 7, 1.3f, 0.85f, 0.30f);
         }
+        if (sparks != null && (int) (realTime * 30f + seed) % 2 == 0) {
+            sparks.ember(fx, fy + 2.2f, fz, wind);
+        }
+    }
+
+    private Sparks sparks;
+
+    /** Where the embers of burning roofs fly. */
+    public void setSparks(Sparks sparks) {
+        this.sparks = sparks;
     }
 
     /**

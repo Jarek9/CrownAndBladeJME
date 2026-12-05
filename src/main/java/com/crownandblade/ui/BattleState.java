@@ -581,6 +581,7 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(markers.geometry());
         sparks = new com.crownandblade.render.Sparks(app.getAssetManager(), map);
         worldNode.attachChild(sparks.geometry());
+        worldSprites.setSparks(sparks);
         healthBars = new com.crownandblade.render.HealthBars(app.getAssetManager(), map);
         worldNode.attachChild(healthBars.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
@@ -1361,7 +1362,16 @@ public class BattleState extends BaseAppState {
         ambience.setCloseness(close);
         ambience.setBattle(heat);
         boolean alive = band != null && band.captain.alive();
-        ambience.setCamp(alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f);
+        // A camp fire, or a roof on fire: the crackle of whichever is nearer.
+        float fireEar = 0f;
+        for (Settlement s : settlements.all()) {
+            for (Settlement.House h : s.houses) {
+                if (h.burning > 0f) {
+                    fireEar = Math.max(fireEar, earshot(h.x, h.z) * 1.4f);
+                }
+            }
+        }
+        ambience.setCamp(Math.max(fireEar, alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f));
         ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f);
         clashDust -= tpf;
         placeTimer -= tpf;
