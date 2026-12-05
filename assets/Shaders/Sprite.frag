@@ -12,6 +12,7 @@ uniform vec4 m_Tint;
 #endif
 uniform float m_Time;
 uniform float m_Clouds;
+uniform float m_Mist;
 
 varying vec2 texCoord;
 varying vec4 teamColour;
@@ -40,6 +41,7 @@ void main() {
     rgb *= m_Tint.rgb;
 #endif
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
+    rgb = mist(rgb, worldPos, m_Time, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 #endif
 }

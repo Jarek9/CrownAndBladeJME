@@ -38,6 +38,21 @@ float cloudShade(vec3 wp, float t, float amount) {
     return 1.0 - cover * amount;
 }
 
+// Mist: banks of white vapour drifting slowly over the land, thickest
+// in the low ground - the river meadows and the shore - after rain and on
+// autumn and winter days. Never more than a veil: the ground and everyone
+// on it must still read through it.
+vec3 mist(vec3 rgb, vec3 wp, float t, float amount) {
+    if (amount <= 0.0) {
+        return rgb;
+    }
+    vec2 q = wp.xz * 0.013 + vec2(t * 0.011, t * 0.007);
+    float bank = smoothstep(0.40, 0.70, cfbm(q) * 0.75 + cfbm(q * 3.1 + 4.0) * 0.25);
+    float low = 1.0 - smoothstep(1.0, 9.0, wp.y);
+    float d = amount * bank * (0.30 + 0.70 * low);
+    return mix(rgb, vec3(0.85, 0.88, 0.90), min(0.6, d * 0.6));
+}
+
 // Colour grade shared by the ground and everything standing on it: a touch
 // more saturation and contrast than the raw paint, so the land reads rich
 // and bright rather than pastel.

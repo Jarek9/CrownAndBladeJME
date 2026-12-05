@@ -83,6 +83,8 @@ public class BattleState extends BaseAppState {
     private static boolean lookEffects = true;
     private com.jme3.post.FilterPostProcessor post;
     private com.crownandblade.render.DioramaFilter diorama;
+    /** How thick the ground mist lies, 0..1, eased toward the season's. */
+    private float mist;
     private static final String IN_CAMP = "cnb-battle-camp";
     private static final String IN_RECRUIT = "cnb-battle-recruit";
     private static final String IN_FOOD = "cnb-battle-food";
@@ -1116,8 +1118,28 @@ public class BattleState extends BaseAppState {
         float wantClouds = weather.isFalling() ? 0.22f * (1f - Math.min(1f, weather.intensity())) : 0.22f;
         clouds += (wantClouds - clouds) * Math.min(1f, tpf * 0.3f);
         terrain.getMaterial().setFloat("Clouds", clouds);
+        // Mist lies in the low ground after rain, and on most autumn and
+        // winter days; summer burns it off.
+        float wantMist;
+        switch (clock.season()) {
+            case AUTUMN:
+                wantMist = 0.55f;
+                break;
+            case WINTER:
+                wantMist = 0.40f;
+                break;
+            case SPRING:
+                wantMist = 0.20f;
+                break;
+            default:
+                wantMist = 0.0f;
+                break;
+        }
+        wantMist = Math.min(0.8f, wantMist + wetness * 0.45f);
+        mist += (wantMist - mist) * Math.min(1f, tpf * 0.2f);
+        terrain.getMaterial().setFloat("Mist", mist);
         if (sprites != null) {
-            sprites.setClouds(realTime, clouds);
+            sprites.setClouds(realTime, clouds, mist);
         }
         float snow = snowCover();
         terrain.getMaterial().setFloat("Snow", snow);

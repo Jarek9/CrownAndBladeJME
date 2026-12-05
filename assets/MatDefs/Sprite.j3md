@@ -7,6 +7,7 @@ MaterialDef CnbSprite {
         Boolean ShadowPass
         Float Time
         Float Clouds
+        Float Mist
     }
 
     Technique {

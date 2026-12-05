@@ -12,6 +12,7 @@ uniform float m_Zoom;
 uniform float m_Clouds;
 uniform float m_Wet;
 uniform float m_Rain;
+uniform float m_Mist;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
@@ -145,6 +146,33 @@ void main() {
             float caustic = 1.0 - smoothstep(0.0, 0.08, abs(n1 - n2));
             rgb += vec3(0.10, 0.12, 0.09) * caustic * shallow * near;
         }
+        // Surf: on the sea, swells roll in toward the beach along the lines of
+        // equal depth, steepen over the shallows and break into a ragged
+        // line of foam. Lakes get the same, much smaller; rivers none - they
+        // have their stream.
+        float sea = 1.0 - smoothstep(0.3, 1.2, worldPos.y);
+        float surfZone = smoothstep(0.22, 0.50, c.a) * (1.0 - smoothstep(0.80, 0.96, c.a));
+#ifdef HAS_FLOW
+        surfZone *= 1.0 - texture2D(m_FlowMap, texCoord).b;
+#endif
+        if (surfZone > 0.0) {
+            float jitter = cfbm(p * 0.07) * 1.6 + noise(p * 0.45) * 0.25;
+            float ph = c.a * 4.5 + jitter - t * 0.30;
+            // A crest with a steep front and a long foamy back, as a wave
+            // that has broken trails its wash behind it.
+            float f = fract(ph);
+            float crest = smoothstep(0.70, 0.93, f) * (1.0 - smoothstep(0.93, 1.0, f));
+            float trough = smoothstep(0.35, 0.65, f) * (1.0 - smoothstep(0.65, 0.85, f));
+            float breaking = smoothstep(0.40, 0.80, noise(p * 0.9 + vec2(t * 0.15, 0.0)) * 0.65
+                                                    + noise(p * 2.7) * 0.25 + c.a * 0.45);
+            float amp = mix(0.35, 1.0, sea);
+            // The face of each swell is a touch darker, its crest white.
+            rgb *= 1.0 - 0.06 * trough * surfZone * amp;
+            rgb = mix(rgb, vec3(0.90, 0.94, 0.96), crest * surfZone * breaking * 0.6 * amp * mix(0.4, 1.0, near));
+        }
+        // The sky's clouds drift across the open water as brighter patches.
+        float cloudSky = 1.0 - cloudShade(vec3(p.x + 37.0, 0.0, p.y - 21.0), t, 1.0);
+        rgb += vec3(0.07, 0.08, 0.09) * cloudSky * deep * sea;
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * breathe * 0.35);
@@ -308,5 +336,6 @@ void main() {
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;
 #endif
+    rgb = mist(rgb, worldPos, m_Time, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 }

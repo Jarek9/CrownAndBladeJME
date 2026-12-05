@@ -894,12 +894,18 @@ public final class Sprites {
      * @param amount how much a cloud darkens what is under it, 0 for none
      */
     public void setClouds(float time, float amount) {
+        setClouds(time, amount, 0f);
+    }
+
+    /** Cloud shade and ground mist over the figures, as over the ground. */
+    public void setClouds(float time, float amount, float mist) {
         if (bodyMaterials == null) {
             return;
         }
         for (Material m : bodyMaterials) {
             m.setFloat("Time", time);
             m.setFloat("Clouds", amount);
+            m.setFloat("Mist", mist);
         }
     }
 
