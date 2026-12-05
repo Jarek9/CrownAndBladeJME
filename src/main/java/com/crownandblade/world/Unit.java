@@ -155,6 +155,13 @@ public abstract class Unit implements java.io.Serializable {
     /** A blow just landed: the figure blinks pale for a moment. Drawing only. */
     public transient float flash;
 
+    /**
+     * The last blow's push, for the drawing: which way the figure is
+     * knocked (away from whoever it was fighting), and how much of the
+     * stagger is left, 1 just struck .. 0 steady again.
+     */
+    public transient float recoilX, recoilZ, recoil;
+
     /** Applies a blow; true when it killed. */
     public boolean wound(int amount) {
         if (!alive()) {
@@ -162,6 +169,19 @@ public abstract class Unit implements java.io.Serializable {
         }
         health -= Math.max(1, Math.round(amount * (1f - armour())));
         flash = 1f;
+        recoil = 1f;
+        float rx, rz;
+        if (target != null) {
+            rx = x - target.x;
+            rz = z - target.z;
+        } else {
+            double a = (System.identityHashCode(this) + health * 7919) * 0.618;
+            rx = (float) Math.cos(a);
+            rz = (float) Math.sin(a);
+        }
+        float len = (float) Math.sqrt(rx * rx + rz * rz);
+        recoilX = len > 1e-3f ? rx / len : 1f;
+        recoilZ = len > 1e-3f ? rz / len : 0f;
         if (health <= 0) {
             health = 0;
             deadDays = 0f;

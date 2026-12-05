@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update95** (2026-12-05)
+Ostatnia aktualizacja: **update96** (2026-12-05)
 
 ---
 
@@ -345,6 +345,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Wiatr: kołyszące się drzewa, fale na łąkach (update72).
 - [ ] Gęstszy deszcz i zamieć, kałuże na placach.
 - [x] Błysk przy trafieniu i kurz w miejscu starcia (update73).
+- [x] Odrzut i upadek (update96). Trafiony cofa się o pół kroku od przeciwnika, lekko ugina i w ok. 0,3 s wraca na miejsce. Zabity pada w tył, ok. 0,9 m od miejsca, w którym stał. To wyłącznie rysunek: pozycja w walce się nie zmienia (`Unit.recoilX/Z`, `Unit.recoil`, `WorldSprites.figure`).
 - [x] Cykady latem na wzór nagrania (update73).
 - [x] Płaszcze widoczne na żołnierzach, smugi strzał (update74).
 - [x] Obrys zaznaczonego oddziału gracza (update75).
@@ -375,7 +376,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update95** | Odgłos marszu zależny od podłoża (trawa, błoto, bruk/most, śnieg, bród). Poprawka: region bez wiosek lub z jedną wioską (kolejne, łagodniejsze przejścia rozmieszczania osad; `Region.conquest` przy braku osad zwraca 100%). |
+| **update96** | Odrzut po trafieniu (krok w tył od przeciwnika, lekkie ugięcie, powrót w ok. 0,3 s) i upadek w tył po śmiertelnym ciosie (`Unit.recoil*`, `WorldSprites.figure`). |
+| update95 | Odgłos marszu zależny od podłoża (trawa, błoto, bruk/most, śnieg, bród). Poprawka: region bez wiosek lub z jedną wioską (kolejne, łagodniejsze przejścia rozmieszczania osad; `Region.conquest` przy braku osad zwraca 100%). |
 | update94 | Pogłos w gęstym lesie: krótki, miękki ogon dźwięków zależny od gęstości lasu wokół słuchacza (`Sfx.setForest`, `Sfx.woods`). |
 | update93 | Zimą rolnicy łowią ryby, polują lub rąbią drewno zamiast siedzieć w domu, a wiosną wracają na pola; kilku rolników na jednym polu pracuje obok siebie, a rybacy na brzegu rozchodzą się po różnych miejscach. |
 | update92 | Szron na trawie późną jesienią i przy cienkim śniegu, zaspy nawiane pod chaty i wzdłuż palisady (osłona od wiatru w kanale B `TrackTexture`). |
@@ -450,7 +452,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Animacje walki**: odrzut i zachwianie po trafieniu, upadek z obrotem.
+1. **Efekty walki**: drzazgi z tarcz i iskry przy zbrojnych, kurz przy upadku.
+2. **Muzyka bitwy**: narastanie bębnów, gdy starcie się zaostrza.
 
 ---
 

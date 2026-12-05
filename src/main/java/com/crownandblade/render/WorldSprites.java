@@ -246,6 +246,8 @@ public final class WorldSprites {
 
     public void update(BattleMap map, Settlements settlements, List<Warband> bands,
                        List<Unit> corpses, Fauna fauna, float realTime) {
+        frameTime = Math.max(0f, Math.min(0.1f, realTime - lastRealTime));
+        lastRealTime = realTime;
         batch.clear();
         if (smoke != null) {
             smoke.begin();
@@ -576,7 +578,33 @@ public final class WorldSprites {
         }
     }
 
+    private float lastRealTime, frameTime;
+
+    /** How far a blow knocks a man back at the height of the stagger, in world units. */
+    private static final float KNOCK = 0.55f;
+    /** How far a man struck down falls back from where he stood. */
+    private static final float FALL = 0.9f;
+
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {
+        // A blow rocks the man back a step and he comes forward again, a
+        // little lower at the worst of it, as knees give; a killing blow
+        // throws him back as he falls. Drawing only: where he stands in the
+        // fight does not move.
+        float px = u.x, pz = u.z, py = ground;
+        if (u.alive()) {
+            if (u.recoil > 0f) {
+                float k = (float) Math.sin(Math.PI * (1f - u.recoil));
+                px += u.recoilX * KNOCK * k;
+                pz += u.recoilZ * KNOCK * k;
+                py -= 0.10f * k;
+                u.recoil = Math.max(0f, u.recoil - frameTime * 3.2f);
+            }
+        } else if (u.recoilX != 0f || u.recoilZ != 0f) {
+            float p = Math.min(1f, u.deadDays / 0.06f);
+            float fall = FALL * p * (2f - p);
+            px += u.recoilX * fall;
+            pz += u.recoilZ * fall;
+        }
         // A figure just struck blinks pale: alpha past one tells the sprite
         // shader how much (see Sprite.frag). Not while fading away.
         float a = alpha;
@@ -586,7 +614,7 @@ public final class WorldSprites {
             }
             u.flash = Math.max(0f, u.flash - 0.18f);
         }
-        batch.add(frameOf(u), u.x, ground, u.z, FIGURE_SCALE,
+        batch.add(frameOf(u), px, py, pz, FIGURE_SCALE,
                 colour.r, colour.g, colour.b, a, LIFT_FIGURE);
     }
 
