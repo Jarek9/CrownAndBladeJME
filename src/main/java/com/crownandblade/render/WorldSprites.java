@@ -504,6 +504,11 @@ public final class WorldSprites {
      * as have been built so far, with a gap for the gate facing the
      * nearest road out. Stakes are not set in water.
      */
+    private static float smooth01(float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        return t * t * (3f - 2f * t);
+    }
+
     private void palisade(BattleMap map, Settlement s) {
         if (s.palisade <= 0f) {
             return;
@@ -618,14 +623,54 @@ public final class WorldSprites {
                 colour.r, colour.g, colour.b, a, LIFT_FIGURE);
     }
 
+    /** Villages just taken, and the real time each was taken at. */
+    private final java.util.Map<Settlement, Float> taken = new java.util.HashMap<>();
+    /** How long the captor's pennants fly from the roofs, in seconds. */
+    private static final float CELEBRATE = 25f;
+
+    /**
+     * Marks a village as just taken: its banner is run up the pole afresh
+     * in the new colours, and pennants fly from every roof for a while.
+     */
+    public void celebrate(Settlement s, float realTime) {
+        taken.put(s, realTime);
+    }
+
     private void structures(BattleMap map, Settlement s, float realTime) {
         Frame centre = s.centre == Settlement.Centre.WELL ? sprites.well() : sprites.monument();
         batch.add(centre, s.x, map.elevationAt(s.x, s.z), s.z, 1f, ColorRGBA.White, LIFT_SMALL);
 
+        Float since = taken.get(s);
+        float age = since == null ? Float.MAX_VALUE : realTime - since;
+        if (age > CELEBRATE) {
+            taken.remove(s);
+            age = Float.MAX_VALUE;
+        }
         if (s.owner != Faction.NEUTRAL) {
             float bx = s.x + 3.2f, bz = s.z + 3.2f;
+            // Run up afresh: the new banner climbs the pole over two seconds.
+            float raise = age == Float.MAX_VALUE ? 1f : smooth01(age / 2f);
             batch.add(sprites.banner((int) (realTime * 9f) + s.id * 3), bx, map.elevationAt(bx, bz), bz,
-                    1f, s.owner.colour(), 0.4f);
+                    Math.max(0.05f, raise), s.owner.colour(), 0.4f);
+            if (age != Float.MAX_VALUE) {
+                // Pennants on the roofs, put up one house after another,
+                // taken down together at the end.
+                float down = 1f - smooth01((age - (CELEBRATE - 3f)) / 3f);
+                int k = 0;
+                for (Settlement.House h : s.houses) {
+                    if (h.ruined || h.burning > 0f) {
+                        continue;
+                    }
+                    float up = smooth01((age - 1.2f - k * 0.35f) / 0.8f) * down;
+                    k++;
+                    if (up <= 0.02f) {
+                        continue;
+                    }
+                    float roof = h.kind == Settlement.HouseKind.COTTAGE ? 2.7f : 3.5f;
+                    batch.add(sprites.banner((int) (realTime * 11f) + k * 5), h.x, map.elevationAt(h.x, h.z) + roof,
+                            h.z, 0.55f * up, s.owner.colour(), 0.6f);
+                }
+            }
         }
 
         palisade(map, s);

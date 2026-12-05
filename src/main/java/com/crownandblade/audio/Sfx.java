@@ -20,7 +20,9 @@ public final class Sfx {
 
     public enum Cue {
         HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
-        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL, CAW, BARK
+        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL, CAW, BARK,
+        /** A village taken: a short call of horns, shorter than the region's fanfare. */
+        CAPTURE
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -181,6 +183,7 @@ public final class Sfx {
             case DEATH:
             case CHEER:
             case CAW:
+            case CAPTURE:
                 return true;
             default:
                 return false;
@@ -545,6 +548,8 @@ public final class Sfx {
             case FANFARE:
             case DIRGE:
                 return 0.60f;
+            case CAPTURE:
+                return 0.50f;
             case FIRE:
                 return 0.30f;
             case TRADE:
@@ -830,6 +835,21 @@ public final class Sfx {
                 Synth.brass(s, 0.0, 0.65, 196, 0.6, 0.12, 0.2);
                 Synth.brass(s, 0.6, 1.1, 261.6, 0.6, 0.12, 0.5);
                 Synth.brass(s, 0.6, 1.1, 130.8, 0.3, 0.15, 0.5);
+                Synth.reverb(s, 0.8, 0.4, 0.35, false);
+                return s;
+            }
+
+            case CAPTURE: {
+                // Two horns: a fifth up, a quick figure, the octave held;
+                // a single drum stroke under the last note. A third of the
+                // region's fanfare, so a capture is marked but not crowned.
+                s = Synth.buffer(2.2);
+                Synth.brass(s, 0.00, 0.30, 196.0, 0.45, 0.04, 0.1);
+                Synth.brass(s, 0.28, 0.16, 293.7, 0.45, 0.03, 0.08);
+                Synth.brass(s, 0.42, 0.16, 329.6, 0.45, 0.03, 0.08);
+                Synth.brass(s, 0.56, 1.30, 392.0, 0.50, 0.06, 0.7);
+                Synth.brass(s, 0.56, 1.30, 196.0, 0.25, 0.08, 0.7);
+                Synth.drum(s, 0.56, 70, 0.8, 0.25, 0.5, 77);
                 Synth.reverb(s, 0.8, 0.4, 0.35, false);
                 return s;
             }

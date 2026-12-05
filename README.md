@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update100** (2026-12-05)
+Ostatnia aktualizacja: **update101** (2026-12-05)
 
 ---
 
@@ -250,6 +250,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Menu na dębowej desce (update86): menu tytułowe, jego podmenu (dźwięk, wczytywanie, licencje) i menu pauzy w grze wiszą na desce z dębowych klepek ze złotą listwą i żelaznymi nitami (`MenuPlaque`, rysowana w kodzie, nine-slice, więc ramka nie rozciąga się z wysokością menu). Przyciski mają ikony jak panel rozkazów: korona przy nowej grze, zwój przy wczytywaniu i zapisie, róg przy dźwięku, nuta przy muzyce, drzwi przy wyjściu, księga przy licencjach, strzałki przy nawigacji. W jednej kolumnie przyciski mają równą szerokość.
 - Ekran tytułowy i tło mapy: w dolinach między pasmami leży i powoli płynie mgła w barwach zmierzchu (`Shaders/Gui/TitleMist.frag`), przez którą prześwitują zamek i świerki.
 
+**Zdobycie wioski (update101)**
+- Gdy wieś się poddaje, nowy pan od razu ją oznacza:
+  - jego chorągiew przez 2 s wjeżdża na maszt;
+  - na dachach kolejnych chat, jedna po drugiej, pojawiają się proporce w jego barwach;
+  - po ok. 25 s proporce są zdejmowane wszystkie naraz.
+  Mechanizm to `WorldSprites.celebrate` i działa dla każdego zdobywcy.
+- Gdy wieś zdobywa gracz, z miejsca zdobycia słychać krótki zew rogów z uderzeniem bębna (`Sfx.Cue.CAPTURE`, z echem w górach) i wiwat. Pełna fanfara zostaje dla zwycięstwa w regionie.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -395,7 +403,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update100** | Pasek sił u góry ekranu w czasie walki drużyny gracza (`ForceBar`): ludzie stojący po obu stronach w barwach frakcji, imię wodza lub nazwa wioski wroga. |
+| **update101** | Zdobycie wioski: chorągiew wjeżdżająca na maszt, proporce na dachach przez 25 s, krótki zew rogów `CAPTURE` dla gracza. |
+| update100 | Pasek sił u góry ekranu w czasie walki drużyny gracza (`ForceBar`): ludzie stojący po obu stronach w barwach frakcji, imię wodza lub nazwa wioski wroga. |
 | update99 | Broń i żywność na ziemi nie są zbierane samoczynnie. Prawy klik wysyła wodza, który podnosi przedmiot (`Warband.orderFetch/fetching`); wieśniacy znoszą tylko drewno. |
 | update98 | Muzyka bitwy narasta w trzech stopniach: nowa warstwa `FRAY` (wielkie bębny, rogi, talerz) dochodzi przy zaciętej walce. |
 | update97 | Okruchy walki (`Debris`): drzazgi z włóczni i tarcz, grudy ziemi, błoto, śnieg i bryzgi wody przy chybionych strzałach i upadkach (`Conflict.Event.weapon`, `EventKind.IMPACT`). |
@@ -475,7 +484,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Zwycięstwo**: krótka fanfara i chorągwie nad zdobytą wioską.
+1. **Mapa świata**: przemarsz drużyny między regionami jako animowana linia z chorągiewką.
 
 ---
 

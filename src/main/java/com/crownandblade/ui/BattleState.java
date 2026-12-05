@@ -2078,6 +2078,19 @@ public class BattleState extends BaseAppState {
                 Math.min(1f, fen * k * 2.5f), village);
     }
 
+    private Settlement nearestSettlement(float x, float z) {
+        Settlement best = null;
+        float bd = 40f * 40f;
+        for (Settlement s : settlements.all()) {
+            float d = (s.x - x) * (s.x - x) + (s.z - z) * (s.z - z);
+            if (d < bd) {
+                bd = d;
+                best = s;
+            }
+        }
+        return best;
+    }
+
     /** What flies up where something strikes the ground. */
     private com.crownandblade.render.Debris.Kind groundDebris(float x, float z) {
         switch (groundUnder(x, z)) {
@@ -2201,14 +2214,22 @@ public class BattleState extends BaseAppState {
                         }
                     }
                     break;
-                case SURRENDER:
-                    Sfx.play(Sfx.Cue.HORN);
+                case SURRENDER: {
+                    Settlement won = nearestSettlement(e.x, e.z);
+                    if (won != null) {
+                        worldSprites.celebrate(won, realTime);
+                    }
                     if (e.faction == Faction.PLAYER) {
+                        // Ours: horns and the men cheering, from where it is.
+                        Sfx.play(Sfx.Cue.CAPTURE, Math.max(0.6f, ear), panOf(e.x, e.z));
                         Sfx.play(Sfx.Cue.CHEER, 0.6f);
+                    } else {
+                        Sfx.play(Sfx.Cue.HORN);
                     }
                     log.post(e.faction == Faction.PLAYER ? I18n.get("msg.surrendered", e.subject)
                             : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())), e.x, e.z);
                     break;
+                }
                 case JOINED:
                     Sfx.play(Sfx.Cue.HORN);
                     if (e.faction == Faction.PLAYER) {
