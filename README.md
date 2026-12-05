@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update96** (2026-12-05)
+Ostatnia aktualizacja: **update97** (2026-12-05)
 
 ---
 
@@ -345,6 +345,11 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Wiatr: kołyszące się drzewa, fale na łąkach (update72).
 - [ ] Gęstszy deszcz i zamieć, kałuże na placach.
 - [x] Błysk przy trafieniu i kurz w miejscu starcia (update73).
+- [x] Okruchy walki (update97). `Debris` to drobne, koziołkujące płatki, mieszane z tłem zamiast dodawane jak iskry, więc są widoczne także na jasnym podłożu. Lecą łukiem, odbijają się raz, chwilę leżą i znikają.
+  - Cios włócznią: drzazgi drzewca i krawędzi tarczy, czasem iskra.
+  - Cios mieczem: iskry jak dotąd, a w co trzecim ciosie także drzazgi z tarczy.
+  - Strzała: trafiona łamie się w drzazgi; chybiona wyrzuca ziemię, błoto, śnieg albo bryzgi wody, zależnie od podłoża (nowe zdarzenie `Conflict.EventKind.IMPACT`).
+  - Upadek zabitego: grudy ziemi, błoto, śnieg albo plusk, obok dotychczasowego kurzu.
 - [x] Odrzut i upadek (update96). Trafiony cofa się o pół kroku od przeciwnika, lekko ugina i w ok. 0,3 s wraca na miejsce. Zabity pada w tył, ok. 0,9 m od miejsca, w którym stał. To wyłącznie rysunek: pozycja w walce się nie zmienia (`Unit.recoilX/Z`, `Unit.recoil`, `WorldSprites.figure`).
 - [x] Cykady latem na wzór nagrania (update73).
 - [x] Płaszcze widoczne na żołnierzach, smugi strzał (update74).
@@ -376,7 +381,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update96** | Odrzut po trafieniu (krok w tył od przeciwnika, lekkie ugięcie, powrót w ok. 0,3 s) i upadek w tył po śmiertelnym ciosie (`Unit.recoil*`, `WorldSprites.figure`). |
+| **update97** | Okruchy walki (`Debris`): drzazgi z włóczni i tarcz, grudy ziemi, błoto, śnieg i bryzgi wody przy chybionych strzałach i upadkach (`Conflict.Event.weapon`, `EventKind.IMPACT`). |
+| update96 | Odrzut po trafieniu (krok w tył od przeciwnika, lekkie ugięcie, powrót w ok. 0,3 s) i upadek w tył po śmiertelnym ciosie (`Unit.recoil*`, `WorldSprites.figure`). |
 | update95 | Odgłos marszu zależny od podłoża (trawa, błoto, bruk/most, śnieg, bród). Poprawka: region bez wiosek lub z jedną wioską (kolejne, łagodniejsze przejścia rozmieszczania osad; `Region.conquest` przy braku osad zwraca 100%). |
 | update94 | Pogłos w gęstym lesie: krótki, miękki ogon dźwięków zależny od gęstości lasu wokół słuchacza (`Sfx.setForest`, `Sfx.woods`). |
 | update93 | Zimą rolnicy łowią ryby, polują lub rąbią drewno zamiast siedzieć w domu, a wiosną wracają na pola; kilku rolników na jednym polu pracuje obok siebie, a rybacy na brzegu rozchodzą się po różnych miejscach. |
@@ -452,8 +458,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Efekty walki**: drzazgi z tarcz i iskry przy zbrojnych, kurz przy upadku.
-2. **Muzyka bitwy**: narastanie bębnów, gdy starcie się zaostrza.
+1. **Muzyka bitwy**: narastanie bębnów, gdy starcie się zaostrza.
 
 ---
 

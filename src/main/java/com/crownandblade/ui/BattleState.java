@@ -154,6 +154,10 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.OrderMarker markers;
     private com.crownandblade.render.HealthBars healthBars;
     private com.crownandblade.render.Sparks sparks;
+    /** Chips, clods, snow and spray knocked loose in a fight. */
+    private com.crownandblade.render.Debris debris;
+    /** Chance for the look of things only; nothing in the world depends on it. */
+    private final java.util.Random fxRng = new java.util.Random();
     private static final ColorRGBA ATTACK_MARK = new ColorRGBA(0.95f, 0.15f, 0.10f, 1f);
     private com.crownandblade.render.Leaves leaves;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
@@ -580,6 +584,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(markers.geometry());
         sparks = new com.crownandblade.render.Sparks(app.getAssetManager(), map);
         worldNode.attachChild(sparks.geometry());
+        debris = new com.crownandblade.render.Debris(app.getAssetManager(), map);
+        worldNode.attachChild(debris.geometry());
         worldSprites.setSparks(sparks);
         healthBars = new com.crownandblade.render.HealthBars(app.getAssetManager(), map);
         worldNode.attachChild(healthBars.geometry());
@@ -1072,6 +1078,7 @@ public class BattleState extends BaseAppState {
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
         markers.update(tpf);
         sparks.update(tpf);
+        debris.update(tpf);
         concealTimer -= tpf;
         if (concealTimer <= 0f) {
             concealTimer = 0.2f;
@@ -2065,6 +2072,22 @@ public class BattleState extends BaseAppState {
                 Math.min(1f, fen * k * 2.5f), village);
     }
 
+    /** What flies up where something strikes the ground. */
+    private com.crownandblade.render.Debris.Kind groundDebris(float x, float z) {
+        switch (groundUnder(x, z)) {
+            case WATER:
+                return com.crownandblade.render.Debris.Kind.WATER;
+            case SNOW:
+                return com.crownandblade.render.Debris.Kind.SNOW;
+            case MUD:
+                return com.crownandblade.render.Debris.Kind.MUD;
+            case STONE:
+                return com.crownandblade.render.Debris.Kind.EARTH;
+            default:
+                return com.crownandblade.render.Debris.Kind.EARTH;
+        }
+    }
+
     /** What the captain's feet are on, for the sound of the column's. */
     private com.crownandblade.audio.Ambience.Ground groundUnder(float x, float z) {
         if (map.onBridge(x, z) || map.onCauseway(x, z, 1.5f) || settlements.mask().paving(x, z) > 0.4f) {
@@ -2115,7 +2138,19 @@ public class BattleState extends BaseAppState {
                     // Separate beats per sound, so a volley of arrows does not
                     // drown out the swords.
                     if (e.armed && ear > 0f) {
-                        sparks.clash(e.x, e.z);
+                        if (e.weapon == Settlement.Weapon.SPEAR) {
+                            // Ash shafts and shield rims splinter; steel sparks.
+                            debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, e.x, e.z, 1.3f, 3);
+                            if (fxRng.nextFloat() < 0.4f) {
+                                sparks.clash(e.x, e.z);
+                            }
+                        } else {
+                            sparks.clash(e.x, e.z);
+                            if (fxRng.nextFloat() < 0.3f) {
+                                // A sword bites the edge of a shield too.
+                                debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, e.x, e.z, 1.3f, 2);
+                            }
+                        }
                     }
                     if (ear > 0f && clashDust <= 0f) {
                         // Feet scuffing the ground where men close.
@@ -2141,11 +2176,24 @@ public class BattleState extends BaseAppState {
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
                     if (ear > 0f) {
                         dust.puff(e.x, e.z, 5);
+                        // The ground takes the fall: clods, a spray of snow, a splash.
+                        debris.burst(groundDebris(e.x, e.z), e.x, e.z, 0.2f, 6);
                     }
                     Sfx.play(Sfx.Cue.DEATH, ear, panOf(e.x, e.z));
                     break;
                 case BURN:
                     Sfx.play(Sfx.Cue.FIRE, ear, panOf(e.x, e.z));
+                    break;
+                case IMPACT:
+                    if (ear > 0f) {
+                        // A shaft that strikes a man snaps on his shield or
+                        // mail; one that misses throws up the ground.
+                        if (e.armed) {
+                            debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, e.x, e.z, 1.2f, 2);
+                        } else {
+                            debris.burst(groundDebris(e.x, e.z), e.x, e.z, 0.05f, 3);
+                        }
+                    }
                     break;
                 case SURRENDER:
                     Sfx.play(Sfx.Cue.HORN);

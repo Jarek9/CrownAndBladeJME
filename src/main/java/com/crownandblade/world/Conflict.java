@@ -28,7 +28,9 @@ public final class Conflict implements java.io.Serializable {
 
 
     public enum EventKind {
-        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED, ROUT
+        CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED, ROUT,
+        /** An arrow coming down; armed when it struck its man. Drawing and sound only. */
+        IMPACT
     }
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
@@ -52,6 +54,8 @@ public final class Conflict implements java.io.Serializable {
 
         /** For a melee blow: steel rather than fists. */
         public boolean armed;
+        /** For a melee blow: what it was struck with, or null for a fist or a tool. */
+        public Settlement.Weapon weapon;
         /** For loot: how much food was in it. */
         public float amount;
         public final EventKind kind;
@@ -162,7 +166,11 @@ public final class Conflict implements java.io.Serializable {
             a.age += gameDays;
             if (a.age >= a.duration) {
                 arrows.remove(i);
-                if (a.damage > 0 && a.target.distanceTo(a.x1, a.z1) < 1.6f) {
+                boolean struck = a.damage > 0 && a.target.distanceTo(a.x1, a.z1) < 1.6f;
+                Event impact = new Event(EventKind.IMPACT, a.x1, a.z1, a.shooter.faction(), null);
+                impact.armed = struck;
+                events.add(impact);
+                if (struck) {
                     land(a.shooter, a.target, a.damage);
                 }
             }
@@ -547,6 +555,7 @@ public final class Conflict implements java.io.Serializable {
         }
         Event clash = new Event(EventKind.CLASH, u.x, u.z, u.faction(), null);
         clash.armed = u.weapon != null || u instanceof Warband.Captain;
+        clash.weapon = u instanceof Warband.Captain ? Settlement.Weapon.SWORD : u.weapon;
         events.add(clash);
         if (!hit) {
             return;
