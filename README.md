@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update101** (2026-12-05)
+Ostatnia aktualizacja: **update102** (2026-12-05)
 
 ---
 
@@ -258,6 +258,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   Mechanizm to `WorldSprites.celebrate` i działa dla każdego zdobywcy.
 - Gdy wieś zdobywa gracz, z miejsca zdobycia słychać krótki zew rogów z uderzeniem bębna (`Sfx.Cue.CAPTURE`, z echem w górach) i wiwat. Pełna fanfara zostaje dla zwycięstwa w regionie.
 
+**Przemarsz na mapie świata (update102)**
+- Wybór regionu nie przenosi od razu do bitwy. Chorągiewka w barwach gracza wyrusza z najbliższego zdobytego regionu (przy pierwszym regionie: od brzegu mapy) i w ok. 1,8 s przechodzi łukiem do celu, zostawiając kropkowany szlak jak na starej mapie. Na start gra róg, na koniec uderza bęben, potem ładuje się bitwa.
+- Kliknięcie w trakcie pomija przemarsz. Na pasku stanu widać „Przemarsz do …”.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -403,7 +407,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update101** | Zdobycie wioski: chorągiew wjeżdżająca na maszt, proporce na dachach przez 25 s, krótki zew rogów `CAPTURE` dla gracza. |
+| **update102** | Mapa świata: animowany przemarsz chorągiewki z kropkowanym szlakiem przed bitwą, róg i bęben, kliknięcie pomija. |
+| update101 | Zdobycie wioski: chorągiew wjeżdżająca na maszt, proporce na dachach przez 25 s, krótki zew rogów `CAPTURE` dla gracza. |
 | update100 | Pasek sił u góry ekranu w czasie walki drużyny gracza (`ForceBar`): ludzie stojący po obu stronach w barwach frakcji, imię wodza lub nazwa wioski wroga. |
 | update99 | Broń i żywność na ziemi nie są zbierane samoczynnie. Prawy klik wysyła wodza, który podnosi przedmiot (`Warband.orderFetch/fetching`); wieśniacy znoszą tylko drewno. |
 | update98 | Muzyka bitwy narasta w trzech stopniach: nowa warstwa `FRAY` (wielkie bębny, rogi, talerz) dochodzi przy zaciętej walce. |
@@ -484,7 +489,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Mapa świata**: przemarsz drużyny między regionami jako animowana linia z chorągiewką.
+1. **Bitwa**: przy wejściu do regionu drużyna gracza wkracza na mapę z jej brzegu (od strony, z której przyszła na mapie świata), zamiast pojawiać się na miejscu.
 
 ---
 

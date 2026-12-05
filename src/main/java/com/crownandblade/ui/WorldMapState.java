@@ -65,7 +65,17 @@ public class WorldMapState extends BaseAppState {
     private final ActionListener input = new ActionListener() {
         @Override
         public void onAction(String name, boolean pressed, float tpf) {
-            if (!pressed || hovered < 0) {
+            if (!pressed) {
+                return;
+            }
+            if (march != null) {
+                // A second click skips the march and goes straight in.
+                if (IN_CLICK.equals(name)) {
+                    march.time = MARCH_SECONDS;
+                }
+                return;
+            }
+            if (hovered < 0) {
                 return;
             }
             if (IN_CLICK.equals(name)) {
@@ -172,7 +182,158 @@ public class WorldMapState extends BaseAppState {
         if (mapMat != null) {
             mapMat.setFloat("Time", mapTime);
         }
+        if (march != null) {
+            stepMarch(tpf);
+            return;
+        }
         updateMap(tpf);
+    }
+
+    // ---------------------------------------------------------------- march
+
+    /*
+     * Choosing a region does not cut straight to the battle: the band's
+     * pennant sets out from the nearest land already won (from the coast,
+     * for the first region) and marches across the chart to it, leaving a
+     * dotted trail as an old map shows a route, to a horn call and a drum.
+     * Then the battle loads. A click skips it.
+     */
+    private static final float MARCH_SECONDS = 1.8f;
+    private static final int MAX_DOTS = 60;
+
+    private static final class March {
+        int region;
+        float x0, y0, x1, y1;
+        float time;
+        Node node;
+        Geometry flag;
+        Geometry[] dots;
+        boolean drummed;
+    }
+
+    private March march;
+
+    private void startMarch(int region) {
+        March m = new March();
+        m.region = region;
+        float tx = mapX + (Campaign.column(region) + 0.5f) * cell;
+        float ty = mapY + (Campaign.GRID - 1 - Campaign.row(region) + 0.5f) * cell;
+        // From the nearest region already held; with none, from the edge
+        // of the chart nearest the target, as if landing from the sea.
+        int from = -1;
+        float best = Float.MAX_VALUE;
+        for (int r = 0; r < Campaign.GRID * Campaign.GRID; r++) {
+            if (r != region && campaign.isConquered(r)) {
+                float dc = Campaign.column(r) - Campaign.column(region), dr = Campaign.row(r) - Campaign.row(region);
+                float d = dc * dc + dr * dr;
+                if (d < best) {
+                    best = d;
+                    from = r;
+                }
+            }
+        }
+        if (from >= 0) {
+            m.x0 = mapX + (Campaign.column(from) + 0.5f) * cell;
+            m.y0 = mapY + (Campaign.GRID - 1 - Campaign.row(from) + 0.5f) * cell;
+        } else {
+            // From below and to the left, kept on the chart.
+            float edge = cell * 0.15f, size = cell * Campaign.GRID;
+            m.x0 = Math.max(mapX + edge, Math.min(mapX + size - edge, tx - cell * 0.9f));
+            m.y0 = Math.max(mapY + edge, Math.min(mapY + size - edge, ty - cell * 1.3f));
+        }
+        m.x1 = tx;
+        m.y1 = ty;
+        m.node = new Node("march");
+        ColorRGBA ink = new ColorRGBA(0.45f, 0.08f, 0.05f, 0.95f);
+        float dot = Math.max(4f, cell * 0.10f);
+        // Dots a little more than their own size apart, however long the road.
+        float length = (float) Math.hypot(m.x1 - m.x0, m.y1 - m.y0) * 1.05f;
+        int count = Math.max(6, Math.min(MAX_DOTS, Math.round(length / (dot * 2.2f))));
+        m.dots = new Geometry[count];
+        for (int i = 0; i < count; i++) {
+            Geometry g = new Geometry("march-dot", new Quad(dot, dot));
+            Material mat = new Material(getApplication().getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
+            mat.setColor("Color", ink);
+            mat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+            g.setMaterial(mat);
+            g.setCullHint(CullHint.Always);
+            float[] p = trail(m, (i + 0.5f) / count);
+            g.setLocalTranslation(p[0] - dot * 0.5f, p[1] - dot * 0.5f, 3f);
+            m.node.attachChild(g);
+            m.dots[i] = g;
+        }
+        float fs = cell * 0.75f;
+        m.flag = new Geometry("march-flag", new Quad(fs, fs));
+        Material fm = new Material(getApplication().getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
+        fm.setTexture("ColorMap", TitleBackdrop.texture(pennant(com.crownandblade.world.Faction.PLAYER.colour())));
+        fm.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        m.flag.setMaterial(fm);
+        m.node.attachChild(m.flag);
+        ui.attachChild(m.node);
+        march = m;
+        highlight.setCullHint(CullHint.Always);
+        setStatus(I18n.get("map.marching", Campaign.label(region)));
+        Sfx.play(Sfx.Cue.HORN);
+    }
+
+    /** A point on the route: a gentle arc, not a ruled line. */
+    private static float[] trail(March m, float t) {
+        float dx = m.x1 - m.x0, dy = m.y1 - m.y0;
+        float bow = 0.18f * (float) Math.sin(Math.PI * t);
+        return new float[] {m.x0 + dx * t - dy * bow, m.y0 + dy * t + dx * bow};
+    }
+
+    private void stepMarch(float tpf) {
+        March m = march;
+        m.time += tpf;
+        float t = Math.min(1f, m.time / (MARCH_SECONDS - 0.3f));
+        float eased = t * t * (3f - 2f * t);
+        for (int i = 0; i < m.dots.length; i++) {
+            m.dots[i].setCullHint((i + 0.5f) / m.dots.length <= eased ? CullHint.Inherit : CullHint.Always);
+        }
+        float[] p = trail(m, eased);
+        // The pennant bobs as it is carried.
+        float bob = (float) Math.abs(Math.sin(m.time * 11.0)) * cell * 0.04f * (1f - t);
+        float fs = cell * 0.75f;
+        m.flag.setLocalTranslation(p[0] - fs * 0.15f, p[1] + bob, 4f);
+        if (!m.drummed && t >= 1f) {
+            m.drummed = true;
+            Sfx.play(Sfx.Cue.THUD, 0.6f);
+        }
+        if (m.time >= MARCH_SECONDS) {
+            int region = m.region;
+            march = null;
+            getStateManager().getState(ScreenManager.class)
+                    .switchTo(new BattleState(campaign, region));
+        }
+    }
+
+    /** A swallow-tailed pennant on a short pole, in the band's colour. */
+    private static java.awt.image.BufferedImage pennant(ColorRGBA c) {
+        int n = 64;
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(n, n,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        java.awt.Color edge = new java.awt.Color(30, 18, 10, 230);
+        java.awt.geom.GeneralPath f = new java.awt.geom.GeneralPath();
+        f.moveTo(14, 6);
+        f.lineTo(58, 12);
+        f.lineTo(46, 20);
+        f.lineTo(58, 28);
+        f.lineTo(14, 32);
+        f.closePath();
+        g.setColor(edge);
+        g.setStroke(new java.awt.BasicStroke(4f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+        g.draw(f);
+        g.drawLine(12, 4, 12, 62);
+        g.setColor(new java.awt.Color(Math.min(1f, c.r * 1.1f), Math.min(1f, c.g * 1.1f), Math.min(1f, c.b * 1.1f)));
+        g.fill(f);
+        g.setColor(new java.awt.Color(110, 80, 50));
+        g.setStroke(new java.awt.BasicStroke(2.5f));
+        g.drawLine(12, 4, 12, 62);
+        g.dispose();
+        return img;
     }
 
     private float mapTime;
@@ -235,8 +396,7 @@ public class WorldMapState extends BaseAppState {
             setStatus(I18n.get("map.lockedhint", Campaign.label(region)));
             return;
         }
-        getStateManager().getState(ScreenManager.class)
-                .switchTo(new BattleState(campaign, region));
+        startMarch(region);
     }
 
     /**
