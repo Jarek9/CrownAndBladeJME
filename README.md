@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update70** (2026-12-05)
+Ostatnia aktualizacja: **update71** (2026-12-05)
 
 ---
 
@@ -166,6 +166,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Mokradła w teksturze terenu: oliwkowa turzyca w kępach, ciemne torfowe oczka z odbiciem nieba i obwódką błota. Na minimapie mają osobny kolor (update52).
 - Tabliczka z symbolem fachu (snop, ryba, łuk, topór, kilof) wisi nad każdą wyspecjalizowaną wioską, pod znacznikami kłopotów (update51).
 - Proceduralne dźwięki (`Sfx`) i ambient.
+- Dźwięk miejsca (update71): `BattleState.surveyPlace` kilka razy na sekundę bada teren w kadrze, a `Ambience` miesza pętle według tego, co widać:
+  - przybój tam, gdzie morze styka się z lądem (fale z narastaniem, uderzeniem i szumem cofającej się wody), ciszej nad otwartym morzem, głośniej w sztormie;
+  - szum rzeki z bulgotaniem wody na kamieniach;
+  - szelest liści w lesie z rzadkim skrzypnięciem gałęzi, słabszy zimą, mocniejszy na wietrze;
+  - żaby na mokradłach wiosną i latem, głośniejsze w deszczu;
+  - gwar wsi z niewyraźnymi głosami i turkotem wozu, a do tego pojedyncze dźwięki: topór, młotek i szczekanie psa (nowy `Sfx.Cue.BARK`);
+  - drobne dźwięki wymagają przybliżenia, morze słychać też z wysoka.
 
 **UI**
 - Panel rozkazów, karta armii z uzbrojeniem i minimapa z ikonami wodzów.
@@ -241,7 +248,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [ ] Pogoda: wiatr kołyszący drzewami i zbożem, gęstszy deszcz i zamieć.
 - [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, kurz spod nóg, błysk przy trafieniu, efektowne smugi strzał.
 - [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
-- [ ] Dźwięk przestrzenny: odległość i panorama dla otoczenia (fale, rzeka, las, wieś), pogłos w dolinach.
+- [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
+- [ ] Panorama i pogłos dla pętli otoczenia (źródło z lewej lub prawej strony ekranu, echo w dolinach).
 - [ ] Bogatsza muzyka: motywy pór roku, narastające napięcie w bitwie.
 - [x] Most na minimapie (update65).
 
@@ -256,7 +264,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update70** | Woda III i atmosfera: przybój morza i jezior, odbicia chmur na wodzie, mgła przy ziemi dla terenu i sprite'ów (`mist`, uniform `Mist`, `Sprites.setClouds(time, clouds, mist)`), mgła według pory roku i wilgoci. |
+| **update71** | Dźwięk miejsca: pętle `SURF`, `RIVER`, `LEAVES`, `FROGS`, `VILLAGE` w `Ambience`, `setPlace`, badanie kadru w `BattleState.surveyPlace`, dźwięki wsi (topór, młotek, nowy `BARK`). |
+| update70 | Woda III i atmosfera: przybój morza i jezior, odbicia chmur na wodzie, mgła przy ziemi dla terenu i sprite'ów (`mist`, uniform `Mist`, `Sprites.setClouds(time, clouds, mist)`), mgła według pory roku i wilgoci. |
 | update69 | Woda II: gładkie linie brzegowe rzek (`waterLevelAt`, `riverSurface`, `groundAt`), ciągły profil koryta i zboczy doliny (`Rivers.cut`), łagodne i suche brody (`placeFords`), nurt rzek (`riverFlow`, `FlowTexture`, `HAS_FLOW`), nowy wygląd rozlewisk. |
 | update68 | Oprawa I: `DioramaFilter` (tilt-shift wg głębi, wyostrzenie, korekcja barw pór roku i deszczu), FXAA, klawisz F7. Ziarno i rzeźba gruntu z bliska, kępy i kwiaty wrzosu w shaderze terenu. Dwuliniowe `moorAt` (koniec schodków na wrzosowiskach). |
 | update67 | Wędrowni kupcy: `Pedlars` (przybycie, trasa, handel w wioskach, napady, eskorta, odejście), sprite muła jucznego (`Animals.mule`), postać kupca w `WorldSprites`, karta `Picker.Kind.PEDLAR`, minimapa, komunikaty, zakup mieczy klawiszem T, cele band (`Bandits`) i głodnych rywali (`Rival.robPedlar`), `Warband.receiveArms`. |
@@ -307,9 +316,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Dźwięk**: przestrzenne otoczenie (fale, rzeka, las, wieś) według położenia kamery, bogatsze bitwy.
-2. **Wiatr**: drzewa, zboże i trzcina kołyszą się zależnie od pogody.
-3. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
+1. **Wiatr**: drzewa, zboże i trzcina kołyszą się zależnie od pogody.
+2. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
+3. **Dźwięk bitwy i panorama**: bitwa słyszana z kierunku, w którym się toczy, okrzyki przy szarży, echo w dolinach.
 4. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
 
 ---
@@ -328,6 +337,7 @@ Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 - `RoadTest -Dn=N` (update49): drogi w regionach, czas budowy i udział drogi w najdłuższej trasie.
 - `RoadPic -Dregion=N`: obrazek PNG mapy z drogami i trasą.
 - `BridgeRoad -Dregion=N`: droga przez nowy most.
+- `BedDump` (update71): syntezuje każdą pętlę otoczenia, podaje głośność, szczyt i szew pętli, zapisuje surowe próbki do obejrzenia spektrogramu.
 - `PedlarTest -Ddays=N [-Descort=1] <region>` (update67): przybycia, napady, pochwały i odejścia kupców; z `-Descort` armia gracza idzie obok kupca.
 - `PedlarSave` (update67): zapis i odczyt regionu z kupcem w drodze.
 - `CausewayProbe` (update66): kandydaci na groble we wszystkich 25 regionach.

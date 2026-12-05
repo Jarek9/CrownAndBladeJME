@@ -20,7 +20,7 @@ public final class Sfx {
 
     public enum Cue {
         HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
-        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL, CAW
+        FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL, CAW, BARK
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -207,6 +207,7 @@ public final class Sfx {
             case FIRE:
             case WING:
             case CAW:
+            case BARK:
             case THUD:
             case BLEAT:
             case SPLASH:
@@ -277,6 +278,8 @@ public final class Sfx {
                 return 0.28f;
             case CAW:
                 return 0.13f;
+            case BARK:
+                return 0.16f;
             case THUD:
             default:
                 return 0.35f;
@@ -650,6 +653,27 @@ public final class Sfx {
                 Synth.lowPass(one, 1800);
                 Synth.mix(s, one, 0, 1);
                 Synth.reverb(s, 0.92, 0.35, 0.45, false);
+                return s;
+            }
+
+            case BARK: {
+                // A farm dog somewhere in the village: two or three gruff
+                // "wuf"s - a short voiced burst falling in pitch, a breath of
+                // noise at its onset, the throat's resonances on top.
+                int barks = 2 + take;
+                s = Synth.buffer(0.30 * barks + 0.6);
+                for (int i = 0; i < barks; i++) {
+                    float[] v = Synth.buffer(0.2);
+                    double f = (take == 0 ? 330 : 270) - i * 10;
+                    Synth.voiced(v, 0.0, 0.13, f, new double[]{1.0, 0.8, 0.6, 0.45, 0.3, 0.2},
+                            0.0, 0.0, 0.30, 9.0, 0.02, 0.5, 0.4, 0.5);
+                    Synth.tone(v, 0.0, 0.05, 1, 0.25, Synth.Wave.NOISE, 0.002, 0.02);
+                    float[] w = Synth.formants(v, new double[]{550, 1250, 2400},
+                            new double[]{1.0, 0.7, 0.2}, 3.0);
+                    Synth.mix(s, w, i * (0.26 + 0.05 * take), 1.0 - i * 0.15);
+                }
+                Synth.lowPass(s, 3000);
+                Synth.reverb(s, 0.7, 0.5, 0.3, false);
                 return s;
             }
 

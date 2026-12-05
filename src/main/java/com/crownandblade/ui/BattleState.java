@@ -1356,6 +1356,11 @@ public class BattleState extends BaseAppState {
         boolean alive = band != null && band.captain.alive();
         ambience.setCamp(alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f);
         ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f);
+        placeTimer -= tpf;
+        if (placeTimer <= 0f) {
+            placeTimer = 0.4f;
+            surveyPlace();
+        }
         ambience.update(tpf, fauna, clock.season(), weather);
 
         statsTimer += tpf;
@@ -1889,6 +1894,73 @@ public class BattleState extends BaseAppState {
         // Screen right in the world is (1, 0, -1) / sqrt 2.
         float right = ((x - focus.x) - (z - focus.z)) * 0.70710678f;
         return Math.max(-1f, Math.min(1f, right / Math.max(10f, zoom * 0.9f)));
+    }
+
+    private float placeTimer;
+
+    /** Water at a point, the map's edge counting as more sea. */
+    private boolean waterAt(float x, float z) {
+        int max = BattleMap.VERTS - 1;
+        int ix = Math.round(x), iz = Math.round(z);
+        if (ix < 0 || iz < 0 || ix > max || iz > max) {
+            return true;
+        }
+        return map.isWater(ix, iz);
+    }
+
+    /**
+     * Looks over the ground in view for what it should sound like: a shore
+     * with the sea on it, a river, woods, fen, and a village near the middle.
+     * Samples a coarse grid over the visible ground, a few times a second.
+     */
+    private void surveyPlace() {
+        Camera cam = getApplication().getCamera();
+        Vector3f right = cam.getLeft().clone().setY(0f).normalizeLocal().negateLocal();
+        Vector3f fwd = cam.getDirection().clone().setY(0f).normalizeLocal();
+        float aspect = cam.getWidth() / (float) cam.getHeight();
+        int n = 7, total = 0;
+        float shore = 0f, river = 0f, woods = 0f, fen = 0f;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                float a = (i / (n - 1f)) * 2f - 1f, b = (j / (n - 1f)) * 2f - 1f;
+                float x = focus.x + right.x * a * zoom * aspect * 0.9f + fwd.x * b * zoom * 1.2f;
+                float z = focus.z + right.z * a * zoom * aspect * 0.9f + fwd.z * b * zoom * 1.2f;
+                if (x < 0f || z < 0f || x > BattleMap.VERTS - 1 || z > BattleMap.VERTS - 1) {
+                    continue;
+                }
+                total++;
+                if (map.isOpenWater(Math.round(x), Math.round(z))) {
+                    // Sea counts as surf only where it meets land.
+                    float r = 6f;
+                    if (!waterAt(x + r, z) || !waterAt(x - r, z) || !waterAt(x, z + r) || !waterAt(x, z - r)) {
+                        shore += 1f;
+                    } else {
+                        shore += 0.12f;
+                    }
+                    continue;
+                }
+                if (map.riverDepthAt(x, z) > 0.3f && !map.isLake(x, z)) {
+                    river += 1f;
+                } else if (map.riverDepthAt(x + 3f, z) > 0.3f || map.riverDepthAt(x, z + 3f) > 0.3f) {
+                    river += 0.5f;
+                }
+                woods += map.coverAt(x, z);
+                fen += Math.min(1f, map.marshAt(x, z) * 1.5f);
+            }
+        }
+        if (total == 0) {
+            ambience.setPlace(0f, 0f, 0f, 0f, 0f);
+            return;
+        }
+        // A river is narrow: a few samples on it are the whole of it.
+        float k = 1f / total;
+        float village = 0f;
+        for (Settlement s : settlements.all()) {
+            float d = (float) Math.hypot(s.x - focus.x, s.z - focus.z);
+            village = Math.max(village, 1f - d / Math.max(30f, zoom * 1.4f));
+        }
+        ambience.setPlace(Math.min(1f, shore * k * 3f), Math.min(1f, river * k * 6f), Math.min(1f, woods * k * 1.6f),
+                Math.min(1f, fen * k * 2.5f), village);
     }
 
     private float earshot(float x, float z) {

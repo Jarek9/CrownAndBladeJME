@@ -27,7 +27,7 @@ public final class Ambience {
     private float birdTimer = 2f;
     private float wingTimer = 9f;
 
-    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS }
+    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
     private final float[] targets = new float[Bed.values().length];
@@ -35,6 +35,22 @@ public final class Ambience {
     private float gustTime;
 
     private float closeness = 0.5f, battle, camp, march;
+    /** What the view takes in, each 0..1: surf on a shore, running river, woods, fen, a village. */
+    private float shore, river, woods, fen, village;
+    private float villageTimer = 6f;
+
+    /**
+     * The place in view: how much of it is a shore with the sea breaking on
+     * it, a river, woodland, fen, and how near a village is. The beds of each
+     * swell and fade as the camera moves, so the land sounds like what it is.
+     */
+    public void setPlace(float shore, float river, float woods, float fen, float village) {
+        this.shore = clamp(shore);
+        this.river = clamp(river);
+        this.woods = clamp(woods);
+        this.fen = clamp(fen);
+        this.village = clamp(village);
+    }
 
     /** 0 zoomed right out .. 1 zoomed right in. */
     public void setCloseness(float value) {
@@ -88,6 +104,17 @@ public final class Ambience {
         targets[Bed.CICADAS.ordinal()] = season == GameClock.Season.SUMMER && !rain && !snow
                 ? (0.020f + 0.040f * closeness) * (1f - 0.6f * battle) : 0f;
 
+        boolean warm = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
+        // The place: waves on the beach, the stream, leaves, frogs in the
+        // reeds, the murmur of a village. Small places want a close view;
+        // the sea is heard from higher up.
+        targets[Bed.SURF.ordinal()] = shore * (0.05f + 0.07f * closeness) * (1f + 0.4f * storm);
+        targets[Bed.RIVER.ordinal()] = river * (0.015f + 0.075f * closeness);
+        targets[Bed.LEAVES.ordinal()] = woods * (0.01f + 0.05f * closeness)
+                * (season == GameClock.Season.WINTER ? 0.5f : 1f) * (1f + 0.5f * storm);
+        targets[Bed.FROGS.ordinal()] = warm && !snow ? fen * (0.01f + 0.06f * closeness) * (rain ? 1.3f : 1f) : 0f;
+        targets[Bed.VILLAGE.ordinal()] = village * (0.01f + 0.05f * closeness) * (1f - 0.7f * battle);
+
         gustTime += tpf;
         float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
                 + 0.10f * (float) Math.sin(gustTime * 1.13 + 1.7);
@@ -96,7 +123,8 @@ public final class Ambience {
             int i = b.ordinal();
             // Weather and battle swell and ebb slowly; the march stops with
             // the men.
-            float rate = b == Bed.MARCH ? 2.5f : (b == Bed.BATTLE ? 0.8f : 0.35f);
+            float rate = b == Bed.MARCH ? 2.5f : (b == Bed.BATTLE ? 0.8f
+                    : (b.ordinal() >= Bed.SURF.ordinal() ? 0.9f : 0.35f));
             levels[i] += (targets[i] - levels[i]) * Math.min(1f, tpf * rate);
             if (levels[i] > 0.002f && beds[i] == null) {
                 float[] data = ready(b);
@@ -143,6 +171,17 @@ public final class Ambience {
             } else {
                 birdTimer = 14f + rng.nextFloat() * 10f;
             }
+        }
+
+        // A village close by: an axe, a mallet, a dog.
+        villageTimer -= tpf;
+        if (villageTimer <= 0f) {
+            if (village > 0.15f && closeness > 0.3f) {
+                float g = village * near * 0.8f;
+                float pick = rng.nextFloat();
+                Sfx.play(pick < 0.4f ? Sfx.Cue.CHOP : (pick < 0.7f ? Sfx.Cue.BARK : Sfx.Cue.HAMMER), g);
+            }
+            villageTimer = 7f + rng.nextFloat() * 12f;
         }
 
         wingTimer -= tpf;
@@ -204,6 +243,16 @@ public final class Ambience {
                 return camp();
             case CICADAS:
                 return cicadas();
+            case SURF:
+                return surf();
+            case RIVER:
+                return river();
+            case LEAVES:
+                return leaves();
+            case FROGS:
+                return frogs();
+            case VILLAGE:
+                return village();
             case MARCH:
             default:
                 return march();
@@ -318,6 +367,173 @@ public final class Ambience {
         Synth.reverb(out, 0.7, 0.5, 0.35, true);
         Synth.fadeEnds(out, 0.3);
         Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /**
+     * Surf on a beach: the low roll of each wave coming in, the crash as it
+     * breaks and the long hiss of the wash running back over sand and
+     * shingle. Two trains of waves of different lengths, both fitting the
+     * loop exactly, so the pattern never repeats within it and never seams.
+     */
+    private static float[] surf() {
+        double len = 16.0;
+        float[] noise = Synth.buffer(len);
+        Synth.tone(noise, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        float[] low = noise.clone();
+        float[] wash = noise.clone();
+        Synth.lowPass(low, 320);
+        Synth.bandPass(wash, 2200, 0.5);
+        float[] out = new float[noise.length];
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double a = (t / len * 3.0) % 1.0, b = (t / len * 2.0 + 0.37) % 1.0;
+            // Each wave: a swell that builds, breaks sharply, then a wash
+            // that fades away.
+            double wa = wave(a), wb = wave(b) * 0.7;
+            double roll = 0.35 + 0.65 * Math.max(swell(a), swell(b) * 0.8);
+            out[i] = (float) (low[i] * roll * 1.6 + wash[i] * (wa + wb) * 0.9);
+        }
+        Synth.fadeEnds(out, 0.05);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** The wash of one wave over its cycle 0..1: breaking near 0.55, fading to the end. */
+    private static double wave(double p) {
+        if (p < 0.48) {
+            return Math.pow(p / 0.48, 4) * 0.2;
+        }
+        if (p < 0.56) {
+            // The break: a quick swell to the crash, not a click.
+            double k = (p - 0.48) / 0.08;
+            return 0.2 + 0.8 * k * k * (3 - 2 * k);
+        }
+        double after = (p - 0.56) / 0.44;
+        // The wash runs back and dies away to the swell of the next.
+        return Math.exp(-after * 3.0) * (1.0 - after * 0.2) * (1 - after) + 0.2 * after * after;
+    }
+
+    /** The swell rising under a wave, 0..1 over its cycle. */
+    private static double swell(double p) {
+        return 0.5 - 0.5 * Math.cos(p * 2 * Math.PI);
+    }
+
+    /**
+     * A river over stones: a soft rushing hiss and, on top of it, a
+     * continual chatter of small bubbling notes - quick rising blips at
+     * random, the sound the ear knows as running water.
+     */
+    private static float[] river() {
+        Random r = new Random(71);
+        double len = 10.0;
+        float[] out = Synth.buffer(len);
+        Synth.tone(out, 0, len, 1, 0.6, Synth.Wave.NOISE, 0.001, 200);
+        Synth.bandPass(out, 900, 0.4);
+        float[] bubbles = Synth.buffer(len);
+        for (int i = 0; i < 900; i++) {
+            double at = r.nextDouble() * (len - 0.1);
+            double f = 380 + r.nextDouble() * 1100;
+            Synth.sweep(bubbles, at, 0.025 + r.nextDouble() * 0.04, f, f * (1.4 + r.nextDouble() * 0.6),
+                    0.06 + r.nextDouble() * 0.10, Synth.Wave.SINE);
+        }
+        Synth.mix(out, bubbles, 0, 1.0);
+        Synth.lowPass(out, 4000);
+        Synth.fadeEnds(out, 0.15);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** Leaves in a wood: a high rustle that rises and falls with the gusts, and a branch creaking now and then. */
+    private static float[] leaves() {
+        Random r = new Random(83);
+        double len = 12.0;
+        float[] out = Synth.buffer(len);
+        Synth.tone(out, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        Synth.highPass(out, 2600);
+        Synth.lowPass(out, 7000);
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            // Gusts on periods that fit the loop.
+            double g = 0.5 + 0.3 * Math.sin(t / len * 2 * Math.PI * 3 + 0.4)
+                    + 0.2 * Math.sin(t / len * 2 * Math.PI * 7 + 1.9);
+            out[i] *= (float) Math.max(0.1, g);
+        }
+        for (int k = 0; k < 2; k++) {
+            double at = 1.5 + k * 5.5 + r.nextDouble();
+            Synth.sweep(out, at, 0.7, 140 + r.nextDouble() * 40, 100 + r.nextDouble() * 20, 0.08, Synth.Wave.SAW);
+        }
+        Synth.fadeEnds(out, 0.2);
+        Synth.normalize(out, 0.55f);
+        return out;
+    }
+
+    /**
+     * Frogs in a fen: a few of them, each a burst of quick low pulses - the
+     * rattling croak - repeated at its own pace, answering one another.
+     */
+    private static float[] frogs() {
+        Random r = new Random(97);
+        double len = 14.0;
+        float[] out = Synth.buffer(len);
+        for (int frog = 0; frog < 4; frog++) {
+            double f = 260 + r.nextDouble() * 260;
+            double rate = 18 + r.nextDouble() * 14;
+            double t = r.nextDouble() * 2.0;
+            double amp = 0.25 + r.nextDouble() * 0.25;
+            while (t < len - 1.0) {
+                int pulses = 5 + r.nextInt(7);
+                for (int p = 0; p < pulses; p++) {
+                    Synth.tone(out, t + p / rate, 0.03, f, amp, Synth.Wave.SAW, 0.003, 0.010);
+                }
+                t += pulses / rate + 0.6 + r.nextDouble() * 2.5;
+            }
+        }
+        Synth.bandPass(out, 700, 0.6);
+        Synth.lowPass(out, 2400);
+        Synth.reverb(out, 0.6, 0.5, 0.25, true);
+        Synth.fadeEnds(out, 0.2);
+        Synth.normalize(out, 0.55f);
+        return out;
+    }
+
+    /**
+     * A village heard from just outside it: a low murmur of people at work,
+     * now and then a voice raised, a cart's rumble. Kept indistinct on
+     * purpose - it is a place, not a conversation.
+     */
+    private static float[] village() {
+        Random r = new Random(101);
+        double len = 12.0;
+        float[] out = Synth.buffer(len);
+        float[] murmur = Synth.buffer(len);
+        Synth.tone(murmur, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        float[] chest = murmur.clone();
+        Synth.bandPass(murmur, 480, 1.6);
+        Synth.bandPass(chest, 1000, 2.2);
+        Synth.mix(murmur, chest, 0, 0.4);
+        for (int i = 0; i < murmur.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double talk = 0.45 + 0.30 * Math.sin(t * 1.7 + Math.sin(t * 0.6) * 2) + 0.25 * Math.sin(t * 4.1);
+            murmur[i] *= (float) Math.max(0.1, talk);
+        }
+        Synth.mix(out, murmur, 0, 0.7);
+        for (int v = 0; v < 7; v++) {
+            double f = 140 + r.nextDouble() * 120;
+            Synth.voiced(out, r.nextDouble() * (len - 1.0), 0.25 + r.nextDouble() * 0.3, f,
+                    new double[]{1.0, 0.6, 0.4, 0.25}, 0, 0, -0.1, 6, 0.1, 0.5, 0.5, 0.10);
+        }
+        float[] cart = Synth.buffer(len);
+        Synth.tone(cart, 0, len, 1, 0.5, Synth.Wave.NOISE, 0.001, 200);
+        Synth.lowPass(cart, 120);
+        for (int i = 0; i < cart.length; i++) {
+            double t = i / (double) Synth.RATE;
+            cart[i] *= (float) Math.max(0, Math.sin(t / len * 2 * Math.PI * 2 + 1));
+        }
+        Synth.mix(out, cart, 0, 0.6);
+        Synth.lowPass(out, 2500);
+        Synth.fadeEnds(out, 0.3);
+        Synth.normalize(out, 0.5f);
         return out;
     }
 
