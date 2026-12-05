@@ -1415,7 +1415,8 @@ public class BattleState extends BaseAppState {
             }
         }
         ambience.setCamp(Math.max(fireEar, alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f));
-        ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f);
+        ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f,
+                alive ? groundUnder(band.captain.x, band.captain.z) : com.crownandblade.audio.Ambience.Ground.GRASS);
         clashDust -= tpf;
         placeTimer -= tpf;
         if (placeTimer <= 0f) {
@@ -2062,6 +2063,25 @@ public class BattleState extends BaseAppState {
                 pw / Math.max(1e-3f, woods), pf / Math.max(1e-3f, fen), pv);
         ambience.setPlace(Math.min(1f, shore * k * 3f), Math.min(1f, river * k * 6f), Math.min(1f, woods * k * 1.6f),
                 Math.min(1f, fen * k * 2.5f), village);
+    }
+
+    /** What the captain's feet are on, for the sound of the column's. */
+    private com.crownandblade.audio.Ambience.Ground groundUnder(float x, float z) {
+        if (map.onBridge(x, z) || map.onCauseway(x, z, 1.5f) || settlements.mask().paving(x, z) > 0.4f) {
+            return com.crownandblade.audio.Ambience.Ground.STONE;
+        }
+        int ix = Math.max(0, Math.min(BattleMap.VERTS - 1, Math.round(x)));
+        int iz = Math.max(0, Math.min(BattleMap.VERTS - 1, Math.round(z)));
+        if (map.riverDepthAt(x, z) > 0.12f || map.isWater(ix, iz)) {
+            return com.crownandblade.audio.Ambience.Ground.WATER;
+        }
+        if (snowCover() > 0.35f) {
+            return com.crownandblade.audio.Ambience.Ground.SNOW;
+        }
+        if (map.marshAt(x, z) > 0.35f || wetness > 0.45f) {
+            return com.crownandblade.audio.Ambience.Ground.MUD;
+        }
+        return com.crownandblade.audio.Ambience.Ground.GRASS;
     }
 
     private float earshot(float x, float z) {

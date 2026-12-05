@@ -451,17 +451,48 @@ public final class Settlements implements java.io.Serializable {
     }
 
     // ----------------------------------------------------------- placement
+    /*
+     * How choosy the placing is, pass by pass. The first pass wants dry,
+     * level, low ground with room for a full village - most regions fill
+     * with that alone, and are laid out exactly as before. A rugged or
+     * watery region could come out with one village, or none, which left
+     * the 75% needed to win out of reach; so the later passes settle for
+     * steeper, higher, narrower sites, closer together, and smaller villages
+     * - the hill hamlets and the crofts on a spit that such land really has.
+     */
+    private static final float[] MIN_SCORE = {0.55f, 0.32f, 0.12f};
+    private static final float[] MAX_ALTITUDE = {0.24f, 0.40f, 0.62f};
+    private static final int[] WET_SAMPLES = {2, 4, 6};
+    private static final float[] PASS_SPACING = {SPACING, 85f, 62f};
+    private static final int[] MIN_HOUSES = {5, 4, 3};
+    /** The pass running now; score() reads it. */
+    private transient int pass;
+
     private void place(int count) {
+        // Fewer than this after the strict pass and the region is too thin to play.
+        int least = Math.max(3, (count * 2 + 2) / 3);
+        for (pass = 0; pass < MIN_SCORE.length; pass++) {
+            int want = pass == 0 ? count : least;
+            if (settlements.size() >= want) {
+                break;
+            }
+            placePass(want);
+        }
+        pass = 0;
+    }
+
+    private void placePass(int count) {
         for (int attempt = 0; attempt < CANDIDATES && settlements.size() < count; attempt++) {
             float x = 40f + rng.nextFloat() * (BattleMap.span() - 80f);
             float z = 40f + rng.nextFloat() * (BattleMap.span() - 80f);
-            if (score(x, z) < 0.55f) {
+            if (score(x, z) < MIN_SCORE[pass]) {
                 continue;
             }
             boolean crowded = false;
+            float spacing = PASS_SPACING[pass];
             for (Settlement s : settlements) {
                 float dx = s.x - x, dz = s.z - z;
-                if (dx * dx + dz * dz < SPACING * SPACING) {
+                if (dx * dx + dz * dz < spacing * spacing) {
                     crowded = true;
                     break;
                 }
@@ -471,8 +502,10 @@ public final class Settlements implements java.io.Serializable {
             }
             Settlement s = new Settlement(settlements.size(), x, z, map, rng);
             // A village that lost buildings to water is a village with its
-            // feet in the sea; reject the site rather than ship a ruin.
-            if (s.houses.size() < 5 || s.fields.size() < s.houses.size()) {
+            // feet in the sea; reject the site rather than ship a ruin. The
+            // later passes accept a smaller place, but never one without a field.
+            int fieldsNeeded = pass == 0 ? s.houses.size() : Math.max(1, s.houses.size() - 2 * pass);
+            if (s.houses.size() < MIN_HOUSES[pass] || s.fields.size() < fieldsNeeded) {
                 continue;
             }
             findShore(s);
@@ -493,7 +526,7 @@ public final class Settlements implements java.io.Serializable {
             return 0f;
         }
         float altitude = map.height(ix, iz) - map.waterLine();
-        if (altitude > 0.24f) {
+        if (altitude > MAX_ALTITUDE[pass]) {
             return 0f;
         }
 
@@ -515,7 +548,7 @@ public final class Settlements implements java.io.Serializable {
             dry++;
             flat += Math.abs(map.elevationAt(sx, sz) - base);
         }
-        if (dry < samples - 2) {
+        if (dry < samples - WET_SAMPLES[pass]) {
             return 0f;
         }
         float roughness = flat / dry;

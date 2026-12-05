@@ -27,7 +27,8 @@ public final class Ambience {
     private float birdTimer = 2f;
     private float wingTimer = 9f;
 
-    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE }
+    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE,
+        MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
     private final float[] targets = new float[Bed.values().length];
@@ -87,9 +88,20 @@ public final class Ambience {
         camp = clamp(value);
     }
 
+    /** What the column is walking on, for the sound of its feet. */
+    public enum Ground { GRASS, MUD, STONE, SNOW, WATER }
+
+    private Ground ground = Ground.GRASS;
+
     /** The player's column on the move in view, 0..1. */
     public void setMarch(float value) {
         march = clamp(value);
+    }
+
+    /** The player's column on the move in view, 0..1, and the ground underfoot. */
+    public void setMarch(float value, Ground underfoot) {
+        march = clamp(value);
+        ground = underfoot == null ? Ground.GRASS : underfoot;
     }
 
     /**
@@ -117,7 +129,16 @@ public final class Ambience {
         targets[Bed.STORM.ordinal()] = snow ? storm * 0.08f : 0f;
         targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
         targets[Bed.CAMP.ordinal()] = camp * 0.14f;
-        targets[Bed.MARCH.ordinal()] = march * (0.03f + 0.07f * closeness);
+        // The feet change with the ground: a soft tramp on turf, a suck and
+        // slap in mud, a clatter on cobbles and bridge planks, a crunch in
+        // snow, a wading slosh through a ford. One bed fades into the next,
+        // each levelled to the same loudness as the turf.
+        float feet = march * (0.03f + 0.07f * closeness);
+        targets[Bed.MARCH.ordinal()] = ground == Ground.GRASS ? feet : 0f;
+        targets[Bed.MARCH_MUD.ordinal()] = ground == Ground.MUD ? feet * 0.85f : 0f;
+        targets[Bed.MARCH_STONE.ordinal()] = ground == Ground.STONE ? feet * 1.3f : 0f;
+        targets[Bed.MARCH_SNOW.ordinal()] = ground == Ground.SNOW ? feet * 1.25f : 0f;
+        targets[Bed.MARCH_WATER.ordinal()] = ground == Ground.WATER ? feet * 0.95f : 0f;
         // The sound of a Powermonger summer: the dry, endless shimmer of
         // cicadas in the grass. It hushes under rain, and the battle din and
         // the wind from high up push it back without ever quite silencing it.
@@ -143,7 +164,8 @@ public final class Ambience {
             int i = b.ordinal();
             // Weather and battle swell and ebb slowly; the march stops with
             // the men.
-            float rate = b == Bed.MARCH ? 2.5f : (b == Bed.BATTLE ? 0.8f
+            boolean feetBed = b == Bed.MARCH || b.ordinal() >= Bed.MARCH_MUD.ordinal();
+            float rate = feetBed ? 2.5f : (b == Bed.BATTLE ? 0.8f
                     : (b.ordinal() >= Bed.SURF.ordinal() ? 0.9f : 0.35f));
             levels[i] += (targets[i] - levels[i]) * Math.min(1f, tpf * rate);
             if (levels[i] > 0.002f && beds[i] == null) {
@@ -296,6 +318,14 @@ public final class Ambience {
                 return frogs();
             case VILLAGE:
                 return village();
+            case MARCH_MUD:
+                return marchMud();
+            case MARCH_STONE:
+                return marchStone();
+            case MARCH_SNOW:
+                return marchSnow();
+            case MARCH_WATER:
+                return marchWater();
             case MARCH:
             default:
                 return march();
@@ -757,6 +787,100 @@ public final class Ambience {
             }
         }
         Synth.lowPass(out, 2600);
+        Synth.fadeEnds(out, 0.1);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** A burst of filtered noise, mixed in: the stuff a footfall is made of. */
+    private static void burst(float[] out, double at, double seconds, double centre, double q,
+                              double amplitude, double attack, double decay, long seed) {
+        float[] b = Synth.buffer(seconds);
+        Synth.tone(b, 0, seconds, 1000.0 + (seed & 1023), 1.0, Synth.Wave.NOISE, attack, decay);
+        Synth.bandPass(b, centre, q);
+        Synth.mix(out, b, at, amplitude);
+    }
+
+    /** Through mud: a dull thud, then the suck of the boot coming out. */
+    private static float[] marchMud() {
+        Random r = new Random(61);
+        double len = 6.0;
+        float[] out = Synth.buffer(len);
+        for (double t = 0; t < len - 0.4; t += 0.33) {
+            for (int m = 0; m < 3; m++) {
+                double at = t + r.nextDouble() * 0.1;
+                Synth.drum(out, at, 55 + r.nextDouble() * 20, 0.35, 0.05, 0.6, r.nextLong());
+                // The pull: a low, wet, falling smack a moment later.
+                burst(out, at + 0.10 + r.nextDouble() * 0.05, 0.16, 520 + r.nextDouble() * 260, 1.6,
+                        0.9, 0.02, 0.05, r.nextLong());
+            }
+        }
+        Synth.lowPass(out, 1800);
+        Synth.fadeEnds(out, 0.1);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** On cobbles and planks: hard heels, a clack and a ring of hobnails. */
+    private static float[] marchStone() {
+        Random r = new Random(67);
+        double len = 6.0;
+        float[] out = Synth.buffer(len);
+        for (double t = 0; t < len - 0.2; t += 0.29) {
+            for (int m = 0; m < 3; m++) {
+                double at = t + r.nextDouble() * 0.08;
+                Synth.drum(out, at, 150 + r.nextDouble() * 70, 0.28, 0.018, 1.6, r.nextLong());
+                burst(out, at, 0.04, 2600 + r.nextDouble() * 1200, 2.5, 0.8, 0.0005, 0.008, r.nextLong());
+            }
+            if (r.nextFloat() < 0.55f) {
+                double f = 4500 + r.nextDouble() * 1800;
+                Synth.tone(out, t + 0.05, 0.12, f, 0.06, Synth.Wave.SINE, 0.0004, 0.03);
+            }
+        }
+        Synth.lowPass(out, 6000);
+        Synth.fadeEnds(out, 0.1);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** In snow: each step a short crunch of tiny grains, the thud swallowed. */
+    private static float[] marchSnow() {
+        Random r = new Random(71);
+        double len = 6.0;
+        float[] out = Synth.buffer(len);
+        for (double t = 0; t < len - 0.3; t += 0.34) {
+            for (int m = 0; m < 3; m++) {
+                double at = t + r.nextDouble() * 0.1;
+                Synth.drum(out, at, 60 + r.nextDouble() * 20, 0.15, 0.03, 0.3, r.nextLong());
+                // The crunch: a quick run of crackles as the snow packs down.
+                int grains = 7 + r.nextInt(6);
+                for (int g = 0; g < grains; g++) {
+                    burst(out, at + g * (0.009 + r.nextDouble() * 0.008), 0.02,
+                            1700 + r.nextDouble() * 1600, 3.0, 0.35 + r.nextDouble() * 0.4, 0.0003, 0.004, r.nextLong());
+                }
+            }
+        }
+        Synth.lowPass(out, 5200);
+        Synth.fadeEnds(out, 0.1);
+        Synth.normalize(out, 0.55f);
+        return out;
+    }
+
+    /** Wading a ford: legs pushing through water, slosh and splash. */
+    private static float[] marchWater() {
+        Random r = new Random(73);
+        double len = 6.0;
+        float[] out = Synth.buffer(len);
+        for (double t = 0; t < len - 0.5; t += 0.42) {
+            for (int m = 0; m < 3; m++) {
+                double at = t + r.nextDouble() * 0.14;
+                // The push: a broad swell of water noise.
+                burst(out, at, 0.32, 700 + r.nextDouble() * 400, 0.9, 1.0, 0.06, 0.09, r.nextLong());
+                // The splash as the foot comes down.
+                burst(out, at + 0.18, 0.12, 2400 + r.nextDouble() * 1400, 1.4, 0.55, 0.002, 0.03, r.nextLong());
+            }
+        }
+        Synth.lowPass(out, 4500);
         Synth.fadeEnds(out, 0.1);
         Synth.normalize(out, 0.6f);
         return out;

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update94** (2026-12-05)
+Ostatnia aktualizacja: **update95** (2026-12-05)
 
 ---
 
@@ -184,6 +184,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Echo mają głośne, ostre dźwięki: szczęk broni, topór, młot, róg, wycie, szczekanie, łoskot, krzyk, wiwat i krakanie. Szelesty, plusk i trzepot skrzydeł echa nie mają.
   - Odbity dźwięk to osobna wersja tego samego dźwięku (`Sfx.wet`): bez wysokich tonów (filtr ok. 1,4 kHz) i z rozmytym atakiem, jak oddaje go skała i darń. Dochodzi głównie od strony ściany.
   - Na otwartej równinie i nad morzem nic nie odpowiada. W próbie 10 regionów echo było w 7–45% miejsc na lądzie, wyraźne głównie w regionach górzystych.
+- Kroki oddziału zależne od podłoża (update95). Pięć pętli marszu (`Ambience.Ground`), które przenikają się przy zmianie gruntu i mają wyrównaną głośność:
+  - trawa: miękkie stąpnięcia i brzęk ekwipunku;
+  - błoto: głuche plaśnięcie i mlaśnięcie wyciąganego buta;
+  - bruk, most i grobla: twarde obcasy i dzwonienie ćwieków;
+  - śnieg: chrzęst drobnych ziaren;
+  - bród: chlupot nóg w wodzie i plusk.
+  Grunt pod wodzem rozpoznaje `BattleState.groundUnder`: most, grobla lub bruk placu to bruk; płycizna i bród to woda; śnieg, gdy leży pokrywa; błoto na bagnie i po deszczu; w pozostałych przypadkach trawa.
 - Pogłos w lesie (update94). W gęstym lesie każdy dźwięk w świecie gry, czyli topór, krzyk czy szczęk broni, ma krótki, miękki ogon, który znika w pół sekundy. Las nie ma jednej ściany, która by odpowiadała echem; to setki pni i gałęzi tuż obok.
   - Ogon to osobna wersja dźwięku (`Sfx.woods`): stłumione wysokie tony (filtr ok. 2,3 kHz) i 60 rozproszonych odbić w pierwszych 0,45 s, coraz rzadszych i cichszych.
   - Siłę ustala `BattleState.surveyPlace` z gęstości lasu w promieniu ok. 9 m od środka widoku (`Sfx.setForest`). Pojedyncze drzewa nie dają nic; potrzebny jest las.
@@ -262,6 +269,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 | P4 | `BalanceTest`: w regionach OUTLAWS (G1, E1) minimalna lojalność spada do 0.00–0.18. Bandy mogą być za silne. | średnia | do obserwacji |
 | P5 | Zapasy żywności w dużych regionach (G1) przekraczają 2000, mimo limitu spichlerza dla osady (sumarycznie). | niska | do obserwacji |
 | P6 | Ostrzeżenie `inStream parameter is null` w testach bez dźwięku jest nieszkodliwe. | – | znane |
+| P12 | Region mógł powstać bez wiosek albo z jedną, przez co 75% do zwycięstwa było nieosiągalne. W skanie 24 kampanii × 100 regionów 212 regionów miało mniej niż połowę zaplanowanych wiosek, a jeden (kampania 21, region 79) nie miał żadnej. Od update95 rozmieszczanie ma dwa dodatkowe, łagodniejsze przejścia: wyższe i bardziej strome miejsca, mniejsze odstępy, mniejsze wioski. Po poprawce żaden region w tym samym skanie nie ma mniej niż połowy, a każdy ma co najmniej 3 wioski. `Region.conquest` przy braku osad zwraca 100%. | wysoka | naprawione |
 | P10 | Muł kupca w marszu nie ruszał nogami i co chwilę opuszczał łeb (zgłoszenie gracza). Przyczyna: zbyt duży próg ruchu, przez który klatki marszu przeplatały się z pasieniem. | niska | naprawione (update74) |
 | P11 | Żołnierze z płaszczem wyglądali tak samo jak ci bez niego (zgłoszenie gracza). | niska | naprawione (update74) |
 
@@ -367,7 +375,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update94** | Pogłos w gęstym lesie: krótki, miękki ogon dźwięków zależny od gęstości lasu wokół słuchacza (`Sfx.setForest`, `Sfx.woods`). |
+| **update95** | Odgłos marszu zależny od podłoża (trawa, błoto, bruk/most, śnieg, bród). Poprawka: region bez wiosek lub z jedną wioską (kolejne, łagodniejsze przejścia rozmieszczania osad; `Region.conquest` przy braku osad zwraca 100%). |
+| update94 | Pogłos w gęstym lesie: krótki, miękki ogon dźwięków zależny od gęstości lasu wokół słuchacza (`Sfx.setForest`, `Sfx.woods`). |
 | update93 | Zimą rolnicy łowią ryby, polują lub rąbią drewno zamiast siedzieć w domu, a wiosną wracają na pola; kilku rolników na jednym polu pracuje obok siebie, a rybacy na brzegu rozchodzą się po różnych miejscach. |
 | update92 | Szron na trawie późną jesienią i przy cienkim śniegu, zaspy nawiane pod chaty i wzdłuż palisady (osłona od wiatru w kanale B `TrackTexture`). |
 | update91 | Kałuże na brukowanych placach wiosek (bruk w kanale G `TrackTexture`), mokry, lśniący bruk, rozbryzgi kropli na ziemi w ulewie. |
@@ -441,8 +450,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Kroki oddziału**: odgłos marszu zależny od podłoża (trawa, błoto, bruk, śnieg, płycizna).
-2. **Animacje walki**: odrzut i zachwianie po trafieniu, upadek z obrotem.
+1. **Animacje walki**: odrzut i zachwianie po trafieniu, upadek z obrotem.
 
 ---
 

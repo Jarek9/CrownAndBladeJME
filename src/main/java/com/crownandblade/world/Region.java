@@ -686,7 +686,10 @@ public final class Region implements java.io.Serializable {
                 ours += p;
             }
         }
-        return total == 0 ? 0f : ours / (float) total;
+        // Nobody left to hold out - no reachable village, or all of them
+        // emptied by war and plague - is a region with nothing to conquer,
+        // not one that can never be won.
+        return total == 0 ? 1f : ours / (float) total;
     }
 
     public boolean won() {
