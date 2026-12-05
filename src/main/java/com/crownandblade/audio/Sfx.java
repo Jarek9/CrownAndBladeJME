@@ -22,7 +22,9 @@ public final class Sfx {
         HOVER, CLICK, TILE, BLEAT, CHIRP, WING, CHOP, SPLASH, CLASH, PUNCH, SHOT, DEATH, HORN,
         FANFARE, DIRGE, FIRE, TRADE, CHEER, COO, THUD, HAMMER, HOWL, CAW, BARK,
         /** A village taken: a short call of horns, shorter than the region's fanfare. */
-        CAPTURE
+        CAPTURE,
+        /** A breath of wind: the mist lifting off land newly opened on the world map. */
+        GUST
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -550,6 +552,8 @@ public final class Sfx {
                 return 0.60f;
             case CAPTURE:
                 return 0.50f;
+            case GUST:
+                return 0.30f;
             case FIRE:
                 return 0.30f;
             case TRADE:
@@ -598,6 +602,22 @@ public final class Sfx {
     private static float[] render(Cue cue, int take, Random r) {
         float[] s;
         switch (cue) {
+            case GUST: {
+                // Wind rising and passing: soft noise that swells over a
+                // second and falls away, its body low and a thinner hiss
+                // riding on top, so it reads as air moving, not as surf.
+                s = Synth.buffer(2.8);
+                Synth.tone(s, 0, 2.8, 1, 0.5, Synth.Wave.NOISE, 1.0, 0.6);
+                Synth.lowPass(s, 520);
+                float[] hiss = Synth.buffer(2.8);
+                Synth.tone(hiss, 0.4, 2.0, 1, 0.12, Synth.Wave.NOISE, 0.8, 0.4);
+                Synth.highPass(hiss, 1500);
+                Synth.lowPass(hiss, 4200);
+                Synth.mix(s, hiss, 0, 1);
+                Synth.reverb(s, 0.6, 0.5, 0.2, false);
+                return s;
+            }
+
             case HOVER:
                 // The faintest tick: a breath of high noise, no pitch at all.
                 s = Synth.buffer(0.04);

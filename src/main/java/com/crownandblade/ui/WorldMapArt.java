@@ -28,8 +28,9 @@ public final class WorldMapArt {
     }
 
     /**
-     * The chart, leaving out the banner of one region: the world map plants
-     * that one itself, falling, after a region is won.
+     * The chart, leaving out the marks of one region - its banner, or its
+     * name while still open: the world map plants that region's banner
+     * itself, falling, after it is won.
      */
     public static BufferedImage paint(WorldMap map, Campaign campaign, int size, int noBanner) {
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -65,7 +66,7 @@ public final class WorldMapArt {
                 if (region != noBanner) {
                     banner(g, cx, cy, cellPx);
                 }
-            } else if (campaign.isUnlocked(region)) {
+            } else if (campaign.isUnlocked(region) && region != noBanner) {
                 String label = Campaign.label(region);
                 int tw = g.getFontMetrics().stringWidth(label);
                 g.setColor(new Color(250, 240, 210, 160));

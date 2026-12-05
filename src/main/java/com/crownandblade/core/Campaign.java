@@ -147,6 +147,23 @@ public class Campaign {
     /**
      * Marks a region as taken and opens its orthogonal neighbours.
      */
+    /**
+     * The campaign as it stood before the given region was won: the same
+     * conquests but that one, so the same regions open save the ones it
+     * opened. The world map paints it to fade from the old chart to the new.
+     */
+    public Campaign before(int region) {
+        Campaign c = new Campaign(worldSeed);
+        for (int r = 0; r < REGIONS; r++) {
+            if (conquered[r] && r != region) {
+                c.conquer(r);
+            }
+        }
+        // It was open, or it could not have been taken.
+        c.unlocked[region] = true;
+        return c;
+    }
+
     public void conquer(int region) {
         conquered[region] = true;
         unlocked[region] = true;

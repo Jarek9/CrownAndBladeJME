@@ -4,6 +4,11 @@ MaterialDef CnbWorldMap {
         Texture2D ColorMap
         Texture2D MaskMap
         Float Time
+        // The chart as it was before the last conquest, faded out as the
+        // regions it opened come out of the mist.
+        Texture2D ColorPrev
+        Texture2D MaskPrev
+        Float Reveal
     }
 
     Technique {
@@ -12,6 +17,10 @@ MaterialDef CnbWorldMap {
 
         WorldParameters {
             WorldViewProjectionMatrix
+        }
+
+        Defines {
+            REVEAL : ColorPrev
         }
     }
 }

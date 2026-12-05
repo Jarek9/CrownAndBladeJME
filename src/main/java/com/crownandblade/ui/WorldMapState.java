@@ -174,6 +174,7 @@ public class WorldMapState extends BaseAppState {
         landFlag.setLocalScale(scale);
         landFlag.setLocalTranslation(cx - s * 0.5f, cy - s * 0.5f + drop, 4f);
         if (t >= LAND_FALL + LAND_SETTLE) {
+            revealTime = 0f;
             landDust.removeFromParent();
             landDust = null;
             // The banner stays where it fell; the chart under it has none.
@@ -184,6 +185,45 @@ public class WorldMapState extends BaseAppState {
             return false;
         }
         return true;
+    }
+
+    /** Seconds the newly opened land takes to come out of the mist. */
+    private static final float REVEAL_SECONDS = 2.8f;
+
+    /** Seconds into the reveal; negative before it starts or once done. */
+    private float revealTime = -1f;
+
+    /** The chart as it was before the conquest, for the reveal to fade from. */
+    private void paintBefore() {
+        int size = chartSize();
+        Campaign was = campaign.before(landed);
+        mapMat.setTexture("ColorPrev", TitleBackdrop.texture(WorldMapArt.paint(map, was, size, landed)));
+        com.jme3.texture.Texture2D mask = TitleBackdrop.texture(WorldMapArt.paintMask(map, was, size));
+        mask.getImage().setColorSpace(com.jme3.texture.image.ColorSpace.Linear);
+        mapMat.setTexture("MaskPrev", mask);
+        mapMat.setFloat("Reveal", 0f);
+    }
+
+    private void stepReveal(float tpf) {
+        if (revealTime < 0f) {
+            return;
+        }
+        if (revealTime == 0f) {
+            Sfx.play(Sfx.Cue.GUST);
+        }
+        revealTime += Math.min(tpf, 0.05f);
+        float k = Math.min(1f, revealTime / REVEAL_SECONDS);
+        mapMat.setFloat("Reveal", k * k * (3f - 2f * k));
+        if (k >= 1f) {
+            endReveal();
+        }
+    }
+
+    private void endReveal() {
+        revealTime = -1f;
+        mapMat.clearParam("ColorPrev");
+        mapMat.clearParam("MaskPrev");
+        mapMat.clearParam("Reveal");
     }
 
     /** A soft ring of dust, brown on clear. */
@@ -262,6 +302,7 @@ public class WorldMapState extends BaseAppState {
         back.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * 0.11f, 5f);
         ui.attachChild(back);
         if (landed >= 0) {
+            paintBefore();
             startLanding();
         }
     }
@@ -302,6 +343,7 @@ public class WorldMapState extends BaseAppState {
             stepMarch(tpf);
             return;
         }
+        stepReveal(tpf);
         if (stepLanding(tpf)) {
             return;
         }
@@ -516,9 +558,16 @@ public class WorldMapState extends BaseAppState {
     }
 
     // -------------------------------------------------------------- helpers
+    private int chartSize() {
+        return Math.max(256, Math.min(1024, Math.round(mapSize)));
+    }
+
     private void refreshTexture() {
+        if (revealTime >= 0f || mapMat.getParam("ColorPrev") != null) {
+            endReveal();
+        }
         // Drawn as a parchment chart at about the size it is shown.
-        int size = Math.max(256, Math.min(1024, Math.round(mapSize)));
+        int size = chartSize();
         mapMat.setTexture("ColorMap", TitleBackdrop.texture(WorldMapArt.paint(map, campaign, size, landed)));
         // The mask is data, not colour: read linearly, or the sRGB decode
         // would bend every feathered edge.

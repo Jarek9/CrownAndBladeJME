@@ -12,6 +12,11 @@
 uniform sampler2D m_ColorMap;
 uniform sampler2D m_MaskMap;
 uniform float m_Time;
+#ifdef REVEAL
+uniform sampler2D m_ColorPrev;
+uniform sampler2D m_MaskPrev;
+uniform float m_Reveal;
+#endif
 
 varying vec2 texCoord;
 
@@ -24,6 +29,17 @@ void main() {
     // Chart units: the whole sheet is a few hundred "metres" of noise so the
     // shared cloud functions keep their scale.
     vec2 p = texCoord * 900.0;
+
+#ifdef REVEAL
+    // Land just opened by a conquest comes out of the mist in patches, as a
+    // bank breaks up in the wind, not as a square switched on: each spot
+    // goes over from the old chart to the new one at its own moment, the
+    // thin places first. Where nothing changed the two charts are the same.
+    float gust = cfbm(p * 0.014 + vec2(t * 0.05, -t * 0.03));
+    float k = smoothstep(gust * 0.55, gust * 0.55 + 0.45, m_Reveal);
+    c = mix(texture2D(m_ColorPrev, texCoord).rgb, c, k);
+    mask = mix(texture2D(m_MaskPrev, texCoord), mask, k);
+#endif
 
     // The sea: two sets of swell crossing, catching the light in short glints.
     // Only charted water moves: the sepia sea of the unknown is ink on paper.
