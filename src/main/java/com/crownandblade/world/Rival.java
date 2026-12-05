@@ -431,7 +431,7 @@ public final class Rival implements java.io.Serializable {
             return false;
         }
         campSite = null;
-        band.orderMove(best.x, best.z);
+        band.orderFetch(best);
         return true;
     }
 

@@ -1479,7 +1479,7 @@ public class BattleState extends BaseAppState {
                 log.post(I18n.get("msg.hunt"));
                 return;
             case LOOT:
-                band.orderMove(hit.x, hit.z);
+                band.orderFetch(hit.loot);
                 log.post(I18n.get("msg.fetch",
                         I18n.get("loot." + hit.loot.kind.name().toLowerCase(java.util.Locale.ROOT))));
                 return;

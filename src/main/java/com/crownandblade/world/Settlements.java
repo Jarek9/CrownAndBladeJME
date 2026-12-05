@@ -2345,9 +2345,9 @@ public final class Settlements implements java.io.Serializable {
     private Fauna faunaRef;
 
     /**
-     * Arms and stores lying near the village are carried in by whoever is
-     * free - after a battle on its doorstep a village arms itself from the
-     * fallen. Only in peace: nobody goes out while the alarm is ringing.
+     * Timber lying near the village is carried in by whoever is free. Arms
+     * and food are left where they fell for a captain to pick up. Only in
+     * peace: nobody goes out while the alarm is ringing.
      */
     private void fetchLoot(Settlement s) {
         if (remnants == null || s.alarm > 0f || remnants.loot().isEmpty()) {
@@ -2355,6 +2355,11 @@ public final class Settlements implements java.io.Serializable {
         }
         float reach = s.radius + 35f;
         for (Remnants.Loot l : remnants.loot()) {
+            // Arms and food lying on the field are the lord's to take or
+            // leave; the villagers only carry in timber.
+            if (l.kind != Remnants.Loot.Kind.WOOD) {
+                continue;
+            }
             if (l.fetcher != null && l.fetcher.alive() && l.fetcher.fetching == l) {
                 continue;
             }

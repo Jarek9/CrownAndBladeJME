@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update98** (2026-12-05)
+Ostatnia aktualizacja: **update99** (2026-12-05)
 
 ---
 
@@ -89,6 +89,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 **Osady i ekonomia**
 - Osady mają ludność, żywność (spichlerz z limitem), drewno, broń, łodzie i lojalność.
 - Mieszkańcy pracują: pole, las, polowanie, rybołówstwo, rzemiosło broni.
+- Broń i żywność na ziemi (update99) leżą, dopóki ktoś nie podniesie ich celowo.
+  - Lewy klik pokazuje kartę przedmiotu. Prawy klik wysyła wodza (`Warband.orderFetch`): gdy dojdzie, podnosi przedmiot, nawet jeśli juki są pełne. Broń trafia do nieuzbrojonych ludzi albo do zapasu.
+  - Oddział, który tylko przechodzi po pobojowisku, niczego nie zbiera.
+  - Rywale nadal jadą po łupy w pobliżu, ale także celowym rozkazem.
+  - Wieśniacy znoszą do wsi już tylko drewno.
+  - Nieruszone przedmioty po 30 dniach gniją i rdzewieją w trawie (`Remnants.LOOT_DAYS`).
   - Zimą pole leży pod śniegiem, więc rolnicy zmieniają zajęcie (update93): łowią ryby, gdy wieś ma brzeg, polują, gdy w okolicy jest zwierzyna, albo rąbią drewno. Dzielą się po równo między to, co daje okolica, a wiosną wracają na swoje pola (`Villager.summerJob`, `Settlements.winterTrade`). Zapasy zimą nadal maleją, ale wolniej: w próbie z 2 lat w regionie G1 o ok. 18% zamiast ok. 30%. Pastwisko zostaje przy jednym pasterzu.
   - Kilku rolników na jednym polu pracuje obok siebie, co ok. 2,8 m wzdłuż zagonów, a przy większej liczbie także w kolejnych rzędach (`Settlements.plotSpot`). Rybacy na brzegu wybierają miejsce, z którego łowi najmniej osób, a gdy wszystkie są zajęte, stają kilka kroków obok na suchym gruncie (`Settlements.bankSpot`). W tej samej próbie liczba sytuacji, w których dwie pracujące osoby stały w jednym miejscu, spadła z ok. 51 600 do ok. 960.
 - Działa handel, rekrutacja i oddawanie broni.
@@ -386,7 +392,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update98** | Muzyka bitwy narasta w trzech stopniach: nowa warstwa `FRAY` (wielkie bębny, rogi, talerz) dochodzi przy zaciętej walce. |
+| **update99** | Broń i żywność na ziemi nie są zbierane samoczynnie. Prawy klik wysyła wodza, który podnosi przedmiot (`Warband.orderFetch/fetching`); wieśniacy znoszą tylko drewno. |
+| update98 | Muzyka bitwy narasta w trzech stopniach: nowa warstwa `FRAY` (wielkie bębny, rogi, talerz) dochodzi przy zaciętej walce. |
 | update97 | Okruchy walki (`Debris`): drzazgi z włóczni i tarcz, grudy ziemi, błoto, śnieg i bryzgi wody przy chybionych strzałach i upadkach (`Conflict.Event.weapon`, `EventKind.IMPACT`). |
 | update96 | Odrzut po trafieniu (krok w tył od przeciwnika, lekkie ugięcie, powrót w ok. 0,3 s) i upadek w tył po śmiertelnym ciosie (`Unit.recoil*`, `WorldSprites.figure`). |
 | update95 | Odgłos marszu zależny od podłoża (trawa, błoto, bruk/most, śnieg, bród). Poprawka: region bez wiosek lub z jedną wioską (kolejne, łagodniejsze przejścia rozmieszczania osad; `Region.conquest` przy braku osad zwraca 100%). |

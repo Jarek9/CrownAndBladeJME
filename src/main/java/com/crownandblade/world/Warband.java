@@ -721,7 +721,27 @@ public final class Warband implements java.io.Serializable {
         forced = true;
     }
 
+    /**
+     * Something on the ground the captain was sent to pick up, or null.
+     * Arms and stores are taken only on purpose: a band marching over a
+     * battlefield leaves what lies there unless told to gather it.
+     */
+    public Remnants.Loot fetch;
+
+    /** Sends the captain to pick up something lying on the ground. */
+    public void orderFetch(Remnants.Loot l) {
+        orderMove(l.x, l.z);
+        fetch = l;
+    }
+
+    /** True while the band is on its way to pick up the given thing. */
+    public boolean fetching(Remnants.Loot l) {
+        return fetch == l && order == Order.MOVE
+                && Math.abs(orderX - l.x) < 0.5f && Math.abs(orderZ - l.z) < 0.5f;
+    }
+
     public void orderMove(float tx, float tz) {
+        fetch = null;
         forced = false;
         retreating = false;
         holding = false;

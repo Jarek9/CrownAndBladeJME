@@ -1013,9 +1013,11 @@ public final class Conflict implements java.io.Serializable {
     }
 
     /**
-     * Anyone walking over loot picks it up: a band's men for their captain's
-     * stores, villagers for their village. A band has no use for timber and
-     * leaves it to the villages.
+     * Loot is picked up only on purpose: by a captain sent to fetch it (the
+     * player's right click, or a rival riding out for spoils), or by the
+     * villager his village sent out for it. Men marching over a battlefield
+     * leave what lies there. A band has no use for timber and leaves it to
+     * the villages.
      */
     private void scavenge(float gameDays) {
         if (remnants == null) {
@@ -1034,17 +1036,13 @@ public final class Conflict implements java.io.Serializable {
             for (Warband b : bands) {
                 // A band with its hands and packs full leaves the rest for
                 // the villages to gather.
-                if (!b.alive() || l.kind == Remnants.Loot.Kind.WOOD || !b.wants(l)) {
+                if (!b.alive() || l.kind == Remnants.Loot.Kind.WOOD || !b.fetching(l)) {
                     continue;
                 }
-                if (b.captain.target == null && b.captain.distanceTo(l.x, l.z) < 1.8f) {
+                // The captain himself stoops for it when he gets there, even
+                // with full packs: he was told to.
+                if (b.captain.target == null && b.captain.distanceTo(l.x, l.z) < 2.2f) {
                     taker = b;
-                }
-                for (Warband.Soldier s : b.soldiers()) {
-                    if (taker == null && s.alive() && !s.deserted && s.target == null
-                            && s.distanceTo(l.x, l.z) < 1.6f) {
-                        taker = b;
-                    }
                 }
                 if (taker != null) {
                     break;
@@ -1052,6 +1050,7 @@ public final class Conflict implements java.io.Serializable {
             }
             if (taker != null) {
                 taker.take(l);
+                taker.fetch = null;
                 loot.remove(i);
                 Event e = new Event(EventKind.LOOTED, l.x, l.z, taker.faction, l.kind.name());
                 e.amount = l.amount;
@@ -1061,7 +1060,7 @@ public final class Conflict implements java.io.Serializable {
             for (Settlement s : settlements.all()) {
                 Settlement.Villager by = null;
                 for (Settlement.Villager v : s.villagers) {
-                    if (v.alive() && !v.hasBoat && !v.militia && v.distanceTo(l.x, l.z) < 1.6f) {
+                    if (v.alive() && v.fetching == l && !v.militia && v.distanceTo(l.x, l.z) < 1.6f) {
                         by = v;
                         break;
                     }
