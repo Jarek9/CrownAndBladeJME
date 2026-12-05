@@ -32,6 +32,9 @@ public final class Ambience {
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
     private final float[] targets = new float[Bed.values().length];
     private final float[] levels = new float[Bed.values().length];
+    /** Where each bed is heard from, -1 left .. 1 right, eased toward its target. */
+    private final float[] pans = new float[Bed.values().length];
+    private final float[] panTargets = new float[Bed.values().length];
     private float gustTime;
 
     private float closeness = 0.5f, battle, camp, march;
@@ -44,6 +47,23 @@ public final class Ambience {
      * it, a river, woodland, fen, and how near a village is. The beds of each
      * swell and fade as the camera moves, so the land sounds like what it is.
      */
+    /**
+     * Which side of the screen each place sound comes from, -1 left .. 1
+     * right: the sea on the left of the view is heard on the left.
+     */
+    public void setPlacePans(float shore, float river, float woods, float fen, float village) {
+        panTargets[Bed.SURF.ordinal()] = shore;
+        panTargets[Bed.RIVER.ordinal()] = river;
+        panTargets[Bed.LEAVES.ordinal()] = woods;
+        panTargets[Bed.FROGS.ordinal()] = fen;
+        panTargets[Bed.VILLAGE.ordinal()] = village;
+    }
+
+    /** Which side the fighting is heard from, -1 left .. 1 right. */
+    public void setBattlePan(float pan) {
+        panTargets[Bed.BATTLE.ordinal()] = pan;
+    }
+
     public void setPlace(float shore, float river, float woods, float fen, float village) {
         this.shore = clamp(shore);
         this.river = clamp(river);
@@ -132,10 +152,18 @@ public final class Ambience {
                     continue;
                 }
                 beds[i] = Synth.node(data, true);
+                // Placed round the ear like the panned one-shots, so a bed
+                // can come from one side; distance never quietens it.
+                beds[i].setPositional(true);
+                beds[i].setReverbEnabled(false);
+                beds[i].setRefDistance(100000f);
+                beds[i].setMaxDistance(1000000f);
                 beds[i].setVolume(0f);
                 beds[i].play();
             }
             if (beds[i] != null) {
+                pans[i] += (panTargets[i] - pans[i]) * Math.min(1f, tpf * 1.5f);
+                place(beds[i], pans[i]);
                 float shape = (b == Bed.BREEZE || b == Bed.STORM) ? gust
                         : (b == Bed.RAIN ? 0.85f + 0.15f * gust : 1f);
                 beds[i].setVolume(levels[i] * master * shape);
@@ -189,6 +217,21 @@ public final class Ambience {
             Sfx.play(Sfx.Cue.WING, near);
             wingTimer = 35f + rng.nextFloat() * 40f;
         }
+    }
+
+    /** Sets a positional bed one unit from the ear, toward its pan. */
+    private static void place(AudioNode node, float pan) {
+        com.jme3.audio.Listener ear = Sfx.listener();
+        if (ear == null) {
+            return;
+        }
+        // Never fully to one side: the other ear still hears it.
+        float p = Math.max(-1f, Math.min(1f, pan)) * 0.75f;
+        com.jme3.math.Vector3f at = ear.getLocation().clone()
+                .addLocal(ear.getLeft().mult(-p))
+                .addLocal(ear.getDirection().mult((float) Math.sqrt(1.0 - p * p)));
+        node.setLocalTranslation(at);
+        node.updateGeometricState();
     }
 
     private static float clamp(float v) {

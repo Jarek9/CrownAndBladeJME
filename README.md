@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update74** (2026-12-05)
+Ostatnia aktualizacja: **update75** (2026-12-05)
 
 ---
 
@@ -176,6 +176,8 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - w każdym takcie ok. 200 kliknięć tymbalu na sekundę, więc słychać brzęczenie, a nie gwizd;
   - każde kliknięcie rezonuje w paśmie 3,5–5 kHz, słabiej przy 2,7 kHz i do 7 kHz.
   - Śpiewa 6 owadów we wspólnym takcie, a dwa z nich powoli rozjeżdżają się w czasie. Pętla trwa 20 s i nie ma słyszalnego szwu. Cykady są też nieco głośniejsze niż wcześniej.
+- Obrys (update75): gdy oddział gracza jest zaznaczony, jego ludzie i wódz mają jasną obwódkę, widoczną także z daleka i w tłumie walki (`Sprite.frag`, alfa ≥ 3 w kolorze wierzchołka, `FrameBatch.markLast`, `WorldSprites.setOutlined`).
+- Panorama dźwięku (update75): pętle otoczenia (morze, rzeka, las, mokradła, wieś) i zgiełk bitwy dochodzą z tej strony ekranu, po której są. Morze po lewej słychać z lewej, a bitwę z kierunku, w którym trwają starcia.
 - Płaszcze (update74): żołnierz z płaszczem w statystykach nosi go też na sobie. Brązowa wełniana peleryna okrywa barki i plecy aż do kolan, ma kaptur i zapinkę (osobne klatki `Figure.Body.CLOAKED`).
 - Smugi strzał (update74): za lecącą strzałą ciągną się dwa jasne, coraz krótsze ślady.
 - Trafienie w walce (update73): trafiona postać na chwilę jaśnieje (`Unit.flash`, alfa powyżej 1 w `Sprite.frag`). Tam, gdzie żołnierze się starli, spod nóg unosi się kurz.
@@ -265,10 +267,11 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Błysk przy trafieniu i kurz w miejscu starcia (update73).
 - [x] Cykady latem na wzór nagrania (update73).
 - [x] Płaszcze widoczne na żołnierzach, smugi strzał (update74).
-- [ ] Postacie: obrys jednostek gracza.
+- [x] Obrys zaznaczonego oddziału gracza (update75).
 - [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
 - [x] Dźwięk miejsca: przybój, rzeka, las, żaby, wieś według kadru (update71).
-- [ ] Panorama i pogłos dla pętli otoczenia (źródło z lewej lub prawej strony ekranu, echo w dolinach).
+- [x] Panorama pętli otoczenia i bitwy (update75).
+- [ ] Pogłos w dolinach i przy klifach.
 - [ ] Bogatsza muzyka: motywy pór roku, narastające napięcie w bitwie.
 - [x] Most na minimapie (update65).
 
@@ -283,7 +286,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update74** | Poprawki od gracza: muł kupca przebiera nogami w marszu i nie pochyla łba co chwilę (`Pedlars.followMule`, `muleStill`), płaszcze widoczne na żołnierzach (`Figure.Body.CLOAKED`, `CLOTH_WOOL`). Smugi strzał (`ProjectileMesh`). |
+| **update75** | Obrys zaznaczonego oddziału (`Sprite.frag`, `Texel`, powiększone quady), panorama pętli otoczenia i bitwy (`Ambience.setPlacePans/setBattlePan`, pozycjonowane pętle, `Sfx.listener()`). |
+| update74 | Poprawki od gracza: muł kupca przebiera nogami w marszu i nie pochyla łba co chwilę (`Pedlars.followMule`, `muleStill`), płaszcze widoczne na żołnierzach (`Figure.Body.CLOAKED`, `CLOTH_WOOL`). Smugi strzał (`ProjectileMesh`). |
 | update73 | Cykady od nowa, według nagrania terenowego: wspólny takt ok. 6 Hz, kliknięcia ok. 200 Hz, rezonatory 2,7–6 kHz (`Ambience.cicadas`, `Cicada`, `Ring`). Błysk trafionej postaci (`Unit.flash`, `Sprite.frag`), kurz w miejscu starcia. |
 | update72 | Wiatr: kołysanie roślin w shaderze sprite'ów (`SWAY`, `TexCoord2`, `Sprites.setWind`), fale wiatru na łąkach. Rozmycie tilt-shift ograniczone do wąskiego paska przy krawędziach (uwaga gracza). |
 | update71 | Dźwięk miejsca: pętle `SURF`, `RIVER`, `LEAVES`, `FROGS`, `VILLAGE` w `Ambience`, `setPlace`, badanie kadru w `BattleState.surveyPlace`, dźwięki wsi (topór, młotek, nowy `BARK`). |
@@ -338,9 +342,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Postacie**: obrys jednostek gracza przy zaznaczeniu.
-2. **Dźwięk bitwy i panorama**: bitwa słyszana z kierunku, w którym się toczy, okrzyki przy szarży, echo w dolinach.
-3. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.
+1. **Ogień i dym**: płonące dachy podczas napadu z cząstkami ognia i iskrami, łuna nad pożarem.
+2. **Muzyka**: motywy pór roku, narastające napięcie w bitwie, krótkie fanfary zwycięstwa i porażki.
+3. **Optymalizacja**: pomiar kosztu przebiegu obrazu i rysowania sprite'ów, mniej przebudów siatek co klatkę.
+4. **Interfejs**: ikony w panelu rozkazów, czytelniejsze karty wiosek i jednostek.
 
 ---
 

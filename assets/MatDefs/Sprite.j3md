@@ -10,6 +10,7 @@ MaterialDef CnbSprite {
         Float Mist
         Boolean Sway
         Float Wind
+        Vector2 Texel
     }
 
     Technique {

@@ -984,6 +984,7 @@ public final class Sprites {
             Texture2D at = texture(new Image(Image.Format.Luminance8Alpha8, PAGE, h, ab, ColorSpace.Linear));
 
             Material body = new Material(assets, "MatDefs/Sprite.j3md");
+            body.setVector2("Texel", new com.jme3.math.Vector2f(1f / PAGE, 1f / h));
             body.setTexture("ColorMap", ct);
             body.setTexture("AuxMap", at);
             body.setColor("Tint", ColorRGBA.White);

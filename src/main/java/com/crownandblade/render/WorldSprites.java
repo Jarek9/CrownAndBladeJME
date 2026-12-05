@@ -332,7 +332,7 @@ public final class WorldSprites {
                     inBoat(s.x, s.z, s.facing, seated(s), c);
                     continue;
                 }
-                figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f);
+                figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f, b == outlined && !s.deserted);
             }
             if (b.captain.alive() && !b.captain.hidden) {
                 float g = groundOrHull(map, b.captain.x, b.captain.z, sailing);
@@ -340,7 +340,7 @@ public final class WorldSprites {
                     inBoat(b.captain.x, b.captain.z, b.captain.facing, seated(b.captain), colour);
                     g = 0f;
                 } else {
-                    figure(b.captain, g, colour, 1f);
+                    figure(b.captain, g, colour, 1f, b == outlined);
                 }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
@@ -516,6 +516,22 @@ public final class WorldSprites {
                 : (u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak ? Figure.Body.CLOAKED : Figure.Body.SOLDIER);
         Figure.Item item = u instanceof Warband.Captain ? Figure.Item.SWORD : itemOf(u.weapon);
         return sprites.figure(body, item).frame(Figure.Anim.SIT, u.facing, 0);
+    }
+
+    /** The band whose men are drawn with a bright rim: the player's, when selected. */
+    private Warband outlined;
+
+    public void setOutlined(Warband band) {
+        outlined = band;
+    }
+
+    /** Draws a figure, rimmed in light when it is one of the selected band. */
+    private void figure(Unit u, float ground, ColorRGBA colour, float alpha, boolean rim) {
+        int before = batch.size();
+        figure(u, ground, colour, alpha);
+        if (rim && batch.size() > before) {
+            batch.markLast(3f);
+        }
     }
 
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha) {

@@ -73,6 +73,11 @@ public final class Sfx {
     private static com.jme3.audio.Listener listener;
     private static final Map<Cue, AudioNode[]> PANNED = new EnumMap<>(Cue.class);
 
+    /** The ear the panned sounds are placed around, or null. */
+    public static com.jme3.audio.Listener listener() {
+        return listener;
+    }
+
     /** The ear the panned sounds are placed around; null turns panning off. */
     public static void setListener(com.jme3.audio.Listener ear) {
         listener = ear;

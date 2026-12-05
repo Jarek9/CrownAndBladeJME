@@ -1230,6 +1230,7 @@ public class BattleState extends BaseAppState {
         if (faunaTimer >= 1f / 30f) {
             faunaTimer = 0f;
             rebuildAnimals();
+            worldSprites.setOutlined(captainSelected ? commanded() : null);
             worldSprites.update(map, settlements, regionState.bands,
                     regionState.conflict.corpses(), fauna, realTime);
             if (bandGeom != null) {
@@ -1927,6 +1928,8 @@ public class BattleState extends BaseAppState {
         float aspect = cam.getWidth() / (float) cam.getHeight();
         int n = 7, total = 0;
         float shore = 0f, river = 0f, woods = 0f, fen = 0f;
+        // Where across the screen each is, weighted, for the stereo image.
+        float ps = 0f, pr = 0f, pw = 0f, pf = 0f;
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++) {
                 float a = (i / (n - 1f)) * 2f - 1f, b = (j / (n - 1f)) * 2f - 1f;
@@ -1941,18 +1944,25 @@ public class BattleState extends BaseAppState {
                     float r = 6f;
                     if (!waterAt(x + r, z) || !waterAt(x - r, z) || !waterAt(x, z + r) || !waterAt(x, z - r)) {
                         shore += 1f;
+                        ps += a;
                     } else {
                         shore += 0.12f;
+                        ps += a * 0.12f;
                     }
                     continue;
                 }
                 if (map.riverDepthAt(x, z) > 0.3f && !map.isLake(x, z)) {
                     river += 1f;
+                    pr += a;
                 } else if (map.riverDepthAt(x + 3f, z) > 0.3f || map.riverDepthAt(x, z + 3f) > 0.3f) {
                     river += 0.5f;
+                    pr += a * 0.5f;
                 }
-                woods += map.coverAt(x, z);
-                fen += Math.min(1f, map.marshAt(x, z) * 1.5f);
+                float wood = map.coverAt(x, z), bog = Math.min(1f, map.marshAt(x, z) * 1.5f);
+                woods += wood;
+                pw += a * wood;
+                fen += bog;
+                pf += a * bog;
             }
         }
         if (total == 0) {
@@ -1961,11 +1971,17 @@ public class BattleState extends BaseAppState {
         }
         // A river is narrow: a few samples on it are the whole of it.
         float k = 1f / total;
-        float village = 0f;
+        float village = 0f, pv = 0f;
         for (Settlement s : settlements.all()) {
             float d = (float) Math.hypot(s.x - focus.x, s.z - focus.z);
-            village = Math.max(village, 1f - d / Math.max(30f, zoom * 1.4f));
+            float v = 1f - d / Math.max(30f, zoom * 1.4f);
+            if (v > village) {
+                village = v;
+                pv = panOf(s.x, s.z);
+            }
         }
+        ambience.setPlacePans(ps / Math.max(1e-3f, shore), pr / Math.max(1e-3f, river),
+                pw / Math.max(1e-3f, woods), pf / Math.max(1e-3f, fen), pv);
         ambience.setPlace(Math.min(1f, shore * k * 3f), Math.min(1f, river * k * 6f), Math.min(1f, woods * k * 1.6f),
                 Math.min(1f, fen * k * 2.5f), village);
     }
@@ -1984,6 +2000,7 @@ public class BattleState extends BaseAppState {
     }
 
     private float clashDust;
+    private float battlePan;
 
     /** Sounds for what the player can hear, news for what matters anywhere. */
     private void handleEvents() {
@@ -1992,6 +2009,11 @@ public class BattleState extends BaseAppState {
             switch (e.kind) {
                 case CLASH:
                     heat = Math.min(1f, heat + 0.05f * Math.max(0.3f, ear));
+                    if (ear > 0f) {
+                        // The din of the fighting comes from where it is.
+                        battlePan += (panOf(e.x, e.z) - battlePan) * 0.15f;
+                        ambience.setBattlePan(battlePan);
+                    }
                     // Separate beats per sound, so a volley of arrows does not
                     // drown out the swords.
                     if (e.armed && ear > 0f) {

@@ -115,6 +115,20 @@ public final class FrameBatch {
 
     private Frame[] frames = new Frame[64];
 
+    /**
+     * Adds to the alpha of the frame added last: past three it asks the
+     * sprite shader for a bright rim round the figure (see Sprite.frag).
+     */
+    public int size() {
+        return count;
+    }
+
+    public void markLast(float add) {
+        if (count > 0) {
+            data[(count - 1) * 12 + 8] += add;
+        }
+    }
+
     private static Frame[] ensure(Frame[] a, int n) {
         return n <= a.length ? a : java.util.Arrays.copyOf(a, Math.max(n, a.length * 2));
     }
@@ -186,18 +200,35 @@ public final class FrameBatch {
                 int o = i * 12;
                 float ax = data[o + 1], ay = data[o + 2], az = data[o + 3], s = data[o + 4];
                 float l = f.left * s, r = f.right * s, bt = f.bottom * s, tp = f.top * s;
+                float fu0 = f.u0, fu1 = f.u1, fv0 = f.v0, fv1 = f.v1;
+                if (data[o + 8] >= 2.5f) {
+                    // Outlined: the quad grows a little into the transparent
+                    // margin round the frame, so the rim is not cut off at
+                    // the head and feet. Image and quad grow together.
+                    float g = 0.03f;
+                    float dw = (r - l) * g, dh = (tp - bt) * g;
+                    float du = (fu1 - fu0) * g, dv = (fv1 - fv0) * g;
+                    l -= dw;
+                    r += dw;
+                    bt -= dh;
+                    tp += dh;
+                    fu0 -= du;
+                    fu1 += du;
+                    fv0 -= dv;
+                    fv1 += dv;
+                }
                 pi = corner(ps, pi, ax, ay, az, l, bt);
                 pi = corner(ps, pi, ax, ay, az, r, bt);
                 pi = corner(ps, pi, ax, ay, az, r, tp);
                 pi = corner(ps, pi, ax, ay, az, l, tp);
-                ts[ti] = f.u0;
-                ts[ti + 1] = f.v0;
-                ts[ti + 2] = f.u1;
-                ts[ti + 3] = f.v0;
-                ts[ti + 4] = f.u1;
-                ts[ti + 5] = f.v1;
-                ts[ti + 6] = f.u0;
-                ts[ti + 7] = f.v1;
+                ts[ti] = fu0;
+                ts[ti + 1] = fv0;
+                ts[ti + 2] = fu1;
+                ts[ti + 3] = fv0;
+                ts[ti + 4] = fu1;
+                ts[ti + 5] = fv1;
+                ts[ti + 6] = fu0;
+                ts[ti + 7] = fv1;
                 ti += 8;
                 if (sway) {
                     // How far each corner stands above the foot, and a phase
