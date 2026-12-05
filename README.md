@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update79** (2026-12-05)
+Ostatnia aktualizacja: **update80** (2026-12-05)
 
 ---
 
@@ -202,6 +202,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - drobne dźwięki wymagają przybliżenia, morze słychać też z wysoka.
 
 **UI**
+- Ikony rozkazów (update80): każdy przycisk panelu rozkazów ma piktogram z lewej strony, a jego nazwa stoi tuż za nim (`CommandIcons`, Java2D, jasny tusz z ciemną obwódką czytelny w każdym motywie). Przykłady: namiot przy obozie, snop przy żywności, waga przy handlu, gołąb przy gołębiu pocztowym, chorągiew przy „Trzymaj”, skrzyżowane miecze przy postawie agresywnej, korona przy awansie, zwój przy wiadomościach, zawracająca strzałka przy odwrocie.
 - Panel rozkazów, karta armii z uzbrojeniem i minimapa z ikonami wodzów.
 - Pomoc klawiszy (F2) i ekran podsumowania zwycięstwa.
 - Tłumaczenia w 10 językach: en, pl, de, fr, es, cs, sv, it, hu, pt. Pliki są w ASCII.
@@ -303,7 +304,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update79** | Optymalizacja: wspólna przebudowa kawałków lasu i pierwszeństwo kadru (`VegetationMesh.rebuild(int[]...)`), pomijanie sprite'ów poza kadrem (`WorldSprites.setView`), rzadsze szukanie grobli (`causewayLooked`), zapamiętany `marshShare`. Test wydajności `PerfRun`. |
+| **update80** | Ikony w panelu rozkazów (`CommandIcons`, `IconComponent` w przyciskach, nazwa wyrównana do lewej za ikoną). |
+| update79 | Optymalizacja: wspólna przebudowa kawałków lasu i pierwszeństwo kadru (`VegetationMesh.rebuild(int[]...)`), pomijanie sprite'ów poza kadrem (`WorldSprites.setView`), rzadsze szukanie grobli (`causewayLooked`), zapamiętany `marshShare`. Test wydajności `PerfRun`. |
 | update78 | Muzyka pór roku: `Music.Track.SPRING/AUTUMN/WINTER`, tryby miksolidyjski i eolski, nowe partie (`slowLute`, `bells`, `slowMelody`, `melodyAt`), `Soundtrack.setSeason` z przejściem i komponowaniem na żądanie. (Zawartość update76 trafiła do repozytorium jako „update77”.) |
 | update76 | Pożary: płomienie z migotaniem, słupy dymu przed dachem (`WorldSprites.flames`), unoszone wiatrem żarzące się iskry (`Sparks.ember`), mocniejsza łuna, trzask ognia przy płonących domach (`Ambience` pętla CAMP). |
 | update75 | Obrys zaznaczonego oddziału (`Sprite.frag`, `Texel`, powiększone quady), panorama pętli otoczenia i bitwy (`Ambience.setPlacePans/setBattlePan`, pozycjonowane pętle, `Sfx.listener()`). |
@@ -362,7 +364,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Interfejs**: ikony w panelu rozkazów, czytelniejsze karty wiosek i jednostek.
+1. **Interfejs**: czytelniejsze karty wiosek i jednostek (ikony i paski zamiast samych liczb).
 2. **Mapa świata i ekran tytułowy**: ta sama oprawa co w bitwie (barwy, mgła, ruch wody).
 3. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
 4. **Pogłos**: echo dźwięków w dolinach i przy klifach.

@@ -139,7 +139,7 @@ public final class CommandBar {
         for (Command c : Command.values()) {
             Button b = new Button(I18n.get(c.key));
             b.setFontSize(buttonFont);
-            b.setTextHAlignment(HAlignment.Center);
+            b.setTextHAlignment(HAlignment.Left);
             b.setTextVAlignment(VAlignment.Center);
             b.setInsets(new Insets3f(0f, 0f, 0f, 0f));
             b.setBackground(UiStyle.bevelled(BUTTON));
@@ -148,6 +148,16 @@ public final class CommandBar {
             float x = left + column[c.row]++ * (buttonW + gap);
             float y = height - pad - tipH - c.row * (buttonH + gap);
             b.setLocalTranslation(x, y, 2f);
+
+            // Its pictogram at the left, the word just after it.
+            float icon = Math.round(buttonH * 0.62f);
+            com.simsilica.lemur.component.IconComponent pic = new com.simsilica.lemur.component.IconComponent(
+                    TitleBackdrop.texture(CommandIcons.paint(c)),
+                    new com.jme3.math.Vector2f(icon / CommandIcons.TEX, icon / CommandIcons.TEX),
+                    5f, 0f, 0.1f, false);
+            pic.setHAlignment(HAlignment.Left);
+            pic.setVAlignment(VAlignment.Center);
+            b.setIcon(pic);
 
             // The key in a small dark cap in the top right corner.
             Label cap = label(c.hotkey, capFont, DIM);
