@@ -87,7 +87,120 @@ public class WorldMapState extends BaseAppState {
     };
 
     public WorldMapState(Campaign campaign) {
+        this(campaign, -1);
+    }
+
+    /**
+     * @param landed the region just won, whose banner is planted on the
+     *     chart as the map opens; -1 for none
+     */
+    public WorldMapState(Campaign campaign, int landed) {
         this.campaign = campaign;
+        this.landed = landed >= 0 && campaign.isConquered(landed) ? landed : -1;
+    }
+
+    // -------------------------------------------------------------- landing
+
+    /*
+     * Back from a won region, the map opens with the region's banner still
+     * in the air: it drops onto the chart, lands with a drum stroke and a
+     * puff of dust, and only then is the map the player's to choose from.
+     */
+    private int landed;
+    private Geometry landFlag, landDust;
+    private Material dustMat;
+    private float landTime;
+    private boolean landThud;
+    private static final float LAND_DELAY = 0.45f, LAND_FALL = 0.55f, LAND_SETTLE = 0.5f;
+
+    private void startLanding() {
+        int chart = Math.max(256, Math.min(1024, Math.round(mapSize)));
+        int px = Math.max(16, Math.round(cell * 2f));
+        landFlag = new Geometry("land-flag", new Quad(cell, cell));
+        Material m = new Material(getApplication().getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
+        m.setTexture("ColorMap", TitleBackdrop.texture(WorldMapArt.bannerImage(px, chart * 2)));
+        m.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        landFlag.setMaterial(m);
+        landFlag.setCullHint(CullHint.Always);
+        ui.attachChild(landFlag);
+        landDust = new Geometry("land-dust", new Quad(1f, 1f));
+        dustMat = new Material(getApplication().getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
+        dustMat.setTexture("ColorMap", TitleBackdrop.texture(dust()));
+        dustMat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        landDust.setMaterial(dustMat);
+        landDust.setCullHint(CullHint.Always);
+        ui.attachChild(landDust);
+        setStatus(I18n.get("map.conquered", Campaign.label(landed)));
+    }
+
+    /** @return true while the banner is still coming down */
+    private boolean stepLanding(float tpf) {
+        if (landFlag == null) {
+            return false;
+        }
+        // The chart is painted on the first frame, which then arrives as one
+        // long step; the fall must not happen inside it.
+        landTime += Math.min(tpf, 0.05f);
+        float cx = mapX + (Campaign.column(landed) + 0.5f) * cell;
+        float cy = mapY + (Campaign.GRID - 1 - Campaign.row(landed) + 0.5f) * cell;
+        float t = landTime - LAND_DELAY;
+        if (t < 0f) {
+            return true;
+        }
+        landFlag.setCullHint(CullHint.Inherit);
+        float drop, scale;
+        if (t < LAND_FALL) {
+            // Falling as a thing falls: slow at first, fast at the end, and
+            // shrinking from near the eye down onto the paper.
+            float f = t / LAND_FALL;
+            drop = (1f - f * f) * cell * 1.8f;
+            scale = 1f + (1f - f * f) * 0.9f;
+        } else {
+            if (!landThud) {
+                landThud = true;
+                Sfx.play(Sfx.Cue.THUD, 0.8f);
+            }
+            float f = Math.min(1f, (t - LAND_FALL) / LAND_SETTLE);
+            // A small bounce that dies out.
+            drop = (float) Math.abs(Math.sin(f * Math.PI * 2f)) * (1f - f) * cell * 0.12f;
+            scale = 1f;
+            float r = cell * (0.35f + f * 0.9f);
+            landDust.setCullHint(f < 1f ? CullHint.Inherit : CullHint.Always);
+            landDust.setLocalScale(r * 2f, r * 0.9f, 1f);
+            landDust.setLocalTranslation(cx - r, cy - cell * 0.22f - r * 0.45f, 2f);
+            dustMat.setColor("Color", new ColorRGBA(1f, 1f, 1f, 0.95f * (1f - f)));
+        }
+        float s = cell * scale;
+        landFlag.setLocalScale(scale);
+        landFlag.setLocalTranslation(cx - s * 0.5f, cy - s * 0.5f + drop, 4f);
+        if (t >= LAND_FALL + LAND_SETTLE) {
+            landDust.removeFromParent();
+            landDust = null;
+            // The banner stays where it fell; the chart under it has none.
+            Geometry keep = landFlag;
+            landFlag = null;
+            keep.setLocalScale(1f);
+            keep.setLocalTranslation(cx - cell * 0.5f, cy - cell * 0.5f, 4f);
+            return false;
+        }
+        return true;
+    }
+
+    /** A soft ring of dust, brown on clear. */
+    private static java.awt.image.BufferedImage dust() {
+        int n = 64;
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(n, n,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float d = (float) Math.sqrt(dx * dx + dy * dy);
+                float a = Math.max(0f, 1f - Math.abs(d - 0.7f) / 0.3f);
+                int alpha = Math.round(a * a * 200f);
+                img.setRGB(x, y, (alpha << 24) | (92 << 16) | (64 << 8) | 36);
+            }
+        }
+        return img;
     }
 
     @Override
@@ -148,6 +261,9 @@ public class WorldMapState extends BaseAppState {
         Vector3f pref = back.getPreferredSize();
         back.setLocalTranslation(width * 0.5f - pref.x * 0.5f, height * 0.11f, 5f);
         ui.attachChild(back);
+        if (landed >= 0) {
+            startLanding();
+        }
     }
 
     // ---------------------------------------------------------------- input
@@ -184,6 +300,9 @@ public class WorldMapState extends BaseAppState {
         }
         if (march != null) {
             stepMarch(tpf);
+            return;
+        }
+        if (stepLanding(tpf)) {
             return;
         }
         updateMap(tpf);
@@ -400,7 +519,7 @@ public class WorldMapState extends BaseAppState {
     private void refreshTexture() {
         // Drawn as a parchment chart at about the size it is shown.
         int size = Math.max(256, Math.min(1024, Math.round(mapSize)));
-        mapMat.setTexture("ColorMap", TitleBackdrop.texture(WorldMapArt.paint(map, campaign, size)));
+        mapMat.setTexture("ColorMap", TitleBackdrop.texture(WorldMapArt.paint(map, campaign, size, landed)));
         // The mask is data, not colour: read linearly, or the sRGB decode
         // would bend every feathered edge.
         com.jme3.texture.Texture2D mask = TitleBackdrop.texture(WorldMapArt.paintMask(map, campaign, size));

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update103** (2026-12-05)
+Ostatnia aktualizacja: **update104** (2026-12-05)
 
 ---
 
@@ -266,6 +266,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Na początku bitwy drużyna nie czeka już rozbita w obozie. Wkracza kolumną, parami za wodzem, ok. 55 jednostek od miejsca obozu (albo od brzegu mapy, jeśli jest bliżej) i to od strony, z której przyszła chorągiewka na mapie świata (`Campaign.approach`, ten sam kierunek dla mapy świata i bitwy). Marsz trwa ok. 2 dni gry (~16 s przy tempie x1).
 - Na miejscu sama rozbija obóz i rozpala ognisko. Każdy inny rozkaz po drodze przerywa wkroczenie (`Region.marchIn`, `Warband.headingFor`).
 
+**Odejście ze zdobytego regionu (update104)**
+- Po zwycięstwie drużyna formuje kolumnę i maszeruje do najbliższego brzegu mapy (`Region.marchOut`), a w tym czasie widać podsumowanie.
+- Pierwsze kliknięcie albo Enter zdejmuje podsumowanie: kamera przez ok. 2,6 s idzie za kolumną, lekko się przybliżając, i dopiero potem przechodzi na mapę świata. Drugie kliknięcie pomija ten krok.
+- Na mapie świata chorągiew zdobytego regionu spada z góry na jego pole: najpierw duża, potem maleje, przy lądowaniu uderza bęben, chorągiew lekko się odbija i unosi się pierścień kurzu. Przez ten czas mapa nie przyjmuje wyboru. Mechanizm: `WorldMapState(campaign, landed)` i `WorldMapArt.paint(..., noBanner)`.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -411,7 +416,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update103** | Wkroczenie do regionu: drużyna wchodzi kolumną od strony, z której przyszła na mapie świata, i rozbija obóz na miejscu. |
+| **update104** | Po zwycięstwie drużyna odmaszerowuje kolumną (kamera za nią), a na mapie świata chorągiew spada na zdobyte pole z bębnem i kurzem. |
+| update103 | Wkroczenie do regionu: drużyna wchodzi kolumną od strony, z której przyszła na mapie świata, i rozbija obóz na miejscu. |
 | update102 | Mapa świata: animowany przemarsz chorągiewki z kropkowanym szlakiem przed bitwą, róg i bęben, kliknięcie pomija. |
 | update101 | Zdobycie wioski: chorągiew wjeżdżająca na maszt, proporce na dachach przez 25 s, krótki zew rogów `CAPTURE` dla gracza. |
 | update100 | Pasek sił u góry ekranu w czasie walki drużyny gracza (`ForceBar`): ludzie stojący po obu stronach w barwach frakcji, imię wodza lub nazwa wioski wroga. |
@@ -494,7 +500,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Zwycięstwo w regionie**: po podbiciu regionu drużyna odmaszerowuje kolumną ze sceny przed przejściem na mapę świata, a na mapie świata chorągiewka ląduje na zdobytym polu.
+1. **Mapa świata**: regiony odsłonięte przez nowy podbój wyłaniają się spod mgły stopniowo (rozwiewana mgła i sepia przechodząca w kolor), zamiast pojawiać się od razu.
 
 ---
 

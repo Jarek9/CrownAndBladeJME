@@ -421,6 +421,39 @@ public final class Region implements java.io.Serializable {
         return null;
     }
 
+    /**
+     * Sends the player's band off the field once the region is won: to the
+     * nearest edge of the map, or as far toward it as dry ground the band can
+     * reach goes, so the victory ends with the men marching away in column
+     * toward the next region instead of standing about.
+     *
+     * @return the point the band marches to, or null when it stays
+     */
+    public float[] marchOut() {
+        if (!player.captain.alive()) {
+            return null;
+        }
+        float cx = player.captain.x, cz = player.captain.z;
+        float span = BattleMap.span(), margin = 3f;
+        // The nearest side: left, right, top or bottom.
+        float[][] sides = {{-1f, 0f, cx}, {1f, 0f, span - cx}, {0f, -1f, cz}, {0f, 1f, span - cz}};
+        float[] side = sides[0];
+        for (float[] s : sides) {
+            if (s[2] < side[2]) {
+                side = s;
+            }
+        }
+        int home = paths.componentAt(cx, cz);
+        for (float d = side[2] - margin; d > 8f; d -= 2f) {
+            float x = cx + side[0] * d, z = cz + side[1] * d;
+            if (Unit.passable(map, x, z, false) && paths.componentAt(x, z) == home) {
+                player.orderMove(x, z);
+                return new float[] {x, z};
+            }
+        }
+        return null;
+    }
+
     private boolean farFromAll(float[] p, float min) {
         for (Settlement s : settlements.all()) {
             float dx = s.x - p[0], dz = s.z - p[1];

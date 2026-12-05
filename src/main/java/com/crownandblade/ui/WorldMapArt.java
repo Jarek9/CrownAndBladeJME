@@ -24,6 +24,14 @@ public final class WorldMapArt {
     }
 
     public static BufferedImage paint(WorldMap map, Campaign campaign, int size) {
+        return paint(map, campaign, size, -1);
+    }
+
+    /**
+     * The chart, leaving out the banner of one region: the world map plants
+     * that one itself, falling, after a region is won.
+     */
+    public static BufferedImage paint(WorldMap map, Campaign campaign, int size, int noBanner) {
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         int grid = Campaign.GRID;
         int[] px = new int[size * size];
@@ -54,7 +62,9 @@ public final class WorldMapArt {
             int col = Campaign.column(region), row = Campaign.row(region);
             float cx = (col + 0.5f) * cellPx, cy = (row + 0.5f) * cellPx;
             if (campaign.isConquered(region)) {
-                banner(g, cx, cy, cellPx);
+                if (region != noBanner) {
+                    banner(g, cx, cy, cellPx);
+                }
             } else if (campaign.isUnlocked(region)) {
                 String label = Campaign.label(region);
                 int tw = g.getFontMetrics().stringWidth(label);
@@ -281,6 +291,22 @@ public final class WorldMapArt {
     }
 
     /** A small gold pennant on a staff: this region is yours. */
+    /**
+     * One region's banner alone on a clear square, drawn as on the chart.
+     *
+     * @param cell the square's side, in pixels: one region
+     * @param chart the side of the whole chart it belongs to, for the line width
+     */
+    static BufferedImage bannerImage(int cell, int chart) {
+        BufferedImage img = new BufferedImage(cell, cell, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setStroke(new BasicStroke(Math.max(1f, chart / 500f)));
+        banner(g, cell * 0.5f, cell * 0.5f, cell);
+        g.dispose();
+        return img;
+    }
+
     private static void banner(Graphics2D g, float cx, float cy, float cell) {
         float s = cell * 0.022f;
         g.setColor(new Color(50, 30, 12));

@@ -1444,6 +1444,7 @@ public class BattleState extends BaseAppState {
             forces.update(tpf, commanded());
         }
         updateMarchIn();
+        updateOutro(tpf);
 
         statsTimer += tpf;
         if (statsTimer >= 0.4f) {
@@ -2352,7 +2353,11 @@ public class BattleState extends BaseAppState {
                     held++;
                 }
             }
-            new VictorySummary(ui, getApplication().getAssetManager(), width, height, fontSize,
+            // The men form up and march off toward the next region while
+            // the summary is read; leaving follows them out.
+            regionState.marchOut();
+            marchingIn = null;
+            summary = new VictorySummary(ui, getApplication().getAssetManager(), width, height, fontSize,
                     Campaign.label(region), (int) clock.days(), held, total,
                     regionState.conflict.playerSlain, regionState.conflict.playerLost,
                     campaign.retinue(), Math.min(4, campaign.conqueredCount() / 2));
@@ -2480,8 +2485,40 @@ public class BattleState extends BaseAppState {
         }
     }
 
+    /** The summary on the screen after a win, or null. */
+    private VictorySummary summary;
+
+    /** Seconds the camera still follows the band marching away; negative when not leaving. */
+    private float outro = -1f;
+
+    /** Length of the farewell: the summary gone, the camera on the column. */
+    private static final float OUTRO_SECONDS = 2.6f;
+
+    /** Follows the band marching off after a win, then goes to the world map. */
+    private void updateOutro(float tpf) {
+        if (outro < 0f) {
+            return;
+        }
+        if (band.captain.alive()) {
+            focusTarget.set(band.x(), 0f, band.z());
+        }
+        outro -= tpf;
+        if (outro < 0f) {
+            outro = 0f;
+            leave();
+        }
+    }
+
     private void leave() {
-        getStateManager().getState(ScreenManager.class).switchTo(new WorldMapState(campaign));
+        if (summary != null && outro < 0f && band.captain.alive()) {
+            // First the column marching away, then the map.
+            summary.hide();
+            outro = OUTRO_SECONDS;
+            zoomTarget = Math.max(zoomTarget * 0.8f, ZOOM_MIN);
+            return;
+        }
+        int landed = summary != null ? region : -1;
+        getStateManager().getState(ScreenManager.class).switchTo(new WorldMapState(campaign, landed));
     }
 
     private void tick() {

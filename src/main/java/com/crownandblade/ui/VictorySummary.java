@@ -22,6 +22,11 @@ public final class VictorySummary {
 
     private final Node root = new Node("victory-summary");
 
+    /** Takes the summary off the screen, for the band's march away. */
+    public void hide() {
+        root.removeFromParent();
+    }
+
     /**
      * @param veterans each one's kills and weapon ordinal (-1 for none)
      */
