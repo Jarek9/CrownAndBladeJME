@@ -603,6 +603,70 @@ public class BattleState extends BaseAppState {
         zoom = zoomTarget = INTRO_ZOOM;
         focusGround = Math.max(0f, map.elevationAt(half, half));
         applyCamera();
+        showIntroNames();
+    }
+
+    /** The villages' names over the land during the opening flight, as on a chart. */
+    private final java.util.List<Label> introNames = new java.util.ArrayList<>();
+    private final java.util.List<Settlement> introPlaces = new java.util.ArrayList<>();
+
+    private void showIntroNames() {
+        for (Settlement s : settlements.all()) {
+            Label l = new Label(s.name);
+            l.setFontSize(fontSize * 1.05f);
+            l.setInsets(new com.simsilica.lemur.Insets3f(2f, 8f, 2f, 8f));
+            l.setBackground(new com.simsilica.lemur.component.QuadBackgroundComponent(
+                    new ColorRGBA(0.05f, 0.04f, 0.03f, 0.5f)));
+            ui.attachChild(l);
+            introNames.add(l);
+            introPlaces.add(s);
+        }
+    }
+
+    /**
+     * Places the names over their villages and fades them: in over the
+     * first moments, out as the camera comes down, gone on landing.
+     */
+    private void placeIntroNames(float t) {
+        float alpha = Math.min(1f, intro / 0.35f) * (1f - smooth(0.55f, 0.9f, t));
+        Camera cam = getApplication().getCamera();
+        Vector3f at = new Vector3f();
+        for (int i = 0; i < introNames.size(); i++) {
+            Label l = introNames.get(i);
+            Settlement s = introPlaces.get(i);
+            at.set(s.x, Math.max(0f, map.elevationAt(s.x, s.z)) + 6f, s.z);
+            Vector3f sp = cam.getScreenCoordinates(at);
+            float low = commandBar != null && commandBar.isVisible() ? commandBar.height() : 0f;
+            float high = height - (topBar != null ? topBar.height() : 0f);
+            if (alpha <= 0.01f || sp.z < 0f || sp.z > 1f || sp.y < low + fontSize * 0.5f
+                    || sp.y + fontSize * 2.5f > high) {
+                l.setCullHint(com.jme3.scene.Spatial.CullHint.Always);
+                continue;
+            }
+            l.setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
+            // The owner's colour, lightened so it reads against the land.
+            ColorRGBA c = s.owner.colour();
+            l.setColor(new ColorRGBA(Math.min(1f, 0.38f + c.r * 0.8f), Math.min(1f, 0.38f + c.g * 0.8f),
+                    Math.min(1f, 0.38f + c.b * 0.8f), alpha));
+            l.setShadowColor(new ColorRGBA(0f, 0f, 0f, 0.85f * alpha));
+            ((com.simsilica.lemur.component.QuadBackgroundComponent) l.getBackground())
+                    .setColor(new ColorRGBA(0.05f, 0.04f, 0.03f, 0.5f * alpha));
+            Vector3f size = l.getPreferredSize();
+            l.setLocalTranslation(Math.round(sp.x - size.x * 0.5f), Math.round(sp.y + size.y), 9f);
+        }
+    }
+
+    private void clearIntroNames() {
+        for (Label l : introNames) {
+            l.removeFromParent();
+        }
+        introNames.clear();
+        introPlaces.clear();
+    }
+
+    private static float smooth(float a, float b, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+        return t * t * (3f - 2f * t);
     }
 
     private void stepIntro(float tpf) {
@@ -620,13 +684,16 @@ public class BattleState extends BaseAppState {
         focusTarget.set(focus);
         zoom = zoomTarget = (float) (INTRO_ZOOM * Math.pow(introZoomEnd / INTRO_ZOOM, e));
         applyCamera();
+        placeIntroNames(t);
         if (t >= 1f) {
             intro = -1f;
+            clearIntroNames();
         }
     }
 
     private void endIntro() {
         intro = -1f;
+        clearIntroNames();
         Warband b = commanded();
         if (b.captain.alive()) {
             focusTarget.set(b.x(), 0f, b.z());
