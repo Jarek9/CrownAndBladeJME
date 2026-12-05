@@ -67,7 +67,9 @@ public final class BattleMap implements java.io.Serializable {
         }
         boolean[] ford = new boolean[VERTS * VERTS];
         riverDepth = new float[VERTS * VERTS];
-        rivers = Rivers.carve(height, moisture, ford, riverDepth, VERTS, waterLine, world.waterFloor(),
+        riverSurface = new float[VERTS * VERTS];
+        java.util.Arrays.fill(riverSurface, NO_WATER);
+        rivers = Rivers.carve(height, moisture, ford, riverDepth, riverSurface, VERTS, waterLine, world.waterFloor(),
                 world.hillsFloor(), detailSeed);
         crossing = ford;
         // Fens first, from the sea and the rivers: lakes in the hills are
@@ -363,7 +365,11 @@ public final class BattleMap implements java.io.Serializable {
         for (int i = 0; i < n; i++) {
             if (riverDepth[i] > RIVER_WATER && height[i] >= waterLine) {
                 dist[i] = 0;
-                level[i] = (height[i] - waterLine) * RELIEF + riverDepth[i];
+                // The water's own level where it is known; the bed shape
+                // under it does not change how high a flood must rise.
+                level[i] = riverSurface != null && riverSurface[i] > NO_WATER
+                        ? (riverSurface[i] - waterLine) * RELIEF - 0.2f
+                        : (height[i] - waterLine) * RELIEF + riverDepth[i];
                 queue.add(i);
             }
         }
@@ -625,6 +631,134 @@ public final class BattleMap implements java.io.Serializable {
         return top + (bot - top) * fz;
     }
 
+    /** No water anywhere near: the level a dry vertex gets. */
+    private static final float NO_WATER = -1e6f;
+    /**
+     * The level of the river or lake water over each vertex, in elevation
+     * units, carried a couple of vertices out past the channel so it can be
+     * interpolated across the bank; {@link #NO_WATER} elsewhere. Rebuilt on
+     * load.
+     */
+    private transient float[] waterLevel;
+    /** The rivers' water level over and beside each channel, in raw height; null in old saves. */
+    private float[] riverSurface;
+
+    /**
+     * The level the river or lake water stands at over a point, or a very
+     * low number away from all inland water. Where the ground lies below it
+     * there is water: the shore is where the two meet, a smooth line across
+     * the bank rather than the outline of the vertices inside the channel.
+     */
+    public float waterLevelAt(float x, float z) {
+        if (riverDepth == null) {
+            return NO_WATER;
+        }
+        float[] lv = waterLevel;
+        if (lv == null) {
+            lv = buildWaterLevel();
+            waterLevel = lv;
+        }
+        int max = VERTS - 1;
+        float cx = Math.max(0f, Math.min(max, x)), cz = Math.max(0f, Math.min(max, z));
+        int x0 = (int) cx, z0 = (int) cz;
+        int x1 = Math.min(max, x0 + 1), z1 = Math.min(max, z0 + 1);
+        float a = lv[z0 * VERTS + x0], b = lv[z0 * VERTS + x1], c = lv[z1 * VERTS + x0], d = lv[z1 * VERTS + x1];
+        if (a <= NO_WATER || b <= NO_WATER || c <= NO_WATER || d <= NO_WATER) {
+            // At the outer edge of the carried level: the bank is well above
+            // the water here anyway, so the highest neighbour will do.
+            return Math.max(Math.max(a, b), Math.max(c, d));
+        }
+        float fx = cx - x0, fz = cz - z0;
+        float top = a + (b - a) * fx, bot = c + (d - c) * fx;
+        return top + (bot - top) * fz;
+    }
+
+    private float[] buildWaterLevel() {
+        int n = VERTS * VERTS;
+        float[] lv = new float[n];
+        java.util.Arrays.fill(lv, NO_WATER);
+        for (int i = 0; i < n; i++) {
+            if (riverSurface != null && riverSurface[i] > NO_WATER && riverSurface[i] >= waterLine) {
+                // A river: the level its course was cut at.
+                lv[i] = (riverSurface[i] - waterLine) * RELIEF + 0.02f;
+            }
+            if (riverDepth[i] > 0.05f && height[i] >= waterLine) {
+                // A lake, or a river in an old save: the bed plus the water over it.
+                lv[i] = Math.max(lv[i], (height[i] - waterLine) * RELIEF + riverDepth[i]
+                        + (riverSurface == null ? 0.2f : 0f));
+            }
+        }
+        // Carry the level two vertices out over the banks, so it can be
+        // interpolated to where the ground rises out of the water.
+        for (int pass = 0; pass < 2; pass++) {
+            float[] out = lv.clone();
+            for (int z = 1; z < VERTS - 1; z++) {
+                for (int x = 1; x < VERTS - 1; x++) {
+                    int i = z * VERTS + x;
+                    if (lv[i] > NO_WATER) {
+                        continue;
+                    }
+                    float best = NO_WATER;
+                    for (int dz = -1; dz <= 1; dz++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            best = Math.max(best, lv[i + dz * VERTS + dx]);
+                        }
+                    }
+                    out[i] = best;
+                }
+            }
+            lv = out;
+        }
+        return lv;
+    }
+
+    /**
+     * The direction the river flows over each vertex near a course, as
+     * {dx, dz} pairs of unit length (zero where there is no river); for the
+     * moving ripples of the water. Rebuilt on load.
+     */
+    private transient float[] flow;
+
+    public float[] riverFlow() {
+        if (flow != null) {
+            return flow;
+        }
+        float[] out = new float[VERTS * VERTS * 2];
+        float[] best = new float[VERTS * VERTS];
+        java.util.Arrays.fill(best, Float.MAX_VALUE);
+        if (rivers != null) {
+            final float reach = 7f;
+            for (Rivers.River r : rivers) {
+                int m = r.xs.length;
+                for (int i = 0; i < m; i++) {
+                    int a = Math.max(0, i - 2), b = Math.min(m - 1, i + 2);
+                    float tx = r.xs[b] - r.xs[a], tz = r.zs[b] - r.zs[a];
+                    float tl = (float) Math.hypot(tx, tz);
+                    if (tl < 1e-4f) {
+                        continue;
+                    }
+                    tx /= tl;
+                    tz /= tl;
+                    int x0 = (int) Math.max(0, r.xs[i] - reach), x1 = (int) Math.min(VERTS - 1, r.xs[i] + reach);
+                    int z0 = (int) Math.max(0, r.zs[i] - reach), z1 = (int) Math.min(VERTS - 1, r.zs[i] + reach);
+                    for (int z = z0; z <= z1; z++) {
+                        for (int x = x0; x <= x1; x++) {
+                            float d = (float) Math.hypot(x - r.xs[i], z - r.zs[i]);
+                            int v = z * VERTS + x;
+                            if (d < reach && d < best[v]) {
+                                best[v] = d;
+                                out[v * 2] = tx;
+                                out[v * 2 + 1] = tz;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        flow = out;
+        return out;
+    }
+
     /** The point of a river's course nearest to (x, z) within {@code reach}, or null. */
     public float[] riverPointNear(float x, float z, float reach) {
         if (rivers == null) {
@@ -741,6 +875,22 @@ public final class BattleMap implements java.io.Serializable {
         return WorldMap.BATTLE_CELLS * CELL;
     }
 
+    /** The ground itself between vertices, bilinearly: no bridge deck over it. */
+    public float groundAt(float x, float z) {
+        int max = VERTS - 1;
+        float cx = Math.max(0f, Math.min(max, x));
+        float cz = Math.max(0f, Math.min(max, z));
+        int x0 = (int) cx;
+        int z0 = (int) cz;
+        int x1 = Math.min(max, x0 + 1);
+        int z1 = Math.min(max, z0 + 1);
+        float fx = cx - x0;
+        float fz = cz - z0;
+        float top = elevation(x0, z0) + (elevation(x1, z0) - elevation(x0, z0)) * fx;
+        float bottom = elevation(x0, z1) + (elevation(x1, z1) - elevation(x0, z1)) * fx;
+        return top + (bottom - top) * fz;
+    }
+
     /**
      * Ground height between vertices, bilinearly interpolated.
      */
@@ -755,9 +905,7 @@ public final class BattleMap implements java.io.Serializable {
         float fx = cx - x0;
         float fz = cz - z0;
 
-        float top = elevation(x0, z0) + (elevation(x1, z0) - elevation(x0, z0)) * fx;
-        float bottom = elevation(x0, z1) + (elevation(x1, z1) - elevation(x0, z1)) * fx;
-        float ground = top + (bottom - top) * fz;
+        float ground = groundAt(x, z);
         if (deck != null) {
             float d = deck[Math.round(cz) * VERTS + Math.round(cx)];
             if (d > ground) {

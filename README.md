@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update68** (2026-12-05)
+Ostatnia aktualizacja: **update69** (2026-12-05)
 
 ---
 
@@ -141,6 +141,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - lekkie wyostrzenie środka i wygładzanie krawędzi (FXAA);
   - korekcja barw według pory roku: wiosną i latem ciepłe światło, jesienią złote, zimą chłodne; w deszczu obraz szarzeje;
   - przełącznik efektów pod klawiszem F7 (opis jest na liście klawiszy F2).
+- Rzeki (update69):
+  - brzegi są gładką linią: woda jest tam, gdzie teren leży poniżej poziomu rzeki (`BattleMap.waterLevelAt`), a nie w obrysie wierzchołków koryta;
+  - dno koryta łagodnie wznosi się do brzegu, a zbocza doliny przechodzą płynnie we wzgórza, więc zniknęły ząbkowane ściany wzdłuż siatki;
+  - bród to sucha mielizna, która łagodnie schodzi do głębi po obu stronach;
+  - nurt: smugi i płatki piany płyną w dół rzeki, szybciej w głębokim środku (mapa kierunków `FlowTexture`, `HAS_FLOW` w shaderze terenu);
+  - rozlewisko podczas wezbrania wygląda jak mętna woda z odbiciem nieba i pasem piany na skraju, a nie szara plama.
 - Z bliska każdy grunt ma ziarno i drobną rzeźbę (update68). Goła ziemia i piasek mają kamyki, a wrzos ciemne kępy i różowe kwiaty.
 - Teren jest wypiekany do tekstury z shaderem: mokro, deszcz, ślady.
 - Dym, iskry, poświata i pył.
@@ -221,13 +227,13 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 - [x] Końcowy przebieg obrazu: tilt-shift, korekcja barw, FXAA, F7 (update68).
 - [x] Szczegóły gruntu z bliska, wrzos bez schodków (update68).
 - [ ] Oświetlenie terenu w shaderze: słońce zależne od pory dnia, miękkie cienie wzgórz, mgła poranna w dolinach.
-- [ ] Woda: kolor zależny od głębi, piana przy brzegach i brodach, nurt rzeki w shaderze, odbicia nieba.
+- [x] Rzeki: gładkie brzegi, łagodne koryto i brody, nurt w shaderze, rozlewiska jak woda (update69).
+- [ ] Morze i jeziora: kolor zależny od głębi, fale przybojowe przy brzegu, odbicia nieba.
 - [ ] Pogoda: krople deszczu na ekranie, płatki śniegu, mgła, wiatr kołyszący drzewami i zbożem.
 - [ ] Postacie: ostrzejsze sprite'y, obrys jednostek gracza, kurz spod nóg, błysk przy trafieniu, efektowne smugi strzał.
 - [ ] Ogień i dym: cząstki z teksturą, poświata nocą, płonące dachy podczas napadu.
 - [ ] Dźwięk przestrzenny: odległość i panorama dla otoczenia (fale, rzeka, las, wieś), pogłos w dolinach.
 - [ ] Bogatsza muzyka: motywy pór roku, narastające napięcie w bitwie.
-- [ ] Odbicia i piana przy brodach, przepływ wody w shaderze.
 - [x] Most na minimapie (update65).
 
 **Optymalizacja**
@@ -241,7 +247,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update68** | Oprawa I: `DioramaFilter` (tilt-shift wg głębi, wyostrzenie, korekcja barw pór roku i deszczu), FXAA, klawisz F7. Ziarno i rzeźba gruntu z bliska, kępy i kwiaty wrzosu w shaderze terenu. Dwuliniowe `moorAt` (koniec schodków na wrzosowiskach). |
+| **update69** | Woda II: gładkie linie brzegowe rzek (`waterLevelAt`, `riverSurface`, `groundAt`), ciągły profil koryta i zboczy doliny (`Rivers.cut`), łagodne i suche brody (`placeFords`), nurt rzek (`riverFlow`, `FlowTexture`, `HAS_FLOW`), nowy wygląd rozlewisk. |
+| update68 | Oprawa I: `DioramaFilter` (tilt-shift wg głębi, wyostrzenie, korekcja barw pór roku i deszczu), FXAA, klawisz F7. Ziarno i rzeźba gruntu z bliska, kępy i kwiaty wrzosu w shaderze terenu. Dwuliniowe `moorAt` (koniec schodków na wrzosowiskach). |
 | update67 | Wędrowni kupcy: `Pedlars` (przybycie, trasa, handel w wioskach, napady, eskorta, odejście), sprite muła jucznego (`Animals.mule`), postać kupca w `WorldSprites`, karta `Picker.Kind.PEDLAR`, minimapa, komunikaty, zakup mieczy klawiszem T, cele band (`Bandits`) i głodnych rywali (`Rival.robPedlar`), `Warband.receiveArms`. |
 | update66 | Groble przez bagna (`Roads.causewayRoute/layCauseway`, `BattleMap.buildCauseway/causeways`, `Settlements.causeways`, bale w `BridgeMesh`, minimapa, komunikaty). Błotnista droga przez bagno (`Unit`, `Pathfinder`). Zlecenia budowy w panelu handlu (`Settlements.works/commission`, `Warband.WORKS_PRICE`). Postęp budów na karcie wsi. Ochrona przed otwarciem panelu handlu poza zasięgiem. |
 | update65 | Młyny wodne (`Settlements.mills`, `millSite`, `BattleMap.riverPointNear`, `Structures.mill`, karta, komunikat), zbiory ×1.2. Zasadzki i kryjówki band w trzcinie (`Concealment.cover`). Mosty na minimapie. Okienkowe `Pathfinder.refresh` przy mostach. |
@@ -290,8 +297,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Oświetlenie terenu**: słońce zależne od pory dnia, miękkie cienie wzgórz, poranna mgła w dolinach.
-2. **Woda**: kolor zależny od głębi, piana przy brzegach i brodach, widoczny nurt rzek.
+1. **Morze i jeziora**: kolor zależny od głębi, fale przybojowe przy brzegu, odbicia nieba.
+2. **Pogoda i atmosfera**: krople i płatki na ekranie, mgła w dolinach, wiatr w drzewach i zbożu.
 3. **Dźwięk**: przestrzenne otoczenie (fale, rzeka, las, wieś) według położenia kamery, bogatsze bitwy.
 4. **Postacie i walka**: obrys jednostek gracza, błysk przy trafieniu, kurz spod nóg.
 5. **Optymalizacja**: pomiar kosztu nowego przebiegu obrazu i rysowania sprite'ów.

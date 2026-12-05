@@ -532,6 +532,8 @@ public class BattleState extends BaseAppState {
             floodTexture = new com.crownandblade.render.FloodTexture();
             floodTexture.update(regionState.floods());
             terrain.getMaterial().setTexture("FloodMap", floodTexture.texture());
+            // And they run downhill: the ripples drift with the stream.
+            terrain.getMaterial().setTexture("FlowMap", com.crownandblade.render.FlowTexture.build(map));
         }
         worldNode.attachChild(terrain);
 

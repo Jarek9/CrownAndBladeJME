@@ -9,6 +9,7 @@ MaterialDef CnbTerrain {
         Float Clouds
         Texture2D WearMap
         Texture2D FloodMap
+        Texture2D FlowMap
         Float Wet
         Float Rain
     }
@@ -26,6 +27,7 @@ MaterialDef CnbTerrain {
             HAS_COLOR : Color
             HAS_WEAR : WearMap
             HAS_FLOOD : FloodMap
+            HAS_FLOW : FlowMap
         }
     }
 }

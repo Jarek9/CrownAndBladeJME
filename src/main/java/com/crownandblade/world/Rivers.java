@@ -50,8 +50,8 @@ final class Rivers {
      * @param ford     vertices made into fords are flagged here, so the map can
      *                 draw them as sand while they stand dry
      */
-    static List<River> carve(float[] height, float[] moisture, boolean[] ford, float[] depth, int verts,
-                             float waterLine, float waterFloor, float hillsFloor, long seed) {
+    static List<River> carve(float[] height, float[] moisture, boolean[] ford, float[] depth, float[] surfaceOut,
+                             int verts, float waterLine, float waterFloor, float hillsFloor, long seed) {
         Random rng = new Random(seed ^ 0x52A7E5L);
         List<River> rivers = new ArrayList<>();
         int land = 0, high = 0;
@@ -75,7 +75,7 @@ final class Rivers {
                 continue;
             }
             River r = new River(course[0], course[1], Names.river(rng));
-            cut(height, moisture, depth, verts, r, waterLine);
+            cut(height, moisture, depth, surfaceOut, verts, r, waterLine);
             placeFords(height, ford, depth, verts, r, rng);
             rivers.add(r);
         }
@@ -175,8 +175,8 @@ final class Rivers {
      * the level it had, so the water never climbs, and the valley sides fall
      * gently to it rather than in cliffs.
      */
-    private static void cut(float[] height, float[] moisture, float[] depth, int verts, River r,
-                            float waterLine) {
+    private static void cut(float[] height, float[] moisture, float[] depth, float[] surfaceOut, int verts,
+                            River r, float waterLine) {
         int n = r.xs.length;
         // The water's level along the course: never rising.
         float[] level = new float[n];
@@ -195,7 +195,7 @@ final class Rivers {
             prev = Math.min(prev - 0.02f * UNIT, g);
             level[i] = prev;
         }
-        float reach = WIDTH_MOUTH + VALLEY + 1f;
+        float reach = WIDTH_MOUTH + VALLEY * 1.6f + 1f;
         float[] dist = new float[verts * verts];
         int[] at = new int[verts * verts];
         java.util.Arrays.fill(dist, Float.MAX_VALUE);
@@ -226,12 +226,22 @@ final class Rivers {
                 // Where it has reached the sea, the sea takes over.
                 continue;
             }
+            if (surfaceOut != null && d < w + 2.5f) {
+                surfaceOut[v] = Math.max(surfaceOut[v], surface);
+            }
             if (d < w) {
                 float k = d / w;
-                height[v] = Math.min(h, surface - BED * (1f - 0.5f * k * k));
+                // The bed rises to meet the bank at the water's edge: no step
+                // there, or the bank is a jagged wall along the vertex grid.
+                height[v] = Math.min(h, surface - BED * (1f - k * k));
                 depth[v] = Math.max(depth[v], WATER * (1f - 0.45f * k * k));
-            } else if (d < w + VALLEY) {
-                height[v] = Math.min(h, surface + (d - w) * BANK_SLOPE);
+            } else if (d < w + VALLEY * 1.6f) {
+                // The valley side, easing back into the untouched hills
+                // beyond instead of meeting them in a cliff.
+                float side = surface + (d - w) * BANK_SLOPE;
+                float t = Math.max(0f, Math.min(1f, (d - w - VALLEY * 0.6f) / VALLEY));
+                t = t * t * (3f - 2f * t);
+                height[v] = Math.min(h, side + (h - side) * t);
             }
             if (d < w + VALLEY * 1.6f) {
                 // Water meadows: the low ground along a river is wet.
@@ -271,10 +281,18 @@ final class Rivers {
                     float across = Math.abs(-rx * az + rz * ax);
                     // A causeway five wide, long enough to reach both banks.
                     int v = z * verts + x;
-                    if (downstream <= 2.6f && across <= span && depth[v] > 0f) {
-                        height[v] = Math.max(height[v], Math.min(bank, height[v] + BED) - 0.15f * UNIT);
-                        depth[v] = 0f;
-                        ford[v] = true;
+                    if (downstream <= 4.2f && across <= span && depth[v] > 0f) {
+                        // The shoal slopes down into the deep water on either
+                        // side instead of ending in a step.
+                        float k = Math.max(0f, Math.min(1f, (4.2f - downstream) / 1.6f));
+                        k = k * k * (3f - 2f * k);
+                        // Its crown just breaks the surface: a dry shoal.
+                        float top = Math.min(bank, height[v] + BED) + 0.05f * UNIT;
+                        height[v] = Math.max(height[v], height[v] + (top - height[v]) * k);
+                        if (downstream <= 2.6f) {
+                            depth[v] = 0f;
+                            ford[v] = true;
+                        }
                     }
                 }
             }

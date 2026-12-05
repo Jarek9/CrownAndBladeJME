@@ -21,6 +21,9 @@ uniform sampler2D m_WearMap;
 #ifdef HAS_FLOOD
 uniform sampler2D m_FloodMap;
 #endif
+#ifdef HAS_FLOW
+uniform sampler2D m_FlowMap;
+#endif
 
 varying vec2 texCoord;
 varying vec3 worldPos;
@@ -92,6 +95,29 @@ void main() {
                         * smoothstep(0.45, 0.75, ripple);
             rgb += vec3(0.65, 0.68, 0.70) * glint * near * min(1.0, water * 2.0);
         }
+#ifdef HAS_FLOW
+        // A river runs: long streaks of ripple drift downstream, faster in
+        // the deep middle than at the edges, with flecks of foam riding on
+        // them. The direction comes from the flow map.
+        vec4 fl = texture2D(m_FlowMap, texCoord);
+        if (fl.b > 0.05) {
+            vec2 dir = fl.rg * 2.0 - 1.0;
+            float dl = length(dir);
+            if (dl > 0.1) {
+                dir /= dl;
+                vec2 perp = vec2(-dir.y, dir.x);
+                float along = dot(p, dir), across = dot(p, perp);
+                float speed = 0.9 + 1.2 * deep;
+                float streak = cnoise(vec2((along - t * speed) * 0.55, across * 2.4))
+                             * 0.6 + cnoise(vec2((along - t * speed * 1.3) * 1.3, across * 4.8 + 3.1)) * 0.4;
+                float k = fl.b * min(1.0, water * 3.0);
+                rgb += vec3(0.05, 0.065, 0.075) * (streak - 0.5) * 2.0 * k;
+                float fleck = step(0.86, cnoise(vec2((along - t * speed) * 2.2, across * 6.0) + 9.0))
+                            * smoothstep(0.55, 0.7, streak);
+                rgb = mix(rgb, vec3(0.86, 0.90, 0.92), fleck * 0.45 * k * near);
+            }
+        }
+#endif
         // Broad sheen on the swell, visible from any height.
         float sheen = smoothstep(0.60, 0.80, swell * 0.6 + ripple * 0.4);
         rgb += vec3(0.06, 0.07, 0.08) * sheen * deep;
@@ -255,10 +281,21 @@ void main() {
             vec2 fp = worldPos.xz;
             float edge = cnoise(fp * 0.9 + 31.0) * 0.5 + cnoise(fp * 2.7) * 0.5;
             float sheet = smoothstep(0.18, 0.42, f + (edge - 0.5) * 0.3);
-            float shimmer = 0.5 + 0.5 * sin(m_Time * 1.3 + fp.x * 0.7 + fp.y * 0.5 + edge * 6.0);
-            vec3 flood = vec3(0.40, 0.42, 0.38) * (0.88 + 0.14 * shimmer);
+            // Muddy water, the colour of the soil it carries, with the sky
+            // caught in its slow ripples; grass tips still show through
+            // where it is shallow.
+            float ripple = cnoise(fp * 0.9 + vec2(m_Time * 0.12, -m_Time * 0.09))
+                         * 0.6 + cnoise(fp * 2.6 - vec2(m_Time * 0.2, m_Time * 0.15)) * 0.4;
+            float sky = smoothstep(0.55, 0.85, ripple);
+            vec3 flood = mix(vec3(0.36, 0.34, 0.26), vec3(0.24, 0.29, 0.30), smoothstep(0.25, 0.7, f));
+            flood = mix(flood, vec3(0.58, 0.66, 0.72), sky * 0.45);
+            flood *= 0.90 + 0.14 * ripple;
+            float shallowF = 1.0 - smoothstep(0.25, 0.55, f);
             rgb *= 1.0 - 0.28 * smoothstep(0.02, 0.2, f) * (1.0 - sheet);
-            rgb = mix(rgb, flood, sheet * 0.85);
+            rgb = mix(rgb, flood, sheet * (0.88 - 0.30 * shallowF));
+            // A scum line of foam and flotsam along the edge of the flood.
+            float rim = smoothstep(0.10, 0.0, abs(f + (edge - 0.5) * 0.3 - 0.3)) * (0.5 + 0.5 * cnoise(fp * 4.0));
+            rgb = mix(rgb, vec3(0.80, 0.78, 0.68), rim * 0.35);
         }
     }
 #endif
