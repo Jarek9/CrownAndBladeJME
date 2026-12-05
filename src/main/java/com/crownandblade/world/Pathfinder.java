@@ -3,7 +3,6 @@ package com.crownandblade.world;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.PriorityQueue;
 
 /**
  * Routes around water for anyone travelling further than a stone's throw.
@@ -288,19 +287,27 @@ public final class Pathfinder implements java.io.Serializable {
             out.add(new float[]{gx, gz});
             return out;
         }
+        int wanted = goal;
+        if (!open[goal] || label[goal] != label[start]) {
+            // The goal cannot be reached - in the water, or on another
+            // shore. The search would flood the whole land mass before
+            // settling for the cell nearest it; that cell can be found by
+            // looking, and then searched for like any other goal.
+            goal = nearestReachable(start, goal % size, goal / size);
+        }
         search++;
-        PriorityQueue<long[]> queue = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
+        Heap queue = heap();
+        queue.clear();
         cost[start] = 0f;
         from[start] = -1;
         stamp[start] = search;
         int gcx = goal % size, gcz = goal / size;
-        queue.add(new long[]{key(heuristic(start, gcx, gcz)), start});
+        queue.add(entry(heuristic(start, gcx, gcz), start));
         int best = start;
         float bestH = heuristic(start, gcx, gcz);
         int expanded = 0;
         while (!queue.isEmpty() && expanded < 40000) {
-            long[] head = queue.poll();
-            int c = (int) head[1];
+            int c = (int) (queue.poll() & CELL_MASK);
             expanded++;
             if (c == goal) {
                 best = c;
@@ -332,7 +339,7 @@ public final class Pathfinder implements java.io.Serializable {
                 stamp[n] = search;
                 cost[n] = nc;
                 from[n] = c;
-                queue.add(new long[]{key(nc + heuristic(n, gcx, gcz)), n});
+                queue.add(entry(nc + heuristic(n, gcx, gcz), n));
             }
         }
         List<float[]> cells = new ArrayList<>();
@@ -342,7 +349,7 @@ public final class Pathfinder implements java.io.Serializable {
                 break;
             }
         }
-        if (best == goal) {
+        if (best == wanted) {
             cells.set(cells.size() - 1, new float[]{gx, gz});
         }
         // Pull the path taut - but not off a road it found: a stretch on the
@@ -376,6 +383,26 @@ public final class Pathfinder implements java.io.Serializable {
         return out;
     }
 
+    /**
+     * The cell on the start's land mass nearest a goal it cannot reach, by
+     * the same estimate the search ranks cells with.
+     */
+    private int nearestReachable(int start, int gcx, int gcz) {
+        int mass = label[start];
+        int best = start;
+        float bestH = heuristic(start, gcx, gcz);
+        for (int c = 0; c < label.length; c++) {
+            if (label[c] == mass) {
+                float h = heuristic(c, gcx, gcz);
+                if (h < bestH) {
+                    bestH = h;
+                    best = c;
+                }
+            }
+        }
+        return best;
+    }
+
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
     private static final int[] DZ = {0, 0, 1, -1, 1, -1, 1, -1};
 
@@ -389,8 +416,83 @@ public final class Pathfinder implements java.io.Serializable {
         return ease != null && ease[cellOf(p[1]) * size + cellOf(p[0])] <= ROAD_EASE + 1e-3f;
     }
 
-    private static long key(float f) {
-        return (long) (f * 1024f);
+    // --------------------------------------------------------------- heap
+
+    /*
+     * The open list. It used to be a PriorityQueue of two-element arrays,
+     * one allocated per push and compared through a lambda - most of the
+     * cost of a search. Now each entry is one long, the priority in the high
+     * bits and the cell in the low ones, in a plain binary heap reused from
+     * search to search: no allocation, and a comparison is a subtraction.
+     */
+    private static final int CELL_BITS = 16;
+    private static final long CELL_MASK = (1L << CELL_BITS) - 1;
+    private transient Heap heap;
+
+    private Heap heap() {
+        if (heap == null) {
+            heap = new Heap();
+        }
+        return heap;
+    }
+
+    private static long entry(float priority, int cell) {
+        return ((long) (priority * 1024f) << CELL_BITS) | cell;
+    }
+
+    /** A min-heap of longs. */
+    private static final class Heap {
+
+        private long[] items = new long[1024];
+        private int count;
+
+        void clear() {
+            count = 0;
+        }
+
+        boolean isEmpty() {
+            return count == 0;
+        }
+
+        void add(long v) {
+            if (count == items.length) {
+                items = java.util.Arrays.copyOf(items, count * 2);
+            }
+            int i = count++;
+            while (i > 0) {
+                int parent = (i - 1) >>> 1;
+                long p = items[parent];
+                if (p <= v) {
+                    break;
+                }
+                items[i] = p;
+                i = parent;
+            }
+            items[i] = v;
+        }
+
+        long poll() {
+            long top = items[0];
+            long last = items[--count];
+            int i = 0;
+            int half = count >>> 1;
+            while (i < half) {
+                int child = 2 * i + 1;
+                long c = items[child];
+                int right = child + 1;
+                if (right < count && items[right] < c) {
+                    child = right;
+                    c = items[right];
+                }
+                if (last <= c) {
+                    break;
+                }
+                items[i] = c;
+                i = child;
+            }
+            items[i] = last;
+            return top;
+        }
     }
 
     private int cellOf(float v) {

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update87** (2026-12-05)
+Ostatnia aktualizacja: **update88** (2026-12-05)
 
 ---
 
@@ -328,6 +328,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
   - Sprite'y świata są budowane tylko dla tego, co w kadrze z zapasem: wioski, ich mieszkańcy, oddziały, kupcy, polegli, głazy, miejsca. Koszt spadł z 48 do 10 próbek.
   - Szukanie trasy grobli: wieś, która nie znalazła bagna na swoich drogach, szuka ponownie dopiero po 30 dniach. Koszt spadł z 31 do 6 próbek.
   - Udział mokradeł jest liczony raz i zapamiętywany do czasu położenia grobli.
+- [x] Szybsze szukanie tras (update88). W teście `RouteBench` (3000 losowych tras, region G1) trasa liczy się średnio w ok. 0,45 ms zamiast ok. 1,0 ms, czyli ponad 2 razy szybciej. W całej grze (`PerfRun`, szybkość ×10) czas `update` spadł o 5–9% (G1: 1,23 → 1,12 ms; C1: 0,86 → 0,81 ms).
+  - Cel nieosiągalny (w wodzie albo na innym brzegu) nie zalewa już przeszukiwaniem całego lądu. Najbliższa mu komórka na lądzie wędrowca jest znajdowana z etykiet lądów i to ona staje się celem, z tym samym wynikiem co wcześniej.
+  - Kolejka otwartych komórek to prosty kopiec liczb `long` (priorytet i komórka w jednej liczbie), używany ponownie między wyszukiwaniami, zamiast `PriorityQueue` z nową tablicą przy każdym wstawieniu.
+  - Pamięć tras dla wieśniaków sprawdziłem i odrzuciłem: nawet bez czyszczenia tylko 15% tras się powtarzało, bo wędrowcy ruszają z różnych komórek, a przy każdej zmianie terenu pamięć i tak trzeba by czyścić (w grze trafień było 2–3%).
 - [x] `Pathfinder.refresh(x, z, r)` przelicza tylko okno wokół mostu przy budowie i spaleniu (update65).
 - [x] Koszt terenu w `Pathfinder` jest liczony raz dla całej siatki (update61).
 - [x] Tekstura terenu: wolne szumy na rzadszej siatce, 1.6 s → 1.3 s na 2 rdzeniach (update64). Dalszy zysk dałoby przeniesienie szumu przesunięcia granic.
@@ -338,7 +342,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update87** | Echo od zboczy i klifów: pomiar ścian wokół słuchacza (`Echoes.survey`), opóźnione, stłumione odbicia głośnych dźwięków z kierunku ściany, podwójne odbicie w dolinach (`Sfx.setEcho`, `Sfx.update`, `Sfx.wet`). |
+| **update88** | Szybsze szukanie tras: nieosiągalny cel zamieniany na najbliższą osiągalną komórkę zamiast zalewania lądu, kopiec liczb `long` zamiast `PriorityQueue` (`Pathfinder`, trasa ok. 2 razy szybciej). |
+| update87 | Echo od zboczy i klifów: pomiar ścian wokół słuchacza (`Echoes.survey`), opóźnione, stłumione odbicia głośnych dźwięków z kierunku ściany, podwójne odbicie w dolinach (`Sfx.setEcho`, `Sfx.update`, `Sfx.wet`). |
 | update86 | Menu tytułowe i menu pauzy na dębowej desce (`MenuPlaque`) z ikonami przy przyciskach (nowe ikony `StatIcons`: róg, nuta, drzwi, księga, strzałki). |
 | update85 | Mapa świata z ruchem morza, cieniami chmur i płynącą mgłą nad nieznanymi regionami (shader `WorldMap.frag`); mgła w dolinach na ekranie tytułowym (`TitleMist.frag`). |
 | update84 | Ikony przy wszystkich wierszach karty zaznaczenia (`StatIcons`: tarcza, miecz, kowadło, łódź, zwój, gwiazda i in.) oraz dymki z opisem po najechaniu na pasek. |
@@ -405,8 +410,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Optymalizacja symulacji**: `Pathfinder.route` jest teraz największym kosztem pętli (ok. 30% czasu `update` przy ×40), więc warto wprowadzić pamięć tras wieśniaków.
+1. **Oświetlenie terenu**: słońce zależne od pory dnia (złote rano i wieczorem), miękkie cienie wzgórz, mgła poranna w dolinach.
 2. **Pogłos w lesie**: krótki, gęsty pogłos dźwięków w gęstym lesie, osobny od echa zboczy.
+3. **Pogoda**: gęstszy deszcz i zamieć, kałuże na placach.
 
 ---
 
