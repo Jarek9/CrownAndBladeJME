@@ -39,7 +39,8 @@ final class LoadingScreen {
     private final float barWidth;
 
     LoadingScreen(Node parent, AssetManager assets, float width, float height, float fontSize,
-                  WorldMap world, Campaign campaign, int region, String first) {
+                  WorldMap world, Campaign campaign, int region, String first,
+                  java.util.List<String> saved) {
         backdrop = new TitleBackdrop(assets, width, height, campaign.worldSeed());
         root.attachChild(backdrop.node());
 
@@ -61,6 +62,16 @@ final class LoadingScreen {
         icon.setVAlignment(VAlignment.Center);
         picture.setIcon(icon);
         picture.setInsets(new Insets3f(6f, 0f, 8f, 0f));
+
+        // A resumed battle: where it stood when saved, before the region's character.
+        for (int i = 0; i < saved.size(); i++) {
+            Label l = board.addChild(new Label(saved.get(i)));
+            l.setFontSize(fontSize * (i == 0 ? 0.95f : 0.85f));
+            l.setColor(i == 0 ? new ColorRGBA(1f, 0.90f, 0.60f, 1f) : new ColorRGBA(0.96f, 0.91f, 0.78f, 1f));
+            l.setTextHAlignment(HAlignment.Center);
+            l.setBackground(null);
+            l.setInsets(new Insets3f(1f, 4f, i == saved.size() - 1 ? 8f : 1f, 4f));
+        }
 
         float iconSize = Math.round(fontSize * 1.1f);
         for (RegionTraits.Trait t : RegionTraits.of(campaign, region).list()) {

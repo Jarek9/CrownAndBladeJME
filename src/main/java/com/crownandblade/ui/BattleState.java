@@ -493,8 +493,54 @@ public class BattleState extends BaseAppState {
         // instead of the window hanging on the world map for seconds.
         world = new WorldMap(campaign.worldSeed());
         loader = new LoadingScreen(((SimpleApplication) app).getGuiNode(), app.getAssetManager(),
-                width, height, fontSize, world, campaign, region, STAGES[0]);
+                width, height, fontSize, world, campaign, region, STAGES[0], savedState());
         loadStage = -1;
+    }
+
+    /**
+     * For a battle resumed from a save, how it stood when it was saved - the
+     * date, the share of the land won, the villages held and the band - so
+     * the loading screen reminds the player where he left off. Empty for a
+     * new battle.
+     */
+    private java.util.List<String> savedState() {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (resume == null || resume.state == null || resume.clock == null) {
+            return lines;
+        }
+        GameClockFacts c = new GameClockFacts(resume);
+        lines.add(I18n.get("load.saved", I18n.get("hud.clock", c.year, I18n.get(c.seasonKey), c.day)));
+        lines.add(I18n.get("hud.conquest", Math.round(resume.state.conquest() * 100f),
+                Math.round(Region.VICTORY_SHARE * 100f)));
+        int held = 0, total = 0;
+        for (Settlement s : resume.settlements.all()) {
+            if (resume.state.reachable(s)) {
+                total++;
+                if (s.owner == Faction.PLAYER) {
+                    held++;
+                }
+            }
+        }
+        lines.add(I18n.get("summary.villages", held, total));
+        Warband b = resume.state.player;
+        if (b != null && b.alive()) {
+            lines.add(I18n.get("load.savedband", b.strength(), Math.round(b.food)));
+        }
+        // The top bar's phrases start in lower case; on the board each is a line of its own.
+        lines.replaceAll(l -> l.isEmpty() ? l : Character.toUpperCase(l.charAt(0)) + l.substring(1));
+        return lines;
+    }
+
+    /** The saved clock's date, read once. */
+    private static final class GameClockFacts {
+        final int year, day;
+        final String seasonKey;
+
+        GameClockFacts(com.crownandblade.world.Snapshot s) {
+            year = s.clock.year();
+            day = s.clock.dayOfSeason();
+            seasonKey = s.clock.season().key();
+        }
     }
 
     /** What the loading screen says each stage is doing, and its share of the wait. */

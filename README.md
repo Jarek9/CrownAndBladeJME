@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update108** (2026-12-05)
+Ostatnia aktualizacja: **update109** (2026-12-05)
 
 ---
 
@@ -297,6 +297,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update108: malowanie tekstury terenu (ok. 50% czekania) idzie pasami po 160 wierszy na klatkę (`TerrainTexture.Painter`, `TerrainMesh.painter` / `build(..., rgba, size)`), więc pasek rośnie płynnie przez kilkanaście klatek.
   - Etapy: ziemie i osady → cienie wzgórz → kształtowanie terenu (pasami) → drogi i nurt rzek → lasy i zwierzyna → drużyna.
   - `BattleState.isLoading()` mówi, czy bitwa jeszcze się buduje (używają go testy headless).
+- update109: przy wczytywaniu zapisanej bitwy deska pokazuje pod miniaturą stan z zapisu: datę (rok, pora roku, dzień), podbój w % wobec progu zwycięstwa, wioski pod sztandarem gracza oraz liczbę ludzi i żywność drużyny (`load.saved`, `load.savedband`).
 
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
@@ -443,7 +444,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update108** | Ładowanie: tekstura terenu malowana pasami po klatce, pasek postępu rośnie płynnie, 6 etapów z własnymi napisami. |
+| **update109** | Ładowanie zapisanej bitwy: na desce data z zapisu, podbój, wioski gracza i stan drużyny. |
+| update108 | Ładowanie: tekstura terenu malowana pasami po klatce, pasek postępu rośnie płynnie, 6 etapów z własnymi napisami. |
 | update107 | Ekran ładowania bitwy: deska z nazwą regionu, miniaturą i cechami, pasek postępu i nazwa etapu; budowa regionu w 4 etapach po klatce. |
 | update106 | Mapa świata: karta regionu z miniaturą terenu, liczbą wiosek i rywali, trudnością, udziałem terenu i opisem cech. |
 | update105 | Mapa świata: nowo otwarte regiony wyłaniają się płatami spod mgły, sepia przechodzi w kolor, podmuch wiatru. |
@@ -531,7 +533,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Ładowanie**: przy wczytywaniu zapisanej bitwy pokazać na desce stan z zapisu (dzień, pora roku, podbój w %), a nie tylko cechy regionu.
+1. **Ładowanie**: na ekranie ładowania losowa porada z rozgrywki (np. o brodach, obozie, morale), zmieniana co kilka sekund przy dłuższym ładowaniu.
 
 ---
 
