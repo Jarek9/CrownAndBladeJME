@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update122** (2026-12-06)
+Ostatnia aktualizacja: **update123** (2026-12-06)
 
 ---
 
@@ -337,6 +337,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Klawisz V jest na liście klawiszy (F2). Nowe teksty `help.rescue`, `msg.rescue` i `msg.norescue` są w 10 językach.
 - update121: odsiecz popłaca. Gdy oblężenie wioski gracza się skończy (napastnik zginął, zawrócił albo ucieka), a w promieniu 30 jednostek od jej murów stoi drużyna gracza, wioska zyskuje +0,12 lojalności (`Conflict.relieved`, zdarzenie `RELIEVED`). Nad dachami podnoszą się chorągwie, słychać wiwaty, a starszyzna dziękuje w kronice (`msg.relieved` w 10 językach). Bez drużyny gracza w pobliżu nagrody nie ma.
 - update122: wdzięczność. Po odsieczy wioska przez 6 dni gry (`Settlement.gratitudeDays`) oddaje ochotników bez utraty lojalności. Normalnie każdy rekrut kosztuje 0,04 lojalności. Karta wioski pokazuje „Wdzięczność za odsiecz: ochotnicy bez urazy jeszcze N dni”, a rekrutacja w tym czasie dodaje wpis w kronice. Wdzięczność znika, gdy wioska zmieni pana. Stare zapisy wczytują się z wartością 0.
+- update123: pamięć porażki. Ród, którego oblężenie wioski gracza zostało odparte odsieczą, przez 4 dni gry nie wybiera tej wioski na cel i szuka łatwiejszego (`Settlement.repulsed` / `repulsedDays`, filtr w wyborze ofiary w `Rival`). Karta wioski pokazuje „Odparty: Czerwony Ród trzyma się z dala jeszcze N dni” (`stats.repulsed` w 10 językach).
 - Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
 
 **UI**
@@ -485,7 +486,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update122** | Wdzięczność po odsieczy: przez 6 dni rekrutacja w wiosce bez utraty lojalności; wiersz na karcie wioski. |
+| **update123** | Pamięć porażki: odparty ród przez 4 dni omija wioskę gracza; wiersz na karcie wioski. |
+| update122 | Wdzięczność po odsieczy: przez 6 dni rekrutacja w wiosce bez utraty lojalności; wiersz na karcie wioski. |
 | update121 | Odsiecz: obroniona wioska gracza +0,12 lojalności, chorągwie, wiwaty i podziękowanie; poprawki listy klawiszy (stopka, ciemna plansza). |
 | update120 | Rozkaz „Na pomoc” (V): drużyna rusza bronić dzwoniącej wioski gracza i atakuje napastnika. |
 | update119 | Alarm wioski gracza: czerwony pierścień na minimapie przy każdym uderzeniu i wpis w kronice z nazwą napastnika. |
@@ -587,7 +589,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Rywale**: rywal, którego atak na wioskę gracza został odparty odsieczą, przez kilka dni omija tę wioskę i szuka łatwiejszego celu (pamięć porażki w `Rival`).
+1. **Testy**: test headless decyzji rywala (wybór ofiary) z przygotowanym regionem: dyplomacja, siła, jedna możliwa ofiara. Ma potwierdzić filtry `Rival` (gorączka, rozejm, pamięć porażki) bez uruchamiania pełnej bitwy.
 
 ---
 

@@ -305,6 +305,11 @@ public final class Rival implements java.io.Serializable {
                 // Nobody marches his army into a fever.
                 continue;
             }
+            if (s.repulsed == band.faction && s.repulsedDays > 0f) {
+                // Beaten off these walls days ago by the lord's band: not
+                // straight back to the same place, an easier one first.
+                continue;
+            }
             if (!s.reachable && !band.canSail() && mainlandLeft) {
                 continue;
             }

@@ -227,6 +227,17 @@ public final class Settlement implements java.io.Serializable {
      */
     public float gratitudeDays;
 
+    /**
+     * The house whose siege was beaten off here by the lord's band, and for
+     * how many more days it remembers: its army looks for an easier prize
+     * meanwhile rather than come straight back to the same walls.
+     */
+    public Faction repulsed;
+    public float repulsedDays;
+
+    /** How long a house that was beaten off keeps away from the village. */
+    public static final float REPULSED_DAYS = 4f;
+
     /** How long a village stays grateful after a siege lifted by its lord. */
     public static final float GRATITUDE_DAYS = 6f;
 

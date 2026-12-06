@@ -239,7 +239,7 @@ public final class Conflict implements java.io.Serializable {
                     standDown(s);
                 }
                 if (besieger != null) {
-                    relieved(s);
+                    relieved(s, besieger);
                 }
                 continue;
             }
@@ -271,7 +271,7 @@ public final class Conflict implements java.io.Serializable {
      * his bands stood by it, the people know who came: their loyalty rises
      * and the elders send their thanks.
      */
-    private void relieved(Settlement s) {
+    private void relieved(Settlement s, Warband besieger) {
         if (s.owner != Faction.PLAYER) {
             return;
         }
@@ -280,6 +280,9 @@ public final class Conflict implements java.io.Serializable {
                     && b.captain.distanceTo(s.x, s.z) < s.radius + RELIEF_REACH) {
                 s.loyalty = Math.min(1f, s.loyalty + RELIEF_LOYALTY);
                 s.gratitudeDays = Settlement.GRATITUDE_DAYS;
+                // The house that was driven off remembers it.
+                s.repulsed = besieger.faction;
+                s.repulsedDays = Settlement.REPULSED_DAYS;
                 events.add(new Event(EventKind.RELIEVED, s.x, s.z, Faction.PLAYER, s.name));
                 return;
             }
