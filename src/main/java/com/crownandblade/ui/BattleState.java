@@ -264,6 +264,13 @@ public class BattleState extends BaseAppState {
                 // Only a press that starts over the minimap begins a drag, so
                 // releasing the button elsewhere never yanks the view.
                 Vector2f cursor = getApplication().getInputManager().getCursorPosition();
+                // A bell marker at the edge: go and see.
+                Settlement ringing = pressed && alarms != null ? alarms.hit(cursor.x, cursor.y) : null;
+                if (ringing != null) {
+                    focusTarget.set(ringing.x, 0f, ringing.z);
+                    Sfx.play(Sfx.Cue.CLICK);
+                    return;
+                }
                 boolean overMinimap = minimap.contains(cursor.x, cursor.y);
                 draggingMinimap = pressed && overMinimap;
                 if (draggingMinimap) {
@@ -986,6 +993,7 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.trait", I18n.get(t.key()), I18n.get(t.key() + ".desc")));
         }
 
+        alarms = new AlarmMarkers(ui, width, height, fontSize);
         minimap = new Minimap(app.getAssetManager(), map,
                 width - mapSize - margin, margin, mapSize);
 
@@ -1753,6 +1761,15 @@ public class BattleState extends BaseAppState {
         if (!clock.isPaused() && !finished) {
             ringBells(tpf);
         }
+        if (alarms != null) {
+            if (finished || intro >= 0f) {
+                alarms.hide();
+            } else {
+                float low = commandBar != null && commandBar.isVisible() ? commandBar.height() : 0f;
+                float high = height - (topBar != null ? topBar.height() : 0f);
+                alarms.update(getApplication().getCamera(), map, bellDue.keySet(), realTime, low, high);
+            }
+        }
 
         statsTimer += tpf;
         if (statsTimer >= 0.4f) {
@@ -2467,6 +2484,8 @@ public class BattleState extends BaseAppState {
      * does not turn it into a rattle.
      */
     private final java.util.Map<Settlement, Float> bellDue = new java.util.HashMap<>();
+    /** Markers at the screen's edge for the player's villages ringing out of sight. */
+    private AlarmMarkers alarms;
 
     /** How loud a bell at this spot is from the camera, 0..1; it reaches twice as far as a fight. */
     private float bellEar(float x, float z) {

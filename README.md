@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update117** (2026-12-06)
+Ostatnia aktualizacja: **update118** (2026-12-06)
 
 ---
 
@@ -328,6 +328,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Zaatakowana wioska bije w dzwon (`Sfx.Cue.BELL`, brąz: ton bazowy, ton uderzenia, nieharmoniczne alikwoty i stuk serca o krawędź; 4 warianty lekko rozstrojone względem siebie).
 - Najpierw są to pojedyncze uderzenia co 2,4 s, a w miarę zbierania się milicji coraz szybsze, aż do 0,7 s.
 - Dźwięk pochodzi z kierunku wioski, odbija się od zboczy jak róg i niesie się ok. dwa razy dalej niż odgłos walki. Często to pierwsza wieść, że rywal jest u bram.
+- update118: gdy dzwoni wioska gracza poza kadrem, na krawędzi ekranu pojawia się znacznik (`AlarmMarkers`). Jest to krążek w barwie wioski z kołyszącym się dzwonem (nowa ikona `StatIcons.Icon.BELL`) i grotem wskazującym kierunek, na linii od środka widoku do wioski.
+  - Znacznik nie wchodzi na dok ani na górny pasek. Naraz są najwyżej 4 znaczniki, chowają się w czasie przelotu i po końcu bitwy.
+  - Kliknięcie znacznika przenosi tam kamerę.
 - Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
 
 **UI**
@@ -475,7 +478,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update117** | Dzwony alarmowe: zaatakowana wioska bije w dzwon, coraz szybciej, gdy zbiera się milicja; słyszany z daleka i z kierunku wioski. |
+| **update118** | Znaczniki alarmu na krawędzi ekranu dla dzwoniących wiosek gracza poza kadrem; kliknięcie przenosi kamerę. |
+| update117 | Dzwony alarmowe: zaatakowana wioska bije w dzwon, coraz szybciej, gdy zbiera się milicja; słyszany z daleka i z kierunku wioski. |
 | update116 | Fraza straty: ciemne, molowe cztery takty, gdy gracz traci wioskę (zdobycie, przejęcie, bunt). |
 | update115 | Fraza zwycięstwa: po zdobyciu wioski cztery jasne, durowe takty na kresce taktowej muzyki pola. |
 | update114 | Muzyka mapy: bęben, lutnia i rogi dochodzą z postępem kampanii (2/6/15 regionów). |
@@ -572,7 +576,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: wskaźnik na krawędzi ekranu (mała strzałka z dzwonkiem w barwie wioski), gdy dzwoni wioska gracza poza kadrem; kliknięcie przenosi kamerę.
+1. **Bitwa**: na minimapie dzwoniąca wioska pulsuje czerwonym pierścieniem, a pierwsze uderzenie alarmu w wiosce gracza dodaje wpis do kroniki z nazwą napastnika.
 
 ---
 

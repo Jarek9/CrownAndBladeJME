@@ -23,7 +23,7 @@ final class StatIcons {
     enum Icon {
         HEALTH, LOYALTY, PEOPLE, FOOD, WOOD, WALL, MORALE, HUNGER, GRASS, ARMY, WORK, AGE,
         SHIELD, SWORD, CLOAK, TREE, MOUNTAIN, BOAT, SCROLL, ANVIL, SACK, COIN, PATH, STAR,
-        HORN, NOTE, DOOR, BOOK, BACK, PREV, NEXT
+        HORN, NOTE, DOOR, BOOK, BACK, PREV, NEXT, BELL
     }
 
     static final int TEX = 48;
@@ -299,6 +299,22 @@ final class StatIcons {
                 h.curveTo(36, 40, 20, 36, 6, 38);
                 h.closePath();
                 fill(g, h, grow);
+                break;
+            }
+            case BELL: {
+                // A church bell: crown, waisted body flaring to the lip, the
+                // clapper showing under it.
+                GeneralPath b = new GeneralPath();
+                b.moveTo(26, 8);
+                b.lineTo(38, 8);
+                b.curveTo(48, 10, 48, 24, 48, 32);
+                b.curveTo(48, 40, 52, 44, 56, 48);
+                b.lineTo(8, 48);
+                b.curveTo(12, 44, 16, 40, 16, 32);
+                b.curveTo(16, 24, 16, 10, 26, 8);
+                b.closePath();
+                fill(g, b, grow);
+                fill(g, new Ellipse2D.Float(27, 49, 10, 9), grow);
                 break;
             }
             case NOTE:
