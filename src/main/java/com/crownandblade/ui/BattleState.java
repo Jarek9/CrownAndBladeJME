@@ -2534,6 +2534,7 @@ public class BattleState extends BaseAppState {
                         // Ours: horns and the men cheering, from where it is.
                         Sfx.play(Sfx.Cue.CAPTURE, Math.max(0.6f, ear), panOf(e.x, e.z));
                         Sfx.play(Sfx.Cue.CHEER, 0.6f);
+                        Soundtrack.triumph();
                     } else {
                         Sfx.play(Sfx.Cue.HORN);
                     }

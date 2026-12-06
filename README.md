@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update114** (2026-12-05)
+Ostatnia aktualizacja: **update115** (2026-12-05)
 
 ---
 
@@ -315,6 +315,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Warstwy startują równo z tematem (`setTimeOffset`). Nowy głos wchodzi płynnie w ciągu 2,2 s, akurat gdy na mapie spada chorągiew.
 - Temat lekko ścisza się z każdym głosem, żeby pełny miks nie przesterował (szczyt 0,98). `Soundtrack.setProgress` ustawia `WorldMapState`.
 
+**Fraza zwycięstwa po zdobyciu wioski (update115)**
+- Gdy gracz zdobędzie wioskę, na najbliższej kresce taktowej muzyki pola rozbrzmiewa raz cztery takty w jasnej, durowej skali mixolidyjskiej, na kadencji I–IV–bVII–I: harfa, wysoka melodia, lekki bęben i zew rogów (`Music.Track.TRIUMPH`, `Soundtrack.triumph()`).
+- Muzyka pola i warstwa wojenna cichną na ten czas do 18%, żeby ich mollowa tercja nie gryzła się z durową, a potem wracają w porze roku. Kolejna fraza nie nachodzi na trwającą.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -460,7 +464,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update114** | Muzyka mapy: bęben, lutnia i rogi dochodzą z postępem kampanii (2/6/15 regionów). |
+| **update115** | Fraza zwycięstwa: po zdobyciu wioski cztery jasne, durowe takty na kresce taktowej muzyki pola. |
+| update114 | Muzyka mapy: bęben, lutnia i rogi dochodzą z postępem kampanii (2/6/15 regionów). |
 | update113 | Dźwięk przelotu: wiatr na wysokości przechodzi w odgłosy ziemi przy opadaniu kamery. |
 | update112 | Przelot na starcie: nazwy wiosek w barwach właścicieli unoszą się nad mapą i gasną przy lądowaniu kamery. |
 | update111 | Przelot kamery nad regionem na starcie bitwy (pomijany); poprawka NPE przy strzale myśliwego. |
@@ -554,7 +559,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: muzyka pola po zdobyciu wioski na chwilę przechodzi w jasny, durowy zwrot (mixolidyjski) zamiast samego zewu rogów, a potem wraca do pory roku.
+1. **Bitwa**: utrata wioski przez gracza dostaje swój odpowiednik, czyli krótką, ciemną frazę w eolskim (molowym) kolorze z niskim rogiem, na kresce taktowej.
 
 ---
 

@@ -47,7 +47,13 @@ public final class Music {
          */
         MAP_DRUMS(76, 16, 0.42f),
         MAP_LUTE(76, 16, 0.40f),
-        MAP_HORNS(76, 16, 0.40f);
+        MAP_HORNS(76, 16, 0.40f),
+        /**
+         * A village taken: four bars in the field music's tempo, turned to
+         * the bright major colour - harp, a high tune, a light drum and the
+         * horns - played once over the field music and gone.
+         */
+        TRIUMPH(72, 4, 0.62f);
 
         /** True for the layers laid over the map theme. */
         public boolean overMap() {
@@ -100,12 +106,18 @@ public final class Music {
         Random rng = new Random(seed * 31 + track.ordinal());
         double beat = 60.0 / track.bpm;
         double total = track.seconds();
-        float[] out = new float[(int) (total * Synth.RATE)];
+        // A phrase played once rings on past its last bar.
+        float[] out = new float[(int) ((total + (track == Track.TRIUMPH ? 2.5 : 0.0)) * Synth.RATE)];
         // The map's layers take the map theme's own chords, so they agree
         // with it bar for bar.
         int[] chords = track.overMap()
                 ? chords(Track.MAP, new Random(seed * 31 + Track.MAP.ordinal())) : chords(track, rng);
-        MODE.set(track == Track.AUTUMN ? AEOLIAN : (track == Track.SPRING ? MIXOLYDIAN : DORIAN));
+        MODE.set(track == Track.AUTUMN ? AEOLIAN
+                : (track == Track.SPRING || track == Track.TRIUMPH ? MIXOLYDIAN : DORIAN));
+        if (track == Track.TRIUMPH) {
+            // I, IV, the flat seventh, I: the bright cadence of a folk tune.
+            chords = new int[] {0, 3, 6, 0};
+        }
 
         switch (track) {
             case SPRING:
@@ -147,6 +159,12 @@ public final class Music {
                 lute(out, chords, beat, 0, track.bars, 0.15, rng);
                 melody(out, chords, beat, 8, 16, 0.16, rng, true);
                 harp(out, chords, beat, 16, track.bars, 0.12, rng);
+                break;
+            case TRIUMPH:
+                harp(out, chords, beat, 0, track.bars, 0.20, rng);
+                drums(out, beat, 0, track.bars, false, 0.22, rng);
+                melodyAt(out, chords, beat, 0, track.bars, 0.24, rng, TONIC * 2);
+                brassCall(out, beat, 0, 0.14);
                 break;
             case MAP_DRUMS:
                 // A slow processional: the band on the road between regions.

@@ -48,7 +48,7 @@ public final class Soundtrack extends BaseAppState {
         instance = this;
         for (Music.Track t : new Music.Track[]{Music.Track.TITLE, Music.Track.MAP,
             Music.Track.FIELD, Music.Track.WAR, Music.Track.FRAY,
-            Music.Track.MAP_DRUMS, Music.Track.MAP_LUTE, Music.Track.MAP_HORNS}) {
+            Music.Track.MAP_DRUMS, Music.Track.MAP_LUTE, Music.Track.MAP_HORNS, Music.Track.TRIUMPH}) {
             rendered.put(t, worker.submit(() -> Music.render(t, seed)));
         }
         musicVolume = Float.parseFloat(Config.get(KEY, "0.6"));
@@ -131,6 +131,67 @@ public final class Soundtrack extends BaseAppState {
         }
     }
 
+    /** Seconds until the triumph phrase starts; negative when none is due. */
+    private float triumphIn = -1f;
+    /** Seconds the triumph phrase still plays; the field music is lowered under it. */
+    private float triumphLeft;
+    private AudioNode triumph;
+
+    /**
+     * A village taken by the player: on the next bar line of the field
+     * music, four bright bars in the major colour play over it while it
+     * steps back, then it comes up again in its own season.
+     */
+    public static void triumph() {
+        Soundtrack s = instance;
+        if (s == null || s.mood != Mood.BATTLE || s.triumphIn >= 0f || s.triumphLeft > 0f) {
+            return;
+        }
+        double bar = 4 * 60.0 / Music.Track.TRIUMPH.bpm;
+        AudioNode under = s.nodes.get(s.field);
+        double t = under == null ? 0.0 : under.getPlaybackTime();
+        double wait = bar - (t % bar);
+        // Too close to the bar line to make room for it: the one after.
+        s.triumphIn = (float) (wait < 0.8 ? wait + bar : wait);
+    }
+
+    private void updateTriumph(float tpf) {
+        if (triumphIn >= 0f) {
+            triumphIn -= tpf;
+            if (triumphIn < 0f) {
+                triumphIn = -1f;
+                Future<float[]> f = rendered.get(Music.Track.TRIUMPH);
+                if (f != null && f.isDone()) {
+                    try {
+                        triumph = Synth.node(f.get(), false);
+                        triumph.setVolume(Sfx.isMuted() ? 0f : musicVolume);
+                        triumph.play();
+                        triumphLeft = (float) Music.Track.TRIUMPH.seconds() + 1.5f;
+                    } catch (Exception e) {
+                        triumph = null;
+                    }
+                }
+            }
+        }
+        if (triumphLeft > 0f) {
+            triumphLeft -= tpf;
+            if (triumphLeft <= 0f && triumph != null) {
+                triumph.stop();
+                triumph = null;
+            }
+        }
+    }
+
+    /**
+     * How far the field and war music step back for the triumph phrase,
+     * 1 = not at all. Far enough that their minor third does not rub against
+     * the phrase's major one.
+     */
+    private float triumphDuck() {
+        // Begins a moment before the phrase so the room is made in time.
+        return (triumphIn >= 0f && triumphIn < 1.2f) || triumphLeft > 0f ? 0.18f : 1f;
+    }
+
     /** How much fighting there is, 0..1; drives the war layer. */
     public static void setIntensity(float value) {
         if (instance != null) {
@@ -162,6 +223,7 @@ public final class Soundtrack extends BaseAppState {
     @Override
     public void update(float tpf) {
         shownIntensity += (intensity - shownIntensity) * Math.min(1f, tpf * 0.6f);
+        updateTriumph(tpf);
         float master = Sfx.isMuted() ? 0f : musicVolume;
         float step = tpf / FADE_SECONDS;
         for (Music.Track t : Music.Track.values()) {
@@ -210,6 +272,10 @@ public final class Soundtrack extends BaseAppState {
     }
 
     private float target(Music.Track t) {
+        if (t == Music.Track.TRIUMPH) {
+            // Played by hand, once; never faded in as a bed.
+            return 0f;
+        }
         switch (mood) {
             case TITLE:
                 return t == Music.Track.TITLE ? 1f : 0f;
@@ -235,12 +301,12 @@ public final class Soundtrack extends BaseAppState {
                 return 0f;
             case BATTLE:
                 if (t == field) {
-                    return 1f - 0.45f * shownIntensity;
+                    return (1f - 0.45f * shownIntensity) * triumphDuck();
                 }
                 if (t == Music.Track.WAR) {
                     // Never fully off once fighting has started: the drums
                     // stay faintly under the field music for a while.
-                    return shownIntensity < 0.03f ? 0f : 0.15f + 0.85f * shownIntensity;
+                    return shownIntensity < 0.03f ? 0f : (0.15f + 0.85f * shownIntensity) * triumphDuck();
                 }
                 if (t == Music.Track.FRAY) {
                     // The great drums come in only when the fighting is
