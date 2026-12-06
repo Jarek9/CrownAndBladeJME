@@ -53,7 +53,18 @@ public final class Music {
          * the bright major colour - harp, a high tune, a light drum and the
          * horns - played once over the field music and gone.
          */
-        TRIUMPH(72, 4, 0.62f);
+        TRIUMPH(72, 4, 0.62f),
+        /**
+         * A village of the player's lost: four bars in the dark minor colour,
+         * the field music's tempo - a low tune over a heavy drone, slow lute
+         * and a muffled drum - played once over the field music and gone.
+         */
+        LAMENT(72, 4, 0.58f);
+
+        /** A phrase played once over the field music, not looped. */
+        public boolean phrase() {
+            return this == TRIUMPH || this == LAMENT;
+        }
 
         /** True for the layers laid over the map theme. */
         public boolean overMap() {
@@ -107,16 +118,19 @@ public final class Music {
         double beat = 60.0 / track.bpm;
         double total = track.seconds();
         // A phrase played once rings on past its last bar.
-        float[] out = new float[(int) ((total + (track == Track.TRIUMPH ? 2.5 : 0.0)) * Synth.RATE)];
+        float[] out = new float[(int) ((total + (track.phrase() ? 2.5 : 0.0)) * Synth.RATE)];
         // The map's layers take the map theme's own chords, so they agree
         // with it bar for bar.
         int[] chords = track.overMap()
                 ? chords(Track.MAP, new Random(seed * 31 + Track.MAP.ordinal())) : chords(track, rng);
-        MODE.set(track == Track.AUTUMN ? AEOLIAN
+        MODE.set(track == Track.AUTUMN || track == Track.LAMENT ? AEOLIAN
                 : (track == Track.SPRING || track == Track.TRIUMPH ? MIXOLYDIAN : DORIAN));
         if (track == Track.TRIUMPH) {
             // I, IV, the flat seventh, I: the bright cadence of a folk tune.
             chords = new int[] {0, 3, 6, 0};
+        } else if (track == Track.LAMENT) {
+            // i, VI, iv, v: falling, and left unresolved on the dominant.
+            chords = new int[] {0, 5, 3, 4};
         }
 
         switch (track) {
@@ -165,6 +179,12 @@ public final class Music {
                 drums(out, beat, 0, track.bars, false, 0.22, rng);
                 melodyAt(out, chords, beat, 0, track.bars, 0.24, rng, TONIC * 2);
                 brassCall(out, beat, 0, 0.14);
+                break;
+            case LAMENT:
+                drone(out, total, 0.10);
+                slowLute(out, chords, beat, 0, track.bars, 0.15, rng);
+                drums(out, beat, 0, track.bars, true, 0.16, rng);
+                slowMelody(out, chords, beat, 0, track.bars, 0.20, rng, TONIC);
                 break;
             case MAP_DRUMS:
                 // A slow processional: the band on the road between regions.

@@ -58,6 +58,8 @@ public final class Conflict implements java.io.Serializable {
         public Settlement.Weapon weapon;
         /** For loot: how much food was in it. */
         public float amount;
+        /** For a village changing hands: who held it before, or null. */
+        public Faction from;
         public final EventKind kind;
         public final float x, z;
         public final Faction faction;
@@ -349,8 +351,11 @@ public final class Conflict implements java.io.Serializable {
             events.add(e);
             return;
         }
+        Faction before = s.owner;
         s.surrender(b.faction, loyalty);
-        events.add(new Event(kind, s.x, s.z, b.faction, s.name));
+        Event e = new Event(kind, s.x, s.z, b.faction, s.name);
+        e.from = before;
+        events.add(e);
     }
 
     /**
@@ -1098,7 +1103,9 @@ public final class Conflict implements java.io.Serializable {
         for (Settlement s : settlements.all()) {
             if (s.revolted) {
                 s.revolted = false;
-                events.add(new Event(EventKind.REVOLT, s.x, s.z, s.owner, s.name));
+                Event e = new Event(EventKind.REVOLT, s.x, s.z, s.owner, s.name);
+                e.from = s.revoltedFrom;
+                events.add(e);
             }
         }
     }

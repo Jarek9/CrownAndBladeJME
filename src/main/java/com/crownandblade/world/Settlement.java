@@ -726,6 +726,7 @@ public final class Settlement implements java.io.Serializable {
      * one that was already hostile simply stops answering to anybody.
      */
     private void revolt() {
+        revoltedFrom = owner;
         owner = Faction.NEUTRAL;
         loyalty = 0.40f;
         revolted = true;
@@ -733,6 +734,8 @@ public final class Settlement implements java.io.Serializable {
 
     /** Set when the village threw off its lord; cleared by whoever reports it. */
     public boolean revolted;
+    /** Who the village threw off in its last revolt; read with {@link #revolted}, not saved. */
+    public transient Faction revoltedFrom;
 
     /** Houses still standing; burnt ones shelter nobody. */
     public int standingHouses() {

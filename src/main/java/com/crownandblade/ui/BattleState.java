@@ -2537,6 +2537,9 @@ public class BattleState extends BaseAppState {
                         Soundtrack.triumph();
                     } else {
                         Sfx.play(Sfx.Cue.HORN);
+                        if (e.from == Faction.PLAYER) {
+                            Soundtrack.lament();
+                        }
                     }
                     log.post(e.faction == Faction.PLAYER ? I18n.get("msg.surrendered", e.subject)
                             : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())), e.x, e.z);
@@ -2546,11 +2549,17 @@ public class BattleState extends BaseAppState {
                     Sfx.play(Sfx.Cue.HORN);
                     if (e.faction == Faction.PLAYER) {
                         Sfx.play(Sfx.Cue.CHEER, 0.8f);
+                        Soundtrack.triumph();
+                    } else if (e.from == Faction.PLAYER) {
+                        Soundtrack.lament();
                     }
                     log.post(e.faction == Faction.PLAYER ? I18n.get("msg.joined", e.subject)
                             : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())), e.x, e.z);
                     break;
                 case REVOLT:
+                    if (e.from == Faction.PLAYER) {
+                        Soundtrack.lament();
+                    }
                     log.post(I18n.get("msg.revolt", e.subject), e.x, e.z);
                     break;
                 case RAIDED:

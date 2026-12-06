@@ -48,7 +48,8 @@ public final class Soundtrack extends BaseAppState {
         instance = this;
         for (Music.Track t : new Music.Track[]{Music.Track.TITLE, Music.Track.MAP,
             Music.Track.FIELD, Music.Track.WAR, Music.Track.FRAY,
-            Music.Track.MAP_DRUMS, Music.Track.MAP_LUTE, Music.Track.MAP_HORNS, Music.Track.TRIUMPH}) {
+            Music.Track.MAP_DRUMS, Music.Track.MAP_LUTE, Music.Track.MAP_HORNS, Music.Track.TRIUMPH,
+            Music.Track.LAMENT}) {
             rendered.put(t, worker.submit(() -> Music.render(t, seed)));
         }
         musicVolume = Float.parseFloat(Config.get(KEY, "0.6"));
@@ -143,10 +144,26 @@ public final class Soundtrack extends BaseAppState {
      * steps back, then it comes up again in its own season.
      */
     public static void triumph() {
+        phrase(Music.Track.TRIUMPH);
+    }
+
+    /**
+     * A village of the player's lost: the dark counterpart of
+     * {@link #triumph}, in the minor, on the next bar line.
+     */
+    public static void lament() {
+        phrase(Music.Track.LAMENT);
+    }
+
+    /** The phrase due or playing: TRIUMPH or LAMENT. */
+    private Music.Track phraseTrack = Music.Track.TRIUMPH;
+
+    private static void phrase(Music.Track track) {
         Soundtrack s = instance;
         if (s == null || s.mood != Mood.BATTLE || s.triumphIn >= 0f || s.triumphLeft > 0f) {
             return;
         }
+        s.phraseTrack = track;
         double bar = 4 * 60.0 / Music.Track.TRIUMPH.bpm;
         AudioNode under = s.nodes.get(s.field);
         double t = under == null ? 0.0 : under.getPlaybackTime();
@@ -160,13 +177,13 @@ public final class Soundtrack extends BaseAppState {
             triumphIn -= tpf;
             if (triumphIn < 0f) {
                 triumphIn = -1f;
-                Future<float[]> f = rendered.get(Music.Track.TRIUMPH);
+                Future<float[]> f = rendered.get(phraseTrack);
                 if (f != null && f.isDone()) {
                     try {
                         triumph = Synth.node(f.get(), false);
                         triumph.setVolume(Sfx.isMuted() ? 0f : musicVolume);
                         triumph.play();
-                        triumphLeft = (float) Music.Track.TRIUMPH.seconds() + 1.5f;
+                        triumphLeft = (float) phraseTrack.seconds() + 1.5f;
                     } catch (Exception e) {
                         triumph = null;
                     }
@@ -272,7 +289,7 @@ public final class Soundtrack extends BaseAppState {
     }
 
     private float target(Music.Track t) {
-        if (t == Music.Track.TRIUMPH) {
+        if (t.phrase()) {
             // Played by hand, once; never faded in as a bed.
             return 0f;
         }
