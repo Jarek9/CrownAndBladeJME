@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update118** (2026-12-06)
+Ostatnia aktualizacja: **update119** (2026-12-06)
 
 ---
 
@@ -331,6 +331,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update118: gdy dzwoni wioska gracza poza kadrem, na krawędzi ekranu pojawia się znacznik (`AlarmMarkers`). Jest to krążek w barwie wioski z kołyszącym się dzwonem (nowa ikona `StatIcons.Icon.BELL`) i grotem wskazującym kierunek, na linii od środka widoku do wioski.
   - Znacznik nie wchodzi na dok ani na górny pasek. Naraz są najwyżej 4 znaczniki, chowają się w czasie przelotu i po końcu bitwy.
   - Kliknięcie znacznika przenosi tam kamerę.
+- update119: każde uderzenie dzwonu w wiosce gracza daje czerwony, pulsujący pierścień na minimapie, niezależnie od położenia kamery. Pierwsze uderzenie dodaje do kroniki wpis z nazwą napastnika („Goldford bije w dzwon: u bram stoi Sigurd the Bold!”, `msg.alarm` w 10 językach). Kliknięcie wpisu przenosi kamerę do wioski.
 - Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
 
 **UI**
@@ -478,7 +479,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update118** | Znaczniki alarmu na krawędzi ekranu dla dzwoniących wiosek gracza poza kadrem; kliknięcie przenosi kamerę. |
+| **update119** | Alarm wioski gracza: czerwony pierścień na minimapie przy każdym uderzeniu i wpis w kronice z nazwą napastnika. |
+| update118 | Znaczniki alarmu na krawędzi ekranu dla dzwoniących wiosek gracza poza kadrem; kliknięcie przenosi kamerę. |
 | update117 | Dzwony alarmowe: zaatakowana wioska bije w dzwon, coraz szybciej, gdy zbiera się milicja; słyszany z daleka i z kierunku wioski. |
 | update116 | Fraza straty: ciemne, molowe cztery takty, gdy gracz traci wioskę (zdobycie, przejęcie, bunt). |
 | update115 | Fraza zwycięstwa: po zdobyciu wioski cztery jasne, durowe takty na kresce taktowej muzyki pola. |
@@ -576,7 +578,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: na minimapie dzwoniąca wioska pulsuje czerwonym pierścieniem, a pierwsze uderzenie alarmu w wiosce gracza dodaje wpis do kroniki z nazwą napastnika.
+1. **Bitwa**: rozkaz „Na pomoc” — klawisz skrótu (np. H przy otwartym alarmie) wysyła wodza do ostatnio dzwoniącej wioski gracza z rozkazem obrony.
 
 ---
 

@@ -2484,6 +2484,8 @@ public class BattleState extends BaseAppState {
      * does not turn it into a rattle.
      */
     private final java.util.Map<Settlement, Float> bellDue = new java.util.HashMap<>();
+    private static final ColorRGBA BELL_RED = new ColorRGBA(0.95f, 0.18f, 0.12f, 1f);
+
     /** Markers at the screen's edge for the player's villages ringing out of sight. */
     private AlarmMarkers alarms;
 
@@ -2508,8 +2510,20 @@ public class BattleState extends BaseAppState {
                 bellDue.remove(s);
                 continue;
             }
-            float due = bellDue.getOrDefault(s, 0.3f) - realTpf;
+            Float was = bellDue.get(s);
+            if (was == null && s.owner == Faction.PLAYER) {
+                // The first stroke at one of ours: the chronicle names who came.
+                Warband by = s.attacker;
+                String who = by.captain.name.isEmpty() ? I18n.get(by.faction.key()) : by.captain.name;
+                log.post(I18n.get("msg.alarm", s.name, who), s.x, s.z);
+            }
+            float due = (was == null ? 0.3f : was) - realTpf;
             if (due <= 0f) {
+                // Each stroke shows on the minimap as a ring, the player's
+                // own villages in red, wherever the camera is.
+                if (s.owner == Faction.PLAYER) {
+                    minimap.ping(s.x, s.z, BELL_RED);
+                }
                 float ear = bellEar(s.x, s.z);
                 // No more than two bells at once: a third adds only noise.
                 if (ear > 0.02f && rung < 2) {
