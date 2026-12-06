@@ -1005,7 +1005,8 @@ public final class Warband implements java.io.Serializable {
             sol.health = Math.max(40, v.health);
             taken++;
         }
-        if (taken > 0) {
+        if (taken > 0 && s.gratitudeDays <= 0f) {
+            // A grateful village gives its sons freely for a while.
             s.loyalty = Math.max(0f, s.loyalty - 0.04f * taken);
         }
         return taken;

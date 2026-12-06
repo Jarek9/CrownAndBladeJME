@@ -220,6 +220,16 @@ public final class Settlement implements java.io.Serializable {
      */
     public float loyalty = 0.75f;
 
+    /**
+     * Days the village still remembers being saved from a siege by its
+     * lord's band: while it does, its young men go with him freely and
+     * taking them costs no goodwill. Zero for a save from before it existed.
+     */
+    public float gratitudeDays;
+
+    /** How long a village stays grateful after a siege lifted by its lord. */
+    public static final float GRATITUDE_DAYS = 6f;
+
     public float wood;
     /** Fleeces from the village's flock: spun for cloaks against the winter. */
     public float wool;
@@ -797,6 +807,7 @@ public final class Settlement implements java.io.Serializable {
     /** Takes the village for a new lord. */
     public void surrender(Faction to, float newLoyalty) {
         sinceYield = 0f;
+        gratitudeDays = 0f;
         owner = to;
         loyalty = newLoyalty;
         attacker = null;

@@ -851,6 +851,7 @@ public final class Settlements implements java.io.Serializable {
             }
             burn(s);
             s.consume(rng, seasonConsumption());
+            s.gratitudeDays = Math.max(0f, s.gratitudeDays - 1f);
             if (s.madeToday) {
                 if (forged == null) {
                     forged = new ArrayList<>();

@@ -1905,6 +1905,9 @@ public class BattleState extends BaseAppState {
                 int n = band.recruit(here, 4);
                 log.post(n > 0 ? I18n.get("msg.recruited", n, here.name)
                         : I18n.get("msg.norecruits", here.name));
+                if (n > 0 && here.gratitudeDays > 0f) {
+                    log.post(I18n.get("msg.gratefulrecruit"));
+                }
                 break;
             }
             case FOOD: {

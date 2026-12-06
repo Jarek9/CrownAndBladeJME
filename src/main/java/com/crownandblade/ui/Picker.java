@@ -660,6 +660,8 @@ public final class Picker {
                 + (s.commissioned > 0f ? r(StatIcons.Icon.WORK, I18n.get("stats.commissioned", Math.round(s.commissioned))) + "\n" : "")
                 + r(StatIcons.Icon.BOAT, I18n.get("stats.boats", s.boats)) + "\n"
                 + (s.sickDays > 0f ? r(StatIcons.Icon.HEALTH, I18n.get("stats.sick", Math.round(s.sickDays))) + "\n" : "")
+                + (s.gratitudeDays > 0f ? r(StatIcons.Icon.STAR, I18n.get("stats.grateful",
+                        Math.max(1, Math.round(s.gratitudeDays)))) + "\n" : "")
                 + (s.request != null ? r(StatIcons.Icon.SCROLL, I18n.get("stats.request", I18n.get("request."
                         + s.request.name().toLowerCase(Locale.ROOT)))) + "\n" : "")
                 + (s.mine || s.iron > 0.5f ? r(StatIcons.Icon.ANVIL, I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron))) + "\n" : "")

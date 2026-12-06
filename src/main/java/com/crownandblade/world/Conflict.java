@@ -279,6 +279,7 @@ public final class Conflict implements java.io.Serializable {
             if (b.alive() && b.faction == Faction.PLAYER && b.captain.alive()
                     && b.captain.distanceTo(s.x, s.z) < s.radius + RELIEF_REACH) {
                 s.loyalty = Math.min(1f, s.loyalty + RELIEF_LOYALTY);
+                s.gratitudeDays = Settlement.GRATITUDE_DAYS;
                 events.add(new Event(EventKind.RELIEVED, s.x, s.z, Faction.PLAYER, s.name));
                 return;
             }
