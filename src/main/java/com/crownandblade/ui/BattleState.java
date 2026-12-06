@@ -100,6 +100,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_NEXT = "cnb-battle-next";
     private static final String IN_NEWS = "cnb-battle-news";
     private static final String IN_HOLD = "cnb-battle-hold";
+    private static final String IN_RESCUE = "cnb-battle-rescue";
     private static final String IN_RETREAT = "cnb-battle-retreat";
     private static final String IN_BURN = "cnb-battle-burn";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
@@ -356,6 +357,9 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_HOLD:
                     command(CommandBar.Command.HOLD);
+                    break;
+                case IN_RESCUE:
+                    rescue();
                     break;
                 case IN_BURN:
                     burnBridge();
@@ -1300,6 +1304,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NEXT, new KeyTrigger(KeyInput.KEY_TAB));
         im.addMapping(IN_NEWS, new KeyTrigger(KeyInput.KEY_L));
         im.addMapping(IN_HOLD, new KeyTrigger(KeyInput.KEY_K));
+        im.addMapping(IN_RESCUE, new KeyTrigger(KeyInput.KEY_V));
         im.addMapping(IN_RETREAT, new KeyTrigger(KeyInput.KEY_B));
         im.addMapping(IN_BURN, new KeyTrigger(KeyInput.KEY_X));
         im.addMapping(IN_SHIFT, new KeyTrigger(KeyInput.KEY_LSHIFT), new KeyTrigger(KeyInput.KEY_RSHIFT));
@@ -1313,7 +1318,7 @@ public class BattleState extends BaseAppState {
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_FX, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -1327,7 +1332,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -2484,6 +2489,52 @@ public class BattleState extends BaseAppState {
      * does not turn it into a rattle.
      */
     private final java.util.Map<Settlement, Float> bellDue = new java.util.HashMap<>();
+    /** The player's village whose bell began most recently; for the call to help. */
+    private Settlement lastAlarm;
+
+    /**
+     * To the rescue (V): the band under command goes to the player's village
+     * ringing its bell - the one that began last, or failing that the
+     * nearest still ringing - and falls on whoever is at its gates.
+     */
+    private void rescue() {
+        Warband b = commanded();
+        if (finished || b == null || !b.alive()) {
+            return;
+        }
+        Settlement to = null;
+        if (lastAlarm != null && ringingOurs(lastAlarm)) {
+            to = lastAlarm;
+        } else {
+            float best = Float.MAX_VALUE;
+            for (Settlement s : bellDue.keySet()) {
+                float d = b.captain.distanceTo(s.x, s.z);
+                if (ringingOurs(s) && d < best) {
+                    best = d;
+                    to = s;
+                }
+            }
+        }
+        if (to == null) {
+            log.post(I18n.get("msg.norescue"));
+            Sfx.play(Sfx.Cue.HOVER);
+            return;
+        }
+        Warband foe = to.attacker;
+        if (foe != null && foe.alive() && foe.captain.alive()) {
+            b.orderAttack(foe);
+        } else {
+            b.orderMove(to.x, to.z);
+        }
+        markers.mark(to.x, to.z, b.faction.colour());
+        Sfx.play(Sfx.Cue.HORN, 0.7f);
+        log.post(I18n.get("msg.rescue", to.name), to.x, to.z);
+    }
+
+    private boolean ringingOurs(Settlement s) {
+        return s.owner == Faction.PLAYER && s.attacker != null && s.alarm > 0f && bellDue.containsKey(s);
+    }
+
     private static final ColorRGBA BELL_RED = new ColorRGBA(0.95f, 0.18f, 0.12f, 1f);
 
     /** Markers at the screen's edge for the player's villages ringing out of sight. */
@@ -2512,6 +2563,7 @@ public class BattleState extends BaseAppState {
             }
             Float was = bellDue.get(s);
             if (was == null && s.owner == Faction.PLAYER) {
+                lastAlarm = s;
                 // The first stroke at one of ours: the chronicle names who came.
                 Warband by = s.attacker;
                 String who = by.captain.name.isEmpty() ? I18n.get(by.faction.key()) : by.captain.name;

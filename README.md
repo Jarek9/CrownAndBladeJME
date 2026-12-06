@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update119** (2026-12-06)
+Ostatnia aktualizacja: **update120** (2026-12-06)
 
 ---
 
@@ -332,6 +332,9 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - Znacznik nie wchodzi na dok ani na górny pasek. Naraz są najwyżej 4 znaczniki, chowają się w czasie przelotu i po końcu bitwy.
   - Kliknięcie znacznika przenosi tam kamerę.
 - update119: każde uderzenie dzwonu w wiosce gracza daje czerwony, pulsujący pierścień na minimapie, niezależnie od położenia kamery. Pierwsze uderzenie dodaje do kroniki wpis z nazwą napastnika („Goldford bije w dzwon: u bram stoi Sigurd the Bold!”, `msg.alarm` w 10 językach). Kliknięcie wpisu przenosi kamerę do wioski.
+- update120: rozkaz „Na pomoc” (klawisz **V**). Drużyna pod rozkazami rusza do wioski gracza, która najpóźniej zaczęła bić w dzwon (a jeśli ta już ucichła, to do najbliższej wciąż dzwoniącej), i atakuje napastnika u jej bram. Gdy napastnika już nie ma, po prostu idzie do wioski.
+  - Rozkaz stawia znacznik na mapie, gra róg i dodaje wpis do kroniki. Gdy żadna wioska nie dzwoni, kronika to mówi.
+  - Klawisz V jest na liście klawiszy (F2). Nowe teksty `help.rescue`, `msg.rescue` i `msg.norescue` są w 10 językach.
 - Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
 
 **UI**
@@ -479,7 +482,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update119** | Alarm wioski gracza: czerwony pierścień na minimapie przy każdym uderzeniu i wpis w kronice z nazwą napastnika. |
+| **update120** | Rozkaz „Na pomoc” (V): drużyna rusza bronić dzwoniącej wioski gracza i atakuje napastnika. |
+| update119 | Alarm wioski gracza: czerwony pierścień na minimapie przy każdym uderzeniu i wpis w kronice z nazwą napastnika. |
 | update118 | Znaczniki alarmu na krawędzi ekranu dla dzwoniących wiosek gracza poza kadrem; kliknięcie przenosi kamerę. |
 | update117 | Dzwony alarmowe: zaatakowana wioska bije w dzwon, coraz szybciej, gdy zbiera się milicja; słyszany z daleka i z kierunku wioski. |
 | update116 | Fraza straty: ciemne, molowe cztery takty, gdy gracz traci wioskę (zdobycie, przejęcie, bunt). |
@@ -578,7 +582,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: rozkaz „Na pomoc” — klawisz skrótu (np. H przy otwartym alarmie) wysyła wodza do ostatnio dzwoniącej wioski gracza z rozkazem obrony.
+1. **Bitwa**: wioska, której gracz przyszedł z pomocą i odparł napastnika, zyskuje lojalność („obroniona”), a w kronice pojawia się podziękowanie starszyzny.
 
 ---
 
