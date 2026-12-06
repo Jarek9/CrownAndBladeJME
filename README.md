@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update116** (2026-12-06)
+Ostatnia aktualizacja: **update117** (2026-12-06)
 
 ---
 
@@ -324,6 +324,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Fraza gra, gdy wioskę gracza zdobędzie rywal, gdy przejdzie do niego pusta albo gdy się zbuntuje. Zdarzenia mają teraz pole `Event.from` (poprzedni właściciel). Bunt zapamiętuje go w `Settlement.revoltedFrom` (transient).
 - Zajęcie pustej wioski przez gracza (`JOINED`) również gra frazę zwycięstwa.
 
+**Dzwony alarmowe wiosek (update117)**
+- Zaatakowana wioska bije w dzwon (`Sfx.Cue.BELL`, brąz: ton bazowy, ton uderzenia, nieharmoniczne alikwoty i stuk serca o krawędź; 4 warianty lekko rozstrojone względem siebie).
+- Najpierw są to pojedyncze uderzenia co 2,4 s, a w miarę zbierania się milicji coraz szybsze, aż do 0,7 s.
+- Dźwięk pochodzi z kierunku wioski, odbija się od zboczy jak róg i niesie się ok. dwa razy dalej niż odgłos walki. Często to pierwsza wieść, że rywal jest u bram.
+- Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
+
 **UI**
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
@@ -469,7 +475,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update116** | Fraza straty: ciemne, molowe cztery takty, gdy gracz traci wioskę (zdobycie, przejęcie, bunt). |
+| **update117** | Dzwony alarmowe: zaatakowana wioska bije w dzwon, coraz szybciej, gdy zbiera się milicja; słyszany z daleka i z kierunku wioski. |
+| update116 | Fraza straty: ciemne, molowe cztery takty, gdy gracz traci wioskę (zdobycie, przejęcie, bunt). |
 | update115 | Fraza zwycięstwa: po zdobyciu wioski cztery jasne, durowe takty na kresce taktowej muzyki pola. |
 | update114 | Muzyka mapy: bęben, lutnia i rogi dochodzą z postępem kampanii (2/6/15 regionów). |
 | update113 | Dźwięk przelotu: wiatr na wysokości przechodzi w odgłosy ziemi przy opadaniu kamery. |
@@ -565,7 +572,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: dzwon wioski bije na alarm, gdy wieś zostaje zaatakowana (pojedyncze uderzenia, coraz szybsze, gdy milicja się zbiera), słyszalny z dystansu i z kierunku wioski.
+1. **Bitwa**: wskaźnik na krawędzi ekranu (mała strzałka z dzwonkiem w barwie wioski), gdy dzwoni wioska gracza poza kadrem; kliknięcie przenosi kamerę.
 
 ---
 

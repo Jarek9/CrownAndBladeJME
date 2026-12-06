@@ -1750,6 +1750,9 @@ public class BattleState extends BaseAppState {
         }
         updateMarchIn();
         updateOutro(tpf);
+        if (!clock.isPaused() && !finished) {
+            ringBells(tpf);
+        }
 
         statsTimer += tpf;
         if (statsTimer >= 0.4f) {
@@ -2452,6 +2455,55 @@ public class BattleState extends BaseAppState {
 
     private float clashDust;
     private float battlePan;
+
+    // ------------------------------------------------------------ alarm bells
+
+    /*
+     * A village under attack rings its bell: single strokes while the
+     * people gather, quicker as more of them take up arms, from where the
+     * village stands. A bell carries further than a fight, so it is heard
+     * from well off-screen - the first news, often, that a rival is at one
+     * of the player's villages. Real seconds, not game time, so speed forty
+     * does not turn it into a rattle.
+     */
+    private final java.util.Map<Settlement, Float> bellDue = new java.util.HashMap<>();
+
+    /** How loud a bell at this spot is from the camera, 0..1; it reaches twice as far as a fight. */
+    private float bellEar(float x, float z) {
+        float dx = x - focus.x, dz = z - focus.z;
+        float d = (float) Math.sqrt(dx * dx + dz * dz);
+        float reach = zoom * 2.8f + 60f;
+        if (d >= reach) {
+            return 0f;
+        }
+        float near = 1f - d / reach;
+        float height = 0.5f + 0.5f * (float) Math.min(1.0, 60.0 / zoom);
+        return near * height;
+    }
+
+    private void ringBells(float realTpf) {
+        int rung = 0;
+        for (Settlement s : settlements.all()) {
+            boolean alarmed = s.attacker != null && s.alarm > 0f && s.population() > 0;
+            if (!alarmed) {
+                bellDue.remove(s);
+                continue;
+            }
+            float due = bellDue.getOrDefault(s, 0.3f) - realTpf;
+            if (due <= 0f) {
+                float ear = bellEar(s.x, s.z);
+                // No more than two bells at once: a third adds only noise.
+                if (ear > 0.02f && rung < 2) {
+                    Sfx.play(Sfx.Cue.BELL, Math.max(0.08f, ear), panOf(s.x, s.z));
+                    rung++;
+                }
+                // From a slow toll to a hurried peal as the militia musters.
+                float armed = s.population() == 0 ? 0f : s.defenders() / (float) s.population();
+                due = 2.4f - 1.7f * Math.min(1f, armed * 1.5f);
+            }
+            bellDue.put(s, due);
+        }
+    }
 
     /** Sounds for what the player can hear, news for what matters anywhere. */
     private void handleEvents() {

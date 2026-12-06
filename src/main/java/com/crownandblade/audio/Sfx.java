@@ -24,7 +24,9 @@ public final class Sfx {
         /** A village taken: a short call of horns, shorter than the region's fanfare. */
         CAPTURE,
         /** A breath of wind: the mist lifting off land newly opened on the world map. */
-        GUST
+        GUST,
+        /** A village's bell struck in alarm: one stroke, bronze, ringing on. */
+        BELL
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -186,6 +188,7 @@ public final class Sfx {
             case CHEER:
             case CAW:
             case CAPTURE:
+            case BELL:
                 return true;
             default:
                 return false;
@@ -496,6 +499,7 @@ public final class Sfx {
             case SHOT:
             case CHOP:
             case PUNCH:
+            case BELL:
                 return 4;
             case FIRE:
             case WING:
@@ -554,6 +558,8 @@ public final class Sfx {
                 return 0.50f;
             case GUST:
                 return 0.30f;
+            case BELL:
+                return 0.42f;
             case FIRE:
                 return 0.30f;
             case TRADE:
@@ -602,6 +608,28 @@ public final class Sfx {
     private static float[] render(Cue cue, int take, Random r) {
         float[] s;
         switch (cue) {
+            case BELL: {
+                // A small bronze bell: the hum, the strike tone an octave up
+                // and the inharmonic partials a cast bell has (minor third,
+                // fifth, the "nominal" an octave over the strike), each dying
+                // at its own rate - the high ones first, the hum last - and a
+                // short clank of the clapper on the rim. Each take is pitched
+                // a touch apart, as two village bells never quite agree.
+                double base = 392.0 * (1.0 + (take - 1.5) * 0.025);
+                s = Synth.buffer(3.2);
+                double[][] partials = {
+                    {0.5, 0.30, 2.6}, {1.0, 0.45, 1.6}, {1.19, 0.22, 1.2},
+                    {1.5, 0.18, 1.0}, {2.0, 0.26, 0.75}, {2.5, 0.10, 0.5}, {2.98, 0.08, 0.35}};
+                for (double[] p : partials) {
+                    Synth.tone(s, 0, 3.2, base * p[0], p[1], Synth.Wave.SINE, 0.002, p[2]);
+                }
+                float[] clank = Synth.buffer(0.08);
+                Synth.tone(clank, 0, 0.06, 1, 0.25, Synth.Wave.NOISE, 0.001, 0.012);
+                Synth.highPass(clank, 2500);
+                Synth.mix(s, clank, 0, 1);
+                Synth.reverb(s, 0.5, 0.35, 0.18, false);
+                return s;
+            }
             case GUST: {
                 // Wind rising and passing: soft noise that swells over a
                 // second and falls away, its body low and a thinner hiss
