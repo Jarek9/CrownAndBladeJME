@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update120** (2026-12-06)
+Ostatnia aktualizacja: **update121** (2026-12-06)
 
 ---
 
@@ -335,9 +335,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update120: rozkaz „Na pomoc” (klawisz **V**). Drużyna pod rozkazami rusza do wioski gracza, która najpóźniej zaczęła bić w dzwon (a jeśli ta już ucichła, to do najbliższej wciąż dzwoniącej), i atakuje napastnika u jej bram. Gdy napastnika już nie ma, po prostu idzie do wioski.
   - Rozkaz stawia znacznik na mapie, gra róg i dodaje wpis do kroniki. Gdy żadna wioska nie dzwoni, kronika to mówi.
   - Klawisz V jest na liście klawiszy (F2). Nowe teksty `help.rescue`, `msg.rescue` i `msg.norescue` są w 10 językach.
+- update121: odsiecz popłaca. Gdy oblężenie wioski gracza się skończy (napastnik zginął, zawrócił albo ucieka), a w promieniu 30 jednostek od jej murów stoi drużyna gracza, wioska zyskuje +0,12 lojalności (`Conflict.relieved`, zdarzenie `RELIEVED`). Nad dachami podnoszą się chorągwie, słychać wiwaty, a starszyzna dziękuje w kronice (`msg.relieved` w 10 językach). Bez drużyny gracza w pobliżu nagrody nie ma.
 - Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
 
 **UI**
+- Lista klawiszy (F2), update121: stopka „F2, ? lub Esc zamyka” trafia zawsze pod dłuższą kolumnę. W update120 nachodziła na ostatni wiersz po dodaniu klawisza V. Pod listą jest teraz ciemna plansza, więc kronika i pole nie prześwitują przez tekst.
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
   - Przeciwnikiem jest ta strona, z którą walczy większość twoich ludzi.
   - Pasek przesuwa się płynnie i zostaje jeszcze ok. 3,5 s po ostatnim ciosie, więc widać też, jak walka się skończyła.
@@ -482,7 +484,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update120** | Rozkaz „Na pomoc” (V): drużyna rusza bronić dzwoniącej wioski gracza i atakuje napastnika. |
+| **update121** | Odsiecz: obroniona wioska gracza +0,12 lojalności, chorągwie, wiwaty i podziękowanie; poprawki listy klawiszy (stopka, ciemna plansza). |
+| update120 | Rozkaz „Na pomoc” (V): drużyna rusza bronić dzwoniącej wioski gracza i atakuje napastnika. |
 | update119 | Alarm wioski gracza: czerwony pierścień na minimapie przy każdym uderzeniu i wpis w kronice z nazwą napastnika. |
 | update118 | Znaczniki alarmu na krawędzi ekranu dla dzwoniących wiosek gracza poza kadrem; kliknięcie przenosi kamerę. |
 | update117 | Dzwony alarmowe: zaatakowana wioska bije w dzwon, coraz szybciej, gdy zbiera się milicja; słyszany z daleka i z kierunku wioski. |
@@ -582,7 +585,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Bitwa**: wioska, której gracz przyszedł z pomocą i odparł napastnika, zyskuje lojalność („obroniona”), a w kronice pojawia się podziękowanie starszyzny.
+1. **Bitwa**: wdzięczna wioska po odsieczy przez kilka dni daje wodzowi ochotników taniej (rekrutacja bez utraty lojalności), co widać na karcie wioski jako „wdzięczność”.
 
 ---
 

@@ -30,8 +30,15 @@ public final class Conflict implements java.io.Serializable {
     public enum EventKind {
         CLASH, SHOT, DEATH, SURRENDER, JOINED, BURN, CAPTAIN_FELL, REVOLT, LOOTED, RAIDED, ROBBED, ROUT,
         /** An arrow coming down; armed when it struck its man. Drawing and sound only. */
-        IMPACT
+        IMPACT,
+        /** A village of the player's whose siege was lifted with his band at hand. */
+        RELIEVED
     }
+
+    /** Loyalty a village gains when the player's band stands by it and the siege is lifted. */
+    private static final float RELIEF_LOYALTY = 0.12f;
+    /** How near the walls a band of the player's must be for the village to owe the relief to it. */
+    private static final float RELIEF_REACH = 30f;
 
     /** An arrow in flight, for the eye; it does its harm when it lands. */
     public static final class Arrow implements java.io.Serializable {
@@ -223,12 +230,16 @@ public final class Conflict implements java.io.Serializable {
             }
             // An attacker who has turned away - another order, or in retreat -
             // is no longer besieging; the village can stand down.
+            Warband besieger = s.attacker;
             if (s.attacker != null && (s.attacker.targetVillage() != s || s.attacker.retreating)) {
                 s.attacker = null;
             }
             if (s.alarm <= 0f || s.attacker == null || !s.attacker.alive()) {
                 if (s.attacker != null || s.alarm <= 0f) {
                     standDown(s);
+                }
+                if (besieger != null) {
+                    relieved(s);
                 }
                 continue;
             }
@@ -251,6 +262,25 @@ public final class Conflict implements java.io.Serializable {
             if (s.defenders() == 0 && s.sinceYield > 1f) {
                 yieldTo(s, b, b.posture == Warband.Posture.AGGRESSIVE ? 0.22f : 0.48f,
                         EventKind.SURRENDER);
+            }
+        }
+    }
+
+    /**
+     * A siege just lifted. If the village is still the player's and one of
+     * his bands stood by it, the people know who came: their loyalty rises
+     * and the elders send their thanks.
+     */
+    private void relieved(Settlement s) {
+        if (s.owner != Faction.PLAYER) {
+            return;
+        }
+        for (Warband b : bands) {
+            if (b.alive() && b.faction == Faction.PLAYER && b.captain.alive()
+                    && b.captain.distanceTo(s.x, s.z) < s.radius + RELIEF_REACH) {
+                s.loyalty = Math.min(1f, s.loyalty + RELIEF_LOYALTY);
+                events.add(new Event(EventKind.RELIEVED, s.x, s.z, Faction.PLAYER, s.name));
+                return;
             }
         }
     }

@@ -75,15 +75,24 @@ public final class KeysHelp {
             cell(panel, I18n.get("cmd." + o[1]) + " - " + I18n.get("tip." + o[1]), row, 3, size, false);
             row++;
         }
-        Label close = panel.addChild(new Label(I18n.get("help.close")), 18, 0);
+        // Under the longer of the two columns, however many lines they have.
+        int last = Math.max(GENERAL.length, ORDERS.length) + 1;
+        Label close = panel.addChild(new Label(I18n.get("help.close")), last, 0);
         close.setFontSize(size * 0.9f);
         close.setColor(CommandBar.DIM);
         close.setInsets(new Insets3f(10f, 0f, 0f, 0f));
         Vector3f s = panel.getPreferredSize();
         float scale = Math.min(1f, (width - 24f) / s.x);
         panel.setLocalScale(scale);
-        panel.setLocalTranslation(Math.round(width * 0.5f - s.x * scale * 0.5f),
-                Math.round(height * 0.5f + s.y * scale * 0.5f), 1f);
+        float left = Math.round(width * 0.5f - s.x * scale * 0.5f);
+        float top = Math.round(height * 0.5f + s.y * scale * 0.5f);
+        panel.setLocalTranslation(left, top, 1f);
+        // A dark board under the sheet, so the chronicle and the field behind
+        // do not show through the lines.
+        com.jme3.scene.Geometry board = CommandBar.flat(assets, "help-board", left, top - s.y * scale,
+                s.x * scale, s.y * scale, new ColorRGBA(0.05f, 0.04f, 0.03f, 0.97f));
+        board.setLocalTranslation(board.getLocalTranslation().x, board.getLocalTranslation().y, 0.5f);
+        root.attachChild(board);
         root.attachChild(panel);
         root.setLocalTranslation(0f, 0f, 31f);
     }

@@ -2693,6 +2693,17 @@ public class BattleState extends BaseAppState {
                     log.post(e.faction == Faction.PLAYER ? I18n.get("msg.joined", e.subject)
                             : I18n.get("msg.takenby", e.subject, I18n.get(e.faction.key())), e.x, e.z);
                     break;
+                case RELIEVED: {
+                    // The siege lifted with the band at hand: banners up
+                    // over the roofs, a cheer, and the elders' thanks.
+                    Settlement saved = nearestSettlement(e.x, e.z);
+                    if (saved != null) {
+                        worldSprites.celebrate(saved, realTime);
+                    }
+                    Sfx.play(Sfx.Cue.CHEER, Math.max(0.5f, ear), panOf(e.x, e.z));
+                    log.post(I18n.get("msg.relieved", e.subject), e.x, e.z);
+                    break;
+                }
                 case REVOLT:
                     if (e.from == Faction.PLAYER) {
                         Soundtrack.lament();
