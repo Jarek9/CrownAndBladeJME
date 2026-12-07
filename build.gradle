@@ -81,6 +81,15 @@ dependencies {
   runtimeOnly project(':assets')
 }
 
+// Headless checks of the simulation, run on demand (no test framework):
+// each is a main class that prints its cases and exits non-zero on failure.
+tasks.register('rivalChoiceTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks which villages a rival marches on (fever, truce, repulsed memory).'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.crownandblade.world.RivalChoiceTest'
+}
+
 jar {
     manifest {
         attributes 'Main-Class': application.mainClass

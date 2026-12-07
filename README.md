@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update123** (2026-12-06)
+Ostatnia aktualizacja: **update124** (2026-12-06)
 
 ---
 
@@ -486,7 +486,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update123** | Pamięć porażki: odparty ród przez 4 dni omija wioskę gracza; wiersz na karcie wioski. |
+| **update124** | Test headless wyboru ofiary przez rywala (`gradlew rivalChoiceTest`): pamięć porażki, gorączka, rozejm. |
+| update123 | Pamięć porażki: odparty ród przez 4 dni omija wioskę gracza; wiersz na karcie wioski. |
 | update122 | Wdzięczność po odsieczy: przez 6 dni rekrutacja w wiosce bez utraty lojalności; wiersz na karcie wioski. |
 | update121 | Odsiecz: obroniona wioska gracza +0,12 lojalności, chorągwie, wiwaty i podziękowanie; poprawki listy klawiszy (stopka, ciemna plansza). |
 | update120 | Rozkaz „Na pomoc” (V): drużyna rusza bronić dzwoniącej wioski gracza i atakuje napastnika. |
@@ -589,13 +590,20 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Testy**: test headless decyzji rywala (wybór ofiary) z przygotowanym regionem: dyplomacja, siła, jedna możliwa ofiara. Ma potwierdzić filtry `Rival` (gorączka, rozejm, pamięć porażki) bez uruchamiania pełnej bitwy.
+1. **Rywale**: przy wyborze ofiary rywal bierze pod uwagę palisadę i świeżo zbrojną milicję wioski gracza w ostatnio podbitych regionach (patrz `risk`), a test `RivalChoiceTest` dostaje przypadki „silnie broniona” i „bez obrońców”.
 
 ---
 
 ## Testy (headless, katalog `build/test`)
 
 - `SaveTest`: zapis i odczyt stanu.
+- `RivalChoiceTest` (update124), w repo: `src/test/java/com/crownandblade/world/RivalChoiceTest.java`, uruchamiany przez `gradlew rivalChoiceTest` (bez frameworka testowego; wypisuje przypadki i kończy się kodem 1 przy błędzie). Sprawdza wybór ofiary przez rywala w przygotowanym regionie: silny, najedzony rywal, jedna słaba wioska gracza, armia gracza daleko. Przypadki:
+  - zwykła ofiara → atak;
+  - pamięć porażki tego rodu → brak ataku;
+  - pamięć porażki wygasła → atak;
+  - pamięć porażki innego rodu → atak;
+  - gorączka w wiosce → brak ataku;
+  - rozejm z graczem → brak ataku.
 - `MarchInTest` (update103): drużyna startuje od strony podejścia i dochodzi do obozu w regionach 0, 1, 5, 6, 12.
 - `HeadlessAudio`: pełna symulacja bez dźwięku.
 - `RivalTest3`: postęp rywala.
