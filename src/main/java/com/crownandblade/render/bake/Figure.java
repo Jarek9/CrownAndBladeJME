@@ -36,15 +36,15 @@ public final class Figure {
     /**
      * Each animation is drawn in {@code frames} frames over a cycle that the
      * game measures in {@code cycle} ticks of its animation clock. The two
-     * are kept apart so a cycle can be drawn finer - twelve frames of walk
+     * are kept apart so a cycle can be drawn finer - twenty frames of walk
      * instead of eight - without the men marching any faster or slower.
      */
     public enum Anim {
-        IDLE(6, 4), WALK(12, 8), CARRY(12, 8), WORK(12, 8), ATTACK(12, 8), DEATH(10, 8), SIT(4, 4),
-        ROW(10, 8), ANGLE(10, 8);
+        IDLE(8, 4), WALK(20, 8), CARRY(20, 8), WORK(20, 8), ATTACK(20, 8), DEATH(16, 8), SIT(4, 4),
+        ROW(14, 8), ANGLE(12, 8);
 
         /** Most frames any animation has; the sheet's index stride. */
-        public static final int MAX_FRAMES = 16;
+        public static final int MAX_FRAMES = 20;
 
         public final int frames;
         public final int cycle;

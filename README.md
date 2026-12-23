@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update128** (2026-12-24)
+Ostatnia aktualizacja: **update129** (2026-12-24)
 
 ---
 
@@ -362,6 +362,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Zmiana wiatru nie szarpie już dymem. Dym ma własny zegar, który przyrasta co klatkę. Wcześniej faza była iloczynem czasu bitwy i prędkości, więc im dłużej trwała bitwa, tym mocniej słupy przyspieszały przy każdej zmianie wiatru.
 - Limit 60 dymiących drzew liczy drzewa w kadrze, a nie pierwsze na liście pożaru.
 
+**Światło i ruch całej sceny (update129)**
+- Obraz bitwy zachowuje światło jaśniejsze niż biel (bufor zmiennoprzecinkowy z `FilterPostProcessor`). Rdzeń płomieni, żar, iskry i odblaski na wodzie przekraczają biel, a `SoftBloomFilter` z jme3-effects rozlewa ich blask na otoczenie. Krzywa tonów w `Diorama.frag` zmienia tylko to, co jest powyżej 0,8 bieli.
+- Cień w zakamarkach: `ContactFilter` (`Shaders/Post/Contact.frag`) przyciemnia styk ścian z ziemią, wnętrze lasu i szczeliny w skałach. Liczy go z samej głębi, z par próbek po przeciwnych stronach piksela, więc płaski i pochyły teren zostaje czysty. `SSAOFilter` z jME się tu nie nadaje, bo wymaga normalnych, których billboardy nie mają.
+- Gęstszy ruch: chód, noszenie, praca i walka mają 20 klatek na cykl zamiast 12, śmierć 16 zamiast 10, chód zwierząt 16 zamiast 8, lot ptaków 12 zamiast 6. Tempo ruchu się nie zmienia. Animacje zwierząt mają teraz `cycle` osobno od `frames`, jak postacie.
+- Ludzie i zwierzęta obracają się przez kierunki pośrednie (`Unit.turn`, pół obrotu w ok. 0,2 s), a nie przeskokiem. Padające zwierzę przewraca się z przyspieszeniem i lekko odbija od ziemi.
+- Kurz i śnieg spod nóg rysuje shader dymu. Liście i odłamki mają kolory przeliczone na przestrzeń liniową, więc nie są już wyblakłe.
+- Sprite'y wypiekają się od nowa przy pierwszym uruchomieniu (o ok. 45% dłużej niż dotąd), a atlas ma 4 strony zamiast 3. Bloom i cień wyłącza ta sama opcja co resztę efektów obrazu.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -513,7 +521,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update128** | Dym rysowany shaderem: rwące się, obracające się kłęby, podświetlone przez ogień; naprawdę czarny dym nad pożarami; bez szarpnięć przy zmianie wiatru. |
+| update128 | Dym rysowany shaderem: rwące się, obracające się kłęby, podświetlone przez ogień; naprawdę czarny dym nad pożarami; bez szarpnięć przy zmianie wiatru. |
+| **update129** | Światło i ruch całej sceny: blask ognia i wody (HDR + bloom), cień w zakamarkach, gęstsze animacje ludzi i zwierząt, płynny obrót, kurz z shadera. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -621,7 +630,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Grafika**: kurz marszu i bitwy (`Dust`) rysowany shaderem dymu oraz przegląd pozostałych efektów z kolorem w wierzchołkach (`Debris`, `Leaves`, `Glow`) pod kątem tej samej pomyłki z przestrzenią koloru.
+1. Przejścia między czynnościami postaci (zatrzymanie w pół kroku, zamach po marszu) oraz przegląd kolorów mostów i poświaty (`BridgeMesh`, `Glow`) w przestrzeni liniowej.
 2. **Wioski**: karta wioski pokazuje jej siłę obrony tak, jak widzi ją rywal (ludzie, uzbrojeni, palisada), żeby gracz wiedział, czy budowa palisady i zbrojenie milicji odstraszą napastników.
 
 ---

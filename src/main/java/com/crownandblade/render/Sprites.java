@@ -310,10 +310,8 @@ public final class Sprites {
         return sheets.get("smoke")[0];
     }
 
-    public Frame sheep(Animals.Anim anim, int direction, int time) {
-        int frames = anim.frames;
-        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
-        return sheets.get("sheep")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
+    public Frame sheep(Animals.Anim anim, int direction, float time) {
+        return sheets.get("sheep")[beast(anim.ordinal(), anim, direction, time)];
     }
 
     public Frame stakes(int variant) {
@@ -335,29 +333,31 @@ public final class Sprites {
      *
      * @param time beat or peck counter; wraps
      */
-    public Frame bird(boolean crow, boolean flying, int direction, int time) {
-        int frames = flying ? Animals.BIRD_FLY_FRAMES : Animals.BIRD_REST_FRAMES;
-        int f = Math.floorMod(time, frames);
-        return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * 8 + f];
+    public Frame bird(boolean crow, boolean flying, int direction, float time) {
+        int f = flying ? Math.floorMod((int) Math.floor(time * Animals.BIRD_FLY_FRAMES / Animals.BIRD_FLY_CYCLE),
+                Animals.BIRD_FLY_FRAMES) : Math.floorMod((int) time, Animals.BIRD_REST_FRAMES);
+        return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * Animals.BIRD_STRIDE + f];
     }
 
-    public Frame mule(Animals.Anim anim, int direction, int time) {
-        int frames = anim.frames;
-        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
-        return sheets.get("mule")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
+    public Frame mule(Animals.Anim anim, int direction, float time) {
+        return sheets.get("mule")[beast(anim.ordinal(), anim, direction, time)];
     }
 
-    public Frame wolf(Animals.Anim anim, int direction, int time) {
-        int frames = anim.frames;
-        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
-        return sheets.get("wolf")[(anim.ordinal() * 8 + (direction & 7)) * 8 + f];
+    public Frame wolf(Animals.Anim anim, int direction, float time) {
+        return sheets.get("wolf")[beast(anim.ordinal(), anim, direction, time)];
     }
 
-    public Frame deer(Animals.Anim anim, int direction, int time, boolean stag) {
-        int frames = anim.frames;
-        int f = anim == Animals.Anim.DEATH ? Math.min(time, frames - 1) : Math.floorMod(time, frames);
+    public Frame deer(Animals.Anim anim, int direction, float time, boolean stag) {
         int a = (stag ? Animals.Anim.values().length : 0) + anim.ordinal();
-        return sheets.get("deer")[(a * 8 + (direction & 7)) * 8 + f];
+        return sheets.get("deer")[beast(a, anim, direction, time)];
+    }
+
+    /** Index into an animal's sheet; {@code time} counts in the ticks of the animation's cycle. */
+    private static int beast(int row, Animals.Anim anim, int direction, float time) {
+        int step = (int) Math.floor(time * anim.frames / anim.cycle);
+        int f = anim == Animals.Anim.DEATH ? Math.max(0, Math.min(step, anim.frames - 1))
+                : Math.floorMod(step, anim.frames);
+        return (row * 8 + (direction & 7)) * Animals.Anim.MAX_FRAMES + f;
     }
 
     // ----------------------------------------------------------------- bake
@@ -588,7 +588,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * 8 + f, 1.0, 1.2, FIGURE_SCALE,
+                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.0, 1.2, FIGURE_SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
                 }
             }
@@ -612,7 +612,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * 8 + f, 1.1, 1.3, FIGURE_SCALE,
+                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.3, FIGURE_SCALE,
                             r -> Animals.wolf(r, anim, fr, d)));
                 }
             }
@@ -623,7 +623,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("bird", (kind * 8 + dir) * 8 + f, 0.7, 0.9, SCALE,
+                    jobs.add(new Job("bird", (kind * 8 + dir) * Animals.BIRD_STRIDE + f, 0.7, 0.9, SCALE,
                             r -> Animals.bird(r, crow, flying, fr, d)));
                 }
             }
@@ -632,7 +632,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * 8 + f, 1.2, 1.6, FIGURE_SCALE,
+                    jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
                             r -> Animals.mule(r, anim, fr, d)));
                 }
             }
@@ -644,7 +644,7 @@ public final class Sprites {
                     for (int f = 0; f < anim.frames; f++) {
                         final int d = dir, fr = f;
                         int a = (st ? Animals.Anim.values().length : 0) + anim.ordinal();
-                        jobs.add(new Job("deer", (a * 8 + dir) * 8 + f, 1.3, 2.0, FIGURE_SCALE,
+                        jobs.add(new Job("deer", (a * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.3, 2.0, FIGURE_SCALE,
                                 r -> Animals.deer(r, anim, fr, d, st)));
                     }
                 }
@@ -759,7 +759,7 @@ public final class Sprites {
      */
     private static long bakeKey() {
         long h = 1469598103934665603L;
-        Class<?>[] sources = {Sprites.class, Raster.class, Figure.class, Structures.class,
+        Class<?>[] sources = {Sprites.class, Figure.Anim.class, Figure.Body.class, Animals.Anim.class, Raster.class, Figure.class, Structures.class,
             Animals.class, Trees.class, Crops.class, com.crownandblade.render.bake.Mat.class,
             com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
         for (Class<?> c : sources) {

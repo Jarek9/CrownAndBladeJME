@@ -33,6 +33,8 @@ public abstract class Unit implements java.io.Serializable {
 
     public Act act = Act.IDLE;
     public int facing;
+    /** The way he is drawn turned, 0..8, catching up with {@link #facing}; negative before he is first seen. */
+    public transient float turned = -1f;
     public float animTime;
 
     /** Out of the player's sight in close wood; recomputed several times a second. */
@@ -96,6 +98,33 @@ public abstract class Unit implements java.io.Serializable {
         double s = (dx - dz) * 0.70710678;
         int d = (int) Math.round(Math.atan2(s, c) / (Math.PI / 4.0));
         return ((d % 8) + 8) % 8;
+    }
+
+    /** Eighths of a turn a second: about a fifth of a second to face about. */
+    private static final float TURN_RATE = 20f;
+
+    /**
+     * Turns {@code from} toward {@code facing} the short way round, so that
+     * nobody snaps from one heading to another but passes through those between.
+     */
+    public static float turn(float from, int facing, float seconds) {
+        if (from < 0f) {
+            return facing;
+        }
+        float d = facing - from;
+        d -= 8f * Math.round(d / 8f);
+        float step = TURN_RATE * seconds;
+        if (Math.abs(d) <= step) {
+            return facing;
+        }
+        float t = from + Math.signum(d) * step;
+        t = t < 0f ? t + 8f : t;
+        return t >= 8f ? t - 8f : t;
+    }
+
+    /** The heading to draw for a turn in progress. */
+    public static int heading(float turned, int facing) {
+        return turned < 0f ? facing : Math.round(turned) & 7;
     }
 
     /** Advances a walking motion by distance covered. */

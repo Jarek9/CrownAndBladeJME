@@ -108,7 +108,8 @@ void main() {
             float flash = pow(max(0.0, sin(h * 40.0 + t * (1.4 + h * 2.2))), 8.0);
             float glint = step(0.62, h) * flash * (1.0 - smoothstep(0.0, 0.18, d))
                         * smoothstep(0.45, 0.75, ripple);
-            rgb += vec3(0.65, 0.68, 0.70) * glint * near * min(1.0, water * 2.0);
+            // Past white: the bloom makes each a point of light.
+            rgb += vec3(2.1, 2.0, 1.8) * glint * near * min(1.0, water * 2.0);
         }
 #ifdef HAS_FLOW
         // A river runs: long streaks of ripple drift downstream, faster in

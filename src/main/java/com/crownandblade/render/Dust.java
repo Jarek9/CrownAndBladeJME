@@ -5,8 +5,6 @@ import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Unit;
 import com.crownandblade.world.Warband;
 import com.jme3.asset.AssetManager;
-import com.jme3.material.Material;
-import com.jme3.material.RenderState;
 import com.jme3.renderer.queue.RenderQueue;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
@@ -26,28 +24,15 @@ import java.util.Random;
 public final class Dust {
 
     private static final int MAX = 700;
-    private static final int SEGMENTS = 7;
-    /** Billboard axes, matching the battle camera like everything else that faces it. */
-    private static final float RX = 0.70710678f, RZ = -0.70710678f;
-    private static final float UX = -0.44612f, UY = 0.77586f, UZ = -0.44612f;
-    /** The puff outline, worked out once: rebuilt every frame, it was hundreds of cos/sin calls. */
-    private static final float[] COS = new float[SEGMENTS + 1], SIN = new float[SEGMENTS + 1];
-
-    static {
-        for (int k = 0; k <= SEGMENTS; k++) {
-            COS[k] = (float) Math.cos(k * Math.PI * 2 / SEGMENTS);
-            SIN[k] = (float) Math.sin(k * Math.PI * 2 / SEGMENTS) * 0.8f;
-        }
-    }
 
     private final float[] px = new float[MAX], py = new float[MAX], pz = new float[MAX];
     private final float[] age = new float[MAX], life = new float[MAX], size = new float[MAX];
+    /** Each puff its own shape: the shader's noise is read from here. */
+    private final float[] seed = new float[MAX];
     private int count;
     private final Random rng = new Random(77);
     private final Geometry geom;
-    private final FloatBuffer pos, col;
-    /** The degenerate triangle that keeps the mesh from ever being empty. */
-    private static final float[] ZERO9 = new float[9], ZERO12 = new float[12];
+    private final FloatBuffer pos, tex, col;
     private final BattleMap map;
     private float spawnCarry;
     private boolean drawnEmpty;
@@ -55,22 +40,17 @@ public final class Dust {
     public Dust(AssetManager assets, BattleMap map) {
         this.map = map;
         Mesh mesh = new Mesh();
-        pos = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 3 * 3);
-        col = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 3 * 4);
-        // Never an empty mesh: the UI's picking walks the scene.
-        pos.put(new float[9]).flip();
-        col.put(new float[12]).flip();
+        pos = BufferUtils.createFloatBuffer(MAX * 6 * 3);
+        tex = BufferUtils.createFloatBuffer(MAX * 6 * 4);
+        col = BufferUtils.createFloatBuffer(MAX * 6 * 4);
         mesh.setBuffer(VertexBuffer.Type.Position, 3, pos);
+        mesh.setBuffer(VertexBuffer.Type.TexCoord, 4, tex);
         mesh.setBuffer(VertexBuffer.Type.Color, 4, col);
-        mesh.updateBound();
-        Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-        m.setBoolean("VertexColor", true);
-        m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
-        m.getAdditionalRenderState().setDepthWrite(false);
-        m.getAdditionalRenderState().setFaceCullMode(RenderState.FaceCullMode.Off);
         geom = new Geometry("dust", mesh);
-        geom.setMaterial(m);
+        geom.setMaterial(Smoke.material(assets));
         geom.setQueueBucket(RenderQueue.Bucket.Transparent);
+        // Never an empty mesh: the UI's picking walks the scene.
+        rebuild(false);
     }
 
     public Geometry geometry() {
@@ -108,6 +88,7 @@ public final class Dust {
                 age[i] = age[count];
                 life[i] = life[count];
                 size[i] = size[count];
+                seed[i] = seed[count];
             } else {
                 py[i] += tpf * 0.35f;
             }
@@ -129,6 +110,7 @@ public final class Dust {
             age[i] = 0f;
             life[i] = 1.1f + rng.nextFloat() * 0.8f;
             size[i] = 0.5f + rng.nextFloat() * 0.35f;
+            seed[i] = rng.nextFloat();
         }
     }
 
@@ -149,34 +131,30 @@ public final class Dust {
         age[i] = 0f;
         life[i] = 0.9f + rng.nextFloat() * 0.9f;
         size[i] = 0.35f + rng.nextFloat() * 0.25f;
+        seed[i] = rng.nextFloat();
     }
 
     private void rebuild(boolean winter) {
         pos.clear();
+        tex.clear();
         col.clear();
-        pos.put(ZERO9);
-        col.put(ZERO12);
-        float r = winter ? 0.95f : 0.68f, g = winter ? 0.97f : 0.60f, b = winter ? 1.0f : 0.46f;
-        float peak = winter ? 0.42f : 0.26f;
+        float peak = winter ? 0.42f : 0.30f;
         for (int i = 0; i < count; i++) {
             float t = age[i] / life[i];
             float a = peak * (t < 0.15f ? t / 0.15f : 1f - (t - 0.15f) / 0.85f);
             float rad = size[i] * (1f + t * 1.8f);
-            for (int k = 0; k < SEGMENTS; k++) {
-                float c0 = COS[k] * rad, s0 = SIN[k] * rad;
-                float c1 = COS[k + 1] * rad, s1 = SIN[k + 1] * rad;
-                pos.put(px[i]).put(py[i]).put(pz[i]);
-                pos.put(px[i] + RX * c0 + UX * s0).put(py[i] + UY * s0).put(pz[i] + RZ * c0 + UZ * s0);
-                pos.put(px[i] + RX * c1 + UX * s1).put(py[i] + UY * s1).put(pz[i] + RZ * c1 + UZ * s1);
-                col.put(r).put(g).put(b).put(a);
-                col.put(r).put(g).put(b).put(0f);
-                col.put(r).put(g).put(b).put(0f);
-            }
+            Smoke.quad(pos, tex, col, px[i], py[i], pz[i], rad * 1.1f, seed[i], t,
+                    Smoke.linear(winter ? 0.95f : 0.76f), 0f, a, winter ? 0f : 1f);
+        }
+        if (count == 0) {
+            Smoke.quad(pos, tex, col, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
         }
         pos.flip();
+        tex.flip();
         col.flip();
         Mesh m = geom.getMesh();
         m.getBuffer(VertexBuffer.Type.Position).updateData(pos);
+        m.getBuffer(VertexBuffer.Type.TexCoord).updateData(tex);
         m.getBuffer(VertexBuffer.Type.Color).updateData(col);
         m.updateCounts();
         m.updateBound();

@@ -8,14 +8,33 @@ package com.crownandblade.render.bake;
  */
 public final class Animals {
 
+    /** As with the figures: drawn in {@code frames}, timed in {@code cycle} ticks. */
     public enum Anim {
-        WALK(8), GRAZE(6), DEATH(4);
+        WALK(16, 8), GRAZE(12, 6), DEATH(12, 4);
+
+        /** Most frames any animation has; the sheets' index stride. */
+        public static final int MAX_FRAMES = 16;
 
         public final int frames;
+        public final int cycle;
 
-        Anim(int frames) {
+        Anim(int frames, int cycle) {
             this.frames = frames;
+            this.cycle = cycle;
         }
+    }
+
+    /**
+     * How far a stricken animal has gone over, 0..1: slowly at first, then
+     * faster as its weight takes it, and one small rebound off the ground.
+     */
+    private static double topple(double t) {
+        double k = t * 1.7;
+        if (k < 1) {
+            return k * k;
+        }
+        double b = (t - 1 / 1.7) / 0.25;
+        return b < 1 ? 1 - 0.07 * Math.sin(Math.PI * b) : 1;
     }
 
     private static final Mat WOOL = Mat.paint((x, y, z, nx, ny, nz, out) -> {
@@ -54,8 +73,8 @@ public final class Animals {
                 stride = 0;
                 break;
             case DEATH:
-                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
-                bodyY = 0.52 - 0.18 * Math.min(1, t * 1.6);
+                fall = topple(t) * Math.PI / 2 * 0.95;
+                bodyY = 0.52 - 0.18 * topple(t);
                 break;
             default:
                 break;
@@ -151,8 +170,8 @@ public final class Animals {
                 headDown = 1;
                 break;
             case DEATH:
-                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
-                bodyY = 0.86 - 0.42 * Math.min(1, t * 1.6);
+                fall = topple(t) * Math.PI / 2 * 0.95;
+                bodyY = 0.86 - 0.42 * topple(t);
                 break;
             default:
                 break;
@@ -273,8 +292,8 @@ public final class Animals {
                 headDown = 1;
                 break;
             case DEATH:
-                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
-                bodyY = 0.70 - 0.30 * Math.min(1, t * 1.6);
+                fall = topple(t) * Math.PI / 2 * 0.95;
+                bodyY = 0.70 - 0.30 * topple(t);
                 break;
             default:
                 break;
@@ -367,8 +386,8 @@ public final class Animals {
                 down = true;
                 break;
             case DEATH:
-                fall = Math.min(1, t * 1.6) * Math.PI / 2 * 0.95;
-                bodyY = 0.56 - 0.26 * Math.min(1, t * 1.6);
+                fall = topple(t) * Math.PI / 2 * 0.95;
+                bodyY = 0.56 - 0.26 * topple(t);
                 break;
             default:
                 break;
@@ -431,7 +450,11 @@ public final class Animals {
     // ---------------------------------------------------------------- birds
 
     /** Frames in a wingbeat, and in a bout of pecking on the ground. */
-    public static final int BIRD_FLY_FRAMES = 6;
+    public static final int BIRD_FLY_FRAMES = 12;
+    /** Ticks of the wing beat's clock to one full beat. */
+    public static final int BIRD_FLY_CYCLE = 6;
+    /** Index stride of the bird sheet. */
+    public static final int BIRD_STRIDE = 12;
     public static final int BIRD_REST_FRAMES = 4;
     /** Height of a flying bird's body above the sprite's anchor. */
     public static final double BIRD_FLY_Y = 0.35;

@@ -56,17 +56,34 @@ public final class Smoke {
         mesh.setBuffer(VertexBuffer.Type.Position, 3, pos);
         mesh.setBuffer(VertexBuffer.Type.TexCoord, 4, tex);
         mesh.setBuffer(VertexBuffer.Type.Color, 4, col);
-        material = new Material(assets, "MatDefs/Smoke.j3md");
-        material.setFloat("Time", 0f);
-        double right = View.SUN.x * RX + View.SUN.z * RZ;
-        double up = View.SUN.x * UX + View.SUN.y * UY + View.SUN.z * UZ;
-        double len = Math.max(1e-6, Math.hypot(right, up));
-        material.setVector2("Sun", new Vector2f((float) (right / len), (float) (up / len)));
+        material = material(assets);
         geom = new Geometry("smoke", mesh);
         geom.setMaterial(material);
         geom.setQueueBucket(RenderQueue.Bucket.Transparent);
         begin(0f);
         end();
+    }
+
+    /** The billowing shader, set to the sun's place; the dust is drawn with it too. */
+    static Material material(AssetManager assets) {
+        Material m = new Material(assets, "MatDefs/Smoke.j3md");
+        m.setFloat("Time", 0f);
+        double right = View.SUN.x * RX + View.SUN.z * RZ;
+        double up = View.SUN.x * UX + View.SUN.y * UY + View.SUN.z * UZ;
+        double len = Math.max(1e-6, Math.hypot(right, up));
+        m.setVector2("Sun", new Vector2f((float) (right / len), (float) (up / len)));
+        return m;
+    }
+
+    /** Writes one puff's quad: six corners of position, texture and colour. */
+    static void quad(FloatBuffer pos, FloatBuffer tex, FloatBuffer col, float x, float y, float z,
+                     float half, float seed, float age, float grey, float fire, float alpha, float dust) {
+        for (int c = 0; c < 6; c++) {
+            float r = QX[c] * half, u = QY[c] * half;
+            pos.put(x + RX * r + UX * u).put(y + UY * u).put(z + RZ * r + UZ * u);
+            tex.put(QX[c]).put(QY[c]).put(seed).put(age);
+            col.put(grey).put(fire).put(alpha).put(dust);
+        }
     }
 
     public Geometry geometry() {
@@ -134,7 +151,7 @@ public final class Smoke {
      * over as it was, the near-black of a burning roof came out of the
      * card's own conversion a middling grey, and hardly showed.
      */
-    private static float linear(float grey) {
+    static float linear(float grey) {
         return (float) Math.pow(grey, 2.2);
     }
 
@@ -153,13 +170,7 @@ public final class Smoke {
     private void puff(float x, float y, float z, float rad, float seed, float age,
                       float grey, float fire, float alpha) {
         puffs++;
-        float half = rad * WIDER;
-        for (int c = 0; c < 6; c++) {
-            float r = QX[c] * half, u = QY[c] * half;
-            pos.put(x + RX * r + UX * u).put(y + UY * u).put(z + RZ * r + UZ * u);
-            tex.put(QX[c]).put(QY[c]).put(seed).put(age);
-            col.put(grey).put(fire).put(alpha).put(1f);
-        }
+        quad(pos, tex, col, x, y, z, rad * WIDER, seed, age, grey, fire, alpha, 0f);
     }
 
     public void end() {

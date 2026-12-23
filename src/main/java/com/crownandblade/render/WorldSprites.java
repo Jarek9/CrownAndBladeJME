@@ -156,7 +156,7 @@ public final class WorldSprites {
             item = itemOf(u.weapon);
         }
         Sprites.FigureSheet sheet = sprites.figure(body, item);
-        return sheet.frame(ANIM[u.act.ordinal()], u.facing, u.animTime);
+        return sheet.frame(ANIM[u.act.ordinal()], Unit.heading(u.turned, u.facing), u.animTime);
     }
 
     public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
@@ -232,33 +232,37 @@ public final class WorldSprites {
     }
 
     public Frame frameOf(Fauna.Sheep s, float realTime) {
+        int dir = Unit.heading(s.turned, s.facing);
         if (s.wolf) {
             if (s.moving) {
-                return sprites.wolf(Animals.Anim.WALK, s.facing, (int) (s.walk * 6f));
+                return sprites.wolf(Animals.Anim.WALK, dir, s.walk * 6f);
             }
-            int t = (int) (realTime * 3f + s.variant * 1.9f);
+            float at = realTime * 3f + s.variant * 1.9f;
+            int t = (int) at;
             // Resting with the head up, now and then nose to the ground.
-            return (t / 5) % 3 == 0 ? sprites.wolf(Animals.Anim.GRAZE, s.facing, t)
-                    : sprites.wolf(Animals.Anim.WALK, s.facing, 0);
+            return (t / 5) % 3 == 0 ? sprites.wolf(Animals.Anim.GRAZE, dir, at)
+                    : sprites.wolf(Animals.Anim.WALK, dir, 0);
         }
         if (s.deer) {
             boolean stag = s.stag();
             if (s.moving) {
-                return sprites.deer(Animals.Anim.WALK, s.facing, (int) (s.walk * 5f), stag);
+                return sprites.deer(Animals.Anim.WALK, dir, s.walk * 5f, stag);
             }
-            int t = (int) (realTime * 4f + s.variant * 2.3f);
+            float at = realTime * 4f + s.variant * 2.3f;
+            int t = (int) at;
             // Deer graze with one eye up: head down only part of the time.
             if ((t / 7) % 3 == 0) {
-                return sprites.deer(Animals.Anim.WALK, s.facing, 0, stag);
+                return sprites.deer(Animals.Anim.WALK, dir, 0, stag);
             }
-            return sprites.deer(Animals.Anim.GRAZE, s.facing, (t / 3) % 2 == 0 ? 0 : t, stag);
+            return sprites.deer(Animals.Anim.GRAZE, dir, (t / 3) % 2 == 0 ? 0f : at, stag);
         }
         if (s.moving) {
-            return sprites.sheep(Animals.Anim.WALK, s.facing, (int) (s.walk * 13f));
+            return sprites.sheep(Animals.Anim.WALK, dir, s.walk * 13f);
         }
-        int t = (int) (realTime * 5f + s.variant * 3.7f);
+        float at = realTime * 5f + s.variant * 3.7f;
+        int t = (int) at;
         // Grazing is mostly a lowered head; the jaw works in short bursts.
-        return sprites.sheep(Animals.Anim.GRAZE, s.facing, (t / 3) % 2 == 0 ? 0 : t);
+        return sprites.sheep(Animals.Anim.GRAZE, dir, (t / 3) % 2 == 0 ? 0f : at);
     }
 
     /** Bridges burning or smouldering: {x, z, seconds since lit}; kept by the battle screen. */
@@ -419,14 +423,16 @@ public final class WorldSprites {
             // Walking: the legs step with the ground covered, a full stride
             // cycle to about a unit. Halted: it stands, and only after a
             // while at a stop drops its head to graze.
+            p.muleTurned = Unit.turn(p.muleTurned, p.muleFacing, frameTime);
+            int muleDir = Unit.heading(p.muleTurned, p.muleFacing);
             Frame mule;
             if (p.muleMoving) {
-                mule = sprites.mule(Animals.Anim.WALK, p.muleFacing,
-                        (int) (p.muleWalk * Animals.Anim.WALK.frames / 1.1f));
+                mule = sprites.mule(Animals.Anim.WALK, muleDir,
+                        p.muleWalk * Animals.Anim.WALK.cycle / 1.1f);
             } else if (p.muleStill > 0.5f) {
-                mule = sprites.mule(Animals.Anim.GRAZE, p.muleFacing, (int) (realTime * 2.5f));
+                mule = sprites.mule(Animals.Anim.GRAZE, muleDir, realTime * 2.5f);
             } else {
-                mule = sprites.mule(Animals.Anim.WALK, p.muleFacing, 0);
+                mule = sprites.mule(Animals.Anim.WALK, muleDir, 0);
             }
             batch.add(mule, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, FIGURE_SCALE * 1.1f,
                     ColorRGBA.White, LIFT_FIGURE);
@@ -458,7 +464,7 @@ public final class WorldSprites {
         for (Fauna.Carcass c : fauna.carcasses()) {
             float size = (c.adult ? 1f : 0.68f) * ANIMAL_SCALE;
             float alpha = Math.min(1f, (Fauna.CARCASS_DAYS - c.ageDays) * 2f);
-            int ft = (int) (c.ageDays * 40f);
+            float ft = c.ageDays * 40f;
             Frame fallen = c.wolf ? sprites.wolf(Animals.Anim.DEATH, c.facing, ft)
                     : c.deer ? sprites.deer(Animals.Anim.DEATH, c.facing, ft, c.stag)
                     : sprites.sheep(Animals.Anim.DEATH, c.facing, ft);
@@ -483,6 +489,7 @@ public final class WorldSprites {
 
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
+            s.turned = Unit.turn(s.turned, s.facing, frameTime);
             batch.add(frameOf(s, realTime), s.x, map.elevationAt(s.x, s.z), s.z, size,
                     ColorRGBA.White, LIFT_FIGURE * size);
         }
@@ -644,6 +651,9 @@ public final class WorldSprites {
         // throws him back as he falls. Drawing only: where he stands in the
         // fight does not move.
         float px = u.x, pz = u.z, py = ground;
+        if (u.alive()) {
+            u.turned = Unit.turn(u.turned, u.facing, frameTime);
+        }
         if (u.alive()) {
             if (u.recoil > 0f) {
                 float k = (float) Math.sin(Math.PI * (1f - u.recoil));

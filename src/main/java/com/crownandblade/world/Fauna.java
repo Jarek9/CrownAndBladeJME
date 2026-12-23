@@ -80,6 +80,8 @@ public final class Fauna implements java.io.Serializable {
         public float walk;
         public boolean moving;
         public int facing;
+        /** The way it is drawn turned; see Unit.turned. */
+        public transient float turned = -1f;
 
         /**
          * Frozen while a hunter closes in, as in the 3D build.

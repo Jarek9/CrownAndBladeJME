@@ -178,7 +178,7 @@ public final class Debris {
             for (float[] p : q) {
                 float u = p[0] * c - p[1] * sn, v = p[0] * sn + p[1] * c;
                 pos.put(x[i] + RX * u + UX * v).put(y[i] + UY * v).put(z[i] + RZ * u + UZ * v);
-                col.put(r[i]).put(g[i]).put(b[i]).put(a);
+                col.put(Smoke.linear(r[i])).put(Smoke.linear(g[i])).put(Smoke.linear(b[i])).put(a);
             }
         }
         pos.flip();

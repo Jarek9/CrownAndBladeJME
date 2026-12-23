@@ -23,7 +23,7 @@ vec4 ember() {
     vec3 hot = mix(vec3(1.0, 0.22, 0.04), vec3(1.0, 0.80, 0.40), smoothstep(0.15, 0.8, heat));
     float glow = smoothstep(0.0, 0.35, heat);
     // Mostly added light; the core covers a little, to show over bright ground.
-    return vec4(hot * (core + halo * 0.45) * glow, core * 0.55 * glow);
+    return vec4(hot * (core * 3.5 + halo * 0.45) * glow, core * 0.55 * glow);
 }
 
 void main() {
@@ -64,5 +64,5 @@ void main() {
     // Premultiplied: the red edges cover what is behind them, the white
     // core covers it less and adds to it, so the root of the fire glows
     // even over a bright thatch.
-    gl_FragColor = vec4(c * a * (1.0 + 0.35 * core), a * (1.0 - 0.45 * core));
+    gl_FragColor = vec4(c * a * (1.0 + 3.2 * core * core), a * (1.0 - 0.45 * core));
 }

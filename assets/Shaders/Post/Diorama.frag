@@ -22,6 +22,16 @@ uniform float m_Warmth;
 uniform float m_Saturation;
 uniform vec2 m_Resolution;
 
+// The scene is lit past white - fire, sparks, sun on the water. Up to four
+// fifths of white the picture is left as painted; above that the light is
+// rolled off toward white instead of being cut, so a flame keeps its shape.
+vec4 toned(vec2 uv) {
+    vec4 c = getColor(m_Texture, uv);
+    vec3 over = max(c.rgb - 0.8, vec3(0.0));
+    c.rgb = c.rgb - over + over * 0.2 / (over + 0.2);
+    return c;
+}
+
 float linearDepth(vec2 uv) {
     // Parallel projection: the depth buffer is linear between the planes.
     float d = getDepth(m_DepthTexture, uv).r;
@@ -80,7 +90,7 @@ void main() {
 #ifdef HEAT
     uv0 = clamp(texCoord + shimmer(texCoord), vec2(0.0), vec2(1.0));
 #endif
-    vec4 base = getColor(m_Texture, uv0);
+    vec4 base = toned(uv0);
     vec2 px = 1.0 / m_Resolution;
     vec3 rgb = base.rgb;
 
@@ -101,7 +111,7 @@ void main() {
         float weight = 1.0;
         for (int i = 0; i < TAPS; i++) {
             vec2 uv = uv0 + tap(i) * radius * px;
-            vec3 c = getColor(m_Texture, uv).rgb;
+            vec3 c = toned(uv).rgb;
             // A sharp thing in focus must not bleed over the soft ground
             // around it: taps that are themselves in focus count less.
             float tOff = abs(linearDepth(uv) - m_FocusDistance) / max(1.0, m_FocusSpan);
@@ -112,10 +122,10 @@ void main() {
         rgb = sum / weight;
     } else {
         // In focus: a light unsharp mask over the four neighbours.
-        vec3 n = getColor(m_Texture, uv0 + vec2(px.x, 0.0)).rgb
-               + getColor(m_Texture, uv0 - vec2(px.x, 0.0)).rgb
-               + getColor(m_Texture, uv0 + vec2(0.0, px.y)).rgb
-               + getColor(m_Texture, uv0 - vec2(0.0, px.y)).rgb;
+        vec3 n = toned(uv0 + vec2(px.x, 0.0)).rgb
+               + toned(uv0 - vec2(px.x, 0.0)).rgb
+               + toned(uv0 + vec2(0.0, px.y)).rgb
+               + toned(uv0 - vec2(0.0, px.y)).rgb;
         float sharp = 0.22 * m_Strength * (1.0 - radius / 0.35);
         rgb = clamp(rgb + (rgb - n * 0.25) * sharp, 0.0, 1.0);
     }

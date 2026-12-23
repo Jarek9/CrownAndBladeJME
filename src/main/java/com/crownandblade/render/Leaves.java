@@ -164,7 +164,7 @@ public final class Leaves {
             float shade = down ? 0.8f : 1f;
             for (int k : tri) {
                 pos.put(q[k][0]).put(q[k][1]).put(q[k][2]);
-                col.put(c[0] * shade).put(c[1] * shade).put(c[2] * shade).put(a);
+                col.put(Smoke.linear(c[0] * shade)).put(Smoke.linear(c[1] * shade)).put(Smoke.linear(c[2] * shade)).put(a);
             }
         }
         pos.flip();

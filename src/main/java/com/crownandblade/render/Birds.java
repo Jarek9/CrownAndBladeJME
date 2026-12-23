@@ -506,7 +506,7 @@ public final class Birds {
                 if (flying) {
                     // Flap, then sail for a moment with the wings level.
                     boolean glide = Math.sin(f.timer * 0.7f + bird.phase) > 0.55;
-                    int beat = glide ? 0 : (int) (f.timer * 13f * bird.rate + bird.phase * 3f);
+                    float beat = glide ? 0f : f.timer * 13f * bird.rate + bird.phase * 3f;
                     batch.add(sprites.bird(f.crows, true, dir, beat), bird.x, bird.y - flyY, bird.z,
                             BIRD_SIZE, PLAIN, 0.3f);
                     float gy = Math.max(map.elevationAt(bird.x, bird.z), 0f) + 0.06f;

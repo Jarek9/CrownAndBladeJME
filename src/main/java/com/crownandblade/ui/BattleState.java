@@ -83,6 +83,8 @@ public class BattleState extends BaseAppState {
     private static boolean lookEffects = true;
     private com.jme3.post.FilterPostProcessor post;
     private com.crownandblade.render.DioramaFilter diorama;
+    private com.crownandblade.render.ContactFilter contact;
+    private com.jme3.post.filters.SoftBloomFilter bloom;
     /** How thick the ground mist lies, 0..1, eased toward the season's. */
     private float mist;
     private static final String IN_CAMP = "cnb-battle-camp";
@@ -417,6 +419,8 @@ public class BattleState extends BaseAppState {
                     lookEffects = !lookEffects;
                     if (diorama != null) {
                         diorama.setEnabled(lookEffects);
+                        contact.setEnabled(lookEffects);
+                        bloom.setEnabled(lookEffects);
                     }
                     log.post(I18n.get(lookEffects ? "msg.fx.on" : "msg.fx.off"));
                     break;
@@ -905,10 +909,20 @@ public class BattleState extends BaseAppState {
         // The finishing pass: smoothed edges, the model-on-a-table softening
         // and the colour grade.
         post = new com.jme3.post.FilterPostProcessor(app.getAssetManager());
+        // Shade in the corners first, so that light added after it stays light.
+        contact = new com.crownandblade.render.ContactFilter();
+        contact.setEnabled(lookEffects);
+        post.addFilter(contact);
         // Fire is drawn last of the world but before the finishing passes,
         // against the scene's own depth, so hills and houses hide it and it
         // is smoothed and graded with everything else.
         post.addFilter(new com.jme3.post.filters.TranslucentBucketFilter());
+        // The scene is kept in floating point, so fire, sparks and glints are
+        // brighter than white; this spreads that light round them.
+        bloom = new com.jme3.post.filters.SoftBloomFilter();
+        bloom.setGlowFactor(0.07f);
+        bloom.setEnabled(lookEffects);
+        post.addFilter(bloom);
         com.jme3.post.filters.FXAAFilter fxaa = new com.jme3.post.filters.FXAAFilter();
         fxaa.setSubPixelShift(1f / 4f);
         fxaa.setReduceMul(1f / 8f);
@@ -3156,6 +3170,8 @@ public class BattleState extends BaseAppState {
             app.getViewPort().removeProcessor(post);
             post = null;
             diorama = null;
+            contact = null;
+            bloom = null;
         }
         if (terrain != null) {
             terrain.removeFromParent();

@@ -1,0 +1,30 @@
+MaterialDef CnbContact {
+
+    MaterialParameters {
+        Int BoundDrawBuffer
+        Int NumSamples
+        Int NumSamplesDepth
+        Texture2D Texture
+        Texture2D DepthTexture
+        Vector2 Resolution
+        // Pixels to one world unit, as the camera stands now.
+        Float Scale
+        // 0 none .. 1: how dark the deepest corner gets.
+        Float Strength
+    }
+
+    Technique {
+        VertexShader   GLSL300 GLSL150 GLSL100 : Common/MatDefs/Post/Post.vert
+        FragmentShader GLSL300 GLSL150 GLSL100 : Shaders/Post/Contact.frag
+
+        WorldParameters {
+            FrustumNearFar
+        }
+
+        Defines {
+            BOUND_DRAW_BUFFER: BoundDrawBuffer
+            RESOLVE_MS : NumSamples
+            RESOLVE_DEPTH_MS : NumSamplesDepth
+        }
+    }
+}

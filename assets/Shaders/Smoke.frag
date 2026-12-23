@@ -12,7 +12,7 @@ uniform vec2 m_Sun;
 varying vec2 corner;
 varying float seed;
 varying float age;
-varying vec3 look;
+varying vec4 look;
 
 float billows(vec2 p) {
     return cfbm(p * (1.5 + age * 0.5) + vec2(seed * 41.0, seed * 17.0 - age * 1.1));
@@ -42,7 +42,7 @@ void main() {
     // And the puff as a whole is a ball, brighter on its sunny side.
     float side = dot(corner, m_Sun);
     float shade = 1.0 + 0.9 * lit + 0.16 * side;
-    vec3 rgb = vec3(look.x, look.x, look.x * 0.98) * clamp(shade, 0.55, 1.5);
+    vec3 rgb = look.x * mix(vec3(1.0, 1.0, 0.98), vec3(1.0, 0.88, 0.68), look.w) * clamp(shade, 0.55, 1.5);
     // Firelight on the underside, breathing with the flames.
     float under = smoothstep(0.55, -0.75, corner.y) * look.y;
     float breath = 0.82 + 0.18 * sin(m_Time * 7.0 + seed * 19.0) * sin(m_Time * 4.3 + seed * 5.0);
