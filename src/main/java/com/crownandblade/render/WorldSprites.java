@@ -276,6 +276,7 @@ public final class WorldSprites {
         }
         if (flames != null) {
             flames.begin();
+            flames.setWind(wind);
         }
         if (glow != null) {
             glow.begin();
@@ -309,6 +310,7 @@ public final class WorldSprites {
                     LIFT_HOUSE);
         }
         for (Settlement s : settlements.all()) {
+            followFires(s);
             // The village itself only when it is in view; its people one by
             // one, since they work far out in the woods and on the water.
             boolean near = seen(s.x, s.z, s.radius + 34f);
@@ -327,6 +329,8 @@ public final class WorldSprites {
                 float gy = map.elevationAt(fx, fz);
                 if (flames != null) {
                     fire(fx, gy, fz, 5, 1.0f, 2.3f, 0.55f, 1f, 0.3f, (int) (fx * 7));
+                    flames.embers(fx, gy + 1.2f, fz, 14, 0.5f, 3.0f, (fx * 0.05f) % 1f, realTime);
+                    flames.hotAir(fx, gy + 1.8f, fz, 1.5f, 0.8f);
                 } else {
                     batch.add(sprites.fire((int) (realTime * 11f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
                 }
@@ -365,6 +369,8 @@ public final class WorldSprites {
                 float gy = map.elevationAt(b.rallyX, b.rallyZ);
                 if (flames != null) {
                     fire(b.rallyX, gy, b.rallyZ, 3, 0.55f, 1.15f, 0.22f, 0.75f, 0.3f, (int) (b.rallyX * 7));
+                    flames.embers(b.rallyX, gy + 0.6f, b.rallyZ, 5, 0.2f, 1.9f, (b.rallyX * 0.05f) % 1f, realTime);
+                    flames.hotAir(b.rallyX, gy + 0.9f, b.rallyZ, 0.8f, 0.6f);
                 } else {
                     batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
                             gy, b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
@@ -496,6 +502,8 @@ public final class WorldSprites {
             if (flames != null && f[2] < 25f) {
                 // Low flames along the burning planks while they last.
                 fire(f[0], g - 0.2f, f[1], 4, 0.9f, 1.7f * strength, 1.1f, strength, 0.4f, (int) (f[0] * 7));
+                flames.embers(f[0], g + 0.8f, f[1], 8, 1.1f, 2.6f * strength, (f[0] * 0.07f) % 1f, realTime);
+                flames.hotAir(f[0], g + 1.2f, f[1], 1.8f, 0.8f * strength);
             }
         }
         batch.flush();
@@ -718,8 +726,10 @@ public final class WorldSprites {
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);
             batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, ColorRGBA.White, LIFT_HOUSE);
-            if (h.burning > 0f) {
-                flames(h, ground, realTime);
+            // How high it burns is kept by followFires, in view or not.
+            float up = blaze.isEmpty() ? 0f : blaze.getOrDefault(h, 0f);
+            if (up > 0.02f) {
+                flames(h, ground, realTime, up);
             } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE && smoke != null) {
                 // Hearth smoke from the chimney itself: a thin wisp on a
                 // summer noon, a thick column over every roof in winter,
@@ -747,6 +757,12 @@ public final class WorldSprites {
         }
         for (int i = 0; i < fires.size(); i++) {
             com.crownandblade.world.Vegetation.Plant p = fires.get(i);
+            float up = catching(p, 1f);
+            if (!seen(p.x, p.z, 10f)) {
+                // A forest fire can be hundreds of trees; only those in view
+                // take up room among the flames.
+                continue;
+            }
             float ground = map.elevationAt(p.x, p.z);
             int seed = (int) (p.x * 13 + p.z * 7);
             // Flames up the whole tree, the crown burning hardest.
@@ -755,15 +771,24 @@ public final class WorldSprites {
                 float tz = p.z + (float) Math.sin(seed + k * 2.1) * 0.35f;
                 if (flames != null) {
                     // Up the trunk into the crown, the crown burning widest.
-                    fire(tx, ground + 0.3f + k * 1.25f, tz, 2, 0.9f + 0.35f * k, 1.8f + 0.4f * k, 0.35f,
-                            0.85f, LIFT_HOUSE, seed + k * 5);
+                    // Caught at the foot, it climbs: each storey flares up
+                    // after the one below it.
+                    float here = smooth01(up * 2.2f - k * 0.6f);
+                    if (here > 0.02f) {
+                        fire(tx, ground + 0.3f + k * 1.25f, tz, 2, (0.9f + 0.35f * k) * (0.5f + 0.5f * here),
+                                (1.8f + 0.4f * k) * here, 0.35f, 0.85f, LIFT_HOUSE, seed + k * 5);
+                    }
                 } else {
                     batch.add(sprites.fire((int) (realTime * 12f) + seed + k * 5), tx, ground + 0.5f + k * 1.25f,
                             tz, 1.5f + 0.35f * k, ColorRGBA.White, LIFT_HOUSE);
                 }
             }
+            if (flames != null) {
+                flames.embers(p.x, ground + 2.6f, p.z, 5, 0.8f, 3.2f * up, (p.x * 0.07f) % 1f, realTime);
+                flames.hotAir(p.x, ground + 3.2f, p.z, 1.9f, 0.8f * up);
+            }
             if (glow != null) {
-                glow.pool(p.x, ground, p.z, 6.5f, 0.38f, realTime, (p.x * 0.07f) % 1f);
+                glow.pool(p.x, ground, p.z, 6.5f, 0.38f * up, realTime, (p.x * 0.07f) % 1f);
             }
             if (smoke != null && i < 60) {
                 smoke.column(p.x, ground + 4f, p.z, realTime * 1.4f, (p.x * 0.07f) % 1f, 4, 1.2f, 0.5f, 0.25f);
@@ -771,7 +796,40 @@ public final class WorldSprites {
         }
     }
 
-    private void flames(Settlement.House h, float ground, float realTime) {
+    /** How high each house and tree in view is burning just now, 0..1. */
+    private final java.util.Map<Object, Float> blaze = new java.util.IdentityHashMap<>();
+
+    /**
+     * Moves a fire's height toward where it should be: a second or two to
+     * take hold, a little longer to die down. A fire at nothing is forgotten.
+     */
+    private float catching(Object what, float target) {
+        float now = blaze.getOrDefault(what, 0f);
+        float step = frameTime * (target > now ? 0.6f : 0.35f);
+        now = target > now ? Math.min(target, now + step) : Math.max(target, now - step);
+        if (now <= 0f && target <= 0f) {
+            blaze.remove(what);
+        } else {
+            blaze.put(what, now);
+        }
+        return now;
+    }
+
+    /**
+     * Keeps every burning house's fire going whether it is in view or not,
+     * so one the camera comes upon is already ablaze. It burns low on its
+     * last day; burnt out, the flames sink over the ruin instead of
+     * vanishing between two frames.
+     */
+    private void followFires(Settlement s) {
+        for (Settlement.House h : s.houses) {
+            if (h.burning > 0f || (!blaze.isEmpty() && blaze.containsKey(h))) {
+                catching(h, h.burning > 1f ? 1f : h.burning > 0f ? 0.7f : 0f);
+            }
+        }
+    }
+
+    private void flames(Settlement.House h, float ground, float realTime, float up) {
         int seed = (int) (h.x * 13 + h.z * 7);
         // Tongues of flame along the roof, each leaping and sinking on its
         // own clock; the middle ones the tallest.
@@ -791,7 +849,7 @@ public final class WorldSprites {
                 float across = (k / 5f - 0.5f) * 3.4f;
                 float depth = (float) Math.sin(seed + k * 1.9) * 0.4f;
                 flames.tongue(h.x + across * 0.7071f + depth, y - 0.7f, h.z - across * 0.7071f + depth,
-                        1.35f * tall, 2.9f * tall, (seed * 0.131f + k * 0.271f) % 1f, 1f, LIFT_HOUSE + 2.5f);
+                        1.35f * tall * (0.5f + 0.5f * up), 2.9f * tall * up, (seed * 0.131f + k * 0.271f) % 1f, 1f, LIFT_HOUSE + 2.5f);
             } else {
                 batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
                         size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
@@ -799,7 +857,7 @@ public final class WorldSprites {
         }
         if (glow != null) {
             // The fire lights the ground round it, and the light breathes.
-            glow.pool(h.x, ground, h.z, 11f, 0.62f, realTime, (h.x * 0.07f) % 1f);
+            glow.pool(h.x, ground, h.z, 11f, 0.62f * up, realTime, (h.x * 0.07f) % 1f);
         }
         // Smoke and embers start at the front of the roof, where the flames
         // are drawn, so the house picture does not hide them.
@@ -809,19 +867,13 @@ public final class WorldSprites {
             // A burning roof throws up a thick black column, and a browner
             // one beside it.
             float seedF = (h.x * 0.07f) % 1f;
-            smoke.column(fx, fy + 3.0f, fz, realTime * 1.4f, seedF, 9, 1.7f, 0.95f, 0.18f);
-            smoke.column(fx + 0.8f, fy + 2.6f, fz - 0.5f, realTime * 1.2f, (seedF + 0.37f) % 1f, 7, 1.3f, 0.85f, 0.30f);
+            smoke.column(fx, fy + 3.0f, fz, realTime * 1.4f, seedF, 9, 1.7f, 0.95f * up, 0.18f);
+            smoke.column(fx + 0.8f, fy + 2.6f, fz - 0.5f, realTime * 1.2f, (seedF + 0.37f) % 1f, 7, 1.3f, 0.85f * up, 0.30f);
         }
-        if (sparks != null && (int) (realTime * 30f + seed) % 2 == 0) {
-            sparks.ember(fx, fy + 2.2f, fz, wind);
+        if (flames != null) {
+            flames.embers(fx, fy + 2.2f, fz, Math.round(26 * up), 1.5f, 3.6f, (h.x * 0.07f) % 1f, realTime);
+            flames.hotAir(h.x, ground + 3.6f, h.z, 3.2f, up);
         }
-    }
-
-    private Sparks sparks;
-
-    /** Where the embers of burning roofs fly. */
-    public void setSparks(Sparks sparks) {
-        this.sparks = sparks;
     }
 
     /**

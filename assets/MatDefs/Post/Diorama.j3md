@@ -18,6 +18,11 @@ MaterialDef CnbDiorama {
         Float Warmth : 0.0
         Float Saturation : 1.0
         Vector2 Resolution
+        // Hot air over fires: middle of each in screen coordinates (xy), its
+        // radius as a share of the screen's height (z), and strength (w).
+        Vector4Array Heat
+        Int HeatCount
+        Float Time
     }
 
     Technique {
@@ -30,6 +35,7 @@ MaterialDef CnbDiorama {
 
         Defines {
             BOUND_DRAW_BUFFER: BoundDrawBuffer
+            HEAT : HeatCount
             RESOLVE_MS : NumSamples
             RESOLVE_DEPTH_MS : NumSamplesDepth
         }

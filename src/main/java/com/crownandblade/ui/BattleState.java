@@ -896,7 +896,6 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(sparks.geometry());
         debris = new com.crownandblade.render.Debris(app.getAssetManager(), map);
         worldNode.attachChild(debris.geometry());
-        worldSprites.setSparks(sparks);
         healthBars = new com.crownandblade.render.HealthBars(app.getAssetManager(), map);
         worldNode.attachChild(healthBars.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
@@ -906,12 +905,17 @@ public class BattleState extends BaseAppState {
         // The finishing pass: smoothed edges, the model-on-a-table softening
         // and the colour grade.
         post = new com.jme3.post.FilterPostProcessor(app.getAssetManager());
+        // Fire is drawn last of the world but before the finishing passes,
+        // against the scene's own depth, so hills and houses hide it and it
+        // is smoothed and graded with everything else.
+        post.addFilter(new com.jme3.post.filters.TranslucentBucketFilter());
         com.jme3.post.filters.FXAAFilter fxaa = new com.jme3.post.filters.FXAAFilter();
         fxaa.setSubPixelShift(1f / 4f);
         fxaa.setReduceMul(1f / 8f);
         post.addFilter(fxaa);
         diorama = new com.crownandblade.render.DioramaFilter();
         diorama.setEnabled(lookEffects);
+        diorama.setFlames(flames);
         post.addFilter(diorama);
         app.getViewPort().addProcessor(post);
 

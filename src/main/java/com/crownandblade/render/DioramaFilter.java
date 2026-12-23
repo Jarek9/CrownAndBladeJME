@@ -3,9 +3,13 @@ package com.crownandblade.render;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
 import com.jme3.math.Vector2f;
+import com.jme3.math.Vector3f;
+import com.jme3.math.Vector4f;
 import com.jme3.post.Filter;
+import com.jme3.renderer.Camera;
 import com.jme3.renderer.RenderManager;
 import com.jme3.renderer.ViewPort;
+import com.jme3.shader.VarType;
 
 /**
  * The finishing pass over the battle view: a tilt-shift softening of the
@@ -25,6 +29,9 @@ public final class DioramaFilter extends Filter {
 
     public DioramaFilter() {
         super("Diorama");
+        for (int k = 0; k < MAX_HEAT; k++) {
+            heat[k] = new Vector4f();
+        }
     }
 
     @Override
@@ -36,8 +43,78 @@ public final class DioramaFilter extends Filter {
     protected void initFilter(AssetManager manager, RenderManager renderManager, ViewPort vp, int w, int h) {
         material = new Material(manager, "MatDefs/Post/Diorama.j3md");
         resolution.set(w, h);
+        camera = vp.getCamera();
         // The blur is measured in pixels of a 720-line screen.
         maxBlur = 2.2f * h / 720f;
+    }
+
+    // ---------------------------------------------------------------- heat
+
+    /** Most columns of hot air drawn at once; the shader's array is this long. */
+    private static final int MAX_HEAT = 8;
+
+    private Camera camera;
+    private Flames flames;
+    private final Vector4f[] heat = new Vector4f[MAX_HEAT];
+    private final Vector3f world = new Vector3f(), screen = new Vector3f();
+
+    /** The fires whose hot air makes the picture tremble. */
+    public void setFlames(Flames flames) {
+        this.flames = flames;
+    }
+
+    /**
+     * Before each frame: finds the strongest fires in view and hands the
+     * shader where they are on the screen. Done here, not when the fires are
+     * drawn, because the camera has its final place for the frame only now.
+     */
+    @Override
+    protected void preFrame(float tpf) {
+        int n = 0;
+        if (flames != null && camera != null) {
+            float[] h = flames.heats();
+            float high = camera.getFrustumTop() - camera.getFrustumBottom();
+            float aspect = resolution.x / resolution.y;
+            for (int k = 0; k < flames.heatCount(); k++) {
+                int o = k * Flames.HEAT_STRIDE;
+                world.set(h[o], h[o + 1], h[o + 2]);
+                camera.getScreenCoordinates(world, screen);
+                float u = screen.x / camera.getWidth(), v = screen.y / camera.getHeight();
+                float radius = h[o + 3] / high;
+                // Off the screen, or so small that nothing could be seen to move.
+                if (radius * resolution.y < 5f || u < -radius * 2f / aspect || u > 1f + radius * 2f / aspect
+                        || v < -radius * 3.2f || v > 1f + radius) {
+                    continue;
+                }
+                float weight = radius * h[o + 4];
+                // Kept sorted, strongest first; the weakest falls off the end.
+                int at = n;
+                while (at > 0 && heat[at - 1].z * heat[at - 1].w < weight) {
+                    at--;
+                }
+                if (at >= MAX_HEAT) {
+                    continue;
+                }
+                Vector4f slot = n < MAX_HEAT ? heat[n++] : heat[MAX_HEAT - 1];
+                for (int j = n - 1; j > at; j--) {
+                    heat[j] = heat[j - 1];
+                }
+                heat[at] = slot.set(u, v, radius, h[o + 4]);
+            }
+        }
+        if (n > 0) {
+            material.setParam("Heat", VarType.Vector4Array, heat);
+            material.setInt("HeatCount", MAX_HEAT);
+            for (int k = n; k < MAX_HEAT; k++) {
+                heat[k].set(-9f, -9f, 1f, 0f);
+            }
+            material.setFloat("Time", flames.time());
+        } else if (material.getParam("HeatCount") != null) {
+            // Without fires the shader is built without the shimmer at all.
+            material.clearParam("Heat");
+            material.clearParam("HeatCount");
+            material.clearParam("Time");
+        }
     }
 
     @Override

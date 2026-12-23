@@ -13,7 +13,24 @@ varying vec2 uv;
 varying float seed;
 varying float heat;
 
+// An ember: a white-hot point in a soft halo, cooling through orange to red.
+vec4 ember() {
+    vec2 q = uv * 2.0 - 1.0;
+    float d = length(q);
+    float core = smoothstep(0.42, 0.05, d);
+    float halo = max(0.0, 1.0 - d);
+    halo *= halo;
+    vec3 hot = mix(vec3(1.0, 0.22, 0.04), vec3(1.0, 0.80, 0.40), smoothstep(0.15, 0.8, heat));
+    float glow = smoothstep(0.0, 0.35, heat);
+    // Mostly added light; the core covers a little, to show over bright ground.
+    return vec4(hot * (core + halo * 0.45) * glow, core * 0.55 * glow);
+}
+
 void main() {
+    if (seed < 0.0) {
+        gl_FragColor = ember();
+        return;
+    }
     float t = m_Time * 1.6 + seed * 17.0;
     vec2 p = vec2(uv.x - 0.5, uv.y);
     // Noise climbing through the flame, faster than the flame itself:

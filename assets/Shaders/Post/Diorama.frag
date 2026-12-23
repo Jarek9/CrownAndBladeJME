@@ -1,5 +1,6 @@
 #import "Common/ShaderLib/GLSLCompat.glsllib"
 #import "Common/ShaderLib/MultiSample.glsllib"
+#import "Shaders/Clouds.glsllib"
 
 // The look of a model landscape on a table, seen close: what lies at the
 // distance of the middle of the view is crisp, the near and far edges of the
@@ -44,20 +45,54 @@ vec2 tap(int i) {
     return vec2(0.433, 0.25);
 }
 
+#ifdef HEAT
+uniform vec4 m_Heat[8];
+uniform float m_Time;
+
+// Air over a fire bends the light: what is seen through it trembles. The
+// picture is read a pixel or two aside, by noise that streams upward, in a
+// column that is widest just over the flames and thins out above them.
+vec2 shimmer(vec2 at) {
+    float aspect = m_Resolution.x / m_Resolution.y;
+    vec2 shift = vec2(0.0);
+    for (int i = 0; i < 8; i++) {
+        vec4 h = m_Heat[i];
+        vec2 p = (at - h.xy) * vec2(aspect, 1.0) / h.z;
+        if (abs(p.x) > 1.7 || p.y < -0.8 || p.y > 3.2) {
+            continue;
+        }
+        float column = 1.0 - smoothstep(0.5, 1.6, abs(p.x));
+        column *= smoothstep(-0.8, 0.3, p.y) * (1.0 - smoothstep(1.0, 3.2, p.y));
+        vec2 q = vec2(p.x * 2.6 + float(i) * 7.3, p.y * 1.7 - m_Time * 2.4);
+        vec2 n = vec2(cnoise(q), cnoise(q + vec2(31.7, 11.9))) - 0.5;
+        shift += n * vec2(1.0, 0.55) * column * h.w * h.z;
+    }
+    // In shares of the screen's height until here; never more than a few
+    // pixels, or the picture would smear instead of tremble.
+    float most = 4.0 / 720.0;
+    shift = clamp(shift * 0.10, vec2(-most), vec2(most));
+    return shift / vec2(aspect, 1.0);
+}
+#endif
+
 void main() {
-    vec4 base = getColor(m_Texture, texCoord);
+    vec2 uv0 = texCoord;
+#ifdef HEAT
+    uv0 = clamp(texCoord + shimmer(texCoord), vec2(0.0), vec2(1.0));
+#endif
+    vec4 base = getColor(m_Texture, uv0);
     vec2 px = 1.0 / m_Resolution;
     vec3 rgb = base.rgb;
 
     // How far out of the plane of focus this pixel lies, 0 .. 1.
-    float depth = linearDepth(texCoord);
+    float depth = linearDepth(uv0);
     float off = abs(depth - m_FocusDistance) / max(1.0, m_FocusSpan);
     // The screen edges soften a little too, so that the open sky beyond the
     // map's rim (which has no depth of its own) melts like the far ground.
     // Only a narrow strip along the top and bottom of the picture softens,
     // and ground far out of the plane of focus - the world beyond the map's
     // rim. Everything the player plays on stays sharp.
-    float edge = smoothstep(0.86, 1.0, abs(texCoord.y - 0.5) * 2.0);
+    float edge = smoothstep(0.86, 1.0, abs(uv0.y - 0.5) * 2.0);
     float blur = clamp(max(smoothstep(1.6, 2.6, off), edge * 0.8), 0.0, 1.0) * m_Strength;
     float radius = blur * m_MaxBlur;
 
@@ -65,7 +100,7 @@ void main() {
         vec3 sum = rgb;
         float weight = 1.0;
         for (int i = 0; i < TAPS; i++) {
-            vec2 uv = texCoord + tap(i) * radius * px;
+            vec2 uv = uv0 + tap(i) * radius * px;
             vec3 c = getColor(m_Texture, uv).rgb;
             // A sharp thing in focus must not bleed over the soft ground
             // around it: taps that are themselves in focus count less.
@@ -77,10 +112,10 @@ void main() {
         rgb = sum / weight;
     } else {
         // In focus: a light unsharp mask over the four neighbours.
-        vec3 n = getColor(m_Texture, texCoord + vec2(px.x, 0.0)).rgb
-               + getColor(m_Texture, texCoord - vec2(px.x, 0.0)).rgb
-               + getColor(m_Texture, texCoord + vec2(0.0, px.y)).rgb
-               + getColor(m_Texture, texCoord - vec2(0.0, px.y)).rgb;
+        vec3 n = getColor(m_Texture, uv0 + vec2(px.x, 0.0)).rgb
+               + getColor(m_Texture, uv0 - vec2(px.x, 0.0)).rgb
+               + getColor(m_Texture, uv0 + vec2(0.0, px.y)).rgb
+               + getColor(m_Texture, uv0 - vec2(0.0, px.y)).rgb;
         float sharp = 0.22 * m_Strength * (1.0 - radius / 0.35);
         rgb = clamp(rgb + (rgb - n * 0.25) * sharp, 0.0, 1.0);
     }

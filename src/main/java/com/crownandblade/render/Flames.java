@@ -24,7 +24,7 @@ import java.nio.ShortBuffer;
  */
 public final class Flames {
 
-    private static final int MAX = 400;
+    private static final int MAX = 1400;
     /** The camera's fixed axes, as the sprite batch uses them. */
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
     private static final float UX, UY, UZ, TX, TY, TZ;
@@ -70,7 +70,10 @@ public final class Flames {
         geom.setMaterial(material);
         // After the smoke and the other blended things: a fire seen through
         // its own black smoke would be dimmed to nothing, and light added
-        // last is what the eye expects of flame.
+        // last is what the eye expects of flame. The battle draws this bucket
+        // through a TranslucentBucketFilter: left to itself it would be drawn
+        // after the post-processing, with no scene depth to hide it, and a
+        // fire behind a hill would show through the hill.
         geom.setQueueBucket(RenderQueue.Bucket.Translucent);
         // The quads are rewritten every frame; culling them by an old bound
         // would lose fires at the edge of the view.
@@ -83,8 +86,133 @@ public final class Flames {
         return geom;
     }
 
+    /** 0 calm .. 1 a gale: flames bend and embers fly downwind. */
+    public void setWind(float wind) {
+        this.wind = wind;
+    }
+
+    private float wind;
+
+    // ------------------------------------------------------------ hot air
+
+    /** Numbers per source of hot air: x, y, z, radius, strength. */
+    static final int HEAT_STRIDE = 5;
+    private static final int MAX_HEAT = 128;
+    private final float[] heats = new float[MAX_HEAT * HEAT_STRIDE];
+    private int heatCount;
+    private float time;
+
+    /**
+     * Hot air standing over a fire, for the picture to shimmer in.
+     *
+     * @param radius   about how wide the fire is, in world units
+     * @param strength 0 none .. 1 a house ablaze
+     */
+    public void hotAir(float x, float y, float z, float radius, float strength) {
+        if (heatCount >= MAX_HEAT || strength <= 0f) {
+            return;
+        }
+        int o = heatCount++ * HEAT_STRIDE;
+        heats[o] = x;
+        heats[o + 1] = y;
+        heats[o + 2] = z;
+        heats[o + 3] = radius;
+        heats[o + 4] = strength;
+    }
+
+    float[] heats() {
+        return heats;
+    }
+
+    int heatCount() {
+        return heatCount;
+    }
+
+    float time() {
+        return time;
+    }
+
+    // ------------------------------------------------------------- embers
+
+    /**
+     * Embers off a fire: carried up on its heat, wandering in the eddies,
+     * blown downwind, glowing red as they cool. Nothing is simulated - like
+     * the smoke, each is a function of time, so the stream is the same at
+     * any frame rate - and each is a short streak along its own path.
+     *
+     * @param n      embers in the air at once
+     * @param spread how far from the middle they start
+     * @param rise   how fast they climb, world units a second
+     */
+    public void embers(float x, float y, float z, int n, float spread, float rise, float seed, float now) {
+        for (int k = 0; k < n; k++) {
+            float rate = 0.42f + 0.38f * hash(k, seed, 1.7f);
+            float clock = now * rate + hash(k, seed, 5.3f);
+            float turn = (float) Math.floor(clock);
+            float ph = clock - turn;
+            // Every time round it is another ember, from another spot.
+            float s = seed + (turn % 997f) * 0.137f;
+            float angle = hash(k, s, 2.9f) * 6.2832f;
+            float r = spread * (float) Math.sqrt(hash(k, s, 7.1f));
+            float climb = rise * (0.7f + 0.6f * hash(k, s, 3.3f)) / rate;
+            float bx = x + (float) Math.cos(angle) * r, bz = z + (float) Math.sin(angle) * r;
+            float tail = Math.max(0f, ph - 0.035f);
+            float glow = (1f - ph) * Math.min(1f, ph * 12f);
+            glow *= 0.72f + 0.28f * (float) Math.sin(now * 21f + k * 2.3f);
+            ember(bx + driftX(ph, rate, k, s), y + lift(ph, climb), bz + driftZ(ph, rate, k, s),
+                    bx + driftX(tail, rate, k, s), y + lift(tail, climb), bz + driftZ(tail, rate, k, s),
+                    0.17f * (1f - 0.45f * ph), glow);
+        }
+    }
+
+    /** Quick off the fire, slowing as the ember cools and the draught lets go. */
+    private static float lift(float ph, float climb) {
+        return climb * (ph - 0.38f * ph * ph);
+    }
+
+    private float driftX(float ph, float rate, int k, float s) {
+        return wind * 3.2f * ph * ph / rate + ph * 0.7f * (float) Math.sin(ph * 9f + k * 1.9f + s);
+    }
+
+    private float driftZ(float ph, float rate, int k, float s) {
+        return -wind * ph * ph / rate + ph * 0.7f * (float) Math.cos(ph * 7.5f + k * 2.7f + s);
+    }
+
+    private static float hash(int k, float a, float b) {
+        double v = Math.sin(k * 12.9898 + a * 78.233 + b * 37.719) * 43758.5453;
+        return (float) (v - Math.floor(v));
+    }
+
+    /** One ember as a streak from its tail to its head, facing the camera. */
+    private void ember(float hx, float hy, float hz, float tx, float ty, float tz, float half, float glow) {
+        if (count >= MAX || glow <= 0.01f) {
+            return;
+        }
+        count++;
+        // Its path as the screen sees it.
+        float sx = (hx - tx) * RX + (hz - tz) * RZ;
+        float sy = (hx - tx) * UX + (hy - ty) * UY + (hz - tz) * UZ;
+        float len = (float) Math.sqrt(sx * sx + sy * sy);
+        float ax = len > 1e-4f ? sx / len : 0f, ay = len > 1e-4f ? sy / len : 1f;
+        float along = half + Math.min(len, 0.5f) * 0.5f;
+        float cx = (hx + tx) * 0.5f + TX * EMBER_LIFT, cy = (hy + ty) * 0.5f + TY * EMBER_LIFT;
+        float cz = (hz + tz) * 0.5f + TZ * EMBER_LIFT;
+        for (int c = 0; c < 4; c++) {
+            float u = c == 1 || c == 2 ? 1f : 0f, v = c >= 2 ? 1f : 0f;
+            float across = (u * 2f - 1f) * half, fore = (v * 2f - 1f) * along;
+            float px = ay * across + ax * fore, py = -ax * across + ay * fore;
+            pos.put(cx + RX * px + UX * py).put(cy + UY * py).put(cz + RZ * px + UZ * py);
+            // A negative seed tells the shader this quad is an ember.
+            tex.put(u).put(v).put(-1f).put(glow);
+        }
+    }
+
+    /** Drawn just in front of the flames they come out of. */
+    private static final float EMBER_LIFT = 5.4f;
+
     public void begin() {
         count = 0;
+        heatCount = 0;
         pos.clear();
         tex.clear();
     }
@@ -112,6 +240,10 @@ public final class Flames {
         float dx = -UX * height * 0.06f, dy = -UY * height * 0.06f, dz = -UZ * height * 0.06f;
         pos.put(bx - rx + dx).put(by + dy).put(bz - rz + dz);
         pos.put(bx + rx + dx).put(by + dy).put(bz + rz + dz);
+        // The tip bends downwind, the way the smoke above it goes.
+        float bend = height * wind * 0.45f;
+        ux += bend;
+        uz -= bend * 0.3f;
         pos.put(bx + rx + ux + dx).put(by + uy + dy).put(bz + rz + uz + dz);
         pos.put(bx - rx + ux + dx).put(by + uy + dy).put(bz - rz + uz + dz);
         tex.put(0f).put(0f).put(seed).put(heat);
@@ -121,6 +253,7 @@ public final class Flames {
     }
 
     public void end(float time) {
+        this.time = time % 1000f;
         material.setFloat("Time", time % 1000f);
         if (count == 0 && drawnEmpty) {
             pos.flip();

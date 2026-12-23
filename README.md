@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update126** (2026-12-23)
+Ostatnia aktualizacja: **update127** (2026-12-23)
 
 ---
 
@@ -347,6 +347,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Płonący dom ma 6 języków rozłożonych wzdłuż dachu tak, jak widzi go ekran. Płonący most dostał wreszcie płomienie: wcześniej miał tylko dym i poświatę.
 - Cały ogień to jedna siatka i jedno wywołanie rysowania.
 
+**Gorące powietrze, żar i rozpalanie się ognia (update127)**
+- Falowanie powietrza: obraz nad ogniem drży o 1-4 piksele w kolumnie unoszącej się nad płomieniami (`shimmer` w `Shaders/Post/Diorama.frag`, define `HEAT`). `Flames.hotAir` zgłasza źródła, a `DioramaFilter.preFrame` wybiera 8 najsilniejszych w kadrze. Bez ognia shader nie zawiera tego kodu. Efekt wyłącza się razem z resztą efektów obrazu.
+- Żar: iskry z ognia rysuje shader ognia (`Flames.embers`) jako krótkie smugi w miękkiej poświacie, stygnące od żółci do czerwieni. Są funkcją czasu, więc ich liczba nie zależy już od liczby klatek na sekundę. Mają go też drzewa, mosty i ogniska, a nie tylko domy. `Sparks` obsługuje odtąd wyłącznie iskry ze stali.
+- Rozpalanie i dogasanie: dom zajmuje się ogniem w ok. 2 s, ostatniego dnia pali się niżej, a po spaleniu płomienie opadają nad ruiną zamiast zniknąć. Ogień na drzewie wspina się od pnia do korony.
+- Wiatr pochyla płomienie w tę samą stronę co dym.
+- Poprawka błędu z update126: ogień rysował się po filtrach obrazu, bez głębi sceny, więc prześwitywał przez wzgórza i domy. Teraz przechodzi przez `TranslucentBucketFilter`, czyli jest zasłaniany, wygładzany i korygowany barwnie jak reszta sceny.
+- Płonące drzewa poza kadrem nie zajmują miejsca w siatce płomieni.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -498,7 +506,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update126** | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
+| **update127** | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
+| update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
 | update124 | Test headless wyboru ofiary przez rywala (`gradlew rivalChoiceTest`): pamięć porażki, gorączka, rozejm. |
 | update123 | Pamięć porażki: odparty ród przez 4 dni omija wioskę gracza; wiersz na karcie wioski. |
@@ -604,7 +613,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Grafika**: falowanie gorącego powietrza nad ogniem (lekkie zniekształcenie obrazu w filtrze `DioramaFilter` nad płomieniami) i iskry wylatujące z płomieni rysowane tym samym shaderem co ogień.
+1. **Grafika**: dym rysowany shaderem jak ogień: kłęby z szumem zamiast gładkich krążków, podświetlone od spodu przez płomienie.
 2. **Wioski**: karta wioski pokazuje jej siłę obrony tak, jak widzi ją rywal (ludzie, uzbrojeni, palisada), żeby gracz wiedział, czy budowa palisady i zbrojenie milicji odstraszą napastników.
 
 ---

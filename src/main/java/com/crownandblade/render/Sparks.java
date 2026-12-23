@@ -27,10 +27,8 @@ public final class Sparks {
     private final float[] x = new float[MAX], y = new float[MAX], z = new float[MAX];
     private final float[] vx = new float[MAX], vy = new float[MAX], vz = new float[MAX];
     private final float[] age = new float[MAX], life = new float[MAX];
-    /** Pull per second: steel sparks fall, embers float up on the fire's heat. */
+    /** Pull per second. */
     private final float[] fall = new float[MAX];
-    /** 0 a spark from steel, 1 an ember from a fire. */
-    private final float[] kind = new float[MAX];
     private int count;
     private final Random rng = new Random(17);
     private final BattleMap map;
@@ -78,29 +76,7 @@ public final class Sparks {
             age[i] = 0f;
             life[i] = 0.25f + rng.nextFloat() * 0.25f;
             fall[i] = 18f;
-            kind[i] = 0f;
         }
-    }
-
-    /**
-     * Embers off a burning roof: carried up on the heat, drifting with the
-     * wind, glowing and fading as they cool.
-     */
-    public void ember(float cx, float cy, float cz, float wind) {
-        if (count >= MAX) {
-            return;
-        }
-        int i = count++;
-        x[i] = cx + (rng.nextFloat() - 0.5f) * 2.2f;
-        z[i] = cz + (rng.nextFloat() - 0.5f) * 2.2f;
-        y[i] = cy + rng.nextFloat() * 0.8f;
-        vx[i] = wind * 2.2f + (rng.nextFloat() - 0.5f) * 0.9f;
-        vz[i] = -wind * 0.7f + (rng.nextFloat() - 0.5f) * 0.9f;
-        vy[i] = 2.2f + rng.nextFloat() * 2.4f;
-        age[i] = 0f;
-        life[i] = 1.0f + rng.nextFloat() * 1.6f;
-        fall[i] = 1.2f;
-        kind[i] = 1f;
     }
 
     public void update(float tpf) {
@@ -118,15 +94,9 @@ public final class Sparks {
                 age[i] = age[count];
                 life[i] = life[count];
                 fall[i] = fall[count];
-                kind[i] = kind[count];
                 continue;
             }
             vy[i] -= fall[i] * tpf;
-            if (kind[i] > 0f) {
-                // An ember wanders as the hot air eddies round it.
-                vx[i] += (float) Math.sin((age[i] + i) * 5.0) * 1.2f * tpf;
-                vz[i] += (float) Math.cos((age[i] + i * 0.7) * 4.3) * 1.2f * tpf;
-            }
             x[i] += vx[i] * tpf;
             y[i] += vy[i] * tpf;
             z[i] += vz[i] * tpf;
@@ -137,19 +107,6 @@ public final class Sparks {
         col.put(new float[12]);
         for (int i = 0; i < count; i++) {
             float t = age[i] / life[i];
-            if (kind[i] > 0f) {
-                // An ember: a tiny glowing point, flickering, red as it cools.
-                float flick = 0.7f + 0.3f * (float) Math.sin(age[i] * 23.0 + i);
-                float e = 0.05f * (1f - t * 0.4f);
-                float b = (1f - t) * flick;
-                float er = b, eg = (0.62f - 0.45f * t) * b, eb = 0.12f * (1f - t) * b;
-                float[][] q = {{-e, -e}, {e, -e}, {e, e}, {-e, -e}, {e, e}, {-e, e}};
-                for (float[] c : q) {
-                    pos.put(x[i] + RX * c[0] + UX * c[1]).put(y[i] + UY * c[1]).put(z[i] + RZ * c[0] + UZ * c[1]);
-                    col.put(er).put(eg).put(eb).put(1f);
-                }
-                continue;
-            }
             float s = 0.09f * (1f - t * 0.5f);
             // A short streak along the spark's path on screen.
             float sx = vx[i] * RX + vz[i] * RZ, sy = vy[i] * UY + vx[i] * UX + vz[i] * UZ;
