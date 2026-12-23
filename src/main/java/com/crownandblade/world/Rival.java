@@ -341,7 +341,7 @@ public final class Rival implements java.io.Serializable {
                     continue;
                 }
             }
-            int defenders = s.defenders();
+            float defenders = defence(s);
             if (defenders > band.strength() * 1.6f + 2) {
                 continue;
             }
@@ -358,7 +358,7 @@ public final class Rival implements java.io.Serializable {
             if (s.owner == Faction.PLAYER && s.food > 40f && nearestArmyOf(Faction.PLAYER, s.x, s.z) > 110f) {
                 worth *= 1.5f;
             }
-            float risk = (1f + defenders / (float) (band.strength() + 1)) * (1f + s.palisade * 0.5f);
+            float risk = 1f + defenders / (float) (band.strength() + 1);
             // Allies pile on: a village of the player's already under an
             // ally's attack is the one to hit, so the alliance's strength
             // lands in one place instead of being spread over three.
@@ -663,6 +663,19 @@ public final class Rival implements java.io.Serializable {
     }
 
     /** All the armies of one side together. */
+    /**
+     * How hard a village is to take, in men: those who would stand, a half
+     * more for each of them with a weapon from the village's stores to hand,
+     * and up to four fifths more again behind a finished palisade, where a
+     * defender is hard to reach. A walled, armed village is not the same
+     * prize as an open one with the same number of men.
+     */
+    static float defence(Settlement s) {
+        int men = s.defenders();
+        float armed = Math.min(men, s.armsCount());
+        return (men + 0.5f * armed) * (1f + 0.8f * s.palisade);
+    }
+
     private float sideMight(Faction f) {
         float m = 0f;
         for (Warband b : bands) {

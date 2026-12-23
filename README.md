@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update124** (2026-12-06)
+Ostatnia aktualizacja: **update125** (2026-12-08)
 
 ---
 
@@ -340,6 +340,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - update123: pamięć porażki. Ród, którego oblężenie wioski gracza zostało odparte odsieczą, przez 4 dni gry nie wybiera tej wioski na cel i szuka łatwiejszego (`Settlement.repulsed` / `repulsedDays`, filtr w wyborze ofiary w `Rival`). Karta wioski pokazuje „Odparty: Czerwony Ród trzyma się z dala jeszcze N dni” (`stats.repulsed` w 10 językach).
 - Liczony w sekundach rzeczywistych: przy szybkim tempie gry nie zamienia się w terkot. Nie dzwoni przy pauzie. Naraz biją najwyżej dwa dzwony.
 
+**Rywale: ocena obrony wioski (update125)**
+- `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
+- Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
+- Wcześniej palisada tylko zniechęcała, a nie odstraszała: 6 obrońców za palisadą z magazynem włóczni wyglądało dla 5-osobowego oddziału jak 6 ludzi w otwartej wsi. Teraz wychodzi 16,2 i taki oddział odpuszcza.
+
 **UI**
 - Lista klawiszy (F2), update121: stopka „F2, ? lub Esc zamyka” trafia zawsze pod dłuższą kolumnę. W update120 nachodziła na ostatni wiersz po dodaniu klawisza V. Pod listą jest teraz ciemna plansza, więc kronika i pole nie prześwitują przez tekst.
 - Pasek sił (update100, `ForceBar`). Gdy drużyna gracza walczy, u góry ekranu pojawia się pasek podzielony w barwach obu stron według liczby ludzi, którzy jeszcze stoją. Po lewej jest „Ty” i liczba twoich ludzi, po prawej liczba i nazwa wroga: imię wodza albo nazwa wioski, której milicja się broni.
@@ -486,7 +491,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update124** | Test headless wyboru ofiary przez rywala (`gradlew rivalChoiceTest`): pamięć porażki, gorączka, rozejm. |
+| **update125** | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
+| update124 | Test headless wyboru ofiary przez rywala (`gradlew rivalChoiceTest`): pamięć porażki, gorączka, rozejm. |
 | update123 | Pamięć porażki: odparty ród przez 4 dni omija wioskę gracza; wiersz na karcie wioski. |
 | update122 | Wdzięczność po odsieczy: przez 6 dni rekrutacja w wiosce bez utraty lojalności; wiersz na karcie wioski. |
 | update121 | Odsiecz: obroniona wioska gracza +0,12 lojalności, chorągwie, wiwaty i podziękowanie; poprawki listy klawiszy (stopka, ciemna plansza). |
@@ -590,7 +596,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Rywale**: przy wyborze ofiary rywal bierze pod uwagę palisadę i świeżo zbrojną milicję wioski gracza w ostatnio podbitych regionach (patrz `risk`), a test `RivalChoiceTest` dostaje przypadki „silnie broniona” i „bez obrońców”.
+1. **Wioski**: karta wioski pokazuje jej siłę obrony tak, jak widzi ją rywal (ludzie, uzbrojeni, palisada), żeby gracz wiedział, czy budowa palisady i zbrojenie milicji odstraszą napastników.
 
 ---
 
@@ -603,7 +609,8 @@ Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
   - pamięć porażki wygasła → atak;
   - pamięć porażki innego rodu → atak;
   - gorączka w wiosce → brak ataku;
-  - rozejm z graczem → brak ataku.
+  - rozejm z graczem → brak ataku;
+  - (update125) pełna wioska przeciw 5-osobowej drużynie: otwarta → atak, z palisadą i uzbrojona → brak ataku.
 - `MarchInTest` (update103): drużyna startuje od strony podejścia i dochodzi do obozu w regionach 0, 1, 5, 6, 12.
 - `HeadlessAudio`: pełna symulacja bez dźwięku.
 - `RivalTest3`: postęp rywala.
