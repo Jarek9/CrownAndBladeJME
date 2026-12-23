@@ -1,0 +1,51 @@
+#import "Common/ShaderLib/GLSLCompat.glsllib"
+#import "Shaders/Clouds.glsllib"
+
+// Smoke with billows in it. The puff is a ball whose rim noise eats into,
+// more and more as it ages, so a column breaks up into rags instead of
+// fading as a string of discs. The same noise read a little nearer the sun
+// says which side of a billow is lit; over a fire the undersides glow.
+
+uniform float m_Time;
+uniform vec2 m_Sun;
+
+varying vec2 corner;
+varying float seed;
+varying float age;
+varying vec3 look;
+
+float billows(vec2 p) {
+    return cfbm(p * (1.5 + age * 0.5) + vec2(seed * 41.0, seed * 17.0 - age * 1.1));
+}
+
+void main() {
+    float r = length(corner);
+    if (r >= 1.0) {
+        discard;
+    }
+    // Each puff rolls over slowly as it climbs, one way or the other.
+    float roll = seed * 6.2832 + (fract(seed * 7.0) < 0.5 ? -1.4 : 1.4) * age;
+    float c = cos(roll), s = sin(roll);
+    mat2 turn = mat2(c, s, -s, c);
+    vec2 p = turn * corner;
+    float n = billows(p);
+    // The ball, eaten into from the rim.
+    float ball = 1.0 - r * r;
+    float body = ball - (1.0 - n) * (0.55 + 0.45 * age);
+    float a = smoothstep(0.0, 0.55, body) * smoothstep(0.0, 0.25, 1.0 - r);
+    a *= look.z;
+    if (a <= 0.004) {
+        discard;
+    }
+    // Thinner toward the sun than here: this side of the billow is lit.
+    float lit = n - billows(p + turn * m_Sun * 0.28);
+    // And the puff as a whole is a ball, brighter on its sunny side.
+    float side = dot(corner, m_Sun);
+    float shade = 1.0 + 0.9 * lit + 0.16 * side;
+    vec3 rgb = vec3(look.x, look.x, look.x * 0.98) * clamp(shade, 0.55, 1.5);
+    // Firelight on the underside, breathing with the flames.
+    float under = smoothstep(0.55, -0.75, corner.y) * look.y;
+    float breath = 0.82 + 0.18 * sin(m_Time * 7.0 + seed * 19.0) * sin(m_Time * 4.3 + seed * 5.0);
+    rgb += vec3(0.95, 0.40, 0.10) * under * breath * (0.45 + 0.9 * n);
+    gl_FragColor = vec4(min(rgb, vec3(1.0)), a);
+}

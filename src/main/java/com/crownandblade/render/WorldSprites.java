@@ -272,7 +272,7 @@ public final class WorldSprites {
         lastRealTime = realTime;
         batch.clear();
         if (smoke != null) {
-            smoke.begin();
+            smoke.begin(realTime);
         }
         if (flames != null) {
             flames.begin();
@@ -338,7 +338,7 @@ public final class WorldSprites {
                     glow.pool(fx, gy, fz, 7.5f, 0.55f, realTime, (fx * 0.05f) % 1f);
                 }
                 if (smoke != null) {
-                    smoke.column(fx, gy + 2f, fz, realTime, (fx * 0.05f) % 1f, 6, 0.6f, 0.4f, 0.75f);
+                    smoke.column(fx, gy + 2f, fz, 1f, (fx * 0.05f) % 1f, 6, 0.6f, 0.4f, 0.75f, 0.7f);
                 }
             }
             ColorRGBA cloth = villagerCloth(s.owner);
@@ -379,8 +379,8 @@ public final class WorldSprites {
                     glow.pool(b.rallyX, gy, b.rallyZ, 4.4f, 0.40f, realTime, (b.rallyX * 0.05f) % 1f);
                 }
                 if (smoke != null) {
-                    smoke.column(b.rallyX, gy + 1.2f, b.rallyZ, realTime, (b.rallyX * 0.05f) % 1f,
-                            4, 0.35f, 0.30f, 0.80f);
+                    smoke.column(b.rallyX, gy + 1.2f, b.rallyZ, 1f, (b.rallyX * 0.05f) % 1f,
+                            4, 0.35f, 0.30f, 0.80f, 0.4f);
                 }
             }
             ColorRGBA colour = b.faction.colour();
@@ -493,8 +493,8 @@ public final class WorldSprites {
             float g = Math.max(0f, map.elevationAt(f[0], f[1])) + 0.6f;
             float strength = Math.max(0.2f, 1f - f[2] / 40f);
             if (smoke != null) {
-                smoke.column(f[0], g + 1f, f[1], realTime * 1.5f, (f[0] * 0.07f) % 1f, 6,
-                        1.1f * strength, 0.55f * strength, 0.22f);
+                smoke.column(f[0], g + 1f, f[1], 1.5f, (f[0] * 0.07f) % 1f, 6,
+                        1.1f * strength, 0.55f * strength, 0.22f, f[2] < 25f ? 0.8f * strength : 0f);
             }
             if (glow != null && f[2] < 25f) {
                 glow.pool(f[0], g, f[1], 6f, 0.4f * strength, realTime, (f[0] * 0.07f) % 1f);
@@ -735,10 +735,10 @@ public final class WorldSprites {
                 // summer noon, a thick column over every roof in winter,
                 // laid flat in a gale.
                 chimney(s, h, vent);
-                smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], realTime,
+                smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], 1f,
                         (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
-                        0.38f + 0.37f * hearth, 0.84f);
+                        0.38f + 0.37f * hearth, 0.88f, 0f);
             }
         }
     }
@@ -755,6 +755,7 @@ public final class WorldSprites {
         if (fires == null) {
             return;
         }
+        int smoking = 0;
         for (int i = 0; i < fires.size(); i++) {
             com.crownandblade.world.Vegetation.Plant p = fires.get(i);
             float up = catching(p, 1f);
@@ -790,8 +791,10 @@ public final class WorldSprites {
             if (glow != null) {
                 glow.pool(p.x, ground, p.z, 6.5f, 0.38f * up, realTime, (p.x * 0.07f) % 1f);
             }
-            if (smoke != null && i < 60) {
-                smoke.column(p.x, ground + 4f, p.z, realTime * 1.4f, (p.x * 0.07f) % 1f, 4, 1.2f, 0.5f, 0.25f);
+            // Counted among those in view: by its place in the list, a tree
+            // late to catch would never have smoked.
+            if (smoke != null && smoking++ < 60) {
+                smoke.column(p.x, ground + 4f, p.z, 1.4f, (p.x * 0.07f) % 1f, 5, 1.2f, 0.55f * up, 0.25f, 0.8f * up);
             }
         }
     }
@@ -867,8 +870,8 @@ public final class WorldSprites {
             // A burning roof throws up a thick black column, and a browner
             // one beside it.
             float seedF = (h.x * 0.07f) % 1f;
-            smoke.column(fx, fy + 3.0f, fz, realTime * 1.4f, seedF, 9, 1.7f, 0.95f * up, 0.18f);
-            smoke.column(fx + 0.8f, fy + 2.6f, fz - 0.5f, realTime * 1.2f, (seedF + 0.37f) % 1f, 7, 1.3f, 0.85f * up, 0.30f);
+            smoke.column(fx, fy + 3.0f, fz, 1.4f, seedF, 15, 1.7f, 0.95f * up, 0.16f, up);
+            smoke.column(fx + 0.8f, fy + 2.6f, fz - 0.5f, 1.2f, (seedF + 0.37f) % 1f, 10, 1.3f, 0.85f * up, 0.26f, 0.8f * up);
         }
         if (flames != null) {
             flames.embers(fx, fy + 2.2f, fz, Math.round(26 * up), 1.5f, 3.6f, (h.x * 0.07f) % 1f, realTime);

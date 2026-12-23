@@ -1,0 +1,23 @@
+MaterialDef CnbSmoke {
+
+    MaterialParameters {
+        Float Time
+        // Where the sun stands as the screen sees it: right, up.
+        Vector2 Sun
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Smoke.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Smoke.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend Alpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}

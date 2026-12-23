@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update127** (2026-12-23)
+Ostatnia aktualizacja: **update128** (2026-12-24)
 
 ---
 
@@ -355,6 +355,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Poprawka błędu z update126: ogień rysował się po filtrach obrazu, bez głębi sceny, więc prześwitywał przez wzgórza i domy. Teraz przechodzi przez `TranslucentBucketFilter`, czyli jest zasłaniany, wygładzany i korygowany barwnie jak reszta sceny.
 - Płonące drzewa poza kadrem nie zajmują miejsca w siatce płomieni.
 
+**Dym rysowany shaderem (update128)**
+- Dym z kominów, ognisk i pożarów rysuje shader (`MatDefs/Smoke.j3md`, `Shaders/Smoke.vert/frag`), a nie gładkie krążki. Szum wgryza się w brzeg kłębu coraz mocniej z wiekiem, więc słup się rwie. Kłęby obracają się powoli i mają jaśniejszą stronę od słońca, a nad ogniem świecą od spodu światłem płomieni.
+- Czarny dym jest czarny. Kolor szedł do shadera bez przeliczenia na przestrzeń liniową, więc „prawie czerń” 0.18 wychodziła na ekranie jako średnia szarość (ok. 118/255) i dymu nad pożarem prawie nie było widać. Teraz `Smoke.linear` go przelicza, a parametr `grey` oznacza jasność na ekranie.
+- Dym nad płonącym domem jest gęstszy (15 i 10 kłębów w dwóch słupach) i rzednie dopiero u góry.
+- Zmiana wiatru nie szarpie już dymem. Dym ma własny zegar, który przyrasta co klatkę. Wcześniej faza była iloczynem czasu bitwy i prędkości, więc im dłużej trwała bitwa, tym mocniej słupy przyspieszały przy każdej zmianie wiatru.
+- Limit 60 dymiących drzew liczy drzewa w kadrze, a nie pierwsze na liście pożaru.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -506,7 +513,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 | Iteracja | Zakres |
 |----------|--------|
-| **update127** | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
+| **update128** | Dym rysowany shaderem: rwące się, obracające się kłęby, podświetlone przez ogień; naprawdę czarny dym nad pożarami; bez szarpnięć przy zmianie wiatru. |
+| update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
 | update124 | Test headless wyboru ofiary przez rywala (`gradlew rivalChoiceTest`): pamięć porażki, gorączka, rozejm. |
@@ -613,7 +621,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
 
-1. **Grafika**: dym rysowany shaderem jak ogień: kłęby z szumem zamiast gładkich krążków, podświetlone od spodu przez płomienie.
+1. **Grafika**: kurz marszu i bitwy (`Dust`) rysowany shaderem dymu oraz przegląd pozostałych efektów z kolorem w wierzchołkach (`Debris`, `Leaves`, `Glow`) pod kątem tej samej pomyłki z przestrzenią koloru.
 2. **Wioski**: karta wioski pokazuje jej siłę obrony tak, jak widzi ją rywal (ludzie, uzbrojeni, palisada), żeby gracz wiedział, czy budowa palisady i zbrojenie milicji odstraszą napastników.
 
 ---
