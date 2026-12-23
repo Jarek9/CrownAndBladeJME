@@ -878,6 +878,9 @@ public class BattleState extends BaseAppState {
         com.crownandblade.render.Smoke smoke = new com.crownandblade.render.Smoke(app.getAssetManager());
         worldNode.attachChild(smoke.geometry());
         worldSprites.setSmoke(smoke);
+        com.crownandblade.render.Flames flames = new com.crownandblade.render.Flames(app.getAssetManager());
+        worldNode.attachChild(flames.geometry());
+        worldSprites.setFlames(flames);
         com.crownandblade.render.Glow glow = new com.crownandblade.render.Glow(app.getAssetManager());
         worldNode.attachChild(glow.geometry());
         worldSprites.setGlow(glow);

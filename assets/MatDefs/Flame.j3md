@@ -1,0 +1,21 @@
+MaterialDef CnbFlame {
+
+    MaterialParameters {
+        Float Time
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Flame.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Flame.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend PremultAlpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}

@@ -194,6 +194,28 @@ public final class WorldSprites {
         this.glow = glow;
     }
 
+    private Flames flames;
+
+    /** Where fire is drawn; without it the old baked fire sprites are used. */
+    public void setFlames(Flames flames) {
+        this.flames = flames;
+    }
+
+    /**
+     * A fire of a few tongues round (x, z): the middle ones tallest, each on
+     * its own seed so they lick out of step.
+     */
+    private void fire(float x, float y, float z, int tongues, float width, float height, float spread,
+                      float heat, float lift, int seed) {
+        for (int k = 0; k < tongues; k++) {
+            double a = seed * 0.37 + k * 2.39996;
+            float r = tongues == 1 ? 0f : spread * (0.35f + 0.65f * ((k * 0.618f) % 1f));
+            float tall = 0.75f + 0.25f * (float) Math.cos(k * 1.3 + seed);
+            flames.tongue(x + (float) Math.cos(a) * r, y, z + (float) Math.sin(a) * r * 0.8f,
+                    width * (0.8f + 0.2f * tall), height * tall, (seed * 0.131f + k * 0.271f) % 1f, heat, lift);
+        }
+    }
+
     public void setSmoke(Smoke smoke) {
         this.smoke = smoke;
         smoke.setWind(wind);
@@ -252,6 +274,9 @@ public final class WorldSprites {
         if (smoke != null) {
             smoke.begin();
         }
+        if (flames != null) {
+            flames.begin();
+        }
         if (glow != null) {
             glow.begin();
         }
@@ -300,7 +325,11 @@ public final class WorldSprites {
                 // The harvest bonfire, bigger than any camp fire.
                 float fx = s.x + Settlement.FEAST_OFFSET, fz = s.z + Settlement.FEAST_OFFSET;
                 float gy = map.elevationAt(fx, fz);
-                batch.add(sprites.fire((int) (realTime * 11f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
+                if (flames != null) {
+                    fire(fx, gy, fz, 5, 1.0f, 2.3f, 0.55f, 1f, 0.3f, (int) (fx * 7));
+                } else {
+                    batch.add(sprites.fire((int) (realTime * 11f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
+                }
                 if (glow != null) {
                     glow.pool(fx, gy, fz, 7.5f, 0.55f, realTime, (fx * 0.05f) % 1f);
                 }
@@ -334,8 +363,12 @@ public final class WorldSprites {
         for (Warband b : bands) {
             if (b.campfireLit) {
                 float gy = map.elevationAt(b.rallyX, b.rallyZ);
-                batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
-                        gy, b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
+                if (flames != null) {
+                    fire(b.rallyX, gy, b.rallyZ, 3, 0.55f, 1.15f, 0.22f, 0.75f, 0.3f, (int) (b.rallyX * 7));
+                } else {
+                    batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
+                            gy, b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
+                }
                 if (glow != null) {
                     glow.pool(b.rallyX, gy, b.rallyZ, 4.4f, 0.40f, realTime, (b.rallyX * 0.05f) % 1f);
                 }
@@ -460,10 +493,17 @@ public final class WorldSprites {
             if (glow != null && f[2] < 25f) {
                 glow.pool(f[0], g, f[1], 6f, 0.4f * strength, realTime, (f[0] * 0.07f) % 1f);
             }
+            if (flames != null && f[2] < 25f) {
+                // Low flames along the burning planks while they last.
+                fire(f[0], g - 0.2f, f[1], 4, 0.9f, 1.7f * strength, 1.1f, strength, 0.4f, (int) (f[0] * 7));
+            }
         }
         batch.flush();
         if (smoke != null) {
             smoke.end();
+        }
+        if (flames != null) {
+            flames.end(realTime);
         }
         if (glow != null) {
             glow.end();
@@ -711,9 +751,16 @@ public final class WorldSprites {
             int seed = (int) (p.x * 13 + p.z * 7);
             // Flames up the whole tree, the crown burning hardest.
             for (int k = 0; k < 3; k++) {
-                batch.add(sprites.fire((int) (realTime * 12f) + seed + k * 5),
-                        p.x + (float) Math.cos(seed + k * 2.1) * 0.45f, ground + 0.5f + k * 1.25f,
-                        p.z + (float) Math.sin(seed + k * 2.1) * 0.35f, 1.5f + 0.35f * k, ColorRGBA.White, LIFT_HOUSE);
+                float tx = p.x + (float) Math.cos(seed + k * 2.1) * 0.45f;
+                float tz = p.z + (float) Math.sin(seed + k * 2.1) * 0.35f;
+                if (flames != null) {
+                    // Up the trunk into the crown, the crown burning widest.
+                    fire(tx, ground + 0.3f + k * 1.25f, tz, 2, 0.9f + 0.35f * k, 1.8f + 0.4f * k, 0.35f,
+                            0.85f, LIFT_HOUSE, seed + k * 5);
+                } else {
+                    batch.add(sprites.fire((int) (realTime * 12f) + seed + k * 5), tx, ground + 0.5f + k * 1.25f,
+                            tz, 1.5f + 0.35f * k, ColorRGBA.White, LIFT_HOUSE);
+                }
             }
             if (glow != null) {
                 glow.pool(p.x, ground, p.z, 6.5f, 0.38f, realTime, (p.x * 0.07f) % 1f);
@@ -734,8 +781,21 @@ public final class WorldSprites {
             float leap = 0.85f + 0.25f * (float) Math.sin(realTime * (6.5f + k * 1.3f) + k * 2.1f);
             float y = ground + 1.3f + (k % 2) * 0.9f + (k == 2 || k == 3 ? 0.4f : 0f);
             float size = (1.05f + 0.3f * (k % 3)) * leap;
-            batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
-                    size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
+            if (flames != null) {
+                // The shader does the leaping; the size here only sets the
+                // tongue, the middle ones the tallest.
+                // Spread along the roof as the screen sees it (left to right),
+                // so the tongues stand side by side instead of one behind the
+                // other, and burn up from the ridge.
+                float tall = 1.0f + 0.25f * (k % 3) + (k == 2 || k == 3 ? 0.4f : 0f);
+                float across = (k / 5f - 0.5f) * 3.4f;
+                float depth = (float) Math.sin(seed + k * 1.9) * 0.4f;
+                flames.tongue(h.x + across * 0.7071f + depth, y - 0.7f, h.z - across * 0.7071f + depth,
+                        1.35f * tall, 2.9f * tall, (seed * 0.131f + k * 0.271f) % 1f, 1f, LIFT_HOUSE + 2.5f);
+            } else {
+                batch.add(sprites.fire((int) (realTime * 12f) + k * 3), h.x + ox, y, h.z + oz,
+                        size, ColorRGBA.White, LIFT_HOUSE + 0.6f);
+            }
         }
         if (glow != null) {
             // The fire lights the ground round it, and the light breathes.
