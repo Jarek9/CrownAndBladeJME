@@ -216,12 +216,36 @@ public final class WorldSprites {
         }
     }
 
+    /** A pyre ablaze on its hill: tall enough, and smoking enough, to be read from the next one. */
+    private void beaconFire(com.crownandblade.world.Landmarks.Site l, float ground, float realTime) {
+        // It catches quickly and dies down over its last quarter day.
+        float up = Math.min(1f, Math.min((com.crownandblade.world.Beacons.BURN_DAYS - l.lit) * 12f + 0.15f,
+                l.lit * 4f + 0.1f));
+        float seed = (l.x * 0.05f) % 1f;
+        if (flames != null) {
+            fire(l.x, ground + 0.3f, l.z, 9, 1.35f, 4.2f * up, 0.75f, up, LIFT_HOUSE + 0.3f, (int) (l.x * 7));
+            flames.embers(l.x, ground + 2f, l.z, (int) (26 * up), 0.7f, 5f, seed, realTime);
+            flames.hotAir(l.x, ground + 3f, l.z, 2.2f, up);
+        } else {
+            batch.add(sprites.fire((int) (realTime * 11f)), l.x, ground + 0.3f, l.z, 1.8f, ColorRGBA.White, LIFT_HOUSE + 0.3f);
+        }
+        if (glow != null) {
+            glow.pool(l.x, ground, l.z, 13f, 0.65f * up, realTime, seed);
+        }
+        if (smoke != null) {
+            smoke.column(l.x, ground + 3.4f, l.z, 1.2f, seed, 15, 1.5f, 0.62f * up, 0.34f, 0.8f);
+        }
+    }
+
     public void setSmoke(Smoke smoke) {
         this.smoke = smoke;
         smoke.setWind(wind);
     }
 
     public Frame landmarkFrame(com.crownandblade.world.Landmarks.Site site) {
+        if (site.kind == com.crownandblade.world.Landmarks.Kind.BEACON) {
+            return sprites.beacon(site.work >= 1f ? 2 : site.work > 0.1f ? 1 : 0);
+        }
         return site.fortified() ? sprites.fort() : sprites.landmark(site.kind);
     }
 
@@ -300,17 +324,22 @@ public final class WorldSprites {
                     ColorRGBA.White, LIFT_HOUSE * 0.5f);
         }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
-            if (!seen(l.x, l.z, 12f)) {
+            // A burning beacon's smoke stands well above it.
+            if (!seen(l.x, l.z, l.lit > 0f ? 30f : 12f)) {
                 continue;
             }
             float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
-            if (l.owner != null) {
+            boolean beacon = l.kind == com.crownandblade.world.Landmarks.Kind.BEACON;
+            if (beacon && l.lit > 0f) {
+                beaconFire(l, map.elevationAt(l.x, l.z), realTime);
+            }
+            if (l.owner != null && !beacon) {
                 // The holder's standard over the gate, rebuilt or not.
                 batch.add(sprites.banner((int) (realTime * 9f) + (int) l.x), l.x + 0.5f,
                         map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
                         l.owner.colour(), LIFT_HOUSE + 0.5f);
             }
-            batch.add(l.fortified() ? sprites.fort() : sprites.landmark(l.kind), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
+            batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
                     LIFT_HOUSE);
         }
         for (Settlement s : settlements.all()) {

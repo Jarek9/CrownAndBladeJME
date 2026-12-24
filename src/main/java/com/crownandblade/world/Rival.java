@@ -162,7 +162,8 @@ public final class Rival implements java.io.Serializable {
 
         // A village of his under attack is a call to arms, whoever attacks.
         for (Settlement s : settlements.all()) {
-            Warband raider = s.attacker;
+            // A beacon tells him before the first house burns.
+            Warband raider = s.attacker != null || s.forewarned <= 0f ? s.attacker : marchingOn(s);
             if (s.owner == band.faction && raider != null && raider.alive()
                     && raider.faction != band.faction
                     && !diplomacy.atPeace(band.faction, raider.faction)
@@ -341,7 +342,7 @@ public final class Rival implements java.io.Serializable {
                     continue;
                 }
             }
-            float defenders = defence(s);
+            float defenders = band.map() == null ? defence(s) : band.map().landmarks().defence(s);
             if (defenders > band.strength() * 1.6f + 2) {
                 continue;
             }
@@ -393,6 +394,9 @@ public final class Rival implements java.io.Serializable {
                     if (band.scoutTarget() != prey) {
                         band.sendScout(prey);
                     }
+                    return;
+                }
+                if (silence(prey, day)) {
                     return;
                 }
                 band.posture = prey.owner.isLord()
@@ -905,6 +909,56 @@ public final class Rival implements java.io.Serializable {
             band.orderMove(best[0], best[1]);
         }
         heldBank = best;
+        return true;
+    }
+
+    /** The enemy nearest to one of his villages of those bound for it, or null. */
+    private Warband marchingOn(Settlement s) {
+        Warband best = null;
+        for (Warband b : bands) {
+            if (b.alive() && b.targetVillage() == s && b.faction != band.faction
+                    && (best == null || b.captain.distanceTo(s.x, s.z) < best.captain.distanceTo(s.x, s.z))) {
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /** The beacon he is out to pull down, and since when. */
+    private transient Landmarks.Site silencing;
+    private transient double silencingSince;
+    /** Days he gives it before he marches on the village regardless. */
+    private static final double SILENCE_DAYS = 9;
+
+    /**
+     * A lord's village under a beacon standing ready is warned long before he
+     * gets there. When the hill is not far out of his way he goes there
+     * first, without show of arms, and pulls the pyre apart.
+     *
+     * @return true while he is about it
+     */
+    private boolean silence(Settlement prey, double day) {
+        BattleMap map = band.map();
+        Landmarks.Site b = map == null || !prey.owner.isLord() ? null : map.landmarks().guarding(prey);
+        if (b == null) {
+            return false;
+        }
+        float out = b.distanceTo(band.x(), band.z());
+        float direct = band.captain.distanceTo(prey.x, prey.z);
+        if (b != silencing) {
+            if (out + b.distanceTo(prey.x, prey.z) > direct + 70f || out > 160f) {
+                return false;
+            }
+            silencing = b;
+            silencingSince = day;
+        }
+        if (day - silencingSince > SILENCE_DAYS) {
+            return false;
+        }
+        band.posture = Warband.Posture.NEUTRAL;
+        if (band.order() != Warband.Order.MOVE || !band.headingFor(b.x, b.z)) {
+            band.orderMove(b.x, b.z);
+        }
         return true;
     }
 

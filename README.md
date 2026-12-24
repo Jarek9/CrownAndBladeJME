@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update129** (2026-12-24)
+Ostatnia aktualizacja: **update130** (2026-12-24)
 
 ---
 
@@ -370,6 +370,18 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Kurz i śnieg spod nóg rysuje shader dymu. Liście i odłamki mają kolory przeliczone na przestrzeń liniową, więc nie są już wyblakłe.
 - Sprite'y wypiekają się od nowa przy pierwszym uruchomieniu (o ok. 45% dłużej niż dotąd), a atlas ma 4 strony zamiast 3. Bloom i cień wyłącza ta sama opcja co resztę efektów obrazu.
 
+**Wici: stosy sygnałowe na wzgórzach (update130, `Beacons`)**
+- **Świat:** w regionie jest zwykle 3–5 stosów na wzgórzach (nowy rodzaj miejsca `Landmarks.Kind.BEACON`), najchętniej tam, skąd widać następny. Starsze zapisy dostają je przy wczytaniu.
+- **Osady:** stosem opiekuje się najbliższa wioska (do 130 jednostek) i to jej pan jest jego właścicielem. Pełny stos to dwa ładunki po 3 drewna. Po spaleniu trzeba go ułożyć od nowa. Bez opiekuna drewno gnije.
+- **Mieszkańcy:** ktoś, kto właśnie wrócił do wsi z ładunkiem, bierze drewno, niesie je na wzgórze, układa i wraca (`Villager.stoking`).
+- **Alarm:** straż widzi na 95 jednostek, o ile teren nie zasłania. Zapala stos, gdy wrogie wojsko idzie na wioskę jej pana albo maszeruje w postawie agresywnej. Wojsk w gęstym lesie nie widzi. Kolejne stosy tego samego pana odpowiadają ogniem (do 280 jednostek, przy wolnej linii widoku).
+- **Skutek:** wioski do 140 jednostek są czujne przez 4 dni. Dzwon bije tam z odległości większej o 50 jednostek, obrońcy są trafiani o 12% rzadziej i biją o 12% mocniej.
+- **Rywale:** liczą obronę ostrzeganej wioski jako o 20% większą. Gdy stos leży niedaleko trasy, najpierw idą go rozrzucić (`Rival.silence`). Na znak własnych wici ruszają bronić wioski, zanim zacznie się oblężenie.
+- **Gracz:** wódz przy własnym gotowym stosie zapala go klawiszem X. Wszyscy porucznicy ruszają do niego, a okoliczne wioski są czujne. Cudzy stos rozrzuca, podchodząc na 7 jednostek w postawie neutralnej.
+- **Karta wioski** pokazuje siłę obrony tak, jak widzi ją rywal (`Landmarks.defence`), i ile dni wioska pozostanie czujna.
+- **Obraz i dźwięk:** trzy stany stosu, wysoki ogień z żarem i słupem dymu, róg i trzask ognia, pulsujący znak na minimapie.
+- **Próby:** w 5 regionach przez 160 dni było po 1–3 alarmy, a ostrzeżone wioski miały 1,5–3,5 dnia wyprzedzenia. W 36 regionach po 320 dni średnia ludność to 128 wobec 132 przed zmianą, czyli różnica mieści się w rozrzucie. Czas `update` bez mierzalnej zmiany (ok. 1,3–1,4 ms).
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -417,7 +429,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 
 ## 3. Planowane funkcjonalności (backlog)
 
-Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 opcje gracza, 6 grafika, 7 optymalizacja. Od update68 kolejne iteracje skupiają się na oprawie wizualno-dźwiękowej (6) oraz optymalizacji i refaktoryzacji (7).
+Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 opcje gracza, 6 grafika, 7 optymalizacja. Od update130 wszystkie obszary są traktowane na równi.
 
 **Świat**
 - [x] Mokradła i bagna: spowalniają marsz, dają trzcinę i choroby (update52).
@@ -522,7 +534,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | Iteracja | Zakres |
 |----------|--------|
 | update128 | Dym rysowany shaderem: rwące się, obracające się kłęby, podświetlone przez ogień; naprawdę czarny dym nad pożarami; bez szarpnięć przy zmianie wiatru. |
-| **update129** | Światło i ruch całej sceny: blask ognia i wody (HDR + bloom), cień w zakamarkach, gęstsze animacje ludzi i zwierząt, płynny obrót, kurz z shadera. |
+| update129 | Światło i ruch całej sceny: blask ognia i wody (HDR + bloom), cień w zakamarkach, gęstsze animacje ludzi i zwierząt, płynny obrót, kurz z shadera. |
+| **update130** | Wici: stosy sygnałowe na wzgórzach, które układają wieśniacy, zapala straż, a rozrzucają rywale i gracz; zwoływanie poruczników ogniem; siła obrony na karcie wioski. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -628,10 +641,10 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 ## 5. Kolejne zadania rozwojowe (następna iteracja)
 
-Kolejne iteracje skupiają się na oprawie (priorytety 6 i 7):
+Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
 
 1. Przejścia między czynnościami postaci (zatrzymanie w pół kroku, zamach po marszu) oraz przegląd kolorów mostów i poświaty (`BridgeMesh`, `Glow`) w przestrzeni liniowej.
-2. **Wioski**: karta wioski pokazuje jej siłę obrony tak, jak widzi ją rywal (ludzie, uzbrojeni, palisada), żeby gracz wiedział, czy budowa palisady i zbrojenie milicji odstraszą napastników.
+2. **Frakcje i gracz**: rywal wybiera bród do natarcia i szuka innej przeprawy, gdy brzeg jest broniony; rozkaz „Broń przeprawy” dla gracza.
 
 ---
 

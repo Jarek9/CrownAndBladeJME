@@ -504,13 +504,21 @@ public final class Picker {
             case VILLAGER:
                 return describeVillager(pick.villager, pick.settlement);
             case VILLAGE:
-                return describeVillage(pick.settlement);
+                return describeVillage(pick.settlement, map);
             case CAPTAIN:
                 return describeCaptain(pick.band);
             case LANDMARK: {
                 com.crownandblade.world.Landmarks.Site l = pick.landmark;
                 String text = I18n.get(l.fortified() ? "landmark.fort.named" : l.kind.key() + ".named", l.name) + "\n"
                         + I18n.get(l.fortified() ? "landmark.fort.desc" : l.kind.key() + ".desc");
+                if (l.kind == com.crownandblade.world.Landmarks.Kind.BEACON) {
+                    return text + (l.owner == null ? "" : "\n" + r(StatIcons.Icon.SHIELD,
+                                    I18n.get("stats.owner", I18n.get(l.owner.key()))))
+                            + "\n" + r(StatIcons.Icon.WOOD, l.lit > 0f ? I18n.get("landmark.beacon.lit")
+                                    : I18n.get("landmark.beacon.wood", Math.round(l.work * 100f)))
+                            + (l.owner == com.crownandblade.world.Faction.PLAYER && l.stocked() && l.lit <= 0f
+                                    ? "\n" + I18n.get("landmark.beacon.hint") : "");
+                }
                 if (l.owner != null) {
                     text += "\n" + r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(l.owner.key())));
                     if (!l.fortified()) {
@@ -640,7 +648,7 @@ public final class Picker {
         return p.kind == Kind.GROUND ? new Vector3f(p.x, 0f, p.z) : null;
     }
 
-    private static String describeVillage(Settlement s) {
+    private static String describeVillage(Settlement s, BattleMap map) {
         String state = "";
         if (s.alarm > 0f && s.attacker != null) {
             state = "\n" + (s.attacker.posture == Warband.Posture.PASSIVE
@@ -668,6 +676,9 @@ public final class Picker {
                         + s.request.name().toLowerCase(Locale.ROOT)))) + "\n" : "")
                 + (s.mine || s.iron > 0.5f ? r(StatIcons.Icon.ANVIL, I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron))) + "\n" : "")
                 + r(StatIcons.Icon.SWORD, I18n.get("stats.weapons", arms(s))) + "\n"
+                + r(StatIcons.Icon.WALL, I18n.get("stats.defence", Math.round(map.landmarks().defence(s)))) + "\n"
+                + (s.forewarned > 0f ? r(StatIcons.Icon.BELL, I18n.get("stats.forewarned",
+                        Math.max(1, Math.round(s.forewarned)))) + "\n" : "")
                 + (s.lastMade != null ? r(StatIcons.Icon.ANVIL, I18n.get("stats.workshop", I18n.get("loot."
                         + s.lastMade.name().toLowerCase(Locale.ROOT)))) + "\n" : "")
                 + r(StatIcons.Icon.PEOPLE, I18n.get("stats.trades", trades(s))) + state;

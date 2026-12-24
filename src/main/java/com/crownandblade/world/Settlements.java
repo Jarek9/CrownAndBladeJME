@@ -142,7 +142,7 @@ public final class Settlements implements java.io.Serializable {
             return;
         }
         for (Settlement.Villager v : s.villagers) {
-            if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null
+            if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 float load = Math.min(14f, s.food - pop * 3f);
                 s.food -= load;
@@ -214,7 +214,7 @@ public final class Settlements implements java.io.Serializable {
             return false;
         }
         for (Settlement.Villager v : s.villagers) {
-            if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null
+            if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 if (cargo == 1) {
                     s.wood -= spare;
@@ -235,6 +235,77 @@ public final class Settlements implements java.io.Serializable {
             }
         }
         return false;
+    }
+
+    /** Wood a village keeps for itself before it feeds a beacon. */
+    private static final float BEACON_KEEP = 2f;
+
+    private transient Beacons beacons;
+
+    void setBeacons(Beacons beacons) {
+        this.beacons = beacons;
+    }
+
+    /**
+     * A man just home with his load goes up to the village's beacon with
+     * wood from the store, when it stands short, there is wood to spare and
+     * nobody is on the way already.
+     */
+    private boolean toBeacon(Settlement s, Settlement.Villager v) {
+        Landmarks.Site site = s.beaconDue;
+        if (site == null || v.female || v.hasBoat || s.alarm > 0f || s.warning > 0f || s.sickDays > 0f
+                || s.wood < Beacons.LOAD + BEACON_KEEP) {
+            return false;
+        }
+        for (Settlement.Villager o : s.villagers) {
+            if (o.stoking != null && o.alive()) {
+                return false;
+            }
+        }
+        s.wood -= Beacons.LOAD;
+        v.stoking = site;
+        v.carrying = true;
+        v.load = Beacons.LOAD;
+        v.hasWorkSite = true;
+        v.targetX = site.x + 1.6f;
+        v.targetZ = site.z + 1.6f;
+        return true;
+    }
+
+    /** Up the hill with the wood, a while stacking it, and home again. */
+    private boolean stoking(Settlement s, Settlement.Villager v) {
+        if (v.stoking == null) {
+            return false;
+        }
+        if (v.working) {
+            if (v.workLeft <= 0f) {
+                v.working = false;
+                v.targetX = s.x;
+                v.targetZ = s.z;
+            }
+            return true;
+        }
+        if (Math.abs(v.x - v.targetX) >= 2f || Math.abs(v.z - v.targetZ) >= 2f) {
+            return true;
+        }
+        if (v.carrying) {
+            v.carrying = false;
+            v.load = 0f;
+            if (v.stoking.distanceTo(v.x, v.z) < 5f) {
+                if (beacons != null) {
+                    beacons.stacked(v.stoking);
+                }
+                v.face(v.stoking.x - v.x, v.stoking.z - v.z);
+                v.working = true;
+                v.workLeft = 0.7f;
+                return true;
+            }
+            // The way was cut off: he brings the wood back.
+            s.wood += Beacons.LOAD;
+        }
+        v.stoking = null;
+        v.hasWorkSite = false;
+        return true;
     }
 
     /** A carrier's day: deliver, take payment, come home, put it in the store. */
@@ -887,7 +958,7 @@ public final class Settlements implements java.io.Serializable {
      */
     private void step(Settlement s, Settlement.Villager v,
             Vegetation vegetation, Fauna fauna, double day) {
-        if (trading(s, v)) {
+        if (trading(s, v) || stoking(s, v)) {
             return;
         }
         if (downpour && shelter(s, v)) {
@@ -955,6 +1026,9 @@ public final class Settlements implements java.io.Serializable {
             s.credit(Settlement.Craft.of(v.job), v.load);
             v.carrying = false;
             v.load = 0f;
+            if (toBeacon(s, v)) {
+                return;
+            }
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
             if (v.hasWorkSite) {
                 v.idleDays = 0;
@@ -991,6 +1065,7 @@ public final class Settlements implements java.io.Serializable {
                 continue;
             }
             v.working = false;
+            v.stoking = null;
             v.hasWorkSite = sendToWork(s, v, vegetationRef, faunaRef);
             if (v.hasWorkSite) {
                 v.idleDays = 0;
@@ -2369,7 +2444,7 @@ public final class Settlements implements java.io.Serializable {
                 continue;
             }
             for (Settlement.Villager v : s.villagers) {
-                if (v.alive() && !v.militia && !v.working && !v.carrying && v.fetching == null
+                if (v.alive() && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
                         && v.prey == null && Float.isNaN(v.claimX)
                         && !(v.hasBoat && map.isWater(clamp(v.x), clamp(v.z)))) {
                     v.fetching = l;

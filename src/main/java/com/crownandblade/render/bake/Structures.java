@@ -622,6 +622,47 @@ public final class Structures {
         s.box(0, 0.22, 0, 0.9, 0.22, 0.5, grey);
     }
 
+    /**
+     * A beacon: a ring of stones on a hilltop with a tall post in the middle
+     * and logs leaned against it - none, half a pyre, or all of it.
+     */
+    public static void beacon(Raster r, int stage) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.55;
+        Mat st = stone(0x8E877C, 0.28);
+        int ring = 13;
+        for (int i = 0; i < ring; i++) {
+            double a = 2 * Math.PI * i / ring;
+            double w = 0.20 + 0.07 * hash(i * 5 + 3);
+            r.ellipsoid(s.w(Math.cos(a) * 1.35, 0.10, Math.sin(a) * 1.35), s.wd(w, 0, 0),
+                    s.wd(0, 0.17 + 0.05 * hash(i * 3 + 1), 0), s.wd(0, 0, w), st);
+        }
+        // Old ash inside the ring.
+        r.ellipsoid(s.w(0, 0.02, 0), s.wd(1.15, 0, 0), s.wd(0, 0.04, 0), s.wd(0, 0, 1.15), ASH);
+        r.capsule(s.w(0, 0, 0), s.w(0, 2.7, 0), 0.07, POLE);
+        Mat[] logs = {Mat.of(0x7A5636), Mat.of(0x8A6440), Mat.of(0x684628)};
+        int n = stage == 0 ? 0 : stage == 1 ? 7 : 15;
+        for (int i = 0; i < n; i++) {
+            double a = i * 2.39996;
+            double foot = 0.75 + 0.22 * hash(i * 7 + 5);
+            double top = (stage == 1 ? 1.35 : 2.05) + 0.35 * hash(i * 11 + 2);
+            r.capsule(s.w(Math.cos(a) * foot, 0.06, Math.sin(a) * foot),
+                    s.w(Math.cos(a) * 0.09, top, Math.sin(a) * 0.09), 0.085, logs[i % 3]);
+        }
+        if (stage == 2) {
+            // Brushwood at the foot, and a rope to hold it all together.
+            for (int i = 0; i < 10; i++) {
+                double a = i * 0.628 + 0.2;
+                r.sphere(s.w(Math.cos(a) * 0.86, 0.16, Math.sin(a) * 0.86), 0.17, Mat.of(0x5C5A30));
+            }
+            for (int i = 0; i < 12; i++) {
+                double a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6;
+                r.capsule(s.w(Math.cos(a0) * 0.47, 1.25, Math.sin(a0) * 0.47),
+                        s.w(Math.cos(a1) * 0.47, 1.25, Math.sin(a1) * 0.47), 0.03, ROPE);
+            }
+        }
+    }
+
     /** A wayside shrine: a stone plinth, a little gabled roof over a carved figure, a candle. */
     public static void shrine(Raster r) {
         Structures s = new Structures(r, yaw(1));

@@ -166,6 +166,8 @@ public final class Settlement implements java.io.Serializable {
         public boolean tradeBack;
         /** What a trader carries out: 0 food (paid in timber), 1 timber, 2 iron (both paid in food); negative when he turned back unsold. */
         public int cargo;
+        /** The beacon he is carrying wood up to, or walking home from; null otherwise. */
+        public Landmarks.Site stoking;
 
         public static final int MAX_HEALTH = 100;
 
@@ -266,6 +268,10 @@ public final class Settlement implements java.io.Serializable {
     public float bridgeTimber;
     /** Game days the warning bell keeps ringing: an army is on its way. */
     public float warning;
+    /** Game days left on guard since a beacon was seen burning; its men fight the better for it. */
+    public float forewarned;
+    /** A beacon in this village's care that stands short of wood, or null. */
+    transient Landmarks.Site beaconDue;
     /** Days of sickness left; 0 when the village is well. */
     public float sickDays;
     /** Days the survivors of a sickness are spared another. */

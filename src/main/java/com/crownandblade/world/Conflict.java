@@ -222,9 +222,10 @@ public final class Conflict implements java.io.Serializable {
                 if (d < s.radius + SIEGE_REACH) {
                     s.attacker = b;
                     s.alarm = 0.6f;
-                } else if (d < s.radius + SIEGE_REACH + 50f) {
+                } else if (d < s.radius + SIEGE_REACH + (s.forewarned > 0f ? 100f : 50f)) {
                     // The bell: an army seen coming brings everyone in from
-                    // the fields before it arrives, not after.
+                    // the fields before it arrives, not after - and sooner
+                    // still when a beacon has already put them on guard.
                     s.warning = 0.3f;
                 }
             }
@@ -575,6 +576,14 @@ public final class Conflict implements java.io.Serializable {
         }
         if (bogT > 0.35f && !bow) {
             chance = Math.min(0.95f, chance + 0.08f * Math.min(1f, bogT));
+        }
+        // Men who saw the beacon stand waiting, not running out half dressed:
+        // harder to hit, and quicker with the first blow.
+        if (t instanceof Settlement.Villager && ((Settlement.Villager) t).home.forewarned > 0f) {
+            chance *= 0.88f;
+        }
+        if (u instanceof Settlement.Villager && ((Settlement.Villager) u).home.forewarned > 0f) {
+            edge *= 1.12f;
         }
         boolean hit = rng.nextFloat() < chance;
         int dmg = hit ? Math.round(u.damage() * edge * (0.8f + 0.4f * rng.nextFloat())) : 0;

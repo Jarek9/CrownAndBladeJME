@@ -49,6 +49,7 @@ public final class Region implements java.io.Serializable {
         Roads.lay(map, paths, settlements.all());
         // And the places older than the villages: a ruin, the stones, a shrine.
         map.setLandmarks(Landmarks.place(map, paths, settlements.all(), seed));
+        Beacons.place(map, paths, settlements.all(), seed);
         Set<String> used = new HashSet<>();
         for (Settlement s : settlements.all()) {
             String n;
@@ -138,6 +139,33 @@ public final class Region implements java.io.Serializable {
      * Hooks that are functions rather than data - who is at peace with whom
      * - and so are not saved; set again on creation and after loading.
      */
+    private transient Beacons beacons;
+
+    public Beacons beacons() {
+        return beacons;
+    }
+
+    /**
+     * The captain lights his own beacon: his villages are put on guard and
+     * his lieutenants break off and march to him.
+     *
+     * @return how many lieutenants are coming, or -1 when there is nothing to light
+     */
+    public int callToBeacon(Warband by) {
+        Landmarks.Site site = beacons.call(by);
+        if (site == null) {
+            return -1;
+        }
+        int n = 0;
+        for (Warband b : bands) {
+            if (b != by && b.faction == by.faction && b.alive() && !b.dissolved) {
+                b.orderMove(site.x + 3f, site.z + 3f);
+                n++;
+            }
+        }
+        return n;
+    }
+
     public void rewire() {
         settlements.deposits();
         settlements.setPathfinder(paths);
@@ -146,6 +174,11 @@ public final class Region implements java.io.Serializable {
             b.setPeace(peace);
         }
         settlements.setPeace(peace);
+        // A save from before the beacons gets its hills here.
+        Beacons.place(map, paths, settlements.all(), seed);
+        beacons = new Beacons(map, settlements, peace);
+        beacons.daily();
+        settlements.setBeacons(beacons);
     }
 
     // ------------------------------------------------------------- outlaws
@@ -480,6 +513,7 @@ public final class Region implements java.io.Serializable {
             b.advance(gameDays, fauna, marchFactor);
         }
         conflict.advance(gameDays, day);
+        beacons.advance(gameDays, bands);
         diplomacy.advance(gameDays);
         settlements.pedlars().advance(gameDays, settlements, map, paths, bands, player);
     }
@@ -745,6 +779,7 @@ public final class Region implements java.io.Serializable {
             quarters();
             garrisons();
             fortify();
+            beacons.daily();
             floods().day(com.crownandblade.core.GameClock.seasonOf(day), downpour ? 1f : 0f,
                     traits != null && traits.has(RegionTraits.Trait.WET));
         }

@@ -999,10 +999,18 @@ public class BattleState extends BaseAppState {
             Settlement near = nearestVillage(at[0], at[1]);
             log.post(I18n.get("msg.lake", map.lakeName(i), near == null ? "-" : near.name), at[0], at[1]);
         }
+        int beaconCount = 0;
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            if (l.kind == com.crownandblade.world.Landmarks.Kind.BEACON) {
+                beaconCount++;
+                continue;
+            }
             // The old places: worth knowing before the first march.
             Settlement near = nearestVillage(l.x, l.z);
             log.post(I18n.get(l.kind.key() + ".found", l.name, near == null ? "-" : near.name), l.x, l.z);
+        }
+        if (beaconCount > 0) {
+            log.post(I18n.get("msg.beacons", beaconCount));
         }
         int moors = Math.round(map.moorShare() * 100f);
         if (moors >= 4) {
@@ -1681,6 +1689,7 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.FIRE, earshot(site[0], site[1]));
             worldSprites.burning.add(new float[]{site[0], site[1], 0f});
         }
+        beaconNews();
         for (Object[] f : regionState.drainFortNews()) {
             com.crownandblade.world.Landmarks.Site site = (com.crownandblade.world.Landmarks.Site) f[0];
             Faction who = (Faction) f[1];
@@ -3061,8 +3070,63 @@ public class BattleState extends BaseAppState {
         if (!b.alive()) {
             return;
         }
+        int coming = regionState.callToBeacon(b);
+        if (coming >= 0) {
+            log.post(I18n.get("msg.beacon.called", coming), b.x(), b.z());
+            Sfx.play(Sfx.Cue.HORN);
+            return;
+        }
         if (regionState.burnBridge(b) == null) {
             log.post(I18n.get("msg.nobridge"));
+        }
+    }
+
+    private static final ColorRGBA BEACON_ORANGE = new ColorRGBA(1f, 0.55f, 0.12f, 1f);
+
+    /** Beacons lit, answered, pulled down and stacked again since the last frame. */
+    private void beaconNews() {
+        for (com.crownandblade.world.Beacons.News n : regionState.beacons().drainNews()) {
+            float x = n.site.x, z = n.site.z;
+            boolean ours = n.owner == Faction.PLAYER;
+            Warband by = n.band;
+            switch (n.kind) {
+                case SIGHTED:
+                    Sfx.play(Sfx.Cue.FIRE, earshot(x, z));
+                    if (ours) {
+                        String who = by.captain.name.isEmpty() ? I18n.get(by.faction.key()) : by.captain.name;
+                        log.post(I18n.get("msg.beacon.sighted", n.site.name, who), by.x(), by.z());
+                        minimap.ping(by.x(), by.z(), BELL_RED);
+                        minimap.ping(x, z, BEACON_ORANGE);
+                        Sfx.play(Sfx.Cue.HORN, 0.7f);
+                    } else if (by == band || by != null && by.faction == Faction.PLAYER) {
+                        log.post(I18n.get("msg.beacon.seen", n.site.name), x, z);
+                        minimap.ping(x, z, BEACON_ORANGE);
+                    }
+                    break;
+                case ANSWERED:
+                    Sfx.play(Sfx.Cue.FIRE, earshot(x, z));
+                    if (ours) {
+                        minimap.ping(x, z, BEACON_ORANGE);
+                    }
+                    break;
+                case CALLED:
+                    Sfx.play(Sfx.Cue.FIRE, earshot(x, z));
+                    minimap.ping(x, z, BEACON_ORANGE);
+                    break;
+                case PULLED_DOWN:
+                    if (ours || by != null && by.faction == Faction.PLAYER) {
+                        log.post(I18n.get(ours ? "msg.beacon.lost" : "msg.beacon.pulled", n.site.name), x, z);
+                        Sfx.play(Sfx.Cue.THUD, earshot(x, z));
+                    }
+                    dust.puff(x, z, 10);
+                    break;
+                case READY:
+                default:
+                    if (ours) {
+                        log.post(I18n.get("msg.beacon.ready", n.site.name), x, z);
+                    }
+                    break;
+            }
         }
     }
 
@@ -3565,6 +3629,13 @@ public class BattleState extends BaseAppState {
         java.util.List<float[]> figures = new java.util.ArrayList<>();
 
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            if (l.lit > 0f) {
+                // A burning beacon beats in fire colours.
+                float beat = 0.5f + 0.5f * (float) Math.sin(realTime * 7f);
+                dots.add(new float[]{l.x, l.z, 0.35f, 0.08f, 0.02f, 6.2f + beat});
+                dots.add(new float[]{l.x, l.z, 1f, 0.55f + 0.3f * beat, 0.12f, 4.4f + beat});
+                continue;
+            }
             // The old places as small stone-grey marks, under everything else.
             dots.add(new float[]{l.x, l.z, 0.12f, 0.10f, 0.08f, 3.4f});
             ColorRGBA held = l.owner == null ? null : l.owner.colour();

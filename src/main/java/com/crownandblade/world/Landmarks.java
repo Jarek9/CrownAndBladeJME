@@ -16,7 +16,9 @@ public final class Landmarks implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
 
     public enum Kind {
-        RUIN, STONES, SHRINE;
+        RUIN, STONES, SHRINE,
+        /** A pyre on a hilltop, lit to warn of an enemy; see {@link Beacons}. */
+        BEACON;
 
         public String key() {
             return "landmark." + name().toLowerCase(java.util.Locale.ROOT);
@@ -33,8 +35,17 @@ public final class Landmarks implements java.io.Serializable {
         public final int orientation;
         /** A ruin made good: who holds it, or null while it lies empty. */
         public Faction owner;
-        /** Rebuilding done, 0 a bare ruin .. 1 a fort with a palisade. */
+        /** Rebuilding done, 0 a bare ruin .. 1 a fort with a palisade; of a beacon, how much wood is stacked. */
         public float work;
+        /** Game days a beacon has yet to burn. */
+        public float lit;
+        /** Game days until a beacon answers another's fire; 0 when it has seen none. */
+        float answer;
+
+        /** A beacon with wood enough to be lit. */
+        public boolean stocked() {
+            return kind == Kind.BEACON && work >= 1f;
+        }
 
         /** Rebuilt and garrisoned by someone. */
         public boolean fortified() {
@@ -65,6 +76,28 @@ public final class Landmarks implements java.io.Serializable {
 
     public List<Site> all() {
         return sites;
+    }
+
+    void add(Site site) {
+        sites.add(site);
+    }
+
+    /** The beacon standing ready that would warn a village, the nearest to it, or null. */
+    public Site guarding(Settlement s) {
+        Site best = null;
+        float bestD = Beacons.GUARD;
+        for (Site b : sites) {
+            if (b.stocked() && b.lit <= 0f && b.owner == s.owner && b.distanceTo(s.x, s.z) < bestD) {
+                bestD = b.distanceTo(s.x, s.z);
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /** How hard a village is to take, in men, counting the warning a beacon would give it. */
+    public float defence(Settlement s) {
+        return Rival.defence(s) * (s.forewarned > 0f || guarding(s) != null ? 1.2f : 1f);
     }
 
     /** The nearest site of a kind within {@code reach} of a point, or null. */
@@ -110,6 +143,8 @@ public final class Landmarks implements java.io.Serializable {
                 return 8f;
             case STONES:
                 return 4f;
+            case BEACON:
+                return 2.5f;
             case SHRINE:
             default:
                 return 1.5f;
@@ -234,7 +269,7 @@ public final class Landmarks implements java.io.Serializable {
         return out;
     }
 
-    private float nearest(float x, float z) {
+    float nearest(float x, float z) {
         float d = Float.MAX_VALUE;
         for (Site s : sites) {
             d = Math.min(d, s.distanceTo(x, z));
@@ -242,12 +277,12 @@ public final class Landmarks implements java.io.Serializable {
         return d;
     }
 
-    private static boolean firm(BattleMap map, Pathfinder paths, int main, float x, float z) {
+    static boolean firm(BattleMap map, Pathfinder paths, int main, float x, float z) {
         return !map.isWater(Math.round(x), Math.round(z)) && map.marshAt(x, z) < 0.1f
                 && paths.openAt(x, z) && paths.componentAt(x, z) == main;
     }
 
-    private static boolean roomFor(BattleMap map, Pathfinder paths, int main, float x, float z, float r) {
+    static boolean roomFor(BattleMap map, Pathfinder paths, int main, float x, float z, float r) {
         Tracks tracks = map.tracks();
         for (int a = 0; a < 8; a++) {
             double ang = a * Math.PI / 4;
@@ -265,7 +300,7 @@ public final class Landmarks implements java.io.Serializable {
         return true;
     }
 
-    private static float nearVillage(List<Settlement> villages, float x, float z) {
+    static float nearVillage(List<Settlement> villages, float x, float z) {
         float d = Float.MAX_VALUE;
         for (Settlement v : villages) {
             d = Math.min(d, (float) Math.hypot(v.x - x, v.z - z) - v.radius);

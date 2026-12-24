@@ -251,12 +251,19 @@ public final class Sprites {
         return sheets.get("fort")[0];
     }
 
+    /** A hilltop beacon: 0 bare, 1 half a pyre, 2 ready to light. */
+    public Frame beacon(int stage) {
+        return sheets.get("beacon")[stage];
+    }
+
     public Frame landmark(com.crownandblade.world.Landmarks.Kind kind) {
         switch (kind) {
             case RUIN:
                 return sheets.get("ruin")[0];
             case STONES:
                 return sheets.get("stones")[0];
+            case BEACON:
+                return beacon(2);
             case SHRINE:
             default:
                 return sheets.get("shrine")[0];
@@ -550,6 +557,10 @@ public final class Sprites {
             jobs.add(new Job("boulder", v, 1.6, 1.4, SCALE, r -> Structures.boulder(r, vv)));
         }
         jobs.add(new Job("stones", 0, 5.2, 3.0, SCALE, Structures::stones));
+        for (int st = 0; st < 3; st++) {
+            final int stage = st;
+            jobs.add(new Job("beacon", st, 1.9, 3.2, SCALE, r -> Structures.beacon(r, stage)));
+        }
         jobs.add(new Job("shrine", 0, 1.0, 2.6, SCALE, Structures::shrine));
         jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
         for (int f = 0; f < Structures.BANNER_FRAMES; f++) {
