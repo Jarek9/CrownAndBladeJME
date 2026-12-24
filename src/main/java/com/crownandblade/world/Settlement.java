@@ -100,6 +100,8 @@ public final class Settlement implements java.io.Serializable {
         /** Game days of fire left; zero when not burning. */
         public float burning;
         public boolean ruined;
+        /** How far the fire has been put out by the villagers' buckets, 0..1. */
+        public float doused;
     }
 
     /**
@@ -174,6 +176,10 @@ public final class Settlement implements java.io.Serializable {
         public Landmarks.Site stoking;
         /** Off to work at the village's trade house, or at it. */
         public boolean crafting;
+        /** Off to the orchard for fruit, at it, or bringing it home. */
+        public boolean picking;
+        /** At a fire: a full bucket on the way to it, or an empty one on the way back to the well. */
+        public boolean bucket;
         /** A trader who has paid to be let over a held crossing pays once a journey. */
         boolean tolled;
         /** Which way of the journey he has planned: 0 none, 1 out, 2 home. */
@@ -728,6 +734,26 @@ public final class Settlement implements java.io.Serializable {
     private static final float HALL_SKILL = 1.1f;
     /** Timber to fit the trade house out for another trade, and the chance of it on a day. */
     private static final float REFIT_WOOD = 8f, REFIT_CHANCE = 0.12f;
+
+    /** Trees of the village's orchard as {x, z, form}; null for a village without. */
+    public List<float[]> orchard;
+    /** Where the orchard lies and how far it reaches, {x, z, radius}. */
+    float[] orchardAt;
+    /** Whether a place for one has been looked for, and whether wild trees there have been cut. */
+    boolean orchardTried, orchardCleared;
+    /** Food still hanging in it; and the year it last bore. */
+    public float fruit;
+    int fruitYear = -1;
+
+    /** A house on fire, or null. */
+    House alight() {
+        for (House h : houses) {
+            if (h.burning > 0f && !h.ruined) {
+                return h;
+            }
+        }
+        return null;
+    }
 
     /** What a village builds its houses of: whatever lies nearest. */
     public enum Style {

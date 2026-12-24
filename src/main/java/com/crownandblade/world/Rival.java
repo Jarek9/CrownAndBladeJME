@@ -282,6 +282,9 @@ public final class Rival implements java.io.Serializable {
         if (raidMarket(day, mine)) {
             return;
         }
+        if (raidHall(day, mine)) {
+            return;
+        }
         // Each candidate is weighed by distance, by how many men would stand
         // against him there, and by what it is worth - a big, rich village
         // is worth a longer ride; a well-defended one waits until he is
@@ -580,10 +583,64 @@ public final class Rival implements java.io.Serializable {
         return true;
     }
 
+    /** Day before which he plans no other raid on a trade house. */
+    private double nextTorch;
+    private static final double TORCH_REST = 30, FIRST_TORCH = 40;
+    private static final float TORCH_CHANCE = 0.35f, TORCH_REACH = 130f;
+
+    /**
+     * An enemy lord's smithy arms his men and his granary feeds them. A
+     * village too strong to take can still be hurt: in, fire to the roof of
+     * its trade house, and out before its lord comes. A smithy first, and
+     * one working to order before any other.
+     */
+    private boolean raidHall(double day, float mine) {
+        Settlement now = band.targetVillage();
+        if (now != null && band.raiding(now)) {
+            if (!watched(now.x, now.z, now.owner, mine)) {
+                return true;
+            }
+            // Their lord is there after all.
+            band.endRaid();
+            return true;
+        }
+        if (day < nextTorch || day < FIRST_TORCH || winter || band.strength() < 5 || now != null
+                || band.condition() < 0.6f || rng.nextFloat() > TORCH_CHANCE) {
+            return false;
+        }
+        Settlement best = null;
+        float bestScore = 0f;
+        for (Settlement s : settlements.all()) {
+            Settlement.House h = s.hall();
+            if (!s.owner.isLord() || s.owner == band.faction || diplomacy.atPeace(band.faction, s.owner) || !s.reachable
+                    || h == null || !s.keeps(h.trade) || s.population() == 0 || s.sickDays > 0f
+                    || watched(s.x, s.z, s.owner, mine) || s.defenders() > band.strength() * 1.5f) {
+                continue;
+            }
+            float d = band.captain.distanceTo(s.x, s.z);
+            float score = (h.trade == Settlement.Craft.MINING ? 2f : 1f) * (s.orderLeft > 0 ? 1.6f : 1f)
+                    * (1f + 0.5f * s.prosperity) * (1f - d / TORCH_REACH);
+            if (score > bestScore) {
+                bestScore = score;
+                best = s;
+            }
+        }
+        if (best == null || !band.orderRaid(best)) {
+            return false;
+        }
+        campSite = null;
+        nextTorch = day + TORCH_REST;
+        return true;
+    }
+
     private boolean watched(Landmarks.Site s, float mine) {
+        return watched(s.x, s.z, s.owner, mine);
+    }
+
+    private boolean watched(float x, float z, Faction owner, float mine) {
         float guard = 0f;
         for (Warband b : bands) {
-            if (b.alive() && b.faction == s.owner && b.captain.distanceTo(s.x, s.z) < WATCHED) {
+            if (b.alive() && b.faction == owner && b.captain.distanceTo(x, z) < WATCHED) {
                 guard += b.might();
             }
         }

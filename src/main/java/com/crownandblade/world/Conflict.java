@@ -344,7 +344,44 @@ public final class Conflict implements java.io.Serializable {
         }
     }
 
+    /** Trade houses fired by raiders since the last call, as {village, band}. */
+    private transient List<Object[]> raids;
+
+    public List<Object[]> drainRaids() {
+        if (raids == null) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = raids;
+        raids = null;
+        return out;
+    }
+
+    /** Chance a day that raiders at its door get the trade house to burn. */
+    private static final float TORCH = 3f;
+
     private void arson(Settlement s, Warband b, float gameDays) {
+        if (b.raiding(s)) {
+            Settlement.House h = s.hall();
+            if (h == null || h.ruined || h.burning > 0f) {
+                b.endRaid();
+                return;
+            }
+            boolean close = b.captain.distanceTo(h.x, h.z) < 9f;
+            for (Warband.Soldier sol : b.soldiers()) {
+                close |= !sol.deserted && sol.distanceTo(h.x, h.z) < 6f;
+            }
+            if (close && rng.nextFloat() < TORCH * gameDays) {
+                h.burning = 2.5f + rng.nextFloat() * 1.5f;
+                h.doused = 0f;
+                events.add(new Event(EventKind.BURN, h.x, h.z, s.owner, s.name));
+                if (raids == null) {
+                    raids = new ArrayList<>();
+                }
+                raids.add(new Object[]{s, b});
+                b.endRaid();
+            }
+            return;
+        }
         for (Settlement.House h : s.houses) {
             if (h.ruined || h.burning > 0f) {
                 continue;

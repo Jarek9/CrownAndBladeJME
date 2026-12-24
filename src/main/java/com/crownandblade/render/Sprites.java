@@ -555,6 +555,11 @@ public final class Sprites {
         return sheets.get("hall")[((ruined ? 1 : snowy ? 2 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
     }
 
+    /** A tree of a village orchard; {@code state} as in Trees.fruit. */
+    public Frame fruit(int state, int variant) {
+        return sheets.get("fruit")[state * Trees.FRUIT_VARIANTS + Math.floorMod(variant, Trees.FRUIT_VARIANTS)];
+    }
+
     /** One market stall, for a village square. */
     public Frame stall() {
         return sheets.get("stall")[0];
@@ -576,6 +581,13 @@ public final class Sprites {
                     jobs.add(new Job("hall", (st * Structures.TRADES + t) * 8 + o, 4.3, 5.0, SCALE,
                             r -> Structures.hall(r, trade, oo, state == 1, state == 2)));
                 }
+            }
+        }
+        for (int st = 0; st < Trees.FRUIT_STATES; st++) {
+            for (int v = 0; v < Trees.FRUIT_VARIANTS; v++) {
+                final int state = st, vv = v;
+                jobs.add(new Job("fruit", st * Trees.FRUIT_VARIANTS + v, 1.8, 3.6, SCALE,
+                        r -> Trees.fruit(r, state, vv)));
             }
         }
         jobs.add(new Job("stall", 0, 1.9, 2.8, SCALE, Structures::stall));
@@ -721,7 +733,29 @@ public final class Sprites {
         int page = -1, x = PAGE, y = 0, shelf = 0;
         int[] colour = null;
         byte[] aux = null;
+        // The same picture is kept once: a man lying dead looks alike in the
+        // last frames of his fall, a barn alike in two of its forms. Equal
+        // ones have equal sizes, so the sort has brought them close together.
+        Map<Long, List<Job>> kept = new HashMap<>();
         for (Job j : order) {
+            long print = 31L * java.util.Arrays.hashCode(j.argb) + java.util.Arrays.hashCode(j.team);
+            List<Job> alike = kept.computeIfAbsent(print, k -> new ArrayList<>(1));
+            Job twin = null;
+            for (Job o : alike) {
+                if (o.w == j.w && o.h == j.h && java.util.Arrays.equals(o.argb, j.argb)
+                        && java.util.Arrays.equals(o.team, j.team) && java.util.Arrays.equals(o.shadow, j.shadow)) {
+                    twin = o;
+                    break;
+                }
+            }
+            if (twin != null) {
+                j.frame = twin.frame;
+                j.argb = null;
+                j.team = null;
+                j.shadow = null;
+                continue;
+            }
+            alike.add(j);
             int w = j.w + PAD * 2, h = j.h + PAD * 2;
             if (x + w > PAGE) {
                 x = 0;
@@ -754,7 +788,8 @@ public final class Sprites {
             j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0);
             x += w;
             shelf = Math.max(shelf, h);
-            // Release the per-frame copies as soon as they are in the page.
+        }
+        for (Job j : order) {
             j.argb = null;
             j.team = null;
             j.shadow = null;

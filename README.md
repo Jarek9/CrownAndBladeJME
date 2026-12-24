@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update135** (2026-12-24)
+Ostatnia aktualizacja: **update136** (2026-12-24)
 
 ---
 
@@ -447,6 +447,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** też zamawiają broń we własnych wioskach, gdy mają nieuzbrojonych ludzi i nadmiar żywności.
 - **Próby:** `StyleTest`: 477 wiosek: 180 szachulcowych, 98 kamiennych, 21 trzcinowych, 178 z bali. `OrderTest`: 6 regionów, pierwsza sztuka po 4 dniach, całość po 11–13. Stanowisko przy domu rzemiosła obsadzone przez ok. 45% czasu. W 36 regionach średnia ludność to 134 wobec 139 przed zmianą, w granicach rozrzutu. Atlas ma 5 stron zamiast 4.
 
+**Sady, wypady i gaszenie pożarów (update136)**
+- **Świat: sady** (`Settlement.orchard`, `Trees.fruit`): część wiosek na otwartych polach ma obok sad, 10 jabłoni w dwóch rzędach. Drzewa kwitną wiosną na biało i różowo, jesienią wiszą na nich jabłka, zimą są gołe. Dzikie rośliny tam nie wyrastają (`BattleMap.reserve`). Starsze zapisy dostają sady przy wczytaniu.
+- **Gospodarka:** sad rodzi raz w roku 18 żywności. Czego ludzie nie zbiorą do zimy, przepada.
+- **Mieszkańcy:** jesienią do trzech osób naraz zbiera jabłka (`Villager.picking`). Gdy pali się dom, a wróg już odszedł, do ośmiu osób biega z wiadrami między studnią a ogniem (`Settlements.fightFire`). Ugaszenie zajmuje ok. 1,5 dnia, a dom spala się po 2,5–4.
+- **Gracz: wypad.** Shift+PPM na wrogiej wiosce: drużyna podpala dom rzemiosła i wraca tam, skąd ruszyła, bez zajmowania wioski (`Warband.orderRaid`). Dzwon bije i milicja staje jak przy każdym ataku. Po wypadzie wraca poprzednia postawa.
+- **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
+- **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
+- **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -605,7 +614,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update132 | Żywe szlaki handlowe: handlarze omijający cło, targi przy uczęszczanych drogach, łupienie targów, cło zależne od postawy; dokończone kroki zwierząt i poprawiona poświata ognia. |
 | update133 | Patrole po wioskach i targach (U), wypady rywali na niestrzeżone targi, handlarze przystający przy kramach, gwar targu. |
 | update134 | Domy rzemiosła: spichlerz, dom rybacki, dom myśliwski, tartak i kuźnia odróżniają osady i dają im korzyści; dobrobyt przy targu, trasa patrolu na minimapie. Paczka zawiera też zmiany z update132. |
-| **update135** | Domy zależne od okolicy (szachulec, kamień, trzcina, bale), ludzie pracujący przy domach rzemiosła, broń na zamówienie dla gracza i rywali. |
+| update135 | Domy zależne od okolicy (szachulec, kamień, trzcina, bale), ludzie pracujący przy domach rzemiosła, broń na zamówienie dla gracza i rywali. |
+| **update136** | Sady przy wioskach, wypady palące domy rzemiosła (gracz i rywale), gaszenie pożarów wiadrami, atlas mniejszy o stronę. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -713,8 +723,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
 
-1. **Optymalizacja**: mniej kierunków dla rzadkich budynków, żeby atlas zmieścił się znów na 4 stronach; pomiar pamięci.
-2. **Frakcje i konflikty**: rywale palą domy rzemiosła gracza, żeby osłabić jego zbrojenia, a gracz widzi na karcie rywala, z których wiosek ma broń.
+1. **Świat i osady**: pastwiska z płotami i ule przy wrzosowiskach jako kolejne znaki okolicy, z miodem i serem w handlu.
+2. **Gracz i konflikty**: straż zostawiana w wiosce (kilku ludzi drużyny), która odstrasza wypady i broni domu rzemiosła.
 
 ---
 

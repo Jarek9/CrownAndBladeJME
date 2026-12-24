@@ -792,6 +792,27 @@ public final class BattleMap implements java.io.Serializable {
         return best;
     }
 
+    /** Ground set aside where nothing wild takes root, as circles {x, z, radius}; laid out again on load. */
+    private transient List<float[]> reserved;
+
+    void reserve(float x, float z, float radius) {
+        if (reserved == null) {
+            reserved = new java.util.ArrayList<>();
+        }
+        reserved.add(new float[]{x, z, radius});
+    }
+
+    public boolean reservedAt(float x, float z) {
+        if (reserved != null) {
+            for (float[] c : reserved) {
+                if ((c[0] - x) * (c[0] - x) + (c[1] - z) * (c[1] - z) < c[2] * c[2]) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Which way the river nearest to (x, z) runs there, as a unit vector; null with no river. */
     public float[] riverTangent(float x, float z) {
         if (rivers == null) {

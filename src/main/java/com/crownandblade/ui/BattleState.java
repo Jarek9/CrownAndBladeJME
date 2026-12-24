@@ -1535,6 +1535,7 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setFloat("Snow", snow);
         terrain.getMaterial().setFloat("Frost", frost(snow));
         worldSprites.setSnow(snow);
+        worldSprites.setSeason(clock.season());
         worldSprites.setAir(airWind(), hearthFires());
         // Trees and grass move with the same wind as the chimney smoke.
         float windNow = 0.3f + 0.7f * airWind();
@@ -1719,6 +1720,28 @@ public class BattleState extends BaseAppState {
                     site.x, site.z);
             if (who == band.faction) {
                 Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
+            }
+        }
+        for (Object[] f : settlements.drainFireNews()) {
+            if (f[0] == null) {
+                Sfx.play(Sfx.Cue.SPLASH, earshot((Float) f[1], (Float) f[2]) * 0.5f);
+                continue;
+            }
+            Settlement s = (Settlement) f[0];
+            Settlement.House h = (Settlement.House) f[1];
+            dust.puff(h.x, h.z, 14);
+            if (s.owner == Faction.PLAYER) {
+                log.post(I18n.get("msg.firesaved", s.name), h.x, h.z);
+            }
+        }
+        for (Object[] f : regionState.conflict.drainRaids()) {
+            Settlement s = (Settlement) f[0];
+            Warband by = (Warband) f[1];
+            if (s.owner == Faction.PLAYER || by.faction == Faction.PLAYER) {
+                String house = I18n.get("hall." + s.hall().trade.name().toLowerCase(java.util.Locale.ROOT));
+                log.post(I18n.get(by.faction == Faction.PLAYER ? "msg.raid.done" : "msg.raid.suffered", s.name, house),
+                        s.x, s.z);
+                minimap.ping(s.x, s.z, BELL_RED);
             }
         }
         for (Object[] d : regionState.drainDeliveries()) {
@@ -1922,6 +1945,12 @@ public class BattleState extends BaseAppState {
                     boolean empty = hit.settlement.population() == 0;
                     if (hit.settlement.owner.isRival() && !empty) {
                         breakTruce(hit.settlement.owner);
+                    }
+                    if (forced && !empty) {
+                        // With Shift: not to take the place, only to burn its trade house.
+                        boolean off = band.orderRaid(hit.settlement);
+                        log.post(I18n.get(off ? "msg.raid" : "msg.noraid", hit.settlement.name), hit.x, hit.z);
+                        return;
                     }
                     band.orderAttack(hit.settlement);
                     log.post(I18n.get(empty ? "msg.claimempty"

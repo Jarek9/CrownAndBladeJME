@@ -215,6 +215,54 @@ public final class Warband implements java.io.Serializable {
         replan();
         avoid = null;
         guarded = null;
+        if (raid) {
+            // However a raid ends, the men go back to the orders they had.
+            raid = false;
+            if (posture == Posture.AGGRESSIVE && before != null) {
+                posture = before;
+            }
+        }
+    }
+
+    /** On a raid: in, fire to the trade house, and out again the way he came. */
+    private boolean raid;
+    private float raidFromX, raidFromZ;
+    private Posture before;
+
+    /**
+     * Rides at a village not to take it but to burn the house of its trade.
+     * The bell rings and the militia turns out as for any attack; once the
+     * roof is alight the band makes off.
+     *
+     * @return false when there is nothing there to burn
+     */
+    public boolean orderRaid(Settlement s) {
+        Settlement.House h = s.hall();
+        if (h == null || h.ruined || h.burning > 0f || s.population() == 0) {
+            return false;
+        }
+        if (raiding(s)) {
+            return true;
+        }
+        Posture mood = posture;
+        orderAttack(s);
+        raid = true;
+        before = mood;
+        posture = Posture.AGGRESSIVE;
+        raidFromX = captain.x;
+        raidFromZ = captain.z;
+        orderX = h.x;
+        orderZ = h.z;
+        return true;
+    }
+
+    public boolean raiding(Settlement s) {
+        return raid && order == Order.ATTACK_VILLAGE && village == s;
+    }
+
+    /** The deed is done, by him or by someone else: away. */
+    void endRaid() {
+        retreatTo(raidFromX, raidFromZ);
     }
 
     private void replan() {
@@ -1522,7 +1570,7 @@ public final class Warband implements java.io.Serializable {
                 // The captain directs from the edge; his men do the fighting.
                 // He rides into the village with his men; only a peaceful
                 // persuader waits at the edge.
-                stopAt = village == null ? 1.2f
+                stopAt = village == null ? 1.2f : raid ? 4f
                         : (village.population() == 0 ? 1.5f
                         : (posture == Posture.PASSIVE ? village.radius + 14f : village.radius * 0.6f));
                 break;

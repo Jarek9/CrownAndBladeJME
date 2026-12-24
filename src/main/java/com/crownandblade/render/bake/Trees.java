@@ -293,6 +293,67 @@ public final class Trees {
 
     // ---------------------------------------------------------- broadleaf
 
+    /** Forms of an orchard tree, and its states: the four seasons, and autumn once the fruit is in. */
+    public static final int FRUIT_VARIANTS = 3, FRUIT_STATES = 5;
+
+    /** A low, round-headed apple tree: white with blossom in spring, hung with red in autumn. */
+    public static void fruit(Raster r, int state, int variant) {
+        Trees t = new Trees(r, 0x9E3779B97F4A7C15L * (variant + 11));
+        r.ink = 0.45;
+        double height = 1.0 + t.rnd(1) * 0.15;
+        V fork = V.of((t.rnd(2) - 0.5) * 0.16, height, (t.rnd(3) - 0.5) * 0.16);
+        r.capsule(V.of(0, 0, 0), fork, 0.13, 0.10, BARK);
+        V[] tips = new V[5];
+        for (int i = 0; i < tips.length; i++) {
+            double a = i * Math.PI * 2 / tips.length + t.rnd(10 + i) * 0.7;
+            tips[i] = fork.add(V.of(Math.cos(a) * 0.72, 0.62 + t.rnd(20 + i) * 0.35, Math.sin(a) * 0.72));
+            r.capsule(fork, tips[i], 0.075, 0.035, BARK);
+        }
+        if (state == WINTER) {
+            Mat snow = Mat.of(0xEEF2F8);
+            for (int i = 0; i < tips.length; i++) {
+                for (int k = 0; k < 4; k++) {
+                    double a = t.rnd(60 + i * 7 + k) * Math.PI * 2;
+                    r.capsule(tips[i], tips[i].add(V.of(Math.cos(a) * 0.36, 0.16 + t.rnd(80 + i * 7 + k) * 0.3,
+                            Math.sin(a) * 0.36)), 0.028, 0.010, BARK);
+                }
+                r.capsule(tips[i], tips[i].lerp(fork, 0.4).add(V.UP, 0.04), 0.035, 0.025, snow);
+            }
+            return;
+        }
+        boolean blossom = state == SPRING;
+        int leaf = blossom ? 0x7E9A4C : state == SUMMER ? 0x4E7A34 : 0x8A8A38;
+        Mat crown = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double n = noise(x * 5 + variant * 9, y * 5, z * 5), f = noise(x * 17, y * 17 + variant, z * 17);
+            boolean petal = blossom && f > 0.36;
+            int rgb = petal ? (f > 0.62 ? 0xFBF2F2 : 0xF2CCD4) : leaf;
+            double k = petal ? 0.90 + 0.14 * n : 0.70 + 0.5 * n;
+            out[0] = ((rgb >> 16) & 255) / 255.0 * k;
+            out[1] = ((rgb >> 8) & 255) / 255.0 * k;
+            out[2] = (rgb & 255) / 255.0 * k;
+        });
+        V mid = fork.add(V.of(0, 0.75, 0));
+        r.ellipsoid(mid, V.of(0.86, 0, 0), V.of(0, 0.62, 0), V.of(0, 0, 0.86), crown);
+        for (V tip : tips) {
+            double rad = 0.44 + t.rnd(40 + (int) (tip.x * 50)) * 0.12;
+            r.ellipsoid(tip, V.of(rad, 0, 0), V.of(0, rad * 0.85, 0), V.of(0, 0, rad), crown);
+        }
+        if (state == AUTUMN) {
+            // Apples over the crown, more of them on the side one sees, and
+            // a few in the grass.
+            for (int i = 0; i < 26; i++) {
+                double a = t.rnd(200 + i) * Math.PI * 2, up = t.rnd(240 + i) * 1.1 - 0.25;
+                double c = Math.sqrt(Math.max(0, 1 - up * up * 0.8));
+                r.sphere(mid.add(V.of(Math.cos(a) * c * 1.12, up * 0.72, Math.sin(a) * c * 1.12)), 0.085,
+                        Mat.of(i % 4 == 0 ? 0xE0A83C : 0xC43228));
+            }
+            for (int i = 0; i < 4; i++) {
+                double a = t.rnd(300 + i) * Math.PI * 2;
+                r.sphere(V.of(Math.cos(a) * 0.8, 0.07, Math.sin(a) * 0.8), 0.075, Mat.of(0xB83A2A));
+            }
+        }
+    }
+
     private void broadleaf(int season, int variant) {
         double height = 3.6 * (0.9 + rnd(4) * 0.15);
         V crown = V.of((rnd(5) - 0.5) * 0.3, height * 0.66, (rnd(6) - 0.5) * 0.3);

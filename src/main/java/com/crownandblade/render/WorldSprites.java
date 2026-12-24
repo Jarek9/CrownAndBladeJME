@@ -163,6 +163,9 @@ public final class WorldSprites {
             body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
             item = v.militia ? itemOf(v.weapon)
                     : v.crafting && v.working ? benchTool(v.home)
+                    // Stooping for apples, then home with a basket.
+                    : v.picking ? v.working ? Figure.Item.KNIFE : Figure.Item.HOE
+                    : v.act == Unit.Act.CARRY && !v.carrying ? Figure.Item.HOE
                     : v.job == Settlement.Job.HUNTER ? huntingItem(v.weapon) : toolOf(v.job);
         } else if (u instanceof com.crownandblade.world.Pedlars.Pedlar) {
             // A pedlar: a man with a belt knife and a bundle on his back.
@@ -432,6 +435,9 @@ public final class WorldSprites {
                 fields(map, s);
                 structures(map, s, realTime);
             }
+            if (s.orchard != null) {
+                orchard(map, s);
+            }
             if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
                 batch.add(sprites.mill(o), s.mill[0], map.elevationAt(s.mill[0], s.mill[1]), s.mill[1], 1f,
@@ -638,6 +644,25 @@ public final class WorldSprites {
     }
 
     /** Crops in rows across each plot, at the stage the field has reached. */
+    private com.crownandblade.core.GameClock.Season season = com.crownandblade.core.GameClock.Season.SUMMER;
+
+    public void setSeason(com.crownandblade.core.GameClock.Season season) {
+        this.season = season;
+    }
+
+    private void orchard(BattleMap map, Settlement s) {
+        int state = season.ordinal();
+        if (season == com.crownandblade.core.GameClock.Season.AUTUMN && s.fruit < 1f) {
+            state = com.crownandblade.render.bake.Trees.FRUIT_STATES - 1;
+        }
+        for (float[] t : s.orchard) {
+            if (seen(t[0], t[1], 4f)) {
+                batch.add(sprites.fruit(state, (int) t[2]), t[0], map.elevationAt(t[0], t[1]), t[1], 1f,
+                        ColorRGBA.White, LIFT_SMALL);
+            }
+        }
+    }
+
     private void fields(BattleMap map, Settlement s) {
         for (Settlement.Field f : s.fields) {
             float ca = (float) Math.cos(f.angle), sa = (float) Math.sin(f.angle);

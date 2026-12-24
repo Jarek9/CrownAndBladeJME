@@ -143,7 +143,7 @@ public final class Settlements implements java.io.Serializable {
         }
         for (Settlement.Villager v : s.villagers) {
             if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
-                    && !v.crafting
+                    && !v.crafting && !v.picking
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 float load = Math.min(14f, s.food - pop * 3f);
                 s.food -= load;
@@ -216,7 +216,7 @@ public final class Settlements implements java.io.Serializable {
         }
         for (Settlement.Villager v : s.villagers) {
             if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
-                    && !v.crafting
+                    && !v.crafting && !v.picking
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 if (cargo == 1) {
                     s.wood -= spare;
@@ -237,6 +237,186 @@ public final class Settlements implements java.io.Serializable {
             }
         }
         return false;
+    }
+
+    /** Trees in an orchard, and the food each bears in a year. */
+    private static final int ORCHARD_ROWS = 2, ORCHARD_FILES = 5;
+    private static final float FRUIT_PER_TREE = 1.8f;
+    /** A basketful, and the most people picking at once. */
+    private static final float BASKET = 1.8f;
+    private static final int PICKERS = 3;
+
+    /**
+     * Lays out an orchard beside a farming village: two rows of apple trees
+     * on level open ground outside the ring of houses, clear of fields,
+     * roads and other people's land.
+     */
+    private void plantOrchard(Settlement s) {
+        s.orchardTried = true;
+        Settlement.House hall = s.hall();
+        boolean farms = hall != null && hall.trade == Settlement.Craft.FARMING;
+        if (!farms && !(s.style == Settlement.Style.FRAMED && s.id % 2 == 0)) {
+            return;
+        }
+        for (int k = 0; k < 48; k++) {
+            double a = k * 2.39996;
+            float d = s.radius + 21f + (k % 4) * 4f;
+            float cx = s.x + (float) Math.cos(a) * d, cz = s.z + (float) Math.sin(a) * d;
+            boolean clear = true;
+            for (Settlement o : settlements) {
+                clear &= o == s || Math.hypot(o.x - cx, o.z - cz) > o.radius + 26f;
+                for (Settlement.Field f : o.fields) {
+                    clear &= Math.hypot(f.x - cx, f.z - cz) > Math.max(f.halfWidth, f.halfDepth) + 8.5f;
+                }
+                for (Settlement.House h : o.houses) {
+                    clear &= Math.hypot(h.x - cx, h.z - cz) > 11f;
+                }
+            }
+            if (!clear || map.landmarks().occupied(cx, cz, 9f)) {
+                continue;
+            }
+            // The rows run along the slope of the ring, square to the village.
+            float ux = (float) -Math.sin(a), uz = (float) Math.cos(a), vx = (float) Math.cos(a), vz = (float) Math.sin(a);
+            List<float[]> trees = new ArrayList<>();
+            float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
+            for (int row = 0; row < ORCHARD_ROWS; row++) {
+                for (int file = 0; file < ORCHARD_FILES; file++) {
+                    float along = (file - (ORCHARD_FILES - 1) * 0.5f) * 3.1f, across = (row - 0.5f) * 3.6f;
+                    float x = cx + ux * along + vx * across, z = cz + uz * along + vz * across;
+                    if (x < 4f || z < 4f || x > BattleMap.VERTS - 5 || z > BattleMap.VERTS - 5
+                            || !Unit.passable(map, x, z, false) || map.marshAt(x, z) > 0.1f
+                            || map.tracks().roadAt(x, z) > 0.05f || map.isCrossing(x, z)) {
+                        clear = false;
+                        break;
+                    }
+                    low = Math.min(low, map.elevationAt(x, z));
+                    high = Math.max(high, map.elevationAt(x, z));
+                    trees.add(new float[]{x, z, (row * 7 + file * 5 + s.id) % 3});
+                }
+            }
+            if (!clear || high - low > 2.6f) {
+                continue;
+            }
+            s.orchard = trees;
+            s.orchardAt = new float[]{cx, cz, 9f};
+            return;
+        }
+    }
+
+    /** Fruit sets once a year, and what is not picked by winter is lost. */
+    private void bear(Settlement s, double day) {
+        if (s.orchard == null) {
+            return;
+        }
+        int year = (int) (day / 160.0);
+        if (season == GameClock.Season.AUTUMN && s.fruitYear != year) {
+            s.fruitYear = year;
+            s.fruit = s.orchard.size() * FRUIT_PER_TREE;
+        } else if (season == GameClock.Season.WINTER) {
+            s.fruit = 0f;
+        }
+    }
+
+    /** Sends someone to pick apples, while there are any and not too many are at it. */
+    private boolean toOrchard(Settlement s, Settlement.Villager v) {
+        if (s.orchard == null || s.fruit < 1f || v.hasBoat || s.alarm > 0f || s.warning > 0f || s.sickDays > 0f) {
+            return false;
+        }
+        int out = 0;
+        for (Settlement.Villager o : s.villagers) {
+            if (o.picking && o.alive()) {
+                out++;
+            }
+        }
+        if (out >= PICKERS) {
+            return false;
+        }
+        float[] tree = s.orchard.get(rng.nextInt(s.orchard.size()));
+        v.picking = true;
+        v.hasWorkSite = true;
+        v.targetX = tree[0] + 0.7f;
+        v.targetZ = tree[1] + 0.7f;
+        return true;
+    }
+
+    private boolean picking(Settlement s, Settlement.Villager v) {
+        if (!v.picking) {
+            return false;
+        }
+        if (v.working) {
+            if (v.workLeft > 0f) {
+                return true;
+            }
+            v.working = false;
+            v.load = Math.min(BASKET, s.fruit);
+            s.fruit -= v.load;
+            v.carrying = v.load > 0f;
+            v.targetX = s.x;
+            v.targetZ = s.z;
+            return true;
+        }
+        if (Math.abs(v.x - v.targetX) >= 2f || Math.abs(v.z - v.targetZ) >= 2f) {
+            return true;
+        }
+        if (v.carrying || s.fruit <= 0f || Math.abs(v.targetX - s.x) + Math.abs(v.targetZ - s.z) < 1f) {
+            if (v.carrying) {
+                s.food += v.load;
+                s.credit(Settlement.Craft.FARMING, v.load);
+            }
+            v.carrying = false;
+            v.load = 0f;
+            v.picking = false;
+            v.hasWorkSite = false;
+            return true;
+        }
+        v.working = true;
+        v.workLeft = 0.5f;
+        return true;
+    }
+
+    /** People at a fire at once; what one bucket does; and how fast they run with it. */
+    private static final int BUCKETS = 8;
+    private static final float BUCKET = 0.11f, RUN = 1.8f;
+    private transient List<Object[]> fireNews;
+
+    /** Fires put out since the last call as {village, house}; and buckets thrown as {null, x, z}. */
+    public List<Object[]> drainFireNews() {
+        if (fireNews == null) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = fireNews;
+        fireNews = null;
+        return out;
+    }
+
+    /** One villager at a fire: to the well, to the flames and back, until it is out. */
+    private void fightFire(Settlement s, Settlement.House h, Settlement.Villager v, int place, float gameDays) {
+        v.working = false;
+        double a = place * 0.785 + 0.4;
+        float ring = v.bucket ? 3.4f : 1.5f;
+        float gx = (v.bucket ? h.x : s.x) + (float) Math.cos(a) * ring;
+        float gz = (v.bucket ? h.z : s.z) + (float) Math.sin(a) * ring;
+        float moved = v.walkRouted(map, paths, gx, gz, WALK_SPEED * RUN, gameDays, 0.7f, false);
+        if (moved > 0f) {
+            v.setAct(v.bucket ? Unit.Act.CARRY : Unit.Act.WALK);
+            return;
+        }
+        if (v.bucket) {
+            v.face(h.x - v.x, h.z - v.z);
+            if (v.distanceTo(h.x, h.z) < 6f) {
+                h.doused += BUCKET;
+                if (fireNews == null) {
+                    fireNews = new ArrayList<>();
+                }
+                fireNews.add(new Object[]{null, v.x, v.z});
+                if (h.doused >= 1f) {
+                    h.burning = 0f;
+                    h.doused = 0f;
+                    fireNews.add(new Object[]{s, h});
+                }
+            }
+        }
+        v.bucket = !v.bucket;
     }
 
     /** Days the trade house stands empty before someone is taken off other work for it. */
@@ -826,10 +1006,17 @@ public final class Settlements implements java.io.Serializable {
                     backToWork(s);
                 }
             }
-            int huddle = 0;
+            int huddle = 0, buckets = 0;
+            Settlement.House fire = alarmed ? null : s.alight();
             for (Settlement.Villager v : s.villagers) {
                 if (v.militia) {
                     // Under arms: the fighting moves them, not the work cycle.
+                    continue;
+                }
+                if (fire != null && fire.burning > 0f && buckets < BUCKETS && v.alive() && !v.hasBoat && v.tradeTo == null
+                        && v.distanceTo(s.x, s.z) < s.radius + 30f) {
+                    // Whatever they were about, a fire comes first.
+                    fightFire(s, fire, v, buckets++, gameDays);
                     continue;
                 }
                 if (alarmed || (feasting && v.tradeTo == null && v.fetching == null)) {
@@ -1010,6 +1197,11 @@ public final class Settlements implements java.io.Serializable {
             burn(s);
             s.consume(rng, seasonConsumption());
             s.benchIdle += 1f;
+            bear(s, day);
+            if (s.orchardAt != null && !s.orchardCleared && vegetation != null) {
+                s.orchardCleared = true;
+                vegetation.clearAround(s.orchardAt[0], s.orchardAt[1], s.orchardAt[2]);
+            }
             s.gratitudeDays = Math.max(0f, s.gratitudeDays - 1f);
             s.repulsedDays = Math.max(0f, s.repulsedDays - 1f);
             if (s.madeToday) {
@@ -1052,7 +1244,7 @@ public final class Settlements implements java.io.Serializable {
      */
     private void step(Settlement s, Settlement.Villager v,
             Vegetation vegetation, Fauna fauna, double day) {
-        if (trading(s, v) || stoking(s, v) || crafting(s, v)) {
+        if (trading(s, v) || stoking(s, v) || crafting(s, v) || picking(s, v)) {
             return;
         }
         if (downpour && shelter(s, v)) {
@@ -1100,7 +1292,9 @@ public final class Settlements implements java.io.Serializable {
                 v.idleDays = 0;
             } else {
                 // Nothing for him out there today: he is of use at home.
-                toBench(s, v, 0f);
+                if (!toOrchard(s, v)) {
+                    toBench(s, v, 0f);
+                }
             }
             return;
         }
@@ -1123,7 +1317,7 @@ public final class Settlements implements java.io.Serializable {
             s.credit(Settlement.Craft.of(v.job), v.load);
             v.carrying = false;
             v.load = 0f;
-            if (toBeacon(s, v) || toBench(s, v, BENCH_WAIT)) {
+            if (toBeacon(s, v) || toOrchard(s, v) || toBench(s, v, BENCH_WAIT)) {
                 return;
             }
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
@@ -1164,6 +1358,7 @@ public final class Settlements implements java.io.Serializable {
             v.working = false;
             v.stoking = null;
             v.crafting = false;
+            v.picking = false;
             v.hasWorkSite = sendToWork(s, v, vegetationRef, faunaRef);
             if (v.hasWorkSite) {
                 v.idleDays = 0;
@@ -2185,6 +2380,14 @@ public final class Settlements implements java.io.Serializable {
             }
             s.settleHall(crafts[best], nx, nz);
         }
+        for (Settlement s : settlements) {
+            if (!s.orchardTried) {
+                plantOrchard(s);
+            }
+            if (s.orchardAt != null) {
+                map.reserve(s.orchardAt[0], s.orchardAt[1], s.orchardAt[2]);
+            }
+        }
     }
 
     /**
@@ -2409,6 +2612,7 @@ public final class Settlements implements java.io.Serializable {
                 h.burning -= 1f;
                 if (h.burning <= 0f) {
                     h.burning = 0f;
+                    h.doused = 0f;
                     h.ruined = true;
                 }
             }
@@ -2631,7 +2835,7 @@ public final class Settlements implements java.io.Serializable {
             }
             for (Settlement.Villager v : s.villagers) {
                 if (v.alive() && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
-                    && !v.crafting
+                    && !v.crafting && !v.picking
                         && v.prey == null && Float.isNaN(v.claimX)
                         && !(v.hasBoat && map.isWater(clamp(v.x), clamp(v.z)))) {
                     v.fetching = l;

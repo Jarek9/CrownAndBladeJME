@@ -675,6 +675,8 @@ public final class Picker {
                 + (s.craft != null ? r(StatIcons.Icon.WORK, I18n.get("stats.craft", I18n.get(s.craft.key()))) + "\n"
                         + r(StatIcons.Icon.ARMY, I18n.get(s.craft.key() + ".levy")) + "\n" : "")
                 + hall(s)
+                + (s.orchard != null ? r(StatIcons.Icon.TREE, s.fruit >= 1f ? I18n.get("stats.orchard.ripe", Math.round(s.fruit))
+                        : I18n.get("stats.orchard")) + "\n" : "")
                 + (s.prosperity > 0.1f ? r(StatIcons.Icon.COIN, I18n.get("stats.prosperity", percent(s.prosperity))) + "\n" : "")
                 + r(StatIcons.Icon.WOOD, I18n.get("stats.wood", Math.round(s.wood))) + "\n"
                 + (s.wool >= 1f ? r(StatIcons.Icon.CLOAK, I18n.get("stats.wool", Math.round(s.wool))) + "\n" : "")
