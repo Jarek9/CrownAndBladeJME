@@ -274,10 +274,33 @@ public final class Pathfinder implements java.io.Serializable {
      * start is the best one can do.
      */
     public List<float[]> route(float sx, float sz, float gx, float gz) {
+        return route(sx, sz, gx, gz, null);
+    }
+
+    /** How far round a place to be avoided a route keeps. */
+    private static final float WIDE_BERTH = 11f;
+    /** What a step through it costs: a very long way round is better. */
+    private static final float SHUN = 400f;
+
+    private static boolean shuns(float[] avoid, float x, float z) {
+        return avoid != null && (x - avoid[0]) * (x - avoid[0]) + (z - avoid[1]) * (z - avoid[1])
+                < WIDE_BERTH * WIDE_BERTH;
+    }
+
+    private static boolean passes(float[] avoid, float ax, float az, float bx, float bz) {
+        if (avoid == null) {
+            return false;
+        }
+        float t = Crossings.along(ax, az, bx, bz, avoid[0], avoid[1]);
+        return shuns(avoid, ax + (bx - ax) * t, az + (bz - az) * t);
+    }
+
+    /** As above, going round the place {x, z} given unless there is no other way at all. */
+    public List<float[]> route(float sx, float sz, float gx, float gz, float[] avoid) {
         List<float[]> out = new ArrayList<>();
         // A short walk goes straight; a long one looks for the road first.
         boolean longWay = ease != null && Math.hypot(gx - sx, gz - sz) > 60f;
-        if (!longWay && clear(sx, sz, gx, gz)) {
+        if (!longWay && clear(sx, sz, gx, gz) && !passes(avoid, sx, sz, gx, gz)) {
             out.add(new float[]{gx, gz});
             return out;
         }
@@ -333,6 +356,9 @@ public final class Pathfinder implements java.io.Serializable {
                     continue;
                 }
                 float nc = cost[c] + (d >= 4 ? 1.4142f : 1f) * (ease == null ? 1f : ease[n]) * bog(n);
+                if (avoid != null && shuns(avoid, centre(n)[0], centre(n)[1])) {
+                    nc += SHUN;
+                }
                 if (stamp[n] == search && nc >= cost[n]) {
                     continue;
                 }
@@ -369,7 +395,8 @@ public final class Pathfinder implements java.io.Serializable {
                 reach = Math.min(reach, i + 4);
             }
             for (int j = reach; j > i; j--) {
-                if (clear(px, pz, cells.get(j)[0], cells.get(j)[1])) {
+                if (clear(px, pz, cells.get(j)[0], cells.get(j)[1])
+                        && !passes(avoid, px, pz, cells.get(j)[0], cells.get(j)[1])) {
                     far = j;
                     break;
                 }

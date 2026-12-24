@@ -663,6 +663,22 @@ public final class Structures {
         }
     }
 
+    /** A post at a ford: whitewashed bands, a wisp of straw tied at the top, stones packed round the foot. */
+    public static void fordPost(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.5;
+        Mat white = Mat.of(0xDCD6C4);
+        r.capsule(s.w(0, 0, 0), s.w(0.04, 1.75, 0.02), 0.085, POLE);
+        r.capsule(s.w(0.012, 0.62, 0.006), s.w(0.02, 0.92, 0.01), 0.095, white);
+        r.capsule(s.w(0.028, 1.22, 0.014), s.w(0.036, 1.48, 0.018), 0.095, white);
+        for (int i = 0; i < 5; i++) {
+            double a = i * 1.257;
+            r.capsule(s.w(0.04, 1.78, 0.02), s.w(0.04 + Math.cos(a) * 0.2, 1.62, 0.02 + Math.sin(a) * 0.2), 0.028, ROPE);
+            r.ellipsoid(s.w(Math.cos(a) * 0.2, 0.05, Math.sin(a) * 0.2), s.wd(0.13, 0, 0), s.wd(0, 0.10, 0),
+                    s.wd(0, 0, 0.12), stone(0x8E877C, 0.28));
+        }
+    }
+
     /** A wayside shrine: a stone plinth, a little gabled roof over a carved figure, a candle. */
     public static void shrine(Raster r) {
         Structures s = new Structures(r, yaw(1));

@@ -274,7 +274,7 @@ public final class FrameBatch {
             if (bodies[p] == null) {
                 // Body and shadow are one mesh drawn with two materials, so
                 // the quads are built and uploaded once, not twice.
-                Mesh shared = new Mesh();
+                Mesh shared = new Quads();
                 bodies[p] = new Geometry(name + "-body-" + p, shared);
                 bodies[p].setMaterial(sway ? sprites.swayMaterial(assets, p, false) : sprites.material(assets, p, false));
                 shadows[p] = new Geometry(name + "-shadow-" + p, shared);
@@ -302,12 +302,38 @@ public final class FrameBatch {
                 }
             }
             m.updateCounts();
-            m.updateBound();
+            // The bound is taken from the corners just written, once for both
+            // geometries; jMonkeyEngine would walk the native buffer for each.
+            ((Quads) m).fit(ps, pi);
             bodies[p].updateModelBound();
             shadows[p].updateModelBound();
             bodies[p].setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
             shadows[p].setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
             fresh[p] = false;
+        }
+    }
+
+    /** A mesh told its bound instead of having to look for it. */
+    private static final class Quads extends Mesh {
+        void fit(float[] pos, int n) {
+            float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, z0 = Float.MAX_VALUE;
+            float x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE, z1 = -Float.MAX_VALUE;
+            for (int i = 0; i < n; i += 3) {
+                float x = pos[i], y = pos[i + 1], z = pos[i + 2];
+                x0 = Math.min(x0, x);
+                x1 = Math.max(x1, x);
+                y0 = Math.min(y0, y);
+                y1 = Math.max(y1, y);
+                z0 = Math.min(z0, z);
+                z1 = Math.max(z1, z);
+            }
+            setBound(new com.jme3.bounding.BoundingBox(new com.jme3.math.Vector3f(x0, y0, z0),
+                    new com.jme3.math.Vector3f(x1, y1, z1)));
+        }
+
+        @Override
+        public void updateBound() {
+            // See fit.
         }
     }
 

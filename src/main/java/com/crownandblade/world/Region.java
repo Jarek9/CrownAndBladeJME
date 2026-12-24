@@ -139,6 +139,58 @@ public final class Region implements java.io.Serializable {
      * Hooks that are functions rather than data - who is at peace with whom
      * - and so are not saved; set again on creation and after loading.
      */
+    /** Share of a load asked at a held crossing. */
+    private static final float TOLL = 0.2f;
+    private transient List<Object[]> tolled;
+
+    /** Tolls taken since the last call, as {band, village of the trader, food}. */
+    public List<Object[]> drainTolls() {
+        if (tolled == null || tolled.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = tolled;
+        tolled = null;
+        return out;
+    }
+
+    /**
+     * Whoever holds a crossing takes his due from the traders who use it: a
+     * fifth of the load, paid in food. A band under passive orders lets them
+     * by. Their village thinks a little less of its own lord for it, since
+     * he could not keep the road free.
+     */
+    private void tolls() {
+        for (Warband b : bands) {
+            if (!b.barring() || b.posture == Warband.Posture.PASSIVE) {
+                continue;
+            }
+            float[] c = b.guarding();
+            for (Settlement s : settlements.all()) {
+                if (s.owner == b.faction) {
+                    continue;
+                }
+                for (Settlement.Villager v : s.villagers) {
+                    if (v.tradeTo == null || v.tolled || !v.alive() || v.load < 1f
+                            || v.distanceTo(c[0], c[1]) > 7f) {
+                        continue;
+                    }
+                    v.tolled = true;
+                    float cut = v.load * TOLL;
+                    v.load -= cut;
+                    // Logs and ore are worth what the market gives for them.
+                    boolean food = v.cargo == 0 ? !v.tradeBack : v.cargo > 0 && v.tradeBack;
+                    float paid = food ? cut : cut * (Math.abs(v.cargo) == 2 ? 2f : 0.9f);
+                    b.food += paid;
+                    s.loyalty = Math.max(0f, s.loyalty - 0.02f);
+                    if (tolled == null) {
+                        tolled = new ArrayList<>();
+                    }
+                    tolled.add(new Object[]{b, s, paid});
+                }
+            }
+        }
+    }
+
     private transient Beacons beacons;
 
     public Beacons beacons() {
@@ -514,6 +566,7 @@ public final class Region implements java.io.Serializable {
         }
         conflict.advance(gameDays, day);
         beacons.advance(gameDays, bands);
+        tolls();
         diplomacy.advance(gameDays);
         settlements.pedlars().advance(gameDays, settlements, map, paths, bands, player);
     }

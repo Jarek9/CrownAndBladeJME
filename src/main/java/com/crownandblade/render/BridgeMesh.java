@@ -135,7 +135,8 @@ public final class BridgeMesh {
 
     private static void quad(List<float[]> pos, List<float[]> col, float[] a, float[] b, float[] c, float[] d,
                              float[] base, float shade) {
-        float[] rgba = {base[0] * shade, base[1] * shade, base[2] * shade, 1f};
+        float[] rgba = {Smoke.linear(base[0] * shade), Smoke.linear(base[1] * shade),
+            Smoke.linear(base[2] * shade), 1f};
         float[][] tri = {a, b, c, a, c, d};
         for (float[] v : tri) {
             pos.add(v);

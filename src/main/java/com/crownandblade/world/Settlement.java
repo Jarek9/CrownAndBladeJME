@@ -168,6 +168,8 @@ public final class Settlement implements java.io.Serializable {
         public int cargo;
         /** The beacon he is carrying wood up to, or walking home from; null otherwise. */
         public Landmarks.Site stoking;
+        /** A trader who has paid to be let over a held crossing pays once a journey. */
+        boolean tolled;
 
         public static final int MAX_HEALTH = 100;
 

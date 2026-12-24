@@ -79,7 +79,8 @@ public abstract class Unit implements java.io.Serializable {
     public void setAct(Act next) {
         if (act != next) {
             act = next;
-            animTime = 0f;
+            // A walk begins with the feet together, not at full stride.
+            animTime = next == Act.WALK ? FEET_TOGETHER : 0f;
         }
     }
 
@@ -98,6 +99,38 @@ public abstract class Unit implements java.io.Serializable {
         double s = (dx - dz) * 0.70710678;
         int d = (int) Math.round(Math.atan2(s, c) / (Math.PI / 4.0));
         return ((d % 8) + 8) % 8;
+    }
+
+    /** Where in the eight ticks of a stride one foot passes the other; and again half a cycle on. */
+    private static final float FEET_TOGETHER = 2.4f;
+
+    /** What he is drawn doing, and how far into it: the old motion is finished before the new one shows. */
+    public transient Act shownAct;
+    public transient float shownTime;
+
+    /**
+     * Moves the drawn motion on: someone who stops brings his back foot up
+     * first, and a swing is carried through before the arms come down. It
+     * takes a quarter of a second at most, and only the drawing waits; a
+     * fight, a fall or setting off is shown at once.
+     */
+    public void settle(float seconds) {
+        boolean stopping = shownAct == Act.WALK && act != Act.WALK;
+        boolean lowering = (shownAct == Act.ATTACK || shownAct == Act.WORK) && act != shownAct && act != Act.WALK;
+        if (!(stopping || lowering) || act == Act.DEATH || act == Act.ATTACK) {
+            shownAct = act;
+            shownTime = animTime;
+            return;
+        }
+        float before = shownTime;
+        shownTime += seconds * (stopping ? 18f : 30f);
+        // The next moment the pose is at rest: every half stride, or the
+        // end of the swing.
+        float step = stopping ? 4f : 8f, at = stopping ? FEET_TOGETHER : 0f;
+        if (Math.floor((before - at) / step) != Math.floor((shownTime - at) / step)) {
+            shownAct = act;
+            shownTime = animTime;
+        }
     }
 
     /** Eighths of a turn a second: about a fifth of a second to face about. */

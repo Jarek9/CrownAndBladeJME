@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update130** (2026-12-24)
+Ostatnia aktualizacja: **update131** (2026-12-24)
 
 ---
 
@@ -382,6 +382,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Obraz i dźwięk:** trzy stany stosu, wysoki ogień z żarem i słupem dymu, róg i trzask ognia, pulsujący znak na minimapie.
 - **Próby:** w 5 regionach przez 160 dni było po 1–3 alarmy, a ostrzeżone wioski miały 1,5–3,5 dnia wyprzedzenia. W 36 regionach po 320 dni średnia ludność to 128 wobec 132 przed zmianą, czyli różnica mieści się w rozrzucie. Czas `update` bez mierzalnej zmiany (ok. 1,3–1,4 ms).
 
+**Walka o przeprawy (update131, `Crossings`)**
+- **Rozkaz gracza:** „Trzymaj” (K) do 22 jednostek od brodu lub mostu oznacza obronę przeprawy (`Warband.orderGuard`). Wódz staje na swoim brzegu, a ludzie tworzą szereg w poprzek drogi: broń biała z przodu, łucznicy za wodzem. Drugie K przy tej samej przeprawie każe stać w miejscu.
+- **Rywale:** przed natarciem sprawdzają, przez którą przeprawę prowadzi droga (`Rival.wayRound`). Gdy trzyma ją wróg, szukają innej (trasa do 2,5 raza dłuższa plus 90 jednostek). Siłą przechodzą dopiero przy przewadze 1,7. Gdy nie ma obejścia, na 6 dni wybierają inną wioskę. Broniąc brodu, ustawiają taki sam szereg.
+- **Trasy:** `Pathfinder.route` przyjmuje miejsce do ominięcia.
+- **Gospodarka i mieszkańcy:** kto broni przeprawy, bierze od obcych handlarzy piątą część ładunku, wypłacaną w żywności, raz na podróż. Lojalność ich wioski wobec jej pana spada o 2 punkty procentowe. W postawie pasywnej drużyna przepuszcza za darmo.
+- **Świat:** na obu brzegach każdego brodu stoją pary słupków z białymi opaskami.
+- **Animacja:** kto się zatrzymuje, dostawia nogę, a zamach i ruch pracy są doprowadzane do końca (`Unit.settle`, najwyżej ok. 0,27 s). Marsz zaczyna się od złączonych stóp. Zwłoka dotyczy tylko rysunku. Cios, śmierć i ruszenie z miejsca widać od razu.
+- **Kolory:** deski mostów i grobli przeliczone na przestrzeń liniową, więc są ciemniejsze i nasycone.
+- **Optymalizacja:** `FrameBatch` liczy granice siatki raz na klatkę zamiast trzech. W `PerfRun` nie widać mierzalnej różnicy.
+- **Próby:** `CrossTest` w 15 regionach: 44 z 44 strzeżonych dróg miały obejście i rywal je wybrał, a z dwukrotną siłą zawsze szedł wprost. W 36 regionach po 320 dni średnia ludność to 134 wobec 128 przed zmianą, w granicach rozrzutu.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -535,7 +546,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 |----------|--------|
 | update128 | Dym rysowany shaderem: rwące się, obracające się kłęby, podświetlone przez ogień; naprawdę czarny dym nad pożarami; bez szarpnięć przy zmianie wiatru. |
 | update129 | Światło i ruch całej sceny: blask ognia i wody (HDR + bloom), cień w zakamarkach, gęstsze animacje ludzi i zwierząt, płynny obrót, kurz z shadera. |
-| **update130** | Wici: stosy sygnałowe na wzgórzach, które układają wieśniacy, zapala straż, a rozrzucają rywale i gracz; zwoływanie poruczników ogniem; siła obrony na karcie wioski. |
+| update130 | Wici: stosy sygnałowe na wzgórzach, które układają wieśniacy, zapala straż, a rozrzucają rywale i gracz; zwoływanie poruczników ogniem; siła obrony na karcie wioski. |
+| **update131** | Walka o przeprawy: rozkaz obrony brodu i mostu, szereg na brzegu, rywale szukający obejścia, cło od handlarzy, słupki przy brodach, dokończone ruchy postaci. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -643,8 +655,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
 
-1. Przejścia między czynnościami postaci (zatrzymanie w pół kroku, zamach po marszu) oraz przegląd kolorów mostów i poświaty (`BridgeMesh`, `Glow`) w przestrzeni liniowej.
-2. **Frakcje i gracz**: rywal wybiera bród do natarcia i szuka innej przeprawy, gdy brzeg jest broniony; rozkaz „Broń przeprawy” dla gracza.
+1. **Osady i NPC**: mieszkańcy reagują na wojsko przy przeprawie, na przykład karawany wybierają inną drogę, gdy cło jest pobierane za często.
+2. **Oprawa**: dokończenie ruchu u zwierząt (zatrzymanie w pół kroku) i przegląd poświaty ognia (`Glow`) w przestrzeni liniowej.
 
 ---
 

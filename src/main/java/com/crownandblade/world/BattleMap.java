@@ -792,6 +792,33 @@ public final class BattleMap implements java.io.Serializable {
         return best;
     }
 
+    /** Which way the river nearest to (x, z) runs there, as a unit vector; null with no river. */
+    public float[] riverTangent(float x, float z) {
+        if (rivers == null) {
+            return null;
+        }
+        Rivers.River best = null;
+        int at = 0;
+        float bestD = Float.MAX_VALUE;
+        for (Rivers.River r : rivers) {
+            for (int i = 0; i < r.xs.length; i++) {
+                float dx = r.xs[i] - x, dz = r.zs[i] - z;
+                if (dx * dx + dz * dz < bestD) {
+                    bestD = dx * dx + dz * dz;
+                    best = r;
+                    at = i;
+                }
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        int a = Math.max(0, at - 3), b = Math.min(best.xs.length - 1, at + 3);
+        float dx = best.xs[b] - best.xs[a], dz = best.zs[b] - best.zs[a];
+        float len = (float) Math.hypot(dx, dz);
+        return len < 1e-3f ? null : new float[]{dx / len, dz / len};
+    }
+
     /** The region's rivers; empty for a map saved before rivers existed. */
     private List<Rivers.River> rivers;
 

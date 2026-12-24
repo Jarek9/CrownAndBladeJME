@@ -1205,7 +1205,7 @@ public class BattleState extends BaseAppState {
                 + (long) regionState.diplomacy.truceLeft() * 999983L
                 + (regionState.diplomacy.coalition() ? 104723L : 0L)
                 + commanded().captain.health * 1000003L + Math.round(commanded().morale() * 20f) * 7907L
-                + (commanded().holding ? 15731L : 0L) + (commanded().cold ? 7919L : 0L)
+                + (commanded().holding ? 15731L : 0L) + (commanded().guarding() != null ? 24593L : 0L) + (commanded().cold ? 7919L : 0L)
                 + (commanded().forced ? 6271L : 0L) + armsKey(commanded()) * 92821L
                 + groundState().hashCode() * 31L;
         if (key == shownClockKey) {
@@ -1242,7 +1242,7 @@ public class BattleState extends BaseAppState {
         String body = I18n.get("hud.army", b.strength(), Math.round(b.food))
                 + ", " + I18n.get("hud.morale", Math.round(b.morale() * 100f))
                 + "\n" + joinLines(armsLine(arms), extra)
-                + (b.holding ? "\n" + I18n.get("hud.holding") : "")
+                + (b.guarding() != null ? "\n" + I18n.get("hud.guarding") : b.holding ? "\n" + I18n.get("hud.holding") : "")
                 + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "")
                 + (b.cold ? "\n" + I18n.get("hud.cold") : "")
                 + (b.forced ? "\n" + I18n.get("hud.forced") : "");
@@ -1689,6 +1689,14 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.FIRE, earshot(site[0], site[1]));
             worldSprites.burning.add(new float[]{site[0], site[1], 0f});
         }
+        for (Object[] t : regionState.drainTolls()) {
+            Warband by = (Warband) t[0];
+            Settlement from = (Settlement) t[1];
+            if (by.faction == Faction.PLAYER) {
+                log.post(I18n.get("msg.toll", from.name, Math.max(1, Math.round((Float) t[2]))), by.x(), by.z());
+                Sfx.play(Sfx.Cue.TRADE, earshot(by.x(), by.z()));
+            }
+        }
         beaconNews();
         for (Object[] f : regionState.drainFortNews()) {
             com.crownandblade.world.Landmarks.Site site = (com.crownandblade.world.Landmarks.Site) f[0];
@@ -2023,6 +2031,14 @@ public class BattleState extends BaseAppState {
                 cycleCommand();
                 break;
             case HOLD:
+                // At a ford or a bridge the order is to bar it; given again
+                // there, or anywhere else, to stand where they are.
+                float[] over = com.crownandblade.world.Crossings.near(map, band.x(), band.z(), GUARD_REACH);
+                if (over != null && band.guarding() != over && band.orderGuard(over)) {
+                    markers.mark(over[0], over[1], band.faction.colour());
+                    log.post(I18n.get("msg.guard"), over[0], over[1]);
+                    break;
+                }
                 band.orderHold();
                 log.post(I18n.get("msg.hold"));
                 break;
@@ -3080,6 +3096,9 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.nobridge"));
         }
     }
+
+    /** The hold order this close to a crossing means the crossing. */
+    private static final float GUARD_REACH = 22f;
 
     private static final ColorRGBA BEACON_ORANGE = new ColorRGBA(1f, 0.55f, 0.12f, 1f);
 

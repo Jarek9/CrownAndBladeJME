@@ -311,6 +311,10 @@ public final class Rival implements java.io.Serializable {
                 // straight back to the same place, an easier one first.
                 continue;
             }
+            if (s == barred && day < barredUntil) {
+                // The way there is held against him: somewhere else first.
+                continue;
+            }
             if (!s.reachable && !band.canSail() && mainlandLeft) {
                 continue;
             }
@@ -402,6 +406,13 @@ public final class Rival implements java.io.Serializable {
                 band.posture = prey.owner.isLord()
                         ? Warband.Posture.AGGRESSIVE : Warband.Posture.NEUTRAL;
                 band.orderAttack(prey);
+            }
+            if (!wayRound(prey.x, prey.z, mine)) {
+                // Every way over is held by men he cannot shift: he gives it
+                // up for a while and looks elsewhere.
+                barred = prey;
+                barredUntil = day + BARRED_DAYS;
+                band.orderMove(band.x(), band.z());
             }
             return;
         }
@@ -866,6 +877,7 @@ public final class Rival implements java.io.Serializable {
         java.util.List<float[]> crossings = new java.util.ArrayList<>(map.allFords());
         crossings.addAll(map.bridges());
         float[] best = null;
+        float[] way = null;
         float bestD = Float.MAX_VALUE;
         for (Settlement s : settlements.all()) {
             if (s.owner != band.faction) {
@@ -889,6 +901,7 @@ public final class Rival implements java.io.Serializable {
                 if (tc < bestD) {
                     bestD = tc;
                     best = new float[]{bx, bz};
+                    way = c;
                 }
             }
         }
@@ -900,6 +913,15 @@ public final class Rival implements java.io.Serializable {
             return false;
         }
         campSite = null;
+        if (band.guarding() == way && (band.barring() || band.order() == Warband.Order.MOVE)) {
+            // On his way to the bank, or standing in line on it already.
+            heldBank = best;
+            return true;
+        }
+        if (!map.riverBetween(band.x(), band.z(), best[0], best[1]) && band.orderGuard(way)) {
+            heldBank = best;
+            return true;
+        }
         if (band.captain.distanceTo(best[0], best[1]) < 3f) {
             if (!band.holding) {
                 band.orderHold();
@@ -1209,6 +1231,62 @@ public final class Rival implements java.io.Serializable {
             band.posture = Warband.Posture.NEUTRAL;
             band.orderAttack(target);
         }
+        wayRound(target.x(), target.z(), band.might());
+    }
+
+    /** A village he gave up on because the way to it was held, and until when. */
+    private transient Settlement barred;
+    private transient double barredUntil;
+    private static final double BARRED_DAYS = 6;
+    /** This much stronger than the guard, he forces the crossing. */
+    private static final float STORM = 1.7f;
+
+    /**
+     * Before he puts his men into a river under spears he looks for another
+     * way over: a second ford, a bridge downstream. If there is one not too
+     * far off he takes it, and the men waiting on the bank find him behind
+     * them.
+     *
+     * @return false when the way is held, there is no other, and he is not
+     *         strong enough to force it
+     */
+    private boolean wayRound(float tx, float tz, float mine) {
+        BattleMap map = band.map();
+        Pathfinder paths = band.pathfinder();
+        if (map == null || paths == null || map.riverCount() == 0 || band.canSail()) {
+            return true;
+        }
+        java.util.List<float[]> way = paths.route(band.x(), band.z(), tx, tz);
+        float[] c = Crossings.on(map, band.x(), band.z(), way);
+        Warband guard = c == null ? null : Crossings.guard(c, band, bands, diplomacy::atPeace);
+        if (guard == null || mine >= guard.might() * STORM) {
+            band.goRound(null);
+            return true;
+        }
+        java.util.List<float[]> other = paths.route(band.x(), band.z(), tx, tz, c);
+        float[] over = Crossings.on(map, band.x(), band.z(), other);
+        float far = length(other);
+        if (over == c || far > length(way) * 2.5f + 90f || !reaches(other, tx, tz)) {
+            band.goRound(null);
+            return false;
+        }
+        band.goRound(c);
+        return true;
+    }
+
+    private boolean reaches(java.util.List<float[]> way, float x, float z) {
+        float[] end = way.isEmpty() ? new float[]{band.x(), band.z()} : way.get(way.size() - 1);
+        return Math.hypot(end[0] - x, end[1] - z) < 12f;
+    }
+
+    private float length(java.util.List<float[]> way) {
+        float sum = 0f, px = band.x(), pz = band.z();
+        for (float[] w : way) {
+            sum += (float) Math.hypot(w[0] - px, w[1] - pz);
+            px = w[0];
+            pz = w[1];
+        }
+        return sum;
     }
 
     private void moveTo(Settlement s) {

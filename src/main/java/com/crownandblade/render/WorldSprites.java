@@ -156,7 +156,8 @@ public final class WorldSprites {
             item = itemOf(u.weapon);
         }
         Sprites.FigureSheet sheet = sprites.figure(body, item);
-        return sheet.frame(ANIM[u.act.ordinal()], Unit.heading(u.turned, u.facing), u.animTime);
+        return sheet.frame(ANIM[(u.shownAct == null ? u.act : u.shownAct).ordinal()],
+                Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
     }
 
     public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
@@ -213,6 +214,45 @@ public final class WorldSprites {
             float tall = 0.75f + 0.25f * (float) Math.cos(k * 1.3 + seed);
             flames.tongue(x + (float) Math.cos(a) * r, y, z + (float) Math.sin(a) * r * 0.8f,
                     width * (0.8f + 0.2f * tall), height * tall, (seed * 0.131f + k * 0.271f) % 1f, heat, lift);
+        }
+    }
+
+    /** Marker posts at the fords, as {x, z}; worked out once a map. */
+    private List<float[]> posts;
+    private BattleMap postsOf;
+
+    /**
+     * A pair of whitewashed posts on either bank shows where a river can be
+     * waded, so a ford is found by looking and not only on the minimap.
+     */
+    private void fordPosts(BattleMap map) {
+        if (postsOf != map) {
+            postsOf = map;
+            posts = new java.util.ArrayList<>();
+            for (float[] f : map.allFords()) {
+                float[] flow = map.riverTangent(f[0], f[1]);
+                for (int bank = -1; bank <= 1 && flow != null; bank += 2) {
+                    float[] at = com.crownandblade.world.Crossings.bank(map, f,
+                            f[0] - flow[1] * bank * 10f, f[1] + flow[0] * bank * 10f);
+                    if (at == null) {
+                        continue;
+                    }
+                    // At the water's edge, one to either side of the way down.
+                    float ex = at[0] + (f[0] - at[0]) * 0.3f, ez = at[1] + (f[1] - at[1]) * 0.3f;
+                    for (int side = -1; side <= 1; side += 2) {
+                        float px = ex + flow[0] * side * 2.6f, pz = ez + flow[1] * side * 2.6f;
+                        if (Unit.passable(map, px, pz, false)) {
+                            posts.add(new float[]{px, pz});
+                        }
+                    }
+                }
+            }
+        }
+        for (float[] p : posts) {
+            if (seen(p[0], p[1], 3f)) {
+                batch.add(sprites.fordPost(), p[0], map.elevationAt(p[0], p[1]), p[1], 1f, ColorRGBA.White,
+                        LIFT_HOUSE * 0.5f);
+            }
         }
     }
 
@@ -323,6 +363,7 @@ public final class WorldSprites {
             batch.add(sprites.boulder((int) b[2]), b[0], map.elevationAt(b[0], b[1]), b[1], b[3],
                     ColorRGBA.White, LIFT_HOUSE * 0.5f);
         }
+        fordPosts(map);
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             // A burning beacon's smoke stands well above it.
             if (!seen(l.x, l.z, l.lit > 0f ? 30f : 12f)) {
@@ -680,6 +721,7 @@ public final class WorldSprites {
         // throws him back as he falls. Drawing only: where he stands in the
         // fight does not move.
         float px = u.x, pz = u.z, py = ground;
+        u.settle(frameTime);
         if (u.alive()) {
             u.turned = Unit.turn(u.turned, u.facing, frameTime);
         }

@@ -251,6 +251,11 @@ public final class Sprites {
         return sheets.get("fort")[0];
     }
 
+    /** The post that marks a ford. */
+    public Frame fordPost() {
+        return sheets.get("fordpost")[0];
+    }
+
     /** A hilltop beacon: 0 bare, 1 half a pyre, 2 ready to light. */
     public Frame beacon(int stage) {
         return sheets.get("beacon")[stage];
@@ -561,6 +566,7 @@ public final class Sprites {
             final int stage = st;
             jobs.add(new Job("beacon", st, 1.9, 3.2, SCALE, r -> Structures.beacon(r, stage)));
         }
+        jobs.add(new Job("fordpost", 0, 0.6, 2.2, SCALE, Structures::fordPost));
         jobs.add(new Job("shrine", 0, 1.0, 2.6, SCALE, Structures::shrine));
         jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
         for (int f = 0; f < Structures.BANNER_FRAMES; f++) {

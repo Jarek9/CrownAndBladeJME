@@ -372,6 +372,7 @@ public final class Settlements implements java.io.Serializable {
         v.carrying = false;
         v.tradeTo = null;
         v.tradeBack = false;
+        v.tolled = false;
         v.hasWorkSite = false;
         return true;
     }

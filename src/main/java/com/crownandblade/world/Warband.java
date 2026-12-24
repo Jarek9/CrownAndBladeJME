@@ -210,9 +210,64 @@ public final class Warband implements java.io.Serializable {
         this.paths = paths;
     }
 
+    /** A new order: the old way, and whatever went with it, is forgotten. */
     private void forgetRoute() {
+        replan();
+        avoid = null;
+        guarded = null;
+    }
+
+    private void replan() {
         routedX = Float.NaN;
         route.clear();
+    }
+
+    /** A crossing the march goes round, held by an enemy; null for none. */
+    private float[] avoid;
+    /** The crossing this band is holding, or on its way to hold; null for none. */
+    private float[] guarded;
+
+    /** Marches on under the same order, but by another way than over this crossing. */
+    public void goRound(float[] crossing) {
+        if (avoid != crossing) {
+            replan();
+            avoid = crossing;
+        }
+    }
+
+    /** The crossing the march goes round, or null. */
+    public float[] goingRound() {
+        return avoid;
+    }
+
+    Pathfinder pathfinder() {
+        return paths;
+    }
+
+    /**
+     * To the near bank of a crossing, to hold it: the men in a line across
+     * the way up from the water, the bows behind them.
+     *
+     * @return false when there is no footing on this bank
+     */
+    public boolean orderGuard(float[] crossing) {
+        float[] at = Crossings.bank(map, crossing, captain.x, captain.z);
+        if (at == null) {
+            return false;
+        }
+        orderMove(at[0], at[1]);
+        guarded = crossing;
+        return true;
+    }
+
+    /** The crossing this band is holding, or on its way to; null for none. */
+    public float[] guarding() {
+        return guarded;
+    }
+
+    /** Standing in line at a crossing, barring it. */
+    public boolean barring() {
+        return guarded != null && holding && captain.alive();
     }
 
     /**
@@ -232,7 +287,7 @@ public final class Warband implements java.io.Serializable {
             // With boats for everyone the band simply goes straight: water
             // is a road, not a wall.
             route = paths == null || canSail() ? new ArrayList<>(List.of(new float[]{orderX, orderZ}))
-                    : paths.route(captain.x, captain.z, orderX, orderZ);
+                    : paths.route(captain.x, captain.z, orderX, orderZ, avoid);
             routeIndex = 0;
             bestApproach = Float.MAX_VALUE;
             noProgress = 0f;
@@ -1521,7 +1576,7 @@ public final class Warband implements java.io.Serializable {
                         orderCamp();
                     }
                 } else {
-                    forgetRoute();
+                    replan();
                 }
             }
         }
@@ -1550,8 +1605,49 @@ public final class Warband implements java.io.Serializable {
         if (forced && marching) {
             strain(gameDays);
         }
+        if (guarded != null && !holding && order == Order.MOVE && captain.distanceTo(orderX, orderZ) < 2f) {
+            // At the bank: the line forms.
+            holding = true;
+        }
+        if (barring() && !marching && captain.target == null && captain.act == Unit.Act.IDLE) {
+            captain.face(guarded[0] - captain.x, guarded[1] - captain.z);
+        }
         followTrail(gameDays * speedFactor);
     }
+
+    /**
+     * A man's place in the line that bars a crossing: blades and spears
+     * shoulder to shoulder in front of the captain, bows behind him.
+     *
+     * @return false when the ground there will not do
+     */
+    private boolean linePlace(Soldier s, float[] out) {
+        boolean bow = s.weapon == Settlement.Weapon.BOW;
+        int place = 0;
+        for (Soldier o : soldiers) {
+            if (o == s) {
+                break;
+            }
+            if (!o.deserted && o.alive() && o != scout && (o.weapon == Settlement.Weapon.BOW) == bow) {
+                place++;
+            }
+        }
+        float fx = guarded[0] - captain.x, fz = guarded[1] - captain.z;
+        float len = Math.max(1e-3f, (float) Math.hypot(fx, fz));
+        fx /= len;
+        fz /= len;
+        int file = place % LINE_FILES, row = place / LINE_FILES;
+        // From the middle outward: 0, 1, -1, 2, -2 ...
+        float side = ((file + 1) / 2) * (file % 2 == 0 ? -1f : 1f) * LINE_SPACING
+                + (row % 2) * LINE_SPACING * 0.5f;
+        float ahead = bow ? -1.8f - row * 1.4f : 2.2f - row * 1.3f;
+        out[0] = captain.x + fx * ahead - fz * side;
+        out[1] = captain.z + fz * ahead + fx * side;
+        return Unit.passable(map, out[0], out[1], false);
+    }
+
+    private static final int LINE_FILES = 7;
+    private static final float LINE_SPACING = 1.25f;
 
     /** What a forced march takes out of the men while it goes on. */
     private void strain(float gameDays) {
@@ -1743,7 +1839,10 @@ public final class Warband implements java.io.Serializable {
                 int back = (int) ((rankNo * RANK_SPACING) / TRAIL_STEP);
                 boolean onTrail = !ring && path.length > 0 && back < path.length && captain.alive()
                         && trailPoint(path, rankNo * RANK_SPACING, spot);
-                if (!onTrail) {
+                if (barring() && !marching && linePlace(s, spot)) {
+                    tx = spot[0];
+                    tz = spot[1];
+                } else if (!onTrail) {
                     // Halted, or no trail yet: a loose ring around the
                     // captain, which puts his men between him and whoever
                     // comes at him.
