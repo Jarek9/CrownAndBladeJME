@@ -27,7 +27,7 @@ public final class Ambience {
     private float birdTimer = 2f;
     private float wingTimer = 9f;
 
-    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE,
+    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE, MARKET,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -40,7 +40,7 @@ public final class Ambience {
 
     private float closeness = 0.5f, battle, camp, march;
     /** What the view takes in, each 0..1: surf on a shore, running river, woods, fen, a village. */
-    private float shore, river, woods, fen, village;
+    private float shore, river, woods, fen, village, market;
     private float villageTimer = 6f;
 
     /**
@@ -63,6 +63,12 @@ public final class Ambience {
     /** Which side the fighting is heard from, -1 left .. 1 right. */
     public void setBattlePan(float pan) {
         panTargets[Bed.BATTLE.ordinal()] = pan;
+    }
+
+    /** How near the view is to a market's stalls, 0..1, and which side they are on. */
+    public void setMarket(float value, float pan) {
+        market = clamp(value);
+        panTargets[Bed.MARKET.ordinal()] = pan;
     }
 
     public void setPlace(float shore, float river, float woods, float fen, float village) {
@@ -170,10 +176,11 @@ public final class Ambience {
                 * (season == GameClock.Season.WINTER ? 0.5f : 1f) * (1f + 0.5f * storm);
         targets[Bed.FROGS.ordinal()] = warm && !snow ? fen * (0.01f + 0.06f * closeness) * (rain ? 1.3f : 1f) : 0f;
         targets[Bed.VILLAGE.ordinal()] = village * (0.01f + 0.05f * closeness) * (1f - 0.7f * battle);
+        targets[Bed.MARKET.ordinal()] = market * (0.01f + 0.07f * closeness) * (1f - 0.8f * battle);
         if (altitude > 0f) {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
-            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.CICADAS, Bed.CAMP}) {
+            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CAMP}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -350,6 +357,8 @@ public final class Ambience {
                 return frogs();
             case VILLAGE:
                 return village();
+            case MARKET:
+                return market();
             case MARCH_MUD:
                 return marchMud();
             case MARCH_STONE:
@@ -637,6 +646,49 @@ public final class Ambience {
         }
         Synth.mix(out, cart, 0, 0.6);
         Synth.lowPass(out, 2500);
+        Synth.fadeEnds(out, 0.3);
+        Synth.normalize(out, 0.5f);
+        return out;
+    }
+
+    /**
+     * Stalls by the road: brighter and busier than a village - many talking
+     * at once, a hawker's call rising over them, coins on a board.
+     */
+    private static float[] market() {
+        Random r = new Random(211);
+        double len = 11.0;
+        float[] out = Synth.buffer(len);
+        float[] babble = Synth.buffer(len);
+        Synth.tone(babble, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        float[] high = babble.clone();
+        Synth.bandPass(babble, 620, 1.5);
+        Synth.bandPass(high, 1500, 2.0);
+        Synth.mix(babble, high, 0, 0.45);
+        for (int i = 0; i < babble.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double talk = 0.5 + 0.22 * Math.sin(t * 5.3 + Math.sin(t * 0.9) * 2) + 0.2 * Math.sin(t * 8.7 + 1);
+            babble[i] *= (float) Math.max(0.12, talk);
+        }
+        Synth.mix(out, babble, 0, 0.5);
+        for (int v = 0; v < 22; v++) {
+            double f = 130 + r.nextDouble() * 190;
+            Synth.voiced(out, r.nextDouble() * (len - 0.8), 0.14 + r.nextDouble() * 0.22, f,
+                    new double[]{1.0, 0.6, 0.4, 0.25}, 0, 0, r.nextDouble() * 0.3 - 0.15, 6, 0.1, 0.4, 0.4,
+                    0.05 + 0.05 * r.nextDouble());
+        }
+        // The hawker: two notes, the second held and falling.
+        for (double at : new double[]{1.6, 6.9}) {
+            Synth.voiced(out, at, 0.26, 235, new double[]{1.0, 0.8, 0.6, 0.4}, 0, 0, 0.1, 6, 0.1, 0.4, 0.4, 0.13);
+            Synth.voiced(out, at + 0.3, 0.62, 300, new double[]{1.0, 0.8, 0.6, 0.4}, 0, 0, -0.2, 6, 0.1, 0.5, 0.5, 0.14);
+        }
+        for (int c = 0; c < 9; c++) {
+            double at = r.nextDouble() * (len - 0.4);
+            for (int k = 0; k < 2 + r.nextInt(3); k++) {
+                Synth.tone(out, at + k * 0.07, 0.12, 2900 + r.nextDouble() * 1600, 0.035, Synth.Wave.SINE, 0.001, 28);
+            }
+        }
+        Synth.lowPass(out, 4800);
         Synth.fadeEnds(out, 0.3);
         Synth.normalize(out, 0.5f);
         return out;

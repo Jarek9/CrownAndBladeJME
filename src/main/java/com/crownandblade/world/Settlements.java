@@ -373,6 +373,8 @@ public final class Settlements implements java.io.Serializable {
         v.tradeTo = null;
         v.tradeBack = false;
         v.tolled = false;
+        v.leg = 0;
+        v.browsing = 0f;
         v.hasWorkSite = false;
         return true;
     }
@@ -828,6 +830,12 @@ public final class Settlements implements java.io.Serializable {
                             }
                         }
                     }
+                    v.tick(gameDays);
+                    continue;
+                }
+                if (v.browsing > 0f) {
+                    v.browsing -= gameDays;
+                    v.setAct(Unit.Act.IDLE);
                     v.tick(gameDays);
                     continue;
                 }

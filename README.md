@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update131** (2026-12-24)
+Ostatnia aktualizacja: **update133** (2026-12-24)
 
 ---
 
@@ -393,6 +393,27 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** `FrameBatch` liczy granice siatki raz na klatkę zamiast trzech. W `PerfRun` nie widać mierzalnej różnicy.
 - **Próby:** `CrossTest` w 15 regionach: 44 z 44 strzeżonych dróg miały obejście i rywal je wybrał, a z dwukrotną siłą zawsze szedł wprost. W 36 regionach po 320 dni średnia ludność to 134 wobec 128 przed zmianą, w granicach rozrzutu.
 
+**Żywe szlaki handlowe (update132, `TradeRoads`)**
+- **Handlarze:** pamiętają cło pobrane na przeprawie. Po dwóch opłatach w krótkim czasie szukają innej drogi (do 2 razy dłuższej plus 60 jednostek), a gdy jej nie ma, płacą. Pamięć słabnie z dnia na dzień, a szybciej, gdy drużyna przy przeprawie przepuszcza za darmo.
+- **Gracz:** wysokość cła zależy od postawy drużyny: pasywna 0, neutralna 20%, agresywna 50% ładunku. Agresywna budzi dwa razy większą niechęć i mocniej obniża lojalność wioski.
+- **Świat:** tam, gdzie chodzi wielu handlarzy (co najmniej 38 jednostek od wiosek), przy drodze powstaje targ (`Landmarks.Kind.MARKET`), najwyżej trzy w regionie. Gdy ruch zamiera, targ się zwija.
+- **Osady:** ładunek handlarza zyskuje na targu 15% (raz w każdą stronę), a najbliższa wioska dostaje 1,5 żywności od każdego przechodzącego.
+- **Konflikty:** drużyna w postawie agresywnej, wroga wobec pana targu, łupi go, gdy przechodzi obok: 10 żywności dla niej, 6 punktów procentowych lojalności mniej w wiosce.
+- **Obraz:** dwa kramy z pasiastymi daszkami i trzy osoby przy nich, znak na minimapie, karta z liczbą handlarzy.
+- **Zwierzęta:** ruszają od stania i kończą krok, zamiast zastygać z nogą w powietrzu (`Sheep.stepOut`).
+- **Poświata ognia** (`Glow`) ma kolory przeliczone na przestrzeń liniową.
+- **Refaktoryzacja:** cło przeniesione z `Region` do `TradeRoads`, długość trasy liczona w jednym miejscu (`Pathfinder.length`).
+- **Próby:** `TollRound`: w 16 przypadkach handlarz dwa razy zapłacił, za trzecim razem poszedł objazdem i dotarł. `RoadsTest`: w 6 regionach przez 320 dni powstało od 0 do 3 targów. W 36 regionach średnia ludność to 127 wobec 129 przed zmianą, w granicach rozrzutu. Region zapisany w update131 wczytuje się i działa dalej.
+
+**Patrole i wypady na targi (update133, `Patrol`)**
+- **Gracz:** klawisz U wysyła drużynę na patrol po własnych wioskach i targach w promieniu 150 jednostek (od 2 do 5 miejsc). PPM na własnym targu robi to samo, zaczynając od niego. Każdy inny rozkaz ruchu, ataku, obozu, trzymania lub odwrotu kończy patrol. Patrol zapisuje się z grą.
+- **Zachowanie patrolu:** atakuje wroga, gdy jest o 25% silniejszy od wszystkich wrogów w jego pobliżu, i melduje o nim. Silniejszego omija, idąc do najdalszego od niego miejsca trasy. Mocno poraniony wycofuje się i odpoczywa. Uzupełnia żywność we własnych wioskach.
+- **Rywale:** od 30. dnia, poza zimą, wyprawiają się na targi wrogich panów do 140 jednostek od siebie (`Rival.raidMarket`), najwyżej raz na 30 dni. Rezygnują, gdy targu pilnuje drużyna o sile ponad 70% ich własnej.
+- **Handlarze:** przystają przy kramach na około 1/3 dnia.
+- **Dźwięk:** gwar targu z nawoływaniem i brzękiem monet, słyszalny z bliska i z właściwej strony (`Ambience.Bed.MARKET`).
+- **PPM na targu wroga** bez postawy agresywnej podpowiada, jak go złupić.
+- **Próby:** `RaidTest`: bez strażnika rywal łupi targ i wraca do postawy neutralnej, ze strażnikiem nie wyrusza. `PatrolTest`: 10 regionów po 60 dni, drużyna na patrolu ginęła tak samo często jak stojąca w obozie (3 z 10). W 36 regionach średnia ludność to 132 przed zmianą i po niej.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -547,7 +568,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update128 | Dym rysowany shaderem: rwące się, obracające się kłęby, podświetlone przez ogień; naprawdę czarny dym nad pożarami; bez szarpnięć przy zmianie wiatru. |
 | update129 | Światło i ruch całej sceny: blask ognia i wody (HDR + bloom), cień w zakamarkach, gęstsze animacje ludzi i zwierząt, płynny obrót, kurz z shadera. |
 | update130 | Wici: stosy sygnałowe na wzgórzach, które układają wieśniacy, zapala straż, a rozrzucają rywale i gracz; zwoływanie poruczników ogniem; siła obrony na karcie wioski. |
-| **update131** | Walka o przeprawy: rozkaz obrony brodu i mostu, szereg na brzegu, rywale szukający obejścia, cło od handlarzy, słupki przy brodach, dokończone ruchy postaci. |
+| update131 | Walka o przeprawy: rozkaz obrony brodu i mostu, szereg na brzegu, rywale szukający obejścia, cło od handlarzy, słupki przy brodach, dokończone ruchy postaci. |
+| update132 | Żywe szlaki handlowe: handlarze omijający cło, targi przy uczęszczanych drogach, łupienie targów, cło zależne od postawy; dokończone kroki zwierząt i poprawiona poświata ognia. |
+| **update133** | Patrole po wioskach i targach (U), wypady rywali na niestrzeżone targi, handlarze przystający przy kramach, gwar targu. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -655,8 +678,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
 
-1. **Osady i NPC**: mieszkańcy reagują na wojsko przy przeprawie, na przykład karawany wybierają inną drogę, gdy cło jest pobierane za często.
-2. **Oprawa**: dokończenie ruchu u zwierząt (zatrzymanie w pół kroku) i przegląd poświaty ognia (`Glow`) w przestrzeni liniowej.
+1. **Osady i frakcje**: wioski, przez których targ idzie dużo towaru, bogacą się i rosną szybciej, a rywale cenią je wyżej przy wyborze celu.
+2. **Oprawa**: trasa patrolu pokazana na minimapie.
 
 ---
 

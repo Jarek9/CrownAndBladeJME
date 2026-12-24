@@ -139,54 +139,69 @@ public final class Region implements java.io.Serializable {
      * Hooks that are functions rather than data - who is at peace with whom
      * - and so are not saved; set again on creation and after loading.
      */
-    /** Share of a load asked at a held crossing. */
-    private static final float TOLL = 0.2f;
-    private transient List<Object[]> tolled;
+    /** Null in a save from before the traders kept count; see rewire. */
+    private TradeRoads roads;
 
-    /** Tolls taken since the last call, as {band, village of the trader, food}. */
-    public List<Object[]> drainTolls() {
-        if (tolled == null || tolled.isEmpty()) {
+    public TradeRoads tradeRoads() {
+        return roads;
+    }
+
+    /** Bands on their rounds; null when there are none. */
+    private List<Patrol> patrols;
+    private transient List<Patrol.News> patrolNews;
+
+    /** Sends a band on a round of its side's places, by way of {@code first} when given; null when there are too few. */
+    public Patrol startPatrol(Warband b, Landmarks.Site first) {
+        endPatrol(b);
+        Patrol p = Patrol.of(b, map, settlements, first);
+        if (p != null) {
+            if (patrols == null) {
+                patrols = new ArrayList<>();
+            }
+            patrols.add(p);
+        }
+        return p;
+    }
+
+    /** Any other order ends a patrol. */
+    public void endPatrol(Warband b) {
+        if (patrols != null) {
+            patrols.removeIf(p -> p.band == b);
+        }
+    }
+
+    public boolean patrolling(Warband b) {
+        if (patrols != null) {
+            for (Patrol p : patrols) {
+                if (p.band == b) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public List<Patrol.News> drainPatrolNews() {
+        if (patrolNews == null) {
             return java.util.Collections.emptyList();
         }
-        List<Object[]> out = tolled;
-        tolled = null;
+        List<Patrol.News> out = patrolNews;
+        patrolNews = null;
         return out;
     }
 
-    /**
-     * Whoever holds a crossing takes his due from the traders who use it: a
-     * fifth of the load, paid in food. A band under passive orders lets them
-     * by. Their village thinks a little less of its own lord for it, since
-     * he could not keep the road free.
-     */
-    private void tolls() {
-        for (Warband b : bands) {
-            if (!b.barring() || b.posture == Warband.Posture.PASSIVE) {
-                continue;
-            }
-            float[] c = b.guarding();
-            for (Settlement s : settlements.all()) {
-                if (s.owner == b.faction) {
-                    continue;
+    private void patrols(float gameDays) {
+        if (patrols == null || patrols.isEmpty()) {
+            return;
+        }
+        patrols.removeIf(p -> !p.band.alive() || p.band.dissolved || !bands.contains(p.band));
+        for (Patrol p : patrols) {
+            Patrol.News n = p.advance(gameDays, bands, settlements, diplomacy::atPeace);
+            if (n != null) {
+                if (patrolNews == null) {
+                    patrolNews = new ArrayList<>();
                 }
-                for (Settlement.Villager v : s.villagers) {
-                    if (v.tradeTo == null || v.tolled || !v.alive() || v.load < 1f
-                            || v.distanceTo(c[0], c[1]) > 7f) {
-                        continue;
-                    }
-                    v.tolled = true;
-                    float cut = v.load * TOLL;
-                    v.load -= cut;
-                    // Logs and ore are worth what the market gives for them.
-                    boolean food = v.cargo == 0 ? !v.tradeBack : v.cargo > 0 && v.tradeBack;
-                    float paid = food ? cut : cut * (Math.abs(v.cargo) == 2 ? 2f : 0.9f);
-                    b.food += paid;
-                    s.loyalty = Math.max(0f, s.loyalty - 0.02f);
-                    if (tolled == null) {
-                        tolled = new ArrayList<>();
-                    }
-                    tolled.add(new Object[]{b, s, paid});
-                }
+                patrolNews.add(n);
             }
         }
     }
@@ -211,6 +226,7 @@ public final class Region implements java.io.Serializable {
         int n = 0;
         for (Warband b : bands) {
             if (b != by && b.faction == by.faction && b.alive() && !b.dissolved) {
+                endPatrol(b);
                 b.orderMove(site.x + 3f, site.z + 3f);
                 n++;
             }
@@ -231,6 +247,9 @@ public final class Region implements java.io.Serializable {
         beacons = new Beacons(map, settlements, peace);
         beacons.daily();
         settlements.setBeacons(beacons);
+        if (roads == null) {
+            roads = new TradeRoads();
+        }
     }
 
     // ------------------------------------------------------------- outlaws
@@ -561,12 +580,13 @@ public final class Region implements java.io.Serializable {
         if (fauna != null) {
             fauna.setPathfinder(paths);
         }
+        patrols(gameDays);
         for (Warband b : bands) {
             b.advance(gameDays, fauna, marchFactor);
         }
         conflict.advance(gameDays, day);
         beacons.advance(gameDays, bands);
-        tolls();
+        roads.advance(map, paths, settlements, bands, diplomacy::atPeace);
         diplomacy.advance(gameDays);
         settlements.pedlars().advance(gameDays, settlements, map, paths, bands, player);
     }
@@ -833,6 +853,7 @@ public final class Region implements java.io.Serializable {
             garrisons();
             fortify();
             beacons.daily();
+            roads.daily(map, settlements, bands);
             floods().day(com.crownandblade.core.GameClock.seasonOf(day), downpour ? 1f : 0f,
                     traits != null && traits.has(RegionTraits.Trait.WET));
         }

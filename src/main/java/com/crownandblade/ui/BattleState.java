@@ -103,6 +103,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_NEWS = "cnb-battle-news";
     private static final String IN_HOLD = "cnb-battle-hold";
     private static final String IN_RESCUE = "cnb-battle-rescue";
+    private static final String IN_PATROL = "cnb-battle-patrol";
     private static final String IN_RETREAT = "cnb-battle-retreat";
     private static final String IN_BURN = "cnb-battle-burn";
     private static final String IN_PIGEON = "cnb-battle-pigeon";
@@ -310,6 +311,7 @@ public class BattleState extends BaseAppState {
                     markers.mark(at.x, at.z, to.faction.colour());
                     dispatch(to, () -> {
                         if (to.alive() && !to.dissolved) {
+                            regionState.endPatrol(to);
                             to.orderMove(at.x, at.z);
                         }
                     });
@@ -359,6 +361,12 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_HOLD:
                     command(CommandBar.Command.HOLD);
+                    break;
+                case IN_PATROL:
+                    if (!finished && commanded() != null) {
+                        Warband rider = commanded();
+                        dispatch(rider, () -> patrol(rider, null));
+                    }
                     break;
                 case IN_RESCUE:
                     rescue();
@@ -1205,7 +1213,8 @@ public class BattleState extends BaseAppState {
                 + (long) regionState.diplomacy.truceLeft() * 999983L
                 + (regionState.diplomacy.coalition() ? 104723L : 0L)
                 + commanded().captain.health * 1000003L + Math.round(commanded().morale() * 20f) * 7907L
-                + (commanded().holding ? 15731L : 0L) + (commanded().guarding() != null ? 24593L : 0L) + (commanded().cold ? 7919L : 0L)
+                + (commanded().holding ? 15731L : 0L) + (commanded().guarding() != null ? 24593L : 0L)
+                + (regionState.patrolling(commanded()) ? 49157L : 0L) + (commanded().cold ? 7919L : 0L)
                 + (commanded().forced ? 6271L : 0L) + armsKey(commanded()) * 92821L
                 + groundState().hashCode() * 31L;
         if (key == shownClockKey) {
@@ -1242,6 +1251,7 @@ public class BattleState extends BaseAppState {
         String body = I18n.get("hud.army", b.strength(), Math.round(b.food))
                 + ", " + I18n.get("hud.morale", Math.round(b.morale() * 100f))
                 + "\n" + joinLines(armsLine(arms), extra)
+                + (regionState.patrolling(b) ? "\n" + I18n.get("hud.patrol") : "")
                 + (b.guarding() != null ? "\n" + I18n.get("hud.guarding") : b.holding ? "\n" + I18n.get("hud.holding") : "")
                 + (b.boats > 0 ? "\n" + I18n.get("hud.boats", b.boats, b.boatsNeeded()) : "")
                 + (b.cold ? "\n" + I18n.get("hud.cold") : "")
@@ -1334,6 +1344,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NEWS, new KeyTrigger(KeyInput.KEY_L));
         im.addMapping(IN_HOLD, new KeyTrigger(KeyInput.KEY_K));
         im.addMapping(IN_RESCUE, new KeyTrigger(KeyInput.KEY_V));
+        im.addMapping(IN_PATROL, new KeyTrigger(KeyInput.KEY_U));
         im.addMapping(IN_RETREAT, new KeyTrigger(KeyInput.KEY_B));
         im.addMapping(IN_BURN, new KeyTrigger(KeyInput.KEY_X));
         im.addMapping(IN_SHIFT, new KeyTrigger(KeyInput.KEY_LSHIFT), new KeyTrigger(KeyInput.KEY_RSHIFT));
@@ -1347,7 +1358,7 @@ public class BattleState extends BaseAppState {
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
                 IN_MINIMAP, IN_MUTE, IN_FONT, IN_FX, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
+                IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_PATROL, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
                 IN_ZOOM_IN, IN_ZOOM_OUT);
     }
@@ -1361,7 +1372,7 @@ public class BattleState extends BaseAppState {
             IN_RIGHT, IN_ZOOM_IN, IN_ZOOM_OUT, IN_PAUSE, IN_FASTER, IN_SLOWER,
             IN_MINIMAP, IN_MUTE, IN_FONT, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
             IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
-            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
+            IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_PATROL, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP}) {
             if (im.hasMapping(name)) {
                 im.deleteMapping(name);
             }
@@ -1689,14 +1700,15 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.FIRE, earshot(site[0], site[1]));
             worldSprites.burning.add(new float[]{site[0], site[1], 0f});
         }
-        for (Object[] t : regionState.drainTolls()) {
-            Warband by = (Warband) t[0];
-            Settlement from = (Settlement) t[1];
-            if (by.faction == Faction.PLAYER) {
-                log.post(I18n.get("msg.toll", from.name, Math.max(1, Math.round((Float) t[2]))), by.x(), by.z());
-                Sfx.play(Sfx.Cue.TRADE, earshot(by.x(), by.z()));
+        for (com.crownandblade.world.Patrol.News n : regionState.drainPatrolNews()) {
+            if (n.band.faction == Faction.PLAYER) {
+                String who = n.foe.captain.name.isEmpty() ? I18n.get(n.foe.faction.key()) : n.foe.captain.name;
+                log.post(I18n.get(n.engages ? "msg.patrol.engages" : "msg.patrol.sees", n.band.captain.name, who),
+                        n.foe.x(), n.foe.z());
+                minimap.ping(n.foe.x(), n.foe.z(), BELL_RED);
             }
         }
+        roadNews();
         beaconNews();
         for (Object[] f : regionState.drainFortNews()) {
             com.crownandblade.world.Landmarks.Site site = (com.crownandblade.world.Landmarks.Site) f[0];
@@ -1853,7 +1865,21 @@ public class BattleState extends BaseAppState {
         if (!band.alive() || band.dissolved) {
             return;
         }
+        regionState.endPatrol(band);
         switch (hit.kind) {
+            case LANDMARK:
+                if (hit.landmark.kind == com.crownandblade.world.Landmarks.Kind.MARKET && hit.landmark.owner != null) {
+                    // One of his own is worth keeping an eye on; an enemy's
+                    // is sacked, but only by men told to be rough.
+                    if (hit.landmark.owner == band.faction) {
+                        patrol(band, hit.landmark);
+                        return;
+                    }
+                    if (band.posture != Warband.Posture.AGGRESSIVE) {
+                        log.post(I18n.get("msg.market.hint"), hit.x, hit.z);
+                    }
+                }
+                break;
             case SHEEP:
                 band.orderHunt(hit.sheep);
                 log.post(I18n.get("msg.hunt"));
@@ -1900,6 +1926,24 @@ public class BattleState extends BaseAppState {
         }
     }
 
+    /** The band makes the rounds of its lord's places until told otherwise. */
+    private void patrol(Warband b, com.crownandblade.world.Landmarks.Site first) {
+        if (!b.alive() || b.dissolved) {
+            return;
+        }
+        com.crownandblade.world.Patrol p = regionState.startPatrol(b, first);
+        if (p == null) {
+            if (first != null) {
+                b.orderMove(first.x, first.z);
+            }
+            log.post(I18n.get("msg.nopatrol"));
+            Sfx.play(Sfx.Cue.HOVER);
+            return;
+        }
+        Sfx.play(Sfx.Cue.HORN, 0.7f);
+        log.post(I18n.get("msg.patrol", b.captain.name, p.places()), b.x(), b.z());
+    }
+
     private void command(CommandBar.Command c) {
         if (finished || band == null || !band.alive()) {
             return;
@@ -1932,6 +1976,7 @@ public class BattleState extends BaseAppState {
         boolean ours = here != null && here.owner == band.faction;
         switch (c) {
             case CAMP:
+                regionState.endPatrol(band);
                 band.pitchCamp();
                 log.post(I18n.get("msg.camp"));
                 break;
@@ -2031,6 +2076,7 @@ public class BattleState extends BaseAppState {
                 cycleCommand();
                 break;
             case HOLD:
+                regionState.endPatrol(band);
                 // At a ford or a bridge the order is to bar it; given again
                 // there, or anywhere else, to stand where they are.
                 float[] over = com.crownandblade.world.Crossings.near(map, band.x(), band.z(), GUARD_REACH);
@@ -2043,6 +2089,7 @@ public class BattleState extends BaseAppState {
                 log.post(I18n.get("msg.hold"));
                 break;
             case RETREAT: {
+                regionState.endPatrol(band);
                 // Back to the nearest of his own villages that is not itself
                 // under attack; with none, away from the nearest enemy.
                 float[] to = fallBackPoint(band);
@@ -2429,6 +2476,7 @@ public class BattleState extends BaseAppState {
         }
         if (total == 0) {
             ambience.setPlace(0f, 0f, 0f, 0f, 0f);
+            ambience.setMarket(0f, 0f);
             return;
         }
         // A river is narrow: a few samples on it are the whole of it.
@@ -2442,6 +2490,17 @@ public class BattleState extends BaseAppState {
                 pv = panOf(s.x, s.z);
             }
         }
+        float stalls = 0f, ps2 = 0f;
+        for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
+            if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
+                float v = 1.15f - (float) Math.hypot(l.x - focus.x, l.z - focus.z) / Math.max(24f, zoom * 1.1f);
+                if (v > stalls) {
+                    stalls = v;
+                    ps2 = panOf(l.x, l.z);
+                }
+            }
+        }
+        ambience.setMarket(stalls, ps2);
         // The woodland right round the middle of the view, for the tail
         // sounds take on under trees: the listener's own spot, not the
         // forest at the screen's edge.
@@ -2570,6 +2629,7 @@ public class BattleState extends BaseAppState {
             return;
         }
         Warband foe = to.attacker;
+        regionState.endPatrol(b);
         if (foe != null && foe.alive() && foe.captain.alive()) {
             b.orderAttack(foe);
         } else {
@@ -3101,6 +3161,52 @@ public class BattleState extends BaseAppState {
     private static final float GUARD_REACH = 22f;
 
     private static final ColorRGBA BEACON_ORANGE = new ColorRGBA(1f, 0.55f, 0.12f, 1f);
+
+    private static final ColorRGBA MARKET_GOLD = new ColorRGBA(0.95f, 0.80f, 0.35f, 1f);
+
+    /** Tolls, detours and markets since the last frame. */
+    private void roadNews() {
+        for (com.crownandblade.world.TradeRoads.News n : regionState.tradeRoads().drainNews()) {
+            boolean mine = n.band != null && n.band.faction == Faction.PLAYER;
+            boolean ours = n.owner == Faction.PLAYER;
+            String market = n.market == null ? "" : n.market.name;
+            switch (n.kind) {
+                case TOLL:
+                    if (mine) {
+                        log.post(I18n.get("msg.toll", n.village.name, Math.max(1, Math.round(n.food))), n.x, n.z);
+                        Sfx.play(Sfx.Cue.TRADE, earshot(n.x, n.z));
+                    }
+                    break;
+                case ROUND:
+                    if (mine) {
+                        log.post(I18n.get("msg.toll.round"), n.x, n.z);
+                    }
+                    break;
+                case FOUNDED:
+                    log.post(I18n.get("msg.market.founded", market), n.x, n.z);
+                    minimap.ping(n.x, n.z, MARKET_GOLD);
+                    Sfx.play(Sfx.Cue.HAMMER, earshot(n.x, n.z));
+                    break;
+                case SACKED:
+                    if (mine || ours) {
+                        log.post(mine ? I18n.get("msg.market.sacked", market, Math.round(n.food))
+                                : I18n.get("msg.market.lost", market), n.x, n.z);
+                    }
+                    if (ours) {
+                        minimap.ping(n.x, n.z, BELL_RED);
+                    }
+                    dust.puff(n.x, n.z, 14);
+                    Sfx.play(Sfx.Cue.THUD, earshot(n.x, n.z));
+                    break;
+                case CLOSED:
+                default:
+                    if (ours) {
+                        log.post(I18n.get("msg.market.closed", market), n.x, n.z);
+                    }
+                    break;
+            }
+        }
+    }
 
     /** Beacons lit, answered, pulled down and stacked again since the last frame. */
     private void beaconNews() {

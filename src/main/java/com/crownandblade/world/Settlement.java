@@ -170,6 +170,28 @@ public final class Settlement implements java.io.Serializable {
         public Landmarks.Site stoking;
         /** A trader who has paid to be let over a held crossing pays once a journey. */
         boolean tolled;
+        /** Which way of the journey he has planned: 0 none, 1 out, 2 home. */
+        byte leg;
+        /** Has done business at a market this way. */
+        boolean bargained;
+        /** Game days he has yet to spend at a market's stalls. */
+        float browsing;
+        /** The square of the traffic count he was last in. */
+        int lastSquare;
+        private float[] shun;
+
+        /** Sends him round a crossing, or by any way with null. */
+        void shun(float[] crossing) {
+            if (shun != crossing) {
+                shun = crossing;
+                clearRoute();
+            }
+        }
+
+        @Override
+        protected float[] shunned() {
+            return tradeTo == null ? null : shun;
+        }
 
         public static final int MAX_HEALTH = 100;
 

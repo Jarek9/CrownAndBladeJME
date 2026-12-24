@@ -278,6 +278,10 @@ public final class Rival implements java.io.Serializable {
         }
 
         // Expand: unclaimed villages first, then the player's if he is weak.
+        // An enemy lord's market with nobody watching it is worth a ride.
+        if (raidMarket(day, mine)) {
+            return;
+        }
         // Each candidate is weighed by distance, by how many men would stand
         // against him there, and by what it is worth - a big, rich village
         // is worth a longer ride; a well-defended one waits until he is
@@ -506,6 +510,77 @@ public final class Rival implements java.io.Serializable {
      * him down. Only when hungry, and only close by - it costs him the good
      * word of his villages.
      */
+    private transient Landmarks.Site raiding;
+    private transient double raidSince;
+    /** Days he gives a raid before he thinks better of it. */
+    private static final double RAID_DAYS = 14;
+    /** Day before which he plans no other raid on a market. */
+    private double nextRaid;
+    private static final double RAID_REST = 30, FIRST_RAID = 30;
+    /** How far he rides for one, and how near a guard must stand to put him off. */
+    private static final float RAID_REACH = 140f, WATCHED = 55f;
+
+    /**
+     * A market feeds the villages round it and pays its lord's name, and
+     * nobody stands guard over it unless he is told to. Sacking one is
+     * quicker than taking a village and hurts nearly as much; but he turns
+     * back from one that is watched by men enough to stop him.
+     */
+    private boolean raidMarket(double day, float mine) {
+        BattleMap map = band.map();
+        if (map == null || winter) {
+            return false;
+        }
+        if (raiding == null && (day < nextRaid || day < FIRST_RAID || band.strength() < 5
+                || band.targetVillage() != null)) {
+            return false;
+        }
+        Landmarks.Site best = null;
+        float bestD = RAID_REACH;
+        for (Landmarks.Site s : map.landmarks().all()) {
+            if (s.kind != Landmarks.Kind.MARKET || s.owner == null || !s.owner.isLord() || s.owner == band.faction
+                    || diplomacy.atPeace(band.faction, s.owner) || watched(s, mine)) {
+                continue;
+            }
+            // The one he set out for, as long as it will do.
+            float d = s == raiding ? 0f : s.distanceTo(band.x(), band.z());
+            if (d < bestD) {
+                bestD = d;
+                best = s;
+            }
+        }
+        if (best == null || raiding != null && day - raidSince > RAID_DAYS) {
+            if (raiding != null) {
+                // Sacked, guarded after all, or not to be reached: home, and no more of it for a while.
+                raiding = null;
+                nextRaid = day + RAID_REST;
+                band.posture = Warband.Posture.NEUTRAL;
+            }
+            return false;
+        }
+        if (raiding == null) {
+            raidSince = day;
+        }
+        raiding = best;
+        campSite = null;
+        band.posture = Warband.Posture.AGGRESSIVE;
+        if (!band.headingFor(best.x, best.z)) {
+            band.orderMove(best.x, best.z);
+        }
+        wayRound(best.x, best.z, mine);
+        return true;
+    }
+
+    private boolean watched(Landmarks.Site s, float mine) {
+        float guard = 0f;
+        for (Warband b : bands) {
+            if (b.alive() && b.faction == s.owner && b.captain.distanceTo(s.x, s.z) < WATCHED) {
+                guard += b.might();
+            }
+        }
+        return guard > mine * 0.7f;
+    }
+
     private boolean robPedlar() {
         if (!Pedlars.hungry(band) || band.lieutenant) {
             return false;
@@ -1265,8 +1340,8 @@ public final class Rival implements java.io.Serializable {
         }
         java.util.List<float[]> other = paths.route(band.x(), band.z(), tx, tz, c);
         float[] over = Crossings.on(map, band.x(), band.z(), other);
-        float far = length(other);
-        if (over == c || far > length(way) * 2.5f + 90f || !reaches(other, tx, tz)) {
+        float far = Pathfinder.length(band.x(), band.z(), other);
+        if (over == c || far > Pathfinder.length(band.x(), band.z(), way) * 2.5f + 90f || !reaches(other, tx, tz)) {
             band.goRound(null);
             return false;
         }
@@ -1277,16 +1352,6 @@ public final class Rival implements java.io.Serializable {
     private boolean reaches(java.util.List<float[]> way, float x, float z) {
         float[] end = way.isEmpty() ? new float[]{band.x(), band.z()} : way.get(way.size() - 1);
         return Math.hypot(end[0] - x, end[1] - z) < 12f;
-    }
-
-    private float length(java.util.List<float[]> way) {
-        float sum = 0f, px = band.x(), pz = band.z();
-        for (float[] w : way) {
-            sum += (float) Math.hypot(w[0] - px, w[1] - pz);
-            px = w[0];
-            pz = w[1];
-        }
-        return sum;
     }
 
     private void moveTo(Settlement s) {

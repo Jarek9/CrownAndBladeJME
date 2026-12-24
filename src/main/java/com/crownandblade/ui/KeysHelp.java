@@ -30,6 +30,7 @@ public final class KeysHelp {
         {"Y / N", "help.answer"},
         {"X", "help.burn"},
         {"V", "help.rescue"},
+        {"U", "help.patrol"},
         {"M", "help.sound"},
         {"F", "help.theme"},
         {"F7", "help.fx"},
