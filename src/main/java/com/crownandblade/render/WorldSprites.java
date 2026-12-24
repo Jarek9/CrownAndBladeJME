@@ -115,6 +115,25 @@ public final class WorldSprites {
         return w == null ? Figure.Item.KNIFE : itemOf(w);
     }
 
+    /** What the craftsman at a trade house works with: a knife for fish and hides, the axe for wood, iron too. */
+    private static Figure.Item benchTool(Settlement s) {
+        Settlement.House h = s.hall();
+        if (h == null || h.trade == null) {
+            return Figure.Item.NONE;
+        }
+        switch (h.trade) {
+            case FARMING:
+                return Figure.Item.HOE;
+            case FISHING:
+            case HUNTING:
+                return Figure.Item.KNIFE;
+            case TIMBER:
+            case MINING:
+            default:
+                return Figure.Item.AXE;
+        }
+    }
+
     public static Figure.Item toolOf(Settlement.Job job) {
         switch (job) {
             case FARMER:
@@ -143,6 +162,7 @@ public final class WorldSprites {
             Settlement.Villager v = (Settlement.Villager) u;
             body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
             item = v.militia ? itemOf(v.weapon)
+                    : v.crafting && v.working ? benchTool(v.home)
                     : v.job == Settlement.Job.HUNTER ? huntingItem(v.weapon) : toolOf(v.job);
         } else if (u instanceof com.crownandblade.world.Pedlars.Pedlar) {
             // A pedlar: a man with a belt knife and a bundle on his back.
@@ -308,7 +328,7 @@ public final class WorldSprites {
         if (h.kind == Settlement.HouseKind.HALL && h.trade != null) {
             return sprites.hall(h.trade.ordinal(), orientation, h.ruined, snow > 0.5f);
         }
-        return sprites.house(KINDS[h.kind.ordinal()], h.variant, orientation, h.ruined,
+        return sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, h.ruined,
                 snow > 0.5f);
     }
 
@@ -1034,6 +1054,13 @@ public final class WorldSprites {
     }
 
     private static void chimney(Settlement s, Settlement.House h, float[] out) {
+        if (s.style == Settlement.Style.REED) {
+            // No chimney in a reed hut: the smoke finds its way out at the ridge.
+            out[0] = 0f;
+            out[1] = 3.5f;
+            out[2] = 0f;
+            return;
+        }
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         double a = orientation * Math.PI / 4.0;
         // View.facing: the diagonal toward the viewer, turned by a.

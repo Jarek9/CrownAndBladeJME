@@ -1369,6 +1369,33 @@ public final class Warband implements java.io.Serializable {
      * Buys the best weapon the village has for food. A village with timber
      * but an empty armoury makes one to order.
      */
+    /** Pays a village to make {@link Settlement#ORDER} weapons of the kind it is best at; false when it cannot be. */
+    public boolean orderArms(Settlement s) {
+        Settlement.Weapon w = s.speciality();
+        int price = Settlement.orderPrice(w);
+        if (!canTrade(s) || food < price || s.orderLeft > 0 || s.orderReady > 0) {
+            return false;
+        }
+        food -= price;
+        s.food += price;
+        s.ordered = w;
+        s.orderLeft = Settlement.ORDER;
+        s.orderedBy = faction;
+        return true;
+    }
+
+    /** Takes over what has been made to this side's order; returns how many weapons. */
+    int collectOrder(Settlement s) {
+        if (s.orderReady <= 0 || s.orderedBy != faction || !canTrade(s)) {
+            return 0;
+        }
+        int n = s.orderReady;
+        s.orderReady = 0;
+        receiveArms(s.ordered, n);
+        distributeArms();
+        return n;
+    }
+
     public boolean buyArms(Settlement s) {
         if (!canTrade(s) || food < ARMS_PRICE) {
             return false;

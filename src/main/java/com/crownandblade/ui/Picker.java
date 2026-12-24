@@ -694,6 +694,8 @@ public final class Picker {
                         + s.request.name().toLowerCase(Locale.ROOT)))) + "\n" : "")
                 + (s.mine || s.iron > 0.5f ? r(StatIcons.Icon.ANVIL, I18n.get(s.mine ? "stats.mine" : "stats.iron", Math.round(s.iron))) + "\n" : "")
                 + r(StatIcons.Icon.SWORD, I18n.get("stats.weapons", arms(s))) + "\n"
+                + (s.orderedBy == com.crownandblade.world.Faction.PLAYER && s.orderLeft + s.orderReady > 0
+                        ? r(StatIcons.Icon.ANVIL, I18n.get("stats.order", s.orderReady, s.orderLeft + s.orderReady)) + "\n" : "")
                 + r(StatIcons.Icon.WALL, I18n.get("stats.defence", Math.round(map.landmarks().defence(s)))) + "\n"
                 + (s.forewarned > 0f ? r(StatIcons.Icon.BELL, I18n.get("stats.forewarned",
                         Math.max(1, Math.round(s.forewarned)))) + "\n" : "")

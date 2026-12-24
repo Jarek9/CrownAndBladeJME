@@ -476,6 +476,13 @@ public final class Rival implements java.io.Serializable {
                 return;
             }
         }
+        // Men without arms and food to spare, by a village of his own: he has
+        // some made.
+        Settlement forge = band.unarmed() >= 2 && band.food > band.strength() * 5f + 30f
+                ? band.villageInReach(settlements) : null;
+        if (forge != null && forge.owner == band.faction) {
+            band.orderArms(forge);
+        }
         if (band.isCamped()) {
             if (!winter && rng.nextFloat() < 0.03f) {
                 campSite = null;

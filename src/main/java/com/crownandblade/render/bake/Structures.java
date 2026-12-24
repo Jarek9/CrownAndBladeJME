@@ -200,6 +200,118 @@ public final class Structures {
         }
     }
 
+    /** Ways of building in the order of Settlement.Style, the first drawn by {@link #house}. */
+    public static final int STYLES = 4;
+    /** Forms of a cottage or longhouse in each of the other styles. */
+    public static final int STYLE_VARIANTS = 2;
+
+    /** A cottage or longhouse built as they build in the hills (1), the fens (2) or the woods (3). */
+    public static void styled(Raster r, Kind kind, int style, int variant, int orientation, boolean snowy) {
+        Structures s = new Structures(r, yaw(orientation));
+        s.snow = snowy;
+        r.ink = 0.55;
+        boolean tall = kind == Kind.LONGHOUSE;
+        double hx = tall ? 2.4 : 1.55, hz = 1.15;
+        switch (style) {
+            case 1:
+                s.stoneHouse(hx, hz, variant, tall);
+                break;
+            case 2:
+                s.reedHouse(hx, hz, variant);
+                break;
+            case 3:
+            default:
+                s.logHouse(hx, hz, variant);
+                break;
+        }
+    }
+
+    /** Fieldstone to the eaves, a slate roof, a chimney at the gable. */
+    private void stoneHouse(double hx, double hz, int variant, boolean tall) {
+        double wall = 1.75;
+        Mat st = stone(variant == 0 ? 0x9A958A : 0x8A8C90, 0.34);
+        box(0, wall / 2, 0, hx, wall / 2, hz, st);
+        for (int i = 0; i < 4; i++) {
+            // Dressed corner stones, paler than the wall.
+            box((i & 1) == 0 ? -hx : hx, wall / 2, (i & 2) == 0 ? -hz : hz, 0.13, wall / 2, 0.13, stone(0xB4AEA0, 0.26));
+        }
+        Mat slate = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double row = Math.floor(y / 0.17);
+            double f = (x + (((long) row & 1) == 0 ? 0 : 0.14)) / 0.28;
+            boolean seam = y / 0.17 - row < 0.16 || f - Math.floor(f) < 0.09;
+            set(out, variant == 0 ? 0x5E6874 : 0x6A6670, (seam ? 0.72 : 0.92) + 0.18 * hash((int) Math.floor(f), (int) row, 3));
+        });
+        roofGable(hx + 0.22, hz + 0.26, wall - 0.05, 1.35, slate, false);
+        door(tall ? -0.4 : 0.1, hz);
+        window(-0.95, 1.1, hz);
+        window(tall ? 1.35 : 0.98, 1.1, hz);
+        double cx = variant == 0 ? 0.75 : -0.75;
+        box(cx, 2.55, -0.25, 0.24, 0.95, 0.24, st);
+        box(cx, 3.5, -0.25, 0.29, 0.05, 0.29, stone(0xB4AEA0, 0.22));
+        // A dry-stone wall runs off one corner.
+        for (int i = 0; i < 5; i++) {
+            r.ellipsoid(w(-hx - 0.35 - i * 0.3, 0.2, hz - 0.1 + (i % 2) * 0.06), wd(0.2, 0, 0), wd(0, 0.24, 0), wd(0, 0, 0.17), st);
+        }
+    }
+
+    /** Wattle walls on short piles, and a great pale hood of reed over them. */
+    private void reedHouse(double hx, double hz, int variant) {
+        double lift = 0.5, wall = 1.2;
+        for (int i = 0; i < 6; i++) {
+            double px = -hx + 0.1 + (i % 3) * (hx - 0.1), pz = i < 3 ? -hz + 0.1 : hz - 0.1;
+            r.capsule(w(px, 0, pz), w(px, lift, pz), 0.09, POLE);
+        }
+        box(0, lift, 0, hx + 0.18, 0.06, hz + 0.18, planks(0x7E6240, 0.24));
+        Mat wattle = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double u = Math.abs(nx) > Math.abs(nz) ? z : x;
+            double row = Math.floor(y / 0.12);
+            double weave = Math.sin(u * 14 + (((long) row & 1) == 0 ? 0 : Math.PI));
+            set(out, variant == 0 ? 0xB09868 : 0xA48C62, 0.84 + 0.16 * weave);
+        });
+        box(0, lift + 0.06 + wall / 2, 0, hx - 0.05, wall / 2, hz - 0.05, wattle);
+        roofHip(hx + 0.42, hz + 0.44, lift + wall - 0.12, 1.95, 0.6, thatch(variant == 0 ? 0xE0CC8C : 0xD6C284, 0));
+        double z = hz - 0.03;
+        quad(V.of(-0.32, lift + 0.08, z), V.of(0.32, lift + 0.08, z), V.of(0.32, lift + 1.1, z), V.of(-0.32, lift + 1.1, z), DARK);
+        // The plank up to the door, sheaves of cut reed by it.
+        r.box(w(0, 0.24, hz + 0.62), wd(0.3, 0, 0), wd(0, 0.03, 0.02), wd(0, -0.25, 0.5), planks(0x8A6E48, 0.15));
+        for (int i = 0; i < 3; i++) {
+            double x = (variant == 0 ? 1.0 : -1.4) + i * 0.24;
+            r.capsule(w(x, 0, hz + 0.55), w(x * 0.96, 1.25, hz + 0.25), 0.13, 0.07, thatch(0xC8B878, 0));
+        }
+    }
+
+    /** Round logs crossed at the corners under a roof of living turf. */
+    private void logHouse(double hx, double hz, int variant) {
+        Mat log = Mat.of(variant == 0 ? 0x7A5434 : 0x6A4A32), end = Mat.of(0xB48E5C);
+        box(0, 0.1, 0, hx + 0.08, 0.1, hz + 0.08, stone(0x7C766A, 0.3));
+        box(0, 0.9, 0, hx - 0.03, 0.72, hz - 0.03, Mat.of(0x4E3420));
+        for (int i = 0; i < 6; i++) {
+            double y = 0.32 + i * 0.23;
+            for (int e = -1; e <= 1; e += 2) {
+                r.capsule(w(-hx - 0.13, y, e * hz), w(hx + 0.13, y, e * hz), 0.12, log);
+                r.capsule(w(e * hx, y + 0.115, -hz - 0.13), w(e * hx, y + 0.115, hz + 0.13), 0.12, log);
+                r.sphere(w(e * (hx + 0.14), y, hz), 0.105, end);
+            }
+        }
+        Mat turf = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double n = noise(x * 6, y * 6, z * 6) * 0.6 + noise(x * 19, y * 19, z * 19) * 0.4;
+            set(out, n > 0.80 ? 0xC8B850 : variant == 0 ? 0x6E8442 : 0x7A8648, 0.72 + 0.42 * n);
+        });
+        roofGable(hx + 0.32, hz + 0.40, 1.62, 1.15, turf, true);
+        double z = hz + 0.13;
+        quad(V.of(-0.32, 0.2, z), V.of(0.32, 0.2, z), V.of(0.32, 1.36, z), V.of(-0.32, 1.36, z), DOOR);
+        window(-1.0, 1.0, hz + 0.11);
+        window(1.0, 1.0, hz + 0.11);
+        double cx = variant == 0 ? 0.75 : -0.75;
+        box(cx, 2.6, -0.25, 0.21, 0.75, 0.21, stone(0x7C746A, 0.22));
+        // Firewood stacked at the end.
+        for (int row = 0; row < 3; row++) {
+            for (int i = 0; i < 4; i++) {
+                r.capsule(w(hx + 0.42, 0.12 + row * 0.2, -0.6 + i * 0.28), w(hx + 0.85, 0.12 + row * 0.2, -0.6 + i * 0.28), 0.1, end);
+            }
+        }
+    }
+
     private static final int[] DAUB = {0xE2D4AE, 0xD8C49A, 0xE6DCC4, 0xCDB98E};
     private static final int[] THATCH = {0xC09A52, 0xB08A48, 0xC8A660, 0xA8844A};
 

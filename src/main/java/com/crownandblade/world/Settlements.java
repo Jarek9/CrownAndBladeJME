@@ -143,6 +143,7 @@ public final class Settlements implements java.io.Serializable {
         }
         for (Settlement.Villager v : s.villagers) {
             if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
+                    && !v.crafting
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 float load = Math.min(14f, s.food - pop * 3f);
                 s.food -= load;
@@ -215,6 +216,7 @@ public final class Settlements implements java.io.Serializable {
         }
         for (Settlement.Villager v : s.villagers) {
             if (v.alive() && !v.female && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
+                    && !v.crafting
                     && v.prey == null && Float.isNaN(v.claimX) && !v.hasBoat) {
                 if (cargo == 1) {
                     s.wood -= spare;
@@ -235,6 +237,82 @@ public final class Settlements implements java.io.Serializable {
             }
         }
         return false;
+    }
+
+    /** Days the trade house stands empty before someone is taken off other work for it. */
+    private static final float BENCH_WAIT = 2f;
+    /** Days at the bench at a time. */
+    private static final float BENCH_DAYS = 1.4f;
+
+    /** Sends someone to work at the trade house, if it has stood empty for {@code wait} days. */
+    private boolean toBench(Settlement s, Settlement.Villager v, float wait) {
+        Settlement.House h = s.hall();
+        if (h == null || s.benchIdle < wait || v.hasBoat || s.alarm > 0f || s.warning > 0f || s.sickDays > 0f
+                || !s.keeps(h.trade)) {
+            return false;
+        }
+        for (Settlement.Villager o : s.villagers) {
+            if (o.crafting && o.alive()) {
+                return false;
+            }
+        }
+        float[] at = s.bench();
+        if (!Unit.passable(map, at[0], at[1], false)) {
+            return false;
+        }
+        s.benchIdle = 0f;
+        v.crafting = true;
+        v.hasWorkSite = true;
+        v.targetX = at[0];
+        v.targetZ = at[1];
+        return true;
+    }
+
+    /** At the trade house: grain threshed, fish smoked, hides scraped, boards sawn, iron worked. */
+    private boolean crafting(Settlement s, Settlement.Villager v) {
+        if (!v.crafting) {
+            return false;
+        }
+        Settlement.House h = s.hall();
+        if (v.working) {
+            if (v.workLeft > 0f) {
+                return true;
+            }
+            v.working = false;
+            if (h != null && s.keeps(h.trade)) {
+                // About what he would have brought in from outside.
+                switch (h.trade) {
+                    case TIMBER:
+                        s.wood += 1.5f;
+                        s.credit(h.trade, 1.5f);
+                        break;
+                    case MINING:
+                        s.iron = Math.min(30f, s.iron + 0.4f);
+                        s.credit(h.trade, 1.6f);
+                        break;
+                    default:
+                        s.food += 1.6f;
+                        s.credit(h.trade, 1.6f);
+                        break;
+                }
+            }
+            v.crafting = false;
+            v.hasWorkSite = false;
+            return true;
+        }
+        if (Math.abs(v.x - v.targetX) >= 2f || Math.abs(v.z - v.targetZ) >= 2f) {
+            return true;
+        }
+        float[] at = s.bench();
+        if (at == null || !s.keeps(h.trade)) {
+            v.crafting = false;
+            v.hasWorkSite = false;
+            return true;
+        }
+        v.face(at[2], at[3]);
+        v.working = true;
+        v.workLeft = BENCH_DAYS;
+        return true;
     }
 
     /** Wood a village keeps for itself before it feeds a beacon. */
@@ -931,6 +1009,7 @@ public final class Settlements implements java.io.Serializable {
             }
             burn(s);
             s.consume(rng, seasonConsumption());
+            s.benchIdle += 1f;
             s.gratitudeDays = Math.max(0f, s.gratitudeDays - 1f);
             s.repulsedDays = Math.max(0f, s.repulsedDays - 1f);
             if (s.madeToday) {
@@ -973,7 +1052,7 @@ public final class Settlements implements java.io.Serializable {
      */
     private void step(Settlement s, Settlement.Villager v,
             Vegetation vegetation, Fauna fauna, double day) {
-        if (trading(s, v) || stoking(s, v)) {
+        if (trading(s, v) || stoking(s, v) || crafting(s, v)) {
             return;
         }
         if (downpour && shelter(s, v)) {
@@ -1019,6 +1098,9 @@ public final class Settlements implements java.io.Serializable {
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
             if (v.hasWorkSite) {
                 v.idleDays = 0;
+            } else {
+                // Nothing for him out there today: he is of use at home.
+                toBench(s, v, 0f);
             }
             return;
         }
@@ -1041,7 +1123,7 @@ public final class Settlements implements java.io.Serializable {
             s.credit(Settlement.Craft.of(v.job), v.load);
             v.carrying = false;
             v.load = 0f;
-            if (toBeacon(s, v)) {
+            if (toBeacon(s, v) || toBench(s, v, BENCH_WAIT)) {
                 return;
             }
             v.hasWorkSite = sendToWork(s, v, vegetation, fauna);
@@ -1081,6 +1163,7 @@ public final class Settlements implements java.io.Serializable {
             }
             v.working = false;
             v.stoking = null;
+            v.crafting = false;
             v.hasWorkSite = sendToWork(s, v, vegetationRef, faunaRef);
             if (v.hasWorkSite) {
                 v.idleDays = 0;
@@ -2045,7 +2128,7 @@ public final class Settlements implements java.io.Serializable {
             }
         }
         for (Settlement s : settlements) {
-            if (s.hall() != null || s.houses.isEmpty()) {
+            if (s.hall() != null && s.style != null || s.houses.isEmpty()) {
                 continue;
             }
             int wooded = 0, hilly = 0, land = 0;
@@ -2062,6 +2145,14 @@ public final class Settlements implements java.io.Serializable {
                 hilly += t == WorldMap.Terrain.HILLS || t == WorldMap.Terrain.MOUNTAIN ? 1 : 0;
             }
             float wood = wooded / (float) Math.max(1, land), hill = hilly / (float) Math.max(1, land);
+            if (s.style == null) {
+                s.style = s.reedBeds ? Settlement.Style.REED
+                        : hill > 0.28f && hill >= wood ? Settlement.Style.STONE
+                        : wood > 0.28f ? Settlement.Style.LOG : Settlement.Style.FRAMED;
+            }
+            if (s.hall() != null) {
+                continue;
+            }
             float[] score = new float[crafts.length];
             score[Settlement.Craft.FARMING.ordinal()] = 0.9f + 0.9f * s.fields.size() / s.houses.size();
             score[Settlement.Craft.FISHING.ordinal()] = s.hasShore() ? 1.5f + 0.2f * s.shores.size() : -9f;
@@ -2540,6 +2631,7 @@ public final class Settlements implements java.io.Serializable {
             }
             for (Settlement.Villager v : s.villagers) {
                 if (v.alive() && !v.militia && !v.working && !v.carrying && v.fetching == null && v.stoking == null
+                    && !v.crafting
                         && v.prey == null && Float.isNaN(v.claimX)
                         && !(v.hasBoat && map.isWater(clamp(v.x), clamp(v.z)))) {
                     v.fetching = l;

@@ -1442,6 +1442,7 @@ public class BattleState extends BaseAppState {
         fauna.advanceVisuals(tpf, focus.x, focus.z);
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
         markers.update(tpf);
+        hammering(tpf);
         sparks.update(tpf);
         debris.update(tpf);
         concealTimer -= tpf;
@@ -1718,6 +1719,14 @@ public class BattleState extends BaseAppState {
                     site.x, site.z);
             if (who == band.faction) {
                 Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
+            }
+        }
+        for (Object[] d : regionState.drainDeliveries()) {
+            Warband to = (Warband) d[0];
+            Settlement from = (Settlement) d[1];
+            if (to.faction == Faction.PLAYER) {
+                log.post(I18n.get("msg.delivered", from.name, to.captain.name, d[2]), from.x, from.z);
+                Sfx.play(Sfx.Cue.TRADE, earshot(from.x, from.z));
             }
         }
         for (Settlement s : settlements.drainHalls()) {
@@ -3169,6 +3178,37 @@ public class BattleState extends BaseAppState {
     private static final float GUARD_REACH = 22f;
 
     private static final ColorRGBA BEACON_ORANGE = new ColorRGBA(1f, 0.55f, 0.12f, 1f);
+
+    private float hammerDue;
+
+    /** Sparks and the ring of the hammer where a smith is at his anvil in view. */
+    private void hammering(float tpf) {
+        if (clock.isPaused()) {
+            return;
+        }
+        hammerDue -= tpf;
+        if (hammerDue > 0f) {
+            return;
+        }
+        hammerDue = 0.55f;
+        for (Settlement s : settlements.all()) {
+            if (!s.keeps(Settlement.Craft.MINING) || Math.hypot(s.x - focus.x, s.z - focus.z) > zoom * 1.6f + 20f
+                    || s.craftsman() == null) {
+                continue;
+            }
+            float[] at = s.bench();
+            // On the anvil, a step in front of him.
+            sparks.clash(at[0] + at[2] * 0.8f, at[1] + at[3] * 0.8f);
+            float ear = earshot(at[0], at[1]);
+            if (ear > 0.25f && hammerRest-- <= 0) {
+                // Three blows heard, then a pause while he turns the iron.
+                Sfx.play(Sfx.Cue.HAMMER, ear * 0.35f, panOf(at[0], at[1]));
+                hammerRest = Math.random() < 0.3 ? 4 : 0;
+            }
+        }
+    }
+
+    private int hammerRest;
 
     private static final ColorRGBA MARKET_GOLD = new ColorRGBA(0.95f, 0.80f, 0.35f, 1f);
 

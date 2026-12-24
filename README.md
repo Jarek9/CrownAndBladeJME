@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update134** (2026-12-24)
+Ostatnia aktualizacja: **update135** (2026-12-24)
 
 ---
 
@@ -435,6 +435,18 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Karta wioski** pokazuje dom rzemiosła, jego korzyść i dobrobyt.
 - **Próby:** `HallTest`: 75 regionów, 477 wiosek, każda z domem, w żadnym regionie wszystkie takie same. `HallLife`: w 5 regionach przez 320 dni 9 przebudów i 4 pożary domów rzemiosła. W 36 regionach średnia ludność to 129 wobec 126 przed zmianą, w granicach rozrzutu.
 
+**Domy z tego, co pod ręką, rzemieślnicy i broń na zamówienie (update135)**
+- **Wygląd wiosek** (`Settlement.Style`, modele w `Structures.styled`): cała wioska buduje jednakowo, z tego, co daje okolica:
+  - **szachulec i strzecha**: otwarte pola (dotychczasowe domy);
+  - **kamień i łupek**: wzgórza, z murkiem przy narożniku;
+  - **plecionka i trzcina**: mokradła, na niskich palach, z wysokim jasnym dachem, bez komina;
+  - **bale i dach z darni**: lasy, z drewnem opałowym przy ścianie.
+- Stodoły i zgliszcza wyglądają wszędzie tak samo. Starsze zapisy dostają styl przy wczytaniu.
+- **Rzemieślnicy** (`Villager.crafting`): ktoś bez zajęcia albo, po dwóch pustych dniach, wracający z ładunkiem pracuje przy domu rzemiosła i przynosi wiosce mniej więcej tyle, co z wyprawy. W kuźni lecą iskry i słychać młot.
+- **Broń na zamówienie:** w panelu handlu można zamówić 3 sztuki broni, z którą wioska radzi sobie najlepiej: miecze w kuźni (30 żywności), łuki w domu myśliwskim (24), włócznie gdzie indziej (18). Zamówienie ma pierwszeństwo przed łodziami i własną zbrojownią. Bez surowców powstaje wolniej, ale powstaje. Gotową broń odbiera pierwsza drużyna kupującego w zasięgu wioski.
+- **Rywale** też zamawiają broń we własnych wioskach, gdy mają nieuzbrojonych ludzi i nadmiar żywności.
+- **Próby:** `StyleTest`: 477 wiosek: 180 szachulcowych, 98 kamiennych, 21 trzcinowych, 178 z bali. `OrderTest`: 6 regionów, pierwsza sztuka po 4 dniach, całość po 11–13. Stanowisko przy domu rzemiosła obsadzone przez ok. 45% czasu. W 36 regionach średnia ludność to 134 wobec 139 przed zmianą, w granicach rozrzutu. Atlas ma 5 stron zamiast 4.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -592,7 +604,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update131 | Walka o przeprawy: rozkaz obrony brodu i mostu, szereg na brzegu, rywale szukający obejścia, cło od handlarzy, słupki przy brodach, dokończone ruchy postaci. |
 | update132 | Żywe szlaki handlowe: handlarze omijający cło, targi przy uczęszczanych drogach, łupienie targów, cło zależne od postawy; dokończone kroki zwierząt i poprawiona poświata ognia. |
 | update133 | Patrole po wioskach i targach (U), wypady rywali na niestrzeżone targi, handlarze przystający przy kramach, gwar targu. |
-| **update134** | Domy rzemiosła: spichlerz, dom rybacki, dom myśliwski, tartak i kuźnia odróżniają osady i dają im korzyści; dobrobyt przy targu, trasa patrolu na minimapie. Paczka zawiera też zmiany z update132. |
+| update134 | Domy rzemiosła: spichlerz, dom rybacki, dom myśliwski, tartak i kuźnia odróżniają osady i dają im korzyści; dobrobyt przy targu, trasa patrolu na minimapie. Paczka zawiera też zmiany z update132. |
+| **update135** | Domy zależne od okolicy (szachulec, kamień, trzcina, bale), ludzie pracujący przy domach rzemiosła, broń na zamówienie dla gracza i rywali. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -700,8 +713,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
 
-1. **Osady**: zwykłe domy też zależne od okolicy (kamienne w górach, kryte trzciną przy mokradłach, z bali w lesie).
-2. **NPC i gracz**: ludzie pracujący przy domu rzemiosła (kowal przy kowadle, rybaczka przy sieciach) oraz zamawianie w kuźni konkretnej broni.
+1. **Optymalizacja**: mniej kierunków dla rzadkich budynków, żeby atlas zmieścił się znów na 4 stronach; pomiar pamięci.
+2. **Frakcje i konflikty**: rywale palą domy rzemiosła gracza, żeby osłabić jego zbrojenia, a gracz widzi na karcie rywala, z których wiosek ma broń.
 
 ---
 

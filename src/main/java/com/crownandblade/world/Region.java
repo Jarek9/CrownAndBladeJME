@@ -146,6 +146,36 @@ public final class Region implements java.io.Serializable {
         return roads;
     }
 
+    private transient List<Object[]> delivered;
+
+    /** Orders of arms handed over since the last call, as {band, village, how many}. */
+    public List<Object[]> drainDeliveries() {
+        if (delivered == null) {
+            return java.util.Collections.emptyList();
+        }
+        List<Object[]> out = delivered;
+        delivered = null;
+        return out;
+    }
+
+    /** Arms made to order go to the first band of the buyer's side to come by. */
+    private void orders() {
+        for (Settlement s : settlements.all()) {
+            if (s.orderedBy != null && s.orderReady > 0) {
+                for (Warband b : bands) {
+                    int n = b.alive() && !b.dissolved ? b.collectOrder(s) : 0;
+                    if (n > 0) {
+                        if (delivered == null) {
+                            delivered = new ArrayList<>();
+                        }
+                        delivered.add(new Object[]{b, s, n});
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     /** Bands on their rounds; null when there are none. */
     private List<Patrol> patrols;
     private transient List<Patrol.News> patrolNews;
@@ -858,6 +888,7 @@ public final class Region implements java.io.Serializable {
             quarters();
             garrisons();
             fortify();
+            orders();
             beacons.daily();
             roads.daily(map, settlements, bands);
             floods().day(com.crownandblade.core.GameClock.seasonOf(day), downpour ? 1f : 0f,

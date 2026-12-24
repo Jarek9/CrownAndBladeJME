@@ -537,6 +537,19 @@ public final class Sprites {
         }
     }
 
+    /** A cottage or longhouse in one of the ways of building; ruins and barns look alike everywhere. */
+    public Frame house(Structures.Kind kind, int style, int variant, int orientation, boolean ruined, boolean snowy) {
+        if (style <= 0 || ruined || kind == Structures.Kind.BARN) {
+            return house(kind, variant, orientation, ruined, snowy);
+        }
+        return sheets.get("styled")[styledIndex(kind.ordinal(), style, variant, orientation, snowy)];
+    }
+
+    private static int styledIndex(int kind, int style, int variant, int orientation, boolean snowy) {
+        int v = variant & (Structures.STYLE_VARIANTS - 1);
+        return ((((style - 1) * 2 + kind) * 2 + (snowy ? 1 : 0)) * Structures.STYLE_VARIANTS + v) * 8 + (orientation & 7);
+    }
+
     /** A village's trade house; {@code trade} counts as Settlement.Craft does. */
     public Frame hall(int trade, int orientation, boolean ruined, boolean snowy) {
         return sheets.get("hall")[((ruined ? 1 : snowy ? 2 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
@@ -548,6 +561,14 @@ public final class Sprites {
     }
 
     private void planStructures(List<Job> jobs) {
+        for (int i = 0; i < (Structures.STYLES - 1) * 2 * 2 * Structures.STYLE_VARIANTS * 8; i++) {
+            int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS;
+            boolean snowy = (rest & 1) == 1;
+            Structures.Kind kind = (rest >> 1 & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
+            int style = (rest >> 2) + 1;
+            jobs.add(new Job("styled", i, 3.8, 5.0, SCALE,
+                    r -> Structures.styled(r, kind, style, v, o, snowy)));
+        }
         for (int st = 0; st < 3; st++) {
             for (int t = 0; t < Structures.TRADES; t++) {
                 for (int o = 0; o < 8; o++) {

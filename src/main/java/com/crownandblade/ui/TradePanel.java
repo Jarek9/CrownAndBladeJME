@@ -70,6 +70,17 @@ public final class TradePanel {
                 fail(I18n.get("trade.cannotbuy"));
             }
         });
+        Settlement.Weapon made = village.speciality();
+        String goods = I18n.get("order." + made.name().toLowerCase(java.util.Locale.ROOT), Settlement.ORDER);
+        button(I18n.get("trade.order", goods, Settlement.orderPrice(made)), () -> {
+            if (village.orderLeft > 0 || village.orderReady > 0) {
+                fail(I18n.get("trade.orderbusy", village.name));
+            } else if (band.food < Settlement.orderPrice(village.speciality())) {
+                fail(I18n.get("trade.nofood"));
+            } else if (band.orderArms(village)) {
+                ok(I18n.get("trade.ordered", village.name));
+            }
+        });
         button(I18n.get("trade.sell", Warband.ARMS_RESALE), () -> {
             if (band.sellArms(village)) {
                 ok(I18n.get("trade.sold", village.name));

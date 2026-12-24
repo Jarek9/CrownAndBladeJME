@@ -172,6 +172,8 @@ public final class Settlement implements java.io.Serializable {
         public int cargo;
         /** The beacon he is carrying wood up to, or walking home from; null otherwise. */
         public Landmarks.Site stoking;
+        /** Off to work at the village's trade house, or at it. */
+        public boolean crafting;
         /** A trader who has paid to be let over a held crossing pays once a journey. */
         boolean tolled;
         /** Which way of the journey he has planned: 0 none, 1 out, 2 home. */
@@ -641,6 +643,8 @@ public final class Settlement implements java.io.Serializable {
         // Boats first: the smithy eats timber three at a time and never let
         // the pile reach the nine a hull needs. While a hull is wanted the
         // smith waits, or the pile never gets there.
+        madeToday = false;
+        forgeOrder(blade(), stave());
         boolean wantBoat = buildBoat();
         if (!wantBoat) {
             forge(rng);
@@ -725,6 +729,110 @@ public final class Settlement implements java.io.Serializable {
     /** Timber to fit the trade house out for another trade, and the chance of it on a day. */
     private static final float REFIT_WOOD = 8f, REFIT_CHANCE = 0.12f;
 
+    /** What a village builds its houses of: whatever lies nearest. */
+    public enum Style {
+        /** Timber frames and daub under straw: the open country. */
+        FRAMED,
+        /** Fieldstone under slate: the hills. */
+        STONE,
+        /** Wattle on short piles under thick reed: the fens. */
+        REED,
+        /** Round logs under turf: the woods. */
+        LOG
+    }
+
+    /** Null in a save from before villages differed; see Settlements.ensureHalls. */
+    public Style style;
+
+    /** Where a craftsman stands before each trade house, in the house's own axes: across, and out to the front. */
+    private static final float[][] BENCH = {{0.9f, 2.2f}, {2.5f, 1.5f}, {-2.5f, 1.5f}, {0.4f, 1.4f}, {-0.6f, 3.0f}};
+
+    /** Where the craftsman stands at the trade house, and which way it lies from him: {x, z, dx, dz}; or null. */
+    public float[] bench() {
+        House h = hall();
+        if (h == null || h.trade == null) {
+            return null;
+        }
+        double a = Unit.direction(x - h.x, z - h.z) * Math.PI / 4.0;
+        float fx = (float) ((Math.cos(a) + Math.sin(a)) * 0.70710678), fz = (float) ((Math.cos(a) - Math.sin(a)) * 0.70710678);
+        float[] at = BENCH[h.trade.ordinal()];
+        return new float[]{h.x + fz * at[0] + fx * at[1], h.z - fx * at[0] + fz * at[1], -fx, -fz};
+    }
+
+    /** Days since anyone worked at the trade house. */
+    float benchIdle;
+
+    /** The one at work before the trade house just now, or null. */
+    public Villager craftsman() {
+        for (Villager v : villagers) {
+            if (v.crafting && v.working && v.alive()) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------- arms to order
+
+    /** Weapons in one order. */
+    public static final int ORDER = 3;
+    /** What a lord has ordered, how many are still to be made and how many wait for him; and who he is. */
+    public Weapon ordered;
+    public int orderLeft, orderReady;
+    public Faction orderedBy;
+
+    /** What this village would make to order: swords at a smithy, bows at a lodge, spears anywhere. */
+    public Weapon speciality() {
+        return keeps(Craft.MINING) && mine ? Weapon.SWORD : keeps(Craft.HUNTING) ? Weapon.BOW : Weapon.SPEAR;
+    }
+
+    /** Food asked for an order of a weapon. */
+    public static int orderPrice(Weapon w) {
+        return w == Weapon.SWORD ? 30 : w == Weapon.BOW ? 24 : 18;
+    }
+
+    /** Iron in a sword: a real smithy wastes less of it. */
+    private float blade() {
+        return keeps(Craft.MINING) ? 1.5f : 2f;
+    }
+
+    /** Timber in a bow: a hunters' lodge wastes less yew. */
+    private float stave() {
+        return keeps(Craft.HUNTING) ? 2f : 3f;
+    }
+
+    /** How far on the next weapon of the order is, 0..1. */
+    private float orderWork;
+    /** Of a weapon a day: with the stuff to hand, and when it has to be bartered for with the price. */
+    private static final float ORDER_PACE = 0.7f, BARTER_PACE = 0.28f;
+
+    /**
+     * A day's work on a paid order, before anything else the village makes.
+     * It uses its own timber and iron while it has them; short of them it
+     * gets them for part of the price, which takes longer.
+     */
+    private void forgeOrder(float blade, float stave) {
+        if (orderLeft <= 0 || alarm > 0f || population() < 3) {
+            return;
+        }
+        float ore = ordered == Weapon.SWORD ? blade : 0f;
+        float timber = ordered == Weapon.SWORD ? 1f : ordered == Weapon.BOW ? stave : 2f;
+        boolean stocked = iron >= ore && wood >= timber;
+        orderWork += stocked ? ORDER_PACE : BARTER_PACE;
+        if (orderWork < 1f) {
+            return;
+        }
+        orderWork -= 1f;
+        if (stocked) {
+            iron -= ore;
+            wood -= timber;
+        }
+        orderLeft--;
+        orderReady++;
+        lastMade = ordered;
+        madeToday = true;
+    }
+
     /** The village's trade house, standing or burnt; null before one is chosen. */
     public House hall() {
         for (House h : houses) {
@@ -801,7 +909,6 @@ public final class Settlement implements java.io.Serializable {
      * outfit a whole army.
      */
     private void forge(Random rng) {
-        madeToday = false;
         int pop = population();
         if (mine && pop >= 3 && alarm <= 0f) {
             // Miners at the face: more hands, more ore.
@@ -810,15 +917,13 @@ public final class Settlement implements java.io.Serializable {
             iron = Math.min(30f, iron + dug);
             credit(Craft.MINING, dug * 4f);
         }
+        float blade = blade(), stave = stave();
         if (armsCount() >= Math.max(2, pop / 2 + 1)) {
             return;
         }
         Weapon made = null;
         int swords = weapons[Weapon.SWORD.ordinal()], spears = weapons[Weapon.SPEAR.ordinal()];
         int bows = weapons[Weapon.BOW.ordinal()];
-        // A real smithy wastes less iron on a blade, a hunters' lodge less
-        // yew on a bow.
-        float blade = keeps(Craft.MINING) ? 1.5f : 2f, stave = keeps(Craft.HUNTING) ? 2f : 3f;
         if (iron >= blade && wood >= 1f && swords <= spears + bows) {
             iron -= blade;
             wood -= 1f;
