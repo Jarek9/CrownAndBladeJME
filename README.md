@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update137** (2026-12-24)
+Ostatnia aktualizacja: **update138** (2026-12-24)
 
 ---
 
@@ -456,6 +456,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Drzewa padają, woda żyje, strzały zostają (update138)**
+- Kierunek od update138: mechanik jest dość, kolejne aktualizacje skupiają się na grafice, animacji i dźwięku.
+- **Padające drzewa:** ścięte i spróchniałe drzewo drży, przechyla się coraz szybciej, uderza o ziemię, odbija się i po chwili znika (`render/TreeFall.java`, zdarzenia z `Vegetation.drainToppled`). Pada w dół stoku. Wzdłuż pnia unosi się kurz i lecą drzazgi, a dźwięk trafia w uderzenie (1,5 s).
+- **Woda:** `render/Ripples.java` z shaderem `Ripple` rysuje kręgi od wyskakujących ryb, spławików, wioseł, brodzących ludzi i strzał oraz pianę za płynącą łodzią. Łodzie kołyszą się na fali, mocniej na wietrze. Stoją na poziomie wody rzeki lub jeziora, a nie zawsze na poziomie morza (`SettlementMesh.surface`).
+- **Strzały:** są modelem 3D obróconym dokładnie wzdłuż lotu (wcześniej 32 kierunki). Chybione zostają wbite w ziemię na 45 s, najwyżej 260 naraz (`ProjectileMesh`).
+- **Koniec płaskich obrazków:** ryby, gołąb pocztowy, dalekie stada ptaków, pniaki i kości są wypiekane z modeli 3D jak reszta świata. W `SpriteFactory` został tylko pierścień zaznaczenia.
+- **Poprawka cieniowania lasu:** gra liczyła odcień każdego drzewa (żywotność, cień zbocza), ale shader go pomijał. Teraz drzewa w cieniu góry są ciemniejsze, a sąsiednie różnią się lekko jasnością i barwą (`VegetationMesh.shade`, `SWAY` w `Sprite.frag`).
+- **Burza:** w ulewie co kilkanaście-kilkadziesiąt sekund błyska i grzmi (`render/Storm.java`). Grzmot przychodzi po 0,25-3,85 s, z trzaskiem z bliska lub samym pomrukiem z daleka. Błysk rozjaśnia obraz najwyżej o ok. 1/3 i nie częściej niż co 9 s, żeby nie migotał. Wyłącza go F7.
+- **Nowe dźwięki (`Sfx`):** cios w tarczę (`SHIELD`, częsty przy włóczniach), wbicie strzały (`ARROW_HIT`), padające drzewo (`TREE_FALL`), woda na ogniu (`HISS`), grzmoty (`THUNDER`, `THUNDER_FAR`) i wiosło (`OAR`).
+- `FrameBatch.add` ma parametr `roll` (obrót obrazka wokół stopy). Atlas ma nadal 4 strony; sprite'y wypiekają się od nowa przy pierwszym uruchomieniu.
+
 **Oblężenia, które się kończą: błąd P1 (update137)**
 - Przyczyna główna: handlarz (`Villager.tradeTo`) był liczony w `Settlement.defenders()`, ale `Conflict.mobilise` go pomijał. Na alarm chował się z kobietami i nie mógł dokończyć podróży, więc wioska miała na zawsze „jednego obrońcę”, którego nikt nie mógł pokonać.
 - Teraz powoływanie i liczenie obrońców używa jednej reguły, `Settlement.callable`. Handlarz w zasięgu wioski (promień + `MUSTER_REACH` 20) oddaje ładunek do magazynu (`Settlements.callOff`) i staje do walki. Handlarz w drodze nie liczy się jako obrońca.
@@ -625,7 +636,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update134 | Domy rzemiosła: spichlerz, dom rybacki, dom myśliwski, tartak i kuźnia odróżniają osady i dają im korzyści; dobrobyt przy targu, trasa patrolu na minimapie. Paczka zawiera też zmiany z update132. |
 | update135 | Domy zależne od okolicy (szachulec, kamień, trzcina, bale), ludzie pracujący przy domach rzemiosła, broń na zamówienie dla gracza i rywali. |
 | update136 | Sady przy wioskach, wypady palące domy rzemiosła (gracz i rywale), gaszenie pożarów wiadrami, atlas mniejszy o stronę. |
-| **update137** | Naprawa P1: oblężenia nie zawieszają się na handlarzu ani na ludziach odciętych wodą, test `siegeEndTest`. |
+| update137 | Naprawa P1: oblężenia nie zawieszają się na handlarzu ani na ludziach odciętych wodą, test `siegeEndTest`. |
+| **update138** | Padające drzewa, kręgi i piana na wodzie, kołyszące się łodzie, wbite strzały, modele 3D ryb, ptaków, pniaków i kości, odcienie drzew, burza z piorunami, 7 nowych dźwięków. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -731,10 +743,11 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 ## 5. Kolejne zadania rozwojowe (następna iteracja)
 
-Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
+Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Świat i osady**: pastwiska z płotami i ule przy wrzosowiskach jako kolejne znaki okolicy, z miodem i serem w handlu.
-2. **Gracz i konflikty**: straż zostawiana w wiosce (kilku ludzi drużyny), która odstrasza wypady i broni domu rzemiosła.
+1. **Animacja walki**: różne ciosy i zasłony zamiast jednego zamachu, odrzut trafionego, upadek w kierunku ciosu.
+2. **Grafika**: światło ogniska i pożaru na ludziach i ścianach wokół, śnieg na drzewach narastający stopniowo.
+3. **Dźwięk**: odgłosy pracy we wsi (kosa, żarna, krosno) dobrane do tego, co robią wieśniacy w kadrze.
 
 ---
 

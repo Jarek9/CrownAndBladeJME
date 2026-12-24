@@ -47,9 +47,8 @@ public final class VegetationMesh {
             }
             Frame f = frame(p, season);
             float ground = map.elevationAt(p.x, p.z);
-            float shade = (0.86f + (p.vigour - 0.75f) * 0.55f)
-                    * (0.74f + 0.26f * TerrainTexture.sunlight(map, p.x, p.z));
-            batch.add(f, p.x, ground, p.z, scale, shade, shade, shade, 1f, lift(p.species) * scale);
+            float[] c = shade(map, p, tone);
+            batch.add(f, p.x, ground, p.z, scale, c[0], c[1], c[2], 1f, lift(p.species) * scale);
         }
         batch.flush();
     }
@@ -82,13 +81,30 @@ public final class VegetationMesh {
             }
             Frame f = frame(p, season);
             float ground = map.elevationAt(p.x, p.z);
-            float shade = (0.86f + (p.vigour - 0.75f) * 0.55f)
-                    * (0.74f + 0.26f * TerrainTexture.sunlight(map, p.x, p.z));
-            chunks[c].add(f, p.x, ground, p.z, scale, shade, shade, shade, 1f, lift(p.species) * scale);
+            float[] t = shade(map, p, tone);
+            chunks[c].add(f, p.x, ground, p.z, scale, t[0], t[1], t[2], 1f, lift(p.species) * scale);
         }
         for (int k = 0; k < count; k++) {
             chunks[which[k]].flush();
         }
+    }
+
+    private final float[] tone = new float[3];
+
+    /**
+     * The light and tone of one plant: brighter the more vigorous it is,
+     * darker where a hill keeps the sun off it, and a touch yellower or
+     * bluer than its neighbours, so a wood is made of trees.
+     */
+    static float[] shade(BattleMap map, Vegetation.Plant p, float[] out) {
+        float light = (0.86f + (p.vigour - 0.75f) * 0.55f)
+                * (0.74f + 0.26f * TerrainTexture.sunlight(map, p.x, p.z));
+        double h = Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453;
+        float hue = (float) (h - Math.floor(h)) - 0.5f;
+        out[0] = light * (1f + 0.16f * hue);
+        out[1] = light * (1f + 0.03f * hue);
+        out[2] = light * (1f - 0.14f * hue);
+        return out;
     }
 
     public Frame frame(Vegetation.Plant p, GameClock.Season season) {
@@ -101,7 +117,7 @@ public final class VegetationMesh {
                 : p.stage == 1 ? com.crownandblade.render.bake.Trees.WITHERED : season.ordinal();
     }
 
-    private static float lift(Vegetation.Species species) {
+    static float lift(Vegetation.Species species) {
         return species.woody() ? 1.2f : 0.5f;
     }
 

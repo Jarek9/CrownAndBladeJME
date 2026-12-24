@@ -3,40 +3,35 @@ package com.crownandblade.render;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Remnants;
 import com.jme3.asset.AssetManager;
-import com.jme3.math.ColorRGBA;
-import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
 
 /**
- * Draws stumps and bones.
+ * Stumps and bones, from the baked atlas.
  *
- * Rebuilt only when the set changes, which is rarely - the same cost model as
- * vegetation rather than the animals'. Age shows as fading rather than
- * shrinking: a stump does not get smaller as it rots, it greys and greens.
+ * Redrawn only when the set changes, which is rarely - the same cost model
+ * as the plants rather than the animals. At the end of their time they thin
+ * out into the grass instead of vanishing between one frame and the next.
  */
 public final class RemnantMesh {
 
-    private static final float STUMP_HEIGHT = 1.0f;
-    private static final float BONES_HEIGHT = 0.9f;
+    private static final float STUMP_SIZE = 1.5f, BONES_SIZE = 1.35f;
 
-    private RemnantMesh() {
+    private final Sprites sprites;
+    private final FrameBatch batch;
+
+    public RemnantMesh(Sprites sprites, AssetManager assets, Node parent) {
+        this.sprites = sprites;
+        this.batch = new FrameBatch(sprites, assets, parent, "remnant-sprites");
     }
 
-    public static Geometry build(AssetManager assets, BattleMap map,
-                                 Remnants remnants, double day) {
-        SpriteBatch batch = new SpriteBatch(remnants.all().size() * 120 + 64);
-
+    public void rebuild(BattleMap map, Remnants remnants, double day) {
+        batch.clear();
         for (Remnants.Remnant r : remnants.all()) {
-            float fresh = remnants.freshness(r, day);
-            Shape shape = SpriteFactory.remnant(r.kind, r.variant);
-            float size = r.kind == Remnants.Kind.STUMP ? STUMP_HEIGHT : BONES_HEIGHT;
-            float ground = map.elevationAt(r.x, r.z)
-                    + FaunaMesh.clearance(map, r.x, r.z, size);
-
-            // Old remains grey out and sink toward the colour of the ground
-            // instead of vanishing between one frame and the next.
-            float k = 0.55f + fresh * 0.45f;
-            batch.add(shape, r.x, ground, r.z, size, new ColorRGBA(k, k, k, 1f));
+            boolean stump = r.kind == Remnants.Kind.STUMP;
+            float alpha = Math.min(1f, 0.25f + remnants.freshness(r, day) * 5f);
+            batch.add(stump ? sprites.stump(r.variant) : sprites.bones(r.variant), r.x, map.elevationAt(r.x, r.z), r.z,
+                    stump ? STUMP_SIZE : BONES_SIZE, 1f, 1f, 1f, alpha, 0.45f);
         }
-        return batch.build(assets, "remnants");
+        batch.flush();
     }
 }

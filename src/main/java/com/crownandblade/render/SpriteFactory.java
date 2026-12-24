@@ -1,12 +1,8 @@
 package com.crownandblade.render;
 
-import com.crownandblade.world.Remnants;
 import com.jme3.math.ColorRGBA;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
-import static com.crownandblade.render.Shape.darker;
-import static com.crownandblade.render.Shape.rnd;
 
 /**
  * Builds and caches every procedural shape the game draws.
@@ -16,9 +12,8 @@ import static com.crownandblade.render.Shape.rnd;
  * a handful of them, so everything is cached on its full identity - species,
  * season and variant.
  *
- * What remains here is the small vector furniture - crops, remnants, weather,
- * birds, fish, boats, arrows, the selection ring. Trees, people, animals and
- * buildings are modelled in 3D and baked (render.bake).
+ * What remains here is the ring under a selected man. Everything else in the
+ * world is modelled in 3D and baked (render.bake).
  */
 public final class SpriteFactory {
 
@@ -32,180 +27,6 @@ public final class SpriteFactory {
      */
     public static void clear() {
         CACHE.clear();
-    }
-
-    // ------------------------------------------------------------- village
-    public static Shape remnant(Remnants.Kind kind, int variant) {
-        int form = Math.floorMod(variant, 4);
-        return CACHE.computeIfAbsent("rem_" + kind + "_" + form,
-                k -> kind == Remnants.Kind.STUMP
-                        ? buildStump(vseed(form, 11)) : buildBones(vseed(form, 13)));
-    }
-
-    private static Shape buildStump(long s) {
-        Shape.Builder b = Shape.builder();
-        ColorRGBA bark = new ColorRGBA(0.38f, 0.26f, 0.14f, 1f);
-        ColorRGBA wood = new ColorRGBA(0.78f, 0.63f, 0.38f, 1f);
-        ColorRGBA moss = new ColorRGBA(0.30f, 0.45f, 0.24f, 1f);
-
-        b.tri(-0.42, 0, -0.24, 0.16, -0.24, 0, darker(bark));
-        b.tri(0.42, 0, 0.24, 0.16, 0.24, 0, bark);
-        b.rectGrad(-0.26, 0, 0.52, 0.52 + 0.16 * rnd(s, 1), darker(bark), bark);
-        // The cut face catches the light: pale heartwood with a ring or two.
-        b.ellipseGrad(0, 0.56 + 0.16 * rnd(s, 1), 0.27, 0.11, darker(wood), wood);
-        b.arc(0, 0.56 + 0.16 * rnd(s, 1), 0.16, 0.06, 0, Math.PI * 2, darker(wood));
-        if (rnd(s, 4) < 0.6) {
-            b.ellipse(-0.20, 0.12, 0.12, 0.07, moss);
-        }
-        return b.build();
-    }
-
-    private static Shape buildBones(long s) {
-        Shape.Builder b = Shape.builder();
-        // Weathered brown, not ivory: fresh white bone reads as a live animal
-        // lying down, which is exactly how the old version looked.
-        ColorRGBA bone = new ColorRGBA(0.58f, 0.48f, 0.34f, 1f);
-        ColorRGBA boneShade = new ColorRGBA(0.40f, 0.32f, 0.22f, 1f);
-        ColorRGBA hollow = new ColorRGBA(0.18f, 0.14f, 0.10f, 1f);
-
-        // Scattered remains lying flat: a spine with ribs off it, two loose
-        // long bones and a skull - not a silhouette of the animal.
-        b.line(-0.34, 0.05, 0.30, 0.09, 0.045, boneShade);
-        for (int i = 0; i < 5; i++) {
-            double px = -0.28 + i * 0.13;
-            double lean = (rnd(s, 10 + i) - 0.5) * 0.5;
-            b.line(px, 0.06, px + lean * 0.18, 0.22 + 0.05 * rnd(s, 20 + i),
-                    0.035, i % 2 == 0 ? bone : boneShade);
-            b.line(px, 0.06, px + lean * 0.18 - 0.02, 0.02, 0.03, boneShade);
-        }
-        for (int i = 0; i < 2; i++) {
-            double bx = -0.10 + i * 0.30;
-            double by = -0.04 - i * 0.03;
-            b.line(bx, by, bx + 0.22, by + 0.05, 0.038, bone);
-            b.ellipse(bx, by, 0.035, 0.030, bone);
-            b.ellipse(bx + 0.22, by + 0.05, 0.035, 0.030, bone);
-        }
-        double hx = 0.44 + 0.05 * rnd(s, 1);
-        b.ellipseGrad(hx, 0.13, 0.15, 0.12, boneShade, bone);
-        b.ellipse(hx + 0.13, 0.09, 0.09, 0.06, bone);
-        b.ellipse(hx + 0.03, 0.15, 0.045, 0.045, hollow);
-        b.line(hx + 0.02, 0.04, hx + 0.20, 0.05, 0.025, boneShade);
-        return b.build();
-    }
-
-    private static long vseed(int form, int salt) {
-        return (form * 31L + salt + 1L) * 0x9E3779B97F4A7C15L;
-    }
-
-    // ------------------------------------------------------------- animals
-    /**
-     * Bird in one of three wingbeat frames.
-     */
-    public static Shape bird(int frame) {
-        int f = Math.floorMod(frame, 3);
-        return CACHE.computeIfAbsent("bird_" + f, k -> buildBird(f));
-    }
-
-    private static Shape buildBird(int frame) {
-        Shape.Builder b = Shape.builder();
-        double u = 0.5;
-        ColorRGBA dark = new ColorRGBA(0.10f, 0.10f, 0.16f, 1f);
-        ColorRGBA body = new ColorRGBA(0.17f, 0.17f, 0.24f, 1f);
-        ColorRGBA belly = new ColorRGBA(0.38f, 0.39f, 0.47f, 1f);
-        ColorRGBA beak = new ColorRGBA(0.88f, 0.66f, 0.22f, 1f);
-        double flap = frame == 1 ? 1.0 : (frame == 2 ? -0.55 : 0.2);
-
-        wing(b, 0.02 * u, 0.02 * u, -0.42 * u, (0.14 + 0.42 * flap) * u, 0.12 * u, dark);
-        b.tri(-0.30 * u, 0.03 * u, -0.86 * u, (0.20 - 0.05 * flap) * u, -0.58 * u, -0.02 * u, body);
-        b.ellipseGrad(0, 0, 0.44 * u, 0.19 * u, dark, body);
-        b.ellipse(0.02 * u, -0.05 * u, 0.28 * u, 0.08 * u, belly);
-        b.ellipseGrad(0.42 * u, 0.09 * u, 0.16 * u, 0.145 * u, dark, body);
-        b.tri(0.56 * u, 0.11 * u, 0.78 * u, 0.05 * u, 0.56 * u, 0.02 * u, beak);
-        wing(b, 0.04 * u, 0.05 * u, -0.50 * u, (0.20 + 0.62 * flap) * u, 0.15 * u, body);
-        return b.build();
-    }
-
-    /**
-     * Wing as a rotated ellipse from shoulder to wingtip.
-     */
-    private static void wing(Shape.Builder b, double shX, double shY,
-            double tipX, double tipY, double width, ColorRGBA c) {
-        double angle = Math.atan2(tipY - shY, tipX - shX);
-        double len = Math.hypot(tipX - shX, tipY - shY);
-        b.ellipseRot((shX + tipX) * 0.5, (shY + tipY) * 0.5, len * 0.55, width, angle, c);
-    }
-
-    // --------------------------------------------------------------- water
-    /**
-     * Leaping fish; frame gives the tilt through the arc.
-     */
-    public static Shape fish(int frame) {
-        int f = Math.floorMod(frame, 3);
-        return CACHE.computeIfAbsent("fish_" + f, k -> buildFish(f));
-    }
-
-    public static Shape boat(boolean occupied) {
-        return CACHE.computeIfAbsent("boat_" + occupied, k -> buildBoat(occupied));
-    }
-
-    private static Shape buildFish(int frame) {
-        Shape.Builder b = Shape.builder();
-        // Nose up on the way out, level at the top, nose down on the way in.
-        b.setRotation(frame == 0 ? 0.75 : (frame == 2 ? -0.75 : 0.0));
-
-        ColorRGBA back = new ColorRGBA(0.30f, 0.42f, 0.58f, 1f);
-        ColorRGBA body = new ColorRGBA(0.68f, 0.75f, 0.86f, 1f);
-        ColorRGBA belly = new ColorRGBA(0.93f, 0.95f, 0.98f, 1f);
-        ColorRGBA fin = new ColorRGBA(0.52f, 0.63f, 0.80f, 1f);
-
-        b.tri(-0.46, 0.30, -0.90, 0.62, -0.60, 0.34, fin);
-        b.tri(-0.46, 0.30, -0.88, 0.02, -0.60, 0.26, back);
-        b.tri(0.02, 0.54, 0.18, 0.76, 0.32, 0.50, fin);
-        b.ellipseGrad(0, 0.30, 0.56, 0.29, back, body);
-        b.ellipse(0.02, 0.22, 0.44, 0.14, belly);
-        b.ellipse(0.36, 0.37, 0.075, 0.075, belly);
-        b.ellipse(0.37, 0.365, 0.042, 0.042, new ColorRGBA(0.10f, 0.10f, 0.15f, 1f));
-        return b.build();
-    }
-
-    private static Shape buildBoat(boolean occupied) {
-        Shape.Builder b = Shape.builder();
-        ColorRGBA hull = new ColorRGBA(0.46f, 0.31f, 0.17f, 1f);
-        ColorRGBA hullLit = new ColorRGBA(0.62f, 0.44f, 0.25f, 1f);
-        ColorRGBA rim = new ColorRGBA(0.34f, 0.22f, 0.12f, 1f);
-
-        // Sits low: only the sheer line and a plank show above the water.
-        b.arcGrad(0, 0.30, 0.85, 0.30, Math.PI, Math.PI * 2, hull, hullLit);
-        b.line(-0.85, 0.30, 0.85, 0.30, 0.09, rim);
-        b.line(-0.30, 0.28, 0.30, 0.28, 0.06, hullLit);
-        if (occupied) {
-            b.line(0.20, 0.30, 0.72, 0.02, 0.05, hullLit);
-        }
-        return b.build();
-    }
-
-    // ------------------------------------------------------------- warband
-    /** Directions an arrow is drawn in; finer than this nobody can tell. */
-    public static final int ARROW_ANGLES = 32;
-
-    /**
-     * An arrow in flight, centred on its midpoint and pointing along the
-     * given bucket's angle in the sprite plane.
-     */
-    public static Shape arrow(int bucket) {
-        int b = Math.floorMod(bucket, ARROW_ANGLES);
-        return CACHE.computeIfAbsent("arrow" + b, k -> {
-            Shape.Builder sb = Shape.builder();
-            sb.setRotation(b * Math.PI * 2 / ARROW_ANGLES);
-            ColorRGBA shaft = new ColorRGBA(0.36f, 0.24f, 0.14f, 1f);
-            ColorRGBA head = new ColorRGBA(0.75f, 0.77f, 0.80f, 1f);
-            ColorRGBA fletch = new ColorRGBA(0.92f, 0.90f, 0.84f, 1f);
-            sb.line(-0.5, 0, 0.42, 0, 0.045, shaft);
-            sb.tri(0.40, 0.045, 0.40, -0.045, 0.56, 0, head);
-            sb.tri(-0.50, 0, -0.36, 0, -0.52, 0.07, fletch);
-            sb.tri(-0.50, 0, -0.36, 0, -0.52, -0.07, fletch);
-            return sb.build();
-        });
     }
 
     public static Shape selectionRing() {

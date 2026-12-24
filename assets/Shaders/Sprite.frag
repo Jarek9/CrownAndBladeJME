@@ -66,7 +66,13 @@ void main() {
     if (c.a < 0.5 || a < dither) {
         discard;
     }
+#ifdef SWAY
+    // A plant wears nobody's colours: its vertex colour is its own shade,
+    // from its vigour and from the hill it may stand in the shadow of.
+    vec3 rgb = c.rgb * teamColour.rgb;
+#else
     vec3 rgb = c.rgb + aux.r * teamColour.rgb;
+#endif
     // Alpha past one is a hit: the figure blinks pale for a moment.
     float hit = max(0.0, a - 1.0);
     rgb = mix(rgb, vec3(1.0, 0.96, 0.90), hit * 0.6);

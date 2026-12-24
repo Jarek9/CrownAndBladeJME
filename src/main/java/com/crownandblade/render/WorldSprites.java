@@ -476,7 +476,7 @@ public final class WorldSprites {
                             ? sheet.frame(Figure.Anim.ANGLE, v.facing, v.animTime * 0.35f)
                             : sheet.frame(Figure.Anim.ROW, v.facing,
                                     v.act == Unit.Act.IDLE ? 0f : v.animTime * 0.6f);
-                    inBoat(v.x, v.z, v.facing, f, c);
+                    inBoat(map, v.x, v.z, v, f, c);
                     continue;
                 }
                 figure(v, map.elevationAt(v.x, v.z),
@@ -511,7 +511,7 @@ public final class WorldSprites {
                 }
                 ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
                 if (sailing && s.alive() && SettlementMesh.afloat(map, s.x, s.z)) {
-                    inBoat(s.x, s.z, s.facing, seated(s), c);
+                    inBoat(map, s.x, s.z, s, seated(s), c);
                     continue;
                 }
                 figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f, b == outlined && !s.deserted);
@@ -519,8 +519,8 @@ public final class WorldSprites {
             if (b.captain.alive() && !b.captain.hidden && seen(b.captain.x, b.captain.z, 4f)) {
                 float g = groundOrHull(map, b.captain.x, b.captain.z, sailing);
                 if (sailing && SettlementMesh.afloat(map, b.captain.x, b.captain.z)) {
-                    inBoat(b.captain.x, b.captain.z, b.captain.facing, seated(b.captain), colour);
-                    g = 0f;
+                    inBoat(map, b.captain.x, b.captain.z, b.captain, seated(b.captain), colour);
+                    g = SettlementMesh.surface(map, b.captain.x, b.captain.z);
                 } else {
                     figure(b.captain, g, colour, 1f, b == outlined);
                 }
@@ -727,10 +727,17 @@ public final class WorldSprites {
      * Someone in a boat: the hull behind him, him, then the near side of the
      * hull over his legs, so he sits in it rather than on it.
      */
-    private void inBoat(float x, float z, int facing, Frame body, ColorRGBA colour) {
-        batch.add(sprites.boat(facing, false), x, 0f, z, BOAT_SIZE, ColorRGBA.White, LIFT_FIGURE - 0.45f);
-        batch.add(body, x, 0.02f, z, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f, LIFT_FIGURE);
-        batch.add(sprites.boat(facing, true), x, 0f, z, BOAT_SIZE, ColorRGBA.White, LIFT_FIGURE + 0.45f);
+    private void inBoat(BattleMap map, float x, float z, Unit who, Frame body, ColorRGBA colour) {
+        // It rides the swell: up and down, and over from one side to the
+        // other in its own time, more in a wind. Man and hull go together.
+        float own = (who.hashCode() & 1023) * 0.0061f;
+        float swell = 0.6f + 1.1f * wind;
+        float y = SettlementMesh.surface(map, x, z) + 0.05f * swell * (float) Math.sin(lastRealTime * 1.7f + own);
+        float roll = 0.045f * swell * (float) (Math.sin(lastRealTime * 1.25f + own * 1.7f)
+                + 0.4 * Math.sin(lastRealTime * 2.9f + own));
+        batch.add(sprites.boat(who.facing, false), x, y, z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE - 0.45f, roll);
+        batch.add(body, x, y + 0.02f, z, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f, LIFT_FIGURE, roll);
+        batch.add(sprites.boat(who.facing, true), x, y, z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
     }
 
     /** A fighting man's seated frame, for the crossing. */

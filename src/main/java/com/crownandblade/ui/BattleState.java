@@ -168,12 +168,17 @@ public class BattleState extends BaseAppState {
     private float clouds = 0.22f;
     /** Rain and snow, moved on the card; built on the first frame. */
     private Precipitation precipitation;
-    private Geometry remnantGeom;
+    private RemnantMesh remnantMesh;
     private int builtRemnantRevision = Integer.MIN_VALUE;
-    private Geometry arrowGeom;
+    private ProjectileMesh arrows;
+    private com.crownandblade.render.TreeFall treeFall;
+    private com.crownandblade.render.Ripples ripples;
+    private com.crownandblade.render.Storm storm;
+    private float arrowCooldown;
     private Node worldNode;
     private Node ui;
-    private Geometry terrain, surround, animals;
+    private Geometry terrain, surround;
+    private FaunaMesh wildlife;
     private com.crownandblade.render.TrackTexture trackTexture;
     private com.crownandblade.render.FloodTexture floodTexture;
     /** The flood news already given: 0 none, 1 the rivers are up. */
@@ -881,7 +886,6 @@ public class BattleState extends BaseAppState {
             fauna = new Fauna(map, campaign.regionSeed(region) ^ 0x51ED270BL);
             fauna.settle(traits);
         }
-        rebuildAnimals();
     }
 
     /** The people on the field, the effects, the camera and the interface. */
@@ -898,6 +902,13 @@ public class BattleState extends BaseAppState {
         worldSprites.setGlow(glow);
         worldSprites.setFires(wildfire.burning());
         Sfx.setListener(app.getListener());
+        wildlife = new FaunaMesh(sprites, app.getAssetManager(), worldNode);
+        remnantMesh = new RemnantMesh(sprites, app.getAssetManager(), worldNode);
+        arrows = new ProjectileMesh(sprites, app.getAssetManager(), worldNode, map);
+        treeFall = new com.crownandblade.render.TreeFall(sprites, app.getAssetManager(), worldNode, map);
+        ripples = new com.crownandblade.render.Ripples(app.getAssetManager(), map);
+        worldNode.attachChild(ripples.geometry());
+        storm = new com.crownandblade.render.Storm();
         birds = new com.crownandblade.render.Birds(sprites, app.getAssetManager(), map, campaign.regionSeed(region));
         worldNode.attachChild(birds.node());
         dust = new com.crownandblade.render.Dust(app.getAssetManager(), map);
@@ -1473,6 +1484,7 @@ public class BattleState extends BaseAppState {
         }
         for (float[] at : fauna.drainSplashes()) {
             Sfx.play(Sfx.Cue.SPLASH, earshot(at[0], at[1]), panOf(at[0], at[1]));
+            ripples.splash(at[0], at[1], 0.7f);
         }
         settlements.setFocus(focus.x, focus.z, zoom * 1.4f);
         boolean downpour = weather.kind() == Weather.Kind.RAIN && weather.isFalling()
@@ -1545,6 +1557,7 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setFloat("Wind", windNow);
         soundCooldown = Math.max(0f, soundCooldown - tpf);
         clashCooldown = Math.max(0f, clashCooldown - tpf);
+        arrowCooldown = Math.max(0f, arrowCooldown - tpf);
         punchCooldown = Math.max(0f, punchCooldown - tpf);
         handleEvents();
         for (float[] shot : settlements.drainHuntShots()) {
@@ -1578,15 +1591,18 @@ public class BattleState extends BaseAppState {
         for (float[] bones : fauna.drainPicked()) {
             remnants.add(Remnants.Kind.BONES, bones[0], bones[1], clock.days());
         }
-        if (arrowGeom != null) {
-            arrowGeom.removeFromParent();
-            arrowGeom = null;
+        arrows.update(regionState.conflict.arrows(), clock.isPaused() ? 0f : tpf);
+        wildlife.update(map, fauna, allPigeons(), realTime);
+        fallingTrees(tpf);
+        ripples.update(tpf, settlements, regionState.bands, fauna, focus.x, focus.z, zoom * 1.5f, clock.isPaused());
+        float[] oar = ripples.drainOar();
+        if (oar != null) {
+            float ear = earshot(oar[0], oar[1]);
+            if (ear > 0.2f) {
+                Sfx.play(Sfx.Cue.OAR, ear, panOf(oar[0], oar[1]));
+            }
         }
-        if (!regionState.conflict.arrows().isEmpty() || !allPigeons().isEmpty()) {
-            arrowGeom = ProjectileMesh.build(getApplication().getAssetManager(), map,
-                    regionState.conflict.arrows(), allPigeons(), realTime);
-            worldNode.attachChild(arrowGeom);
-        }
+        lightning(tpf);
         log.update(tpf);
         Vector2f mouse = getApplication().getInputManager().getCursorPosition();
         log.hover(mouse.x, mouse.y);
@@ -1618,7 +1634,6 @@ public class BattleState extends BaseAppState {
         faunaTimer += tpf;
         if (faunaTimer >= 1f / 30f) {
             faunaTimer = 0f;
-            rebuildAnimals();
             worldSprites.setOutlined(captainSelected ? commanded() : null);
             {
                 // What the camera can see, with room for tall things standing
@@ -1643,12 +1658,7 @@ public class BattleState extends BaseAppState {
             if (remnants.revision() != builtRemnantRevision && remnantWait <= 0f) {
                 remnantWait = 1f;
                 builtRemnantRevision = remnants.revision();
-                if (remnantGeom != null) {
-                    remnantGeom.removeFromParent();
-                }
-                remnantGeom = RemnantMesh.build(getApplication().getAssetManager(),
-                        map, remnants, clock.days());
-                worldNode.attachChild(remnantGeom);
+                remnantMesh.rebuild(map, remnants, clock.days());
             }
         }
 
@@ -1724,7 +1734,8 @@ public class BattleState extends BaseAppState {
         }
         for (Object[] f : settlements.drainFireNews()) {
             if (f[0] == null) {
-                Sfx.play(Sfx.Cue.SPLASH, earshot((Float) f[1], (Float) f[2]) * 0.5f);
+                float fx = (Float) f[1], fz = (Float) f[2];
+                Sfx.play(Sfx.Cue.HISS, earshot(fx, fz), panOf(fx, fz));
                 continue;
             }
             Settlement s = (Settlement) f[0];
@@ -2780,7 +2791,9 @@ public class BattleState extends BaseAppState {
                         clashDust = 0.15f;
                     }
                     if (e.armed && clashCooldown <= 0f && ear > 0f) {
-                        Sfx.play(Sfx.Cue.CLASH, ear, panOf(e.x, e.z));
+                        // Most spears end on a shield, most swords on a sword.
+                        boolean wood = fxRng.nextFloat() < (e.weapon == Settlement.Weapon.SPEAR ? 0.65f : 0.30f);
+                        Sfx.play(wood ? Sfx.Cue.SHIELD : Sfx.Cue.CLASH, ear, panOf(e.x, e.z));
                         clashCooldown = 0.09f;
                     } else if (!e.armed && punchCooldown <= 0f && ear > 0f) {
                         Sfx.play(Sfx.Cue.PUNCH, ear, panOf(e.x, e.z));
@@ -2806,7 +2819,13 @@ public class BattleState extends BaseAppState {
                 case BURN:
                     Sfx.play(Sfx.Cue.FIRE, ear, panOf(e.x, e.z));
                     break;
-                case IMPACT:
+                case IMPACT: {
+                    boolean water = !e.armed && groundUnder(e.x, e.z) == Ambience.Ground.WATER;
+                    if (water) {
+                        ripples.splash(e.x, e.z, 0.35f);
+                    } else if (!e.armed) {
+                        arrows.stick(e.x, e.z, e.dirX, e.dirZ);
+                    }
                     if (ear > 0f) {
                         // A shaft that strikes a man snaps on his shield or
                         // mail; one that misses throws up the ground.
@@ -2815,8 +2834,13 @@ public class BattleState extends BaseAppState {
                         } else {
                             debris.burst(groundDebris(e.x, e.z), e.x, e.z, 0.05f, 3);
                         }
+                        if (arrowCooldown <= 0f) {
+                            Sfx.play(water ? Sfx.Cue.SPLASH : Sfx.Cue.ARROW_HIT, ear, panOf(e.x, e.z));
+                            arrowCooldown = 0.06f;
+                        }
                     }
                     break;
+                }
                 case SURRENDER: {
                     Settlement won = nearestSettlement(e.x, e.z);
                     if (won != null) {
@@ -3449,7 +3473,7 @@ public class BattleState extends BaseAppState {
         }
         surround = null;
         forest = null;
-        animals = null;
+        wildlife = null;
         vegetation = null;
         fauna = null;
         settlements = null;
@@ -3502,17 +3526,47 @@ public class BattleState extends BaseAppState {
     }
 
 
-    /**
-     * Rebuilds the animal mesh. Capped at thirty a second: animals move every
-     * frame, but a hundred small sprites redrawn at monitor rate is wasted work
-     * no eye can tell from thirty.
-     */
-    private void rebuildAnimals() {
-        if (animals != null) {
-            animals.removeFromParent();
+    /** Trees coming down in view: the crack as they go, dust and boughs as they land. */
+    private void fallingTrees(float tpf) {
+        for (com.crownandblade.world.Vegetation.Plant p : vegetation.drainToppled()) {
+            if (Math.abs(p.x - focus.x) < zoom * 1.6f && Math.abs(p.z - focus.z) < zoom * 1.6f) {
+                treeFall.add(p, vegetation.scaleOf(p, clock.days()), clock.season());
+            }
         }
-        animals = FaunaMesh.build(getApplication().getAssetManager(), map, fauna);
-        worldNode.attachChild(animals);
+        treeFall.update(tpf);
+        for (float[] at : treeFall.drainCracks()) {
+            float ear = earshot(at[0], at[1]);
+            if (ear > 0.05f && treeCooldown <= 0f) {
+                Sfx.play(Sfx.Cue.TREE_FALL, ear * Math.min(1f, 0.4f + 0.6f * at[2]), panOf(at[0], at[1]));
+                // At high speed a whole wood may go at once; one is heard for all.
+                treeCooldown = 0.7f;
+            }
+        }
+        treeCooldown = Math.max(0f, treeCooldown - tpf);
+        for (float[] at : treeFall.drainCrashes()) {
+            // Thrown up all along the trunk, most where the crown strikes.
+            for (int k = 1; k <= 3; k++) {
+                float t = 0.3f * k;
+                float x = at[0] + (at[2] - at[0]) * t, z = at[1] + (at[3] - at[1]) * t;
+                dust.puff(x, z, k + 1);
+                debris.burst(k == 2 ? com.crownandblade.render.Debris.Kind.SPLINTER : groundDebris(x, z), x, z, 0.3f, 4);
+            }
+        }
+    }
+
+    private float treeCooldown;
+
+    /** Lightning and thunder at the height of a downpour. */
+    private void lightning(float tpf) {
+        boolean stormy = weather.kind() == Weather.Kind.RAIN && weather.isFalling() && weather.intensity() > 0.62f;
+        storm.update(tpf, stormy, weather.intensity());
+        if (diorama != null) {
+            diorama.setFlash(storm.flash());
+        }
+        float[] clap = storm.drainClap();
+        if (clap != null) {
+            Sfx.play(clap[0] > 0.62f ? Sfx.Cue.THUNDER : Sfx.Cue.THUNDER_FAR, clap[0], clap[1]);
+        }
     }
 
     /**

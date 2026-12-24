@@ -353,6 +353,36 @@ public final class Sprites {
         return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * Animals.BIRD_STRIDE + f];
     }
 
+    /** A courier pigeon in flight. */
+    public Frame pigeon(int direction, float time) {
+        int f = Math.floorMod((int) Math.floor(time * Animals.BIRD_FLY_FRAMES / Animals.BIRD_FLY_CYCLE),
+                Animals.BIRD_FLY_FRAMES);
+        return sheets.get("bird")[(5 * 8 + (direction & 7)) * Animals.BIRD_STRIDE + f];
+    }
+
+    public Frame stump(int variant) {
+        return sheets.get("stump")[Math.floorMod(variant, Structures.REMNANT_VARIANTS)];
+    }
+
+    public Frame bones(int variant) {
+        return sheets.get("bones")[Math.floorMod(variant, Structures.REMNANT_VARIANTS)];
+    }
+
+    /** A leaping fish, level, its tail at some point of its beat. */
+    public Frame fish(boolean left, float beat) {
+        return sheets.get("fish")[Math.floorMod((int) Math.floor(beat * Animals.FISH_FRAMES), Animals.FISH_FRAMES)
+                + (left ? Animals.FISH_FRAMES : 0)];
+    }
+
+    /** An arrow in flight, pointing right across the screen. */
+    public Frame arrow() {
+        return sheets.get("arrow")[0];
+    }
+
+    public Frame arrowStuck(int direction) {
+        return sheets.get("arrow:stuck")[direction & 7];
+    }
+
     public Frame mule(Animals.Anim anim, int direction, float time) {
         return sheets.get("mule")[beast(anim.ordinal(), anim, direction, time)];
     }
@@ -676,6 +706,21 @@ public final class Sprites {
                 jobs.add(new Job("loot", kind * 8 + dir, 1.3, 0.7, SCALE, r -> Structures.loot(r, k, d)));
             }
         }
+        for (int v = 0; v < Structures.REMNANT_VARIANTS; v++) {
+            final int vv = v;
+            jobs.add(new Job("stump", v, 0.8, 0.9, FIGURE_SCALE, r -> Structures.stump(r, vv)));
+            jobs.add(new Job("bones", v, 0.8, 0.6, FIGURE_SCALE, r -> Structures.bones(r, vv)));
+        }
+        for (int f = 0; f < Animals.FISH_FRAMES * 2; f++) {
+            final int fr = f % Animals.FISH_FRAMES;
+            final boolean left = f >= Animals.FISH_FRAMES;
+            jobs.add(new Job("fish", f, 0.9, 0.8, FIGURE_SCALE, r -> Animals.fish(r, fr, left)));
+        }
+        jobs.add(new Job("arrow", 0, 0.8, 0.5, FIGURE_SCALE, Structures::arrow));
+        for (int dir = 0; dir < 8; dir++) {
+            final int d = dir;
+            jobs.add(new Job("arrow:stuck", dir, 0.8, 0.9, FIGURE_SCALE, r -> Structures.arrowStuck(r, d)));
+        }
         for (int dir = 0; dir < 8; dir++) {
             final int d = dir;
             jobs.add(new Job("boat:back", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, false)));
@@ -690,14 +735,18 @@ public final class Sprites {
                 }
             }
         }
-        for (int kind = 0; kind < 4; kind++) {
-            final boolean crow = kind >= 2, flying = (kind & 1) == 1;
+        for (int kind = 0; kind < 6; kind++) {
+            // Starlings, crows, and the white pigeon, which is only ever seen on the wing.
+            final boolean crow = kind >> 1 == 1, dove = kind >> 1 == 2, flying = (kind & 1) == 1;
+            if (dove && !flying) {
+                continue;
+            }
             int frames = flying ? Animals.BIRD_FLY_FRAMES : Animals.BIRD_REST_FRAMES;
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < frames; f++) {
                     final int d = dir, fr = f;
                     jobs.add(new Job("bird", (kind * 8 + dir) * Animals.BIRD_STRIDE + f, 0.7, 0.9, SCALE,
-                            r -> Animals.bird(r, crow, flying, fr, d)));
+                            r -> Animals.bird(r, crow, dove, flying, fr, d)));
                 }
             }
         }

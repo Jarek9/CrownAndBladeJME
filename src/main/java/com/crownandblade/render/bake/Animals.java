@@ -468,11 +468,73 @@ public final class Animals {
         out[2] = 0.17 * k;
     });
     private static final Mat STARLING_WING = Mat.of(0x2A2622);
+    private static final Mat DOVE = Mat.of(0xE9E9EE);
+    private static final Mat DOVE_WING = Mat.of(0xD2D4DE);
     private static final Mat CROW = Mat.of(0x22222A);
     private static final Mat CROW_WING = Mat.of(0x101014);
     private static final Mat BILL_YELLOW = Mat.of(0xC8A030);
     private static final Mat BILL_BLACK = Mat.of(0x1A1A1A);
     private static final Mat BIRD_LEG = Mat.of(0x5A4030);
+
+    /** Tail strokes in a leaping fish's wriggle. */
+    public static final int FISH_FRAMES = 6;
+
+    private static final Mat FISH = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // Dark back, silver flank, pale belly, and a glint of scales.
+        double up = Math.max(-1, Math.min(1, ny));
+        double k = 0.5 + 0.5 * up;
+        double scale = 0.94 + 0.10 * Math.sin((x - z) * 46) * Math.sin(y * 60);
+        out[0] = (0.86 - 0.58 * k) * scale;
+        out[1] = (0.90 - 0.48 * k) * scale;
+        out[2] = (0.95 - 0.38 * k) * scale;
+    });
+    private static final Mat FISH_FIN = Mat.of(0x6E8696);
+    private static final Mat FISH_EYE = Mat.of(0x14161C);
+
+    /**
+     * A fish out of the water, seen from the side and lying level: the
+     * drawing turns it along its leap. Its tail beats from side to side.
+     */
+    public static void fish(Raster r, int frame, boolean left) {
+        r.castShadow = false;
+        V fwd = View.RIGHT.mul(left ? -1 : 1);
+        V side = V.UP.cross(fwd).norm();
+        double ph = frame / (double) FISH_FRAMES * 2 * Math.PI;
+        // Built of rings along a spine that bends more toward the tail.
+        int rings = 12, round = 10;
+        V[][] p = new V[rings + 1][round + 1], n = new V[rings + 1][round + 1];
+        V tail = V.ZERO;
+        for (int i = 0; i <= rings; i++) {
+            double u = i / (double) rings;
+            double along = 0.44 - 0.80 * u;
+            double bend = 0.16 * u * u * Math.sin(ph - u * 1.6);
+            double tall = 0.17 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + u * 0.88)), 0.8) + 0.012;
+            V c = fwd.mul(along).add(side, bend);
+            tail = c;
+            for (int j = 0; j <= round; j++) {
+                double a = Math.PI * 2 * j / round;
+                V out = V.UP.mul(Math.sin(a) * tall).add(side, Math.cos(a) * tall * 0.55);
+                p[i][j] = c.add(out);
+                n[i][j] = V.UP.mul(Math.sin(a) * 0.7).add(side, Math.cos(a)).norm();
+            }
+        }
+        for (int i = 0; i < rings; i++) {
+            for (int j = 0; j < round; j++) {
+                r.triangle(p[i][j], p[i + 1][j], p[i + 1][j + 1], n[i][j], n[i + 1][j], n[i + 1][j + 1], FISH);
+                r.triangle(p[i][j], p[i + 1][j + 1], p[i][j + 1], n[i][j], n[i + 1][j + 1], n[i][j + 1], FISH);
+            }
+        }
+        V sweep = fwd.mul(-0.20).add(side, 0.14 * Math.sin(ph - 2.0));
+        V root = tail.add(fwd, 0.03), lit = View.TOWARD;
+        r.triangle(root, tail.add(sweep).add(V.UP, 0.17), tail.add(sweep.mul(0.55)), lit, lit, lit, FISH_FIN);
+        r.triangle(root, tail.add(sweep).add(V.UP, -0.15), tail.add(sweep.mul(0.55)), lit, lit, lit, FISH_FIN);
+        r.triangle(fwd.mul(0.10).add(V.UP, 0.15), fwd.mul(-0.10).add(V.UP, 0.27), fwd.mul(-0.16).add(V.UP, 0.12),
+                lit, lit, lit, FISH_FIN);
+        V eye = fwd.mul(0.33).add(V.UP, 0.035);
+        r.sphere(eye.add(side, 0.06), 0.022, FISH_EYE);
+        r.sphere(eye.add(side, -0.06), 0.022, FISH_EYE);
+        r.castShadow = true;
+    }
 
     /** One flat triangle of a wing, lit as if seen from its upper side. */
     private static void blade(Raster r, java.util.function.Function<V, V> w, V a, V b, V c, Mat m) {
@@ -491,11 +553,16 @@ public final class Animals {
      * separately, where they belong.
      */
     public static void bird(Raster r, boolean crow, boolean flying, int frame, int direction) {
+        bird(r, crow, false, flying, frame, direction);
+    }
+
+    /** @param dove a white courier pigeon, of a crow's build but a small bird's size */
+    public static void bird(Raster r, boolean crow, boolean dove, boolean flying, int frame, int direction) {
         V fwd = View.facing(direction);
         V left = V.UP.cross(fwd).norm();
         double k = crow ? 1.35 : 1.0;
-        Mat body = crow ? CROW : STARLING;
-        Mat wing = crow ? CROW_WING : STARLING_WING;
+        Mat body = dove ? DOVE : crow ? CROW : STARLING;
+        Mat wing = dove ? DOVE_WING : crow ? CROW_WING : STARLING_WING;
         java.util.function.Function<V, V> w = p -> left.mul(p.x * k).add(V.UP, p.y * k).add(fwd, p.z * k);
         java.util.function.Function<V, V> d = p -> left.mul(p.x * k).add(V.UP, p.y * k).add(fwd, p.z * k);
         if (flying) {

@@ -1,92 +1,71 @@
 package com.crownandblade.render;
 
 import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.Diplomacy;
 import com.crownandblade.world.Fauna;
+import com.crownandblade.world.Unit;
 import com.jme3.asset.AssetManager;
 import com.jme3.math.ColorRGBA;
-import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
+import java.util.List;
 
 /**
- * Draws every animal of a region into one mesh.
+ * What flies high and what leaps from the water: the far flocks, courier
+ * pigeons and fish, from the baked atlas like every other creature.
  *
- * Unlike vegetation this rebuilds constantly, because animals move. That is
- * affordable only because the population is capped in the low hundreds and the
- * shapes are small - the cost model is the exact opposite of the plant mesh,
- * which is enormous but almost never changes.
+ * Rewritten every frame, since all of it moves; there are never more than a
+ * few dozen.
  */
 public final class FaunaMesh {
 
-    public static final float SHEEP_HEIGHT = 1.5f;
-    public static final float LAMB_HEIGHT = 1.0f;
-    private static final float BIRD_SIZE = 1.1f;
-    private static final float FISH_SIZE = 1.3f;
-
+    private static final float BIRD_SIZE = 1.6f, PIGEON_SIZE = 1.7f, FISH_SIZE = 1.25f;
+    private static final float RX = 0.70710678f, RZ = -0.70710678f;
     private static final ColorRGBA PLAIN = new ColorRGBA(1f, 1f, 1f, 1f);
 
-    private FaunaMesh() {
+    private final Sprites sprites;
+    private final FrameBatch batch;
+
+    public FaunaMesh(Sprites sprites, AssetManager assets, Node parent) {
+        this.sprites = sprites;
+        this.batch = new FrameBatch(sprites, assets, parent, "wild-sprites").withoutShadows();
     }
 
-    public static Geometry build(AssetManager assets, BattleMap map, Fauna fauna) {
-        int expected = 400 + fauna.flocks().size() * 9 * 90;
-        SpriteBatch batch = new SpriteBatch(expected);
-
-        // Sheep come from the baked atlas (WorldSprites); this mesh keeps the
-        // small vector creatures that are never close enough to need more.
+    public void update(BattleMap map, Fauna fauna, List<Diplomacy.Pigeon> pigeons, float realTime) {
+        batch.clear();
         for (Fauna.Jumper j : fauna.jumpers()) {
-            Shape shape = SpriteFactory.fish(fauna.jumpFrame(j));
-            // Water is pinned flat at zero, so the arc rises from there.
-            batch.add(shape, j.x, fauna.jumpHeight(j), j.z, FISH_SIZE, PLAIN,
-                    j.facingLeft);
+            // Nose up on the way out, level at the top, nose down going in.
+            float steep = 0.95f * (float) Math.cos(j.phase * Math.PI);
+            batch.add(sprites.fish(j.facingLeft, realTime * 3.2f + j.x),
+                    j.x + RX * (j.facingLeft ? -1f : 1f) * (j.phase - 0.5f) * 1.2f,
+                    SettlementMesh.surface(map, j.x, j.z) - 0.25f + fauna.jumpHeight(j),
+                    j.z + RZ * (j.facingLeft ? -1f : 1f) * (j.phase - 0.5f) * 1.2f,
+                    FISH_SIZE, 1f, 1f, 1f, 1f, 0.6f, j.facingLeft ? steep : -steep);
         }
-
         float phase = fauna.wingPhase();
+        float flyY = (float) com.crownandblade.render.bake.Animals.BIRD_FLY_Y;
         for (Fauna.Flock f : fauna.flocks()) {
-            float cx = f.centreX();
-            float cz = f.centreZ();
+            float cx = f.centreX(), cz = f.centreZ();
+            // A flock orbits, so its velocity is the tangent to the circle.
+            int dir = Unit.direction(-(float) Math.sin(f.angle) * f.speed, (float) Math.cos(f.angle) * f.speed);
             for (Fauna.Bird b : f.birds) {
-                float x = cx + b.offsetX;
-                float z = cz + b.offsetZ;
-                int frame = (int) ((phase + b.phase) % 3f);
-                Shape shape = SpriteFactory.bird(frame);
-                // Birds fly above the ground below them, so a flock crossing a
-                // ridge rises with it instead of vanishing into the hillside.
-                float ground = map.elevationAt(x, z);
-                float y = ground + f.altitude + b.offsetY
+                float x = cx + b.offsetX, z = cz + b.offsetZ;
+                // Above the ground below them, so a flock crossing a ridge
+                // rises with it instead of vanishing into the hillside.
+                float y = map.elevationAt(x, z) + f.altitude + b.offsetY
                         + (float) Math.sin(phase * 0.5f + b.phase) * 2.5f;
-                // A flock orbits, so its velocity is the tangent to the circle.
-                float vx = -(float) Math.sin(f.angle) * f.speed;
-                float vz = (float) Math.cos(f.angle) * f.speed;
-                batch.add(shape, x, y, z, BIRD_SIZE, PLAIN, facesLeft(vx, vz));
+                batch.add(sprites.bird(false, true, dir, phase * 1.6f + b.phase * 3f),
+                        x, y - flyY * BIRD_SIZE, z, BIRD_SIZE, PLAIN, 0.3f);
             }
         }
-        return batch.build(assets, "fauna");
-    }
-
-    /**
-     * How far to raise a sprite so the hillside behind it does not cut it in
-     * half.
-     *
-     * A sprite is a vertical plane at one point, while the ground keeps
-     * climbing behind it. Over the sprite's own height the terrain gains
-     * roughly slope times height, and that is exactly how much of the sprite
-     * the hill would swallow. Raising by that amount is not a fudge: it is the
-     * height at which the sprite's top clears the ground it stands against.
-     * Only upward slopes matter - on a downhill nothing occludes.
-     */
-    public static float clearance(BattleMap map, float x, float z, float size) {
-        float slope = map.slopeAwayFromView(x, z);
-        if (slope <= 0f) {
-            return 0f;
+        for (Diplomacy.Pigeon p : pigeons) {
+            // Climbing out of the camp, flying high, coming down at the
+            // other captain's tent.
+            float t = p.progress();
+            float x = p.x0 + (p.x1 - p.x0) * t, z = p.z0 + (p.z1 - p.z0) * t;
+            float y = map.elevationAt(x, z) + 3f + 22f * (float) Math.sin(Math.PI * t);
+            batch.add(sprites.pigeon(Unit.direction(p.x1 - p.x0, p.z1 - p.z0), realTime * 15f),
+                    x, y - flyY * PIGEON_SIZE, z, PIGEON_SIZE, PLAIN, 0.3f);
         }
-        return Math.min(slope * size, size * 0.9f);
-    }
-
-    /**
-     * Screen direction of a world velocity. Sprites are drawn along the
-     * camera's right vector, so the sign of the velocity projected onto that
-     * vector decides which way the subject faces.
-     */
-    private static boolean facesLeft(float vx, float vz) {
-        return vx * 0.70710678f - vz * 0.70710678f < 0f;
+        batch.flush();
     }
 }

@@ -126,6 +126,7 @@ public final class DioramaFilter extends Filter {
         material.setFloat("Saturation", saturation);
         material.setFloat("MaxBlur", maxBlur);
         material.setVector2("Resolution", resolution);
+        material.setFloat("Flash", flash);
         return material;
     }
 
@@ -136,6 +137,13 @@ public final class DioramaFilter extends Filter {
     public void setFocus(float distance, float span) {
         focusDistance = distance;
         focusSpan = span;
+    }
+
+    private float flash;
+
+    /** Lightning over the land: 0 none .. 1. */
+    public void setFlash(float flash) {
+        this.flash = flash;
     }
 
     public void setStrength(float strength) {

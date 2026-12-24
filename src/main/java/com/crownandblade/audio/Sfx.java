@@ -26,7 +26,21 @@ public final class Sfx {
         /** A breath of wind: the mist lifting off land newly opened on the world map. */
         GUST,
         /** A village's bell struck in alarm: one stroke, bronze, ringing on. */
-        BELL
+        BELL,
+        /** A blow taken on a shield: lime boards and the rattle of the rim. */
+        SHIELD,
+        /** An arrow come down: the head going into turf or wood, the shaft quivering. */
+        ARROW_HIT,
+        /** A tree going over: the trunk cracks, the crown rushes through the air, the crash. */
+        TREE_FALL,
+        /** A bucket of water on a fire. */
+        HISS,
+        /** Thunder close by: a tearing crack, then the roll. */
+        THUNDER,
+        /** Thunder far off: only the roll. */
+        THUNDER_FAR,
+        /** An oar dipping, and its knock on the thole. */
+        OAR
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -189,6 +203,8 @@ public final class Sfx {
             case CAW:
             case CAPTURE:
             case BELL:
+            case SHIELD:
+            case TREE_FALL:
                 return true;
             default:
                 return false;
@@ -476,12 +492,17 @@ public final class Sfx {
             case CHOP:
             case PUNCH:
             case THUD:
+            case SHIELD:
+            case ARROW_HIT:
                 return 0.08f;
             case SHOT:
             case DEATH:
             case BLEAT:
             case CHIRP:
             case SPLASH:
+            case OAR:
+            case HISS:
+            case TREE_FALL:
                 return 0.06f;
             case HOVER:
             case CLICK:
@@ -500,7 +521,15 @@ public final class Sfx {
             case CHOP:
             case PUNCH:
             case BELL:
+            case SHIELD:
+            case ARROW_HIT:
                 return 4;
+            case THUNDER:
+            case THUNDER_FAR:
+                return 2;
+            case OAR:
+            case TREE_FALL:
+                return 3;
             case FIRE:
             case WING:
             case CAW:
@@ -508,6 +537,7 @@ public final class Sfx {
             case THUD:
             case BLEAT:
             case SPLASH:
+            case HISS:
                 return 2;
             default:
                 return 1;
@@ -576,6 +606,20 @@ public final class Sfx {
                 return 0.13f;
             case BARK:
                 return 0.16f;
+            case SHIELD:
+                return 0.36f;
+            case ARROW_HIT:
+                return 0.24f;
+            case TREE_FALL:
+                return 0.50f;
+            case HISS:
+                return 0.18f;
+            case THUNDER:
+                return 0.60f;
+            case THUNDER_FAR:
+                return 0.45f;
+            case OAR:
+                return 0.13f;
             case THUD:
             default:
                 return 0.35f;
@@ -782,6 +826,184 @@ public final class Sfx {
                 Synth.bandPass(body, f * 1.6, 1.5);
                 Synth.mix(s, body, 0, 0.6);
                 Synth.reverb(s, 0.5, 0.6, 0.2, false);
+                return s;
+            }
+
+            case SHIELD: {
+                // Limewood boards under a blow: a hollow knock with no ring to
+                // it, the edge biting in, and the iron rim rattling after.
+                s = Synth.buffer(0.4);
+                double f = 185 + take * 24;
+                knock(s, 0.0, f, 0.9, 0.040);
+                knock(s, 0.0, f * 1.72, 0.45, 0.026);
+                knock(s, 0.001, f * 3.1, 0.22, 0.012);
+                float[] bite = Synth.buffer(0.4);
+                Synth.tone(bite, 0, 0.05, 1, 1.0, Synth.Wave.NOISE, 0.0003, 0.007);
+                Synth.bandPass(bite, 1500 + take * 180, 0.9);
+                Synth.mix(s, bite, 0, 0.9);
+                float[] rim = Synth.buffer(0.4);
+                for (int k = 0; k < 3; k++) {
+                    Synth.tone(rim, 0.012 + k * (0.019 + r.nextDouble() * 0.01), 0.05, 1, 0.5 - k * 0.13,
+                            Synth.Wave.NOISE, 0.0003, 0.010);
+                }
+                Synth.bandPass(rim, 2900 + take * 260, 7);
+                Synth.mix(s, rim, 0, 0.8);
+                Synth.lowPass(s, 5200);
+                Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                return s;
+            }
+
+            case ARROW_HIT: {
+                // The head goes in with a short thock; the shaft shivers,
+                // a flutter too fast to count and gone in a tenth of a second.
+                s = Synth.buffer(0.32);
+                double f = 240 + take * 35;
+                knock(s, 0.0, f, 0.9, 0.016);
+                knock(s, 0.0, f * 0.46, 0.6, 0.026);
+                float[] turf = Synth.buffer(0.32);
+                Synth.tone(turf, 0, 0.05, 1, 0.9, Synth.Wave.NOISE, 0.0004, 0.010);
+                Synth.lowPass(turf, 1900);
+                Synth.mix(s, turf, 0, 0.8);
+                int from = (int) (0.008 * Synth.RATE);
+                for (int i = from; i < s.length; i++) {
+                    double t = (i - from) / (double) Synth.RATE;
+                    double beat = 0.5 + 0.5 * Math.sin(Math.PI * 2 * 41 * t);
+                    s[i] += (float) (0.30 * Math.exp(-t / 0.045) * beat * Math.sin(Math.PI * 2 * (f * 1.9) * t));
+                }
+                Synth.reverb(s, 0.25, 0.6, 0.10, false);
+                return s;
+            }
+
+            case TREE_FALL: {
+                // Timed to the tree on the screen, which strikes the ground
+                // a second and a half after it begins to go.
+                double down = 1.5;
+                s = Synth.buffer(3.3);
+                // The hinge tears: snaps, sparse, then crowding, over a groan.
+                float[] crack = Synth.buffer(3.3);
+                double at = 0;
+                double gap = 0.13 + 0.03 * take;
+                while (at < 0.95) {
+                    tick(crack, at, 0.004 + 0.003 * r.nextDouble(), 0.45 + 0.55 * r.nextDouble(), r);
+                    knock(crack, at, 420 + r.nextDouble() * 380, 0.35, 0.012);
+                    at += gap * (0.5 + r.nextDouble());
+                    gap *= 0.86;
+                    gap = Math.max(gap, 0.02);
+                }
+                Synth.bandPass(crack, 1300, 0.7);
+                Synth.mix(s, crack, 0, 0.8);
+                float[] groan = Synth.buffer(3.3);
+                Synth.voiced(groan, 0.05, 0.9, 92 + take * 9, new double[]{1.0, 0.8, 0.7, 0.55, 0.4, 0.3},
+                        17.0, 0.06, -0.25, 1.2, 0.2, 0.3, 0.6, 0.5);
+                Synth.bandPass(groan, 480, 1.2);
+                Synth.mix(s, groan, 0, 0.35);
+                // The crown rushing down through the air.
+                float[] rush = Synth.buffer(3.3);
+                int land = (int) (down * Synth.RATE);
+                for (int i = (int) (0.45 * Synth.RATE); i < land; i++) {
+                    double k = (i - 0.45 * Synth.RATE) / (land - 0.45 * Synth.RATE);
+                    rush[i] = (float) ((r.nextDouble() * 2 - 1) * k * k * k);
+                }
+                Synth.bandPass(rush, 1500, 0.6);
+                Synth.mix(s, rush, 0, 0.5);
+                // The trunk in the ground, felt more than heard; boughs
+                // breaking under it; the leaves settling.
+                Synth.drum(s, down, 46 + take * 4, 1.0, 0.22, 0.9, 130 + take);
+                Synth.drum(s, down + 0.16, 62, 0.35, 0.10, 0.9, 140 + take);
+                float[] boughs = Synth.buffer(3.3);
+                for (int k = 0; k < 26; k++) {
+                    double when = down + Math.pow(r.nextDouble(), 1.8) * 0.75;
+                    tick(boughs, when, 0.005 + 0.006 * r.nextDouble(), 0.7 * Math.exp(-(when - down) * 2.6), r);
+                }
+                Synth.bandPass(boughs, 1100, 0.6);
+                Synth.mix(s, boughs, 0, 0.9);
+                float[] leaves = Synth.buffer(3.3);
+                Synth.tone(leaves, down, 1.7, 1, 1.0, Synth.Wave.NOISE, 0.02, 0.38);
+                Synth.bandPass(leaves, 3000, 0.7);
+                Synth.mix(s, leaves, 0, 0.30);
+                Synth.reverb(s, 0.55, 0.55, 0.18, false);
+                return s;
+            }
+
+            case HISS: {
+                // The slap of the water, then steam: a hiss that starts at
+                // once and dies away as the ember drowns, spitting a little.
+                s = Synth.buffer(1.4);
+                Synth.tone(s, 0, 0.12, 1, 0.6, Synth.Wave.NOISE, 0.003, 0.03);
+                Synth.lowPass(s, 1300);
+                float[] steam = Synth.buffer(1.4);
+                Synth.tone(steam, 0.03, 1.3, 1, 1.0, Synth.Wave.NOISE, 0.05, 0.30 + take * 0.08);
+                Synth.bandPass(steam, 4200 - take * 500, 0.7);
+                Synth.mix(s, steam, 0, 0.8);
+                float[] spit = Synth.buffer(1.4);
+                for (int k = 0; k < 9; k++) {
+                    double when = 0.1 + r.nextDouble() * 0.8;
+                    tick(spit, when, 0.002 + 0.002 * r.nextDouble(), 0.5 * (1.0 - when * 0.7), r);
+                }
+                Synth.highPass(spit, 1500);
+                Synth.mix(s, spit, 0, 0.6);
+                Synth.fadeEnds(s, 0.02);
+                return s;
+            }
+
+            case THUNDER:
+            case THUNDER_FAR: {
+                // Close by there is a tearing crack before the roll. Far off
+                // the crack is lost on the way and only the rolling is left,
+                // swelling and sinking as it comes in from one end of the bolt
+                // after the other.
+                boolean close = cue == Cue.THUNDER;
+                double len = close ? 5.0 : 6.0;
+                s = Synth.buffer(len);
+                float[] roll = Synth.buffer(len);
+                int lumps = close ? 6 : 8;
+                double when = close ? 0.10 : 0.0;
+                for (int k = 0; k < lumps; k++) {
+                    double swell = close && k == 0 ? 0.02 : 0.10 + 0.25 * r.nextDouble();
+                    double amp = (0.5 + 0.5 * r.nextDouble()) * Math.exp(-k * (close ? 0.34 : 0.22));
+                    Synth.tone(roll, when, Math.min(2.4, len - when), 1, amp, Synth.Wave.NOISE, swell, 0.45);
+                    when += 0.25 + 0.5 * r.nextDouble();
+                }
+                float[] deep = roll.clone();
+                Synth.lowPass(roll, close ? 260 : 170);
+                Synth.lowPass(roll, close ? 420 : 240);
+                Synth.mix(s, roll, 0, 1.0);
+                // Small speakers have no bottom: a little of it higher up.
+                Synth.bandPass(deep, 420, 0.8);
+                Synth.mix(s, deep, 0, close ? 0.10 : 0.05);
+                Synth.normalize(s, 0.8f);
+                if (close) {
+                    float[] tear = Synth.buffer(len);
+                    for (int k = 0; k < 22; k++) {
+                        tick(tear, r.nextDouble() * 0.28, 0.006 + 0.012 * r.nextDouble(),
+                                0.4 + 0.6 * r.nextDouble(), r);
+                    }
+                    Synth.bandPass(tear, 1500, 0.5);
+                    Synth.normalize(tear, 0.75f);
+                    Synth.mix(s, tear, 0, 0.8);
+                }
+                Synth.saturate(s, 1.2f);
+                Synth.reverb(s, 0.9, 0.55, 0.30, false);
+                Synth.fadeEnds(s, 0.03);
+                return s;
+            }
+
+            case OAR: {
+                // Wood on wood at the thole, the blade going in, and drops
+                // running off it on the way back.
+                s = Synth.buffer(0.9);
+                knock(s, 0.0, 175 + take * 14, 0.35, 0.025);
+                float[] dip = Synth.buffer(0.9);
+                Synth.tone(dip, 0.06, 0.4, 1, 0.8, Synth.Wave.NOISE, 0.03, 0.09);
+                Synth.bandPass(dip, 700 + take * 90, 0.8);
+                Synth.mix(s, dip, 0, 0.7);
+                Synth.sweep(s, 0.10, 0.07, 300 + take * 40, 620 + take * 60, 0.30, Synth.Wave.SINE);
+                for (int k = 0; k < 5; k++) {
+                    double f0 = 900 + r.nextDouble() * 900;
+                    Synth.sweep(s, 0.36 + k * 0.07 + r.nextDouble() * 0.03, 0.022, f0, f0 * 1.6, 0.10 - k * 0.012,
+                            Synth.Wave.SINE);
+                }
+                Synth.reverb(s, 0.45, 0.6, 0.15, false);
                 return s;
             }
 

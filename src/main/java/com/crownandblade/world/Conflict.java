@@ -63,6 +63,8 @@ public final class Conflict implements java.io.Serializable {
         public boolean armed;
         /** For a melee blow: what it was struck with, or null for a fist or a tool. */
         public Settlement.Weapon weapon;
+        /** For an arrow coming down: the way it was flying. */
+        public float dirX, dirZ;
         /** For loot: how much food was in it. */
         public float amount;
         /** For a village changing hands: who held it before, or null. */
@@ -183,6 +185,8 @@ public final class Conflict implements java.io.Serializable {
                 Event impact = new Event(EventKind.IMPACT, a.x1, a.z1,
                         a.shooter == null ? null : a.shooter.faction(), null);
                 impact.armed = struck;
+                impact.dirX = a.x1 - a.x0;
+                impact.dirZ = a.z1 - a.z0;
                 events.add(impact);
                 if (struck) {
                     land(a.shooter, a.target, a.damage);

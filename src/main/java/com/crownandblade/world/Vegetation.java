@@ -107,6 +107,28 @@ public final class Vegetation implements java.io.Serializable {
 
     private List<float[]> fallen = new ArrayList<>();
 
+    /** Trees that came down since the last call, felled or of old age; for drawing only. */
+    private transient List<Plant> toppled;
+
+    public List<Plant> drainToppled() {
+        if (toppled == null || toppled.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Plant> out = toppled;
+        toppled = null;
+        return out;
+    }
+
+    private void topple(Plant p) {
+        if (toppled == null) {
+            toppled = new ArrayList<>();
+        }
+        // Nobody may be drawing: a village alone fells thousands in its time.
+        if (toppled.size() < 64) {
+            toppled.add(p);
+        }
+    }
+
     /** Where dead trees have fallen since the last call. */
     public List<float[]> drainFallen() {
         if (fallen == null) {
@@ -176,6 +198,7 @@ public final class Vegetation implements java.io.Serializable {
                         fallen = new ArrayList<>();
                     }
                     fallen.add(new float[]{p.x, p.z});
+                    topple(p);
                 }
                 bucketAdd(p.x, p.z, -1);
                 dirty[chunkOf(p.x, p.z)] = true;
@@ -591,6 +614,7 @@ public final class Vegetation implements java.io.Serializable {
             if (Math.abs(p.x - x) > 0.01f || Math.abs(p.z - z) > 0.01f) {
                 continue;
             }
+            topple(p);
             bucketAdd(p.x, p.z, -1);
             dirty[chunkOf(p.x, p.z)] = true;
             plants.set(i, plants.get(plants.size() - 1));

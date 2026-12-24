@@ -1560,4 +1560,143 @@ public final class Structures {
         r.capsule(a, b, 0.04, LASHING);
         r.capsule(a.add(V.UP, -0.9), b.add(V.UP, -0.9), 0.04, LASHING);
     }
+
+    // ------------------------------------------------- what is left behind
+
+    /** Forms of a stump and of a heap of bones. */
+    public static final int REMNANT_VARIANTS = 4;
+
+    private static final Mat BARK = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double a = Math.atan2(z, x);
+        double furrow = 0.80 + 0.20 * Math.sin(a * 13 + Math.sin(y * 17) * 0.8);
+        // Moss creeps up the side the sun does not reach.
+        double moss = Math.max(0, Math.min(1, (nx * 0.7 - nz * 0.4) * 1.6 - y * 1.8 + 0.2));
+        out[0] = (0.40 * (1 - moss) + 0.27 * moss) * furrow;
+        out[1] = (0.29 * (1 - moss) + 0.38 * moss) * furrow;
+        out[2] = (0.18 * (1 - moss) + 0.17 * moss) * furrow;
+    });
+    private static final Mat HEARTWOOD = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double d = Math.hypot(x, z);
+        double ring = 0.90 + 0.10 * Math.sin(d * 105 + Math.sin(Math.atan2(z, x) * 3) * 0.7);
+        double dry = 1.0 - 0.35 * Math.max(0, d - 0.12) / 0.16;
+        out[0] = 0.80 * ring * dry;
+        out[1] = 0.63 * ring * dry;
+        out[2] = 0.39 * ring * dry;
+    });
+    private static final Mat BONE = Mat.of(0xB9AB8C);
+    private static final Mat BONE_OLD = Mat.of(0x8F8064);
+    private static final Mat SOCKET = Mat.of(0x2C241A);
+
+    /** What the axe leaves: a barked butt, its cut face, roots gripping the ground. */
+    public static void stump(Raster r, int variant) {
+        r.ink = 0.7;
+        java.util.Random rng = new java.util.Random(41L + variant * 977L);
+        double rad = 0.21 + 0.02 * variant, h = 0.26 + rng.nextDouble() * 0.16;
+        double lean = 0.10 * (rng.nextDouble() - 0.5);
+        int n = 18;
+        V top = V.of(lean, h, 0);
+        for (int i = 0; i < n; i++) {
+            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
+            V d0 = V.of(Math.cos(a0), 0, Math.sin(a0)), d1 = V.of(Math.cos(a1), 0, Math.sin(a1));
+            // The butt flares to the ground.
+            V b0 = d0.mul(rad * 1.35), b1 = d1.mul(rad * 1.35);
+            V t0 = top.add(d0, rad).add(V.UP, 0.03 * Math.cos(a0 - 0.6)), t1 = top.add(d1, rad).add(V.UP, 0.03 * Math.cos(a1 - 0.6));
+            r.triangle(b0, b1, t1, d0, d1, d1, BARK);
+            r.triangle(b0, t1, t0, d0, d1, d0, BARK);
+            r.triangle(top, t0, t1, V.UP, V.UP, V.UP, HEARTWOOD);
+        }
+        // The splinter left standing where the trunk tore off the last inch.
+        V hinge = top.add(V.of(-0.5 * rad, 0, 0.6 * rad));
+        for (int i = 0; i < 3; i++) {
+            V at = hinge.add(V.of(0.05 * i, 0, 0.03 * i));
+            r.capsule(at, at.add(V.UP, 0.05 + 0.05 * rng.nextDouble()), 0.018, 0.004, L_CUT);
+        }
+        int roots = 4 + variant % 2;
+        for (int i = 0; i < roots; i++) {
+            double a = Math.PI * 2 * (i + 0.4 * rng.nextDouble()) / roots;
+            V d = V.of(Math.cos(a), 0, Math.sin(a));
+            r.capsule(d.mul(rad * 0.9).add(V.UP, 0.07), d.mul(rad * 1.35 + 0.16 + 0.08 * rng.nextDouble()),
+                    0.075, 0.018, BARK);
+        }
+    }
+
+    /** A picked carcass: the spine with its ribs, a skull, a leg bone or two. */
+    public static void bones(Raster r, int variant) {
+        r.ink = 0.8;
+        java.util.Random rng = new java.util.Random(53L + variant * 613L);
+        V f = View.facing(variant * 2 + 1);
+        V l = V.UP.cross(f).norm();
+        V prev = null;
+        for (int i = 0; i <= 9; i++) {
+            double t = i / 9.0;
+            V p = f.mul(-0.34 + 0.62 * t).add(l, 0.05 * Math.sin(t * 5 + variant)).add(V.UP, 0.06 + 0.05 * Math.sin(Math.PI * t));
+            r.sphere(p, 0.026, i % 2 == 0 ? BONE : BONE_OLD);
+            if (prev != null) {
+                r.capsule(prev, p, 0.016, BONE_OLD);
+            }
+            prev = p;
+            if (i >= 2 && i <= 7) {
+                // Ribs arch out of the spine; one side has mostly fallen in.
+                for (int side = -1; side <= 1; side += 2) {
+                    if (side < 0 && rng.nextDouble() < 0.45) {
+                        continue;
+                    }
+                    double wide = 0.20 * Math.sin(Math.PI * (t * 0.8 + 0.12));
+                    V a = p.add(l, side * wide * 0.7).add(V.UP, 0.13);
+                    V b = p.add(l, side * wide * 1.15).add(V.UP, side < 0 ? 0.0 : 0.05);
+                    r.capsule(p, a, 0.014, 0.012, BONE);
+                    r.capsule(a, V.of(b.x, 0.01, b.z), 0.012, 0.007, BONE);
+                }
+            }
+        }
+        V skull = f.mul(0.46).add(l, 0.10 * (rng.nextDouble() - 0.5)).add(V.UP, 0.075);
+        r.ellipsoid(skull, f.mul(0.095), V.UP.mul(0.07), l.mul(0.062), BONE);
+        r.ellipsoid(skull.add(f, 0.10).add(V.UP, -0.025), f.mul(0.08), V.UP.mul(0.035), l.mul(0.035), BONE);
+        r.sphere(skull.add(f, 0.045).add(l, 0.052).add(V.UP, 0.015), 0.021, SOCKET);
+        r.sphere(skull.add(f, 0.045).add(l, -0.052).add(V.UP, 0.015), 0.021, SOCKET);
+        for (int i = 0; i < 2; i++) {
+            V at = l.mul(i == 0 ? 0.34 : -0.30).add(f, -0.12 + 0.3 * rng.nextDouble()).add(V.UP, 0.02);
+            V along = f.mul(0.8 - rng.nextDouble()).add(l, 0.5).norm().mul(0.13);
+            r.capsule(at.sub(along), at.add(along), 0.017, BONE);
+            r.sphere(at.sub(along), 0.028, BONE);
+            r.sphere(at.add(along), 0.028, BONE);
+        }
+    }
+
+    private static final Mat GOOSE = Mat.of(0xE8E2D2);
+    private static final Mat GOOSE_COCK = Mat.of(0xA8402E);
+
+    private static void fletch(Raster r, V tail, V along, V a, V b) {
+        // Three feathers bound to the shaft: two white, the cock feather red.
+        V[] out = {a, a.mul(-0.5).add(b, 0.87), a.mul(-0.5).add(b, -0.87)};
+        for (int k = 0; k < 3; k++) {
+            V n = View.TOWARD;
+            r.triangle(tail.add(along, 0.02), tail.add(out[k], 0.095).add(along, 0.03),
+                    tail.add(along, 0.24), n, n, n, k == 0 ? GOOSE_COCK : GOOSE);
+        }
+    }
+
+    /** An arrow lying level along the screen, about its middle; the drawing turns it. */
+    public static void arrow(Raster r) {
+        r.castShadow = false;
+        r.ink = 0.6;
+        V d = View.RIGHT;
+        r.capsule(d.mul(-0.5), d.mul(0.42), 0.026, L_WOOD);
+        r.capsule(d.mul(0.40), d.mul(0.56), 0.042, 0.004, L_STEEL);
+        fletch(r, d.mul(-0.5), d, View.UP, View.TOWARD);
+        r.castShadow = true;
+    }
+
+    /** An arrow standing in the ground, flown that way; its head is out of sight. */
+    public static void arrowStuck(Raster r, int direction) {
+        r.ink = 0.6;
+        V f = View.facing(direction);
+        V d = f.mul(0.62).add(V.UP, -0.78).norm();
+        V tail = d.mul(-0.62);
+        r.capsule(tail, d.mul(0.01), 0.030, L_WOOD);
+        V a = V.UP.cross(f).norm();
+        fletch(r, tail, d, a, d.cross(a).norm());
+        // The turf it broke.
+        r.ellipsoid(V.of(0, 0.0, 0), V.of(0.06, 0, 0), V.of(0, 0.03, 0), V.of(0, 0, 0.06), SOCKET);
+    }
 }

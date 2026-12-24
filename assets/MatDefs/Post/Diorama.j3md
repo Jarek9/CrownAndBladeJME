@@ -18,6 +18,8 @@ MaterialDef CnbDiorama {
         Float Warmth : 0.0
         Float Saturation : 1.0
         Vector2 Resolution
+        // Lightning: how much brighter the whole view is this instant.
+        Float Flash : 0.0
         // Hot air over fires: middle of each in screen coordinates (xy), its
         // radius as a share of the screen's height (z), and strength (w).
         Vector4Array Heat

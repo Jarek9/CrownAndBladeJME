@@ -76,6 +76,14 @@ public final class FrameBatch {
         parent.attachChild(node);
     }
 
+    private boolean castShadows = true;
+
+    /** Leaves out the baked ground shadows: they belong to a thing standing up. */
+    public FrameBatch withoutShadows() {
+        castShadows = false;
+        return this;
+    }
+
     public void clear() {
         count = 0;
     }
@@ -92,6 +100,15 @@ public final class FrameBatch {
 
     public void add(Frame f, float x, float y, float z, float size,
                     float r, float g, float b, float a, float lift) {
+        add(f, x, y, z, size, r, g, b, a, lift, 0f);
+    }
+
+    /**
+     * @param roll turn of the picture about its anchor, in radians, clockwise
+     *             on the screen: a tree going over, a boat rocking
+     */
+    public void add(Frame f, float x, float y, float z, float size,
+                    float r, float g, float b, float a, float lift, float roll) {
         if (f == null || a <= 0f) {
             return;
         }
@@ -108,6 +125,7 @@ public final class FrameBatch {
         data[o + 6] = g;
         data[o + 7] = b;
         data[o + 8] = a;
+        data[o + 9] = roll;
         frames = ensure(frames, count + 1);
         frames[count] = f;
         count++;
@@ -217,10 +235,20 @@ public final class FrameBatch {
                     fv0 -= dv;
                     fv1 += dv;
                 }
-                pi = corner(ps, pi, ax, ay, az, l, bt);
-                pi = corner(ps, pi, ax, ay, az, r, bt);
-                pi = corner(ps, pi, ax, ay, az, r, tp);
-                pi = corner(ps, pi, ax, ay, az, l, tp);
+                float roll = data[o + 9], upright = 1f;
+                if (roll == 0f) {
+                    pi = corner(ps, pi, ax, ay, az, l, bt);
+                    pi = corner(ps, pi, ax, ay, az, r, bt);
+                    pi = corner(ps, pi, ax, ay, az, r, tp);
+                    pi = corner(ps, pi, ax, ay, az, l, tp);
+                } else {
+                    float c = (float) Math.cos(roll), n1 = (float) Math.sin(roll);
+                    upright = Math.max(0f, c);
+                    pi = corner(ps, pi, ax, ay, az, l * c + bt * n1, bt * c - l * n1);
+                    pi = corner(ps, pi, ax, ay, az, r * c + bt * n1, bt * c - r * n1);
+                    pi = corner(ps, pi, ax, ay, az, r * c + tp * n1, tp * c - r * n1);
+                    pi = corner(ps, pi, ax, ay, az, l * c + tp * n1, tp * c - l * n1);
+                }
                 ts[ti] = fu0;
                 ts[ti + 1] = fv0;
                 ts[ti + 2] = fu1;
@@ -234,7 +262,7 @@ public final class FrameBatch {
                     // How far each corner stands above the foot, and a phase
                     // of its own for every plant so a wood does not wave in step.
                     float phase = (float) ((ax * 12.9898 + az * 78.233) % 1.0);
-                    float lo = Math.max(0f, bt), hi = Math.max(0f, tp);
+                    float lo = Math.max(0f, bt) * upright, hi = Math.max(0f, tp) * upright;
                     bs[bi] = lo;
                     bs[bi + 1] = phase;
                     bs[bi + 2] = lo;
@@ -308,7 +336,8 @@ public final class FrameBatch {
             bodies[p].updateModelBound();
             shadows[p].updateModelBound();
             bodies[p].setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
-            shadows[p].setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
+            shadows[p].setCullHint(castShadows ? com.jme3.scene.Spatial.CullHint.Inherit
+                    : com.jme3.scene.Spatial.CullHint.Always);
             fresh[p] = false;
         }
     }

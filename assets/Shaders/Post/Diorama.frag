@@ -21,6 +21,7 @@ uniform float m_Strength;
 uniform float m_Warmth;
 uniform float m_Saturation;
 uniform vec2 m_Resolution;
+uniform float m_Flash;
 
 // The scene is lit past white - fire, sparks, sun on the water. Up to four
 // fifths of white the picture is left as painted; above that the light is
@@ -137,6 +138,9 @@ void main() {
     rgb *= mix(cool, warm, smoothstep(0.25, 0.75, lum));
     lum = dot(rgb, vec3(0.299, 0.587, 0.114));
     rgb = mix(vec3(lum), rgb, m_Saturation);
+
+    // Lightning: cold light over everything, the colours half drowned in it.
+    rgb = mix(rgb, vec3(lum), m_Flash * 0.5) * (1.0 + m_Flash * vec3(0.80, 0.90, 1.10));
 
     gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), base.a);
 }
