@@ -269,6 +269,8 @@ public final class Sprites {
                 return sheets.get("stones")[0];
             case BEACON:
                 return beacon(2);
+            case MARKET:
+                return sheets.get("market")[0];
             case SHRINE:
             default:
                 return sheets.get("shrine")[0];
@@ -535,7 +537,27 @@ public final class Sprites {
         }
     }
 
+    /** A village's trade house; {@code trade} counts as Settlement.Craft does. */
+    public Frame hall(int trade, int orientation, boolean ruined, boolean snowy) {
+        return sheets.get("hall")[((ruined ? 1 : snowy ? 2 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
+    }
+
+    /** One market stall, for a village square. */
+    public Frame stall() {
+        return sheets.get("stall")[0];
+    }
+
     private void planStructures(List<Job> jobs) {
+        for (int st = 0; st < 3; st++) {
+            for (int t = 0; t < Structures.TRADES; t++) {
+                for (int o = 0; o < 8; o++) {
+                    final int state = st, trade = t, oo = o;
+                    jobs.add(new Job("hall", (st * Structures.TRADES + t) * 8 + o, 4.3, 5.0, SCALE,
+                            r -> Structures.hall(r, trade, oo, state == 1, state == 2)));
+                }
+            }
+        }
+        jobs.add(new Job("stall", 0, 1.9, 2.8, SCALE, Structures::stall));
         for (Structures.Kind kind : Structures.Kind.values()) {
             for (String state : new String[]{"false", "true", "snow"}) {
                 boolean ruined = state.equals("true");
@@ -566,6 +588,7 @@ public final class Sprites {
             final int stage = st;
             jobs.add(new Job("beacon", st, 1.9, 3.2, SCALE, r -> Structures.beacon(r, stage)));
         }
+        jobs.add(new Job("market", 0, 3.4, 3.4, SCALE, Structures::market));
         jobs.add(new Job("fordpost", 0, 0.6, 2.2, SCALE, Structures::fordPost));
         jobs.add(new Job("shrine", 0, 1.0, 2.6, SCALE, Structures::shrine));
         jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update133** (2026-12-24)
+Ostatnia aktualizacja: **update134** (2026-12-24)
 
 ---
 
@@ -414,6 +414,27 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **PPM na targu wroga** bez postawy agresywnej podpowiada, jak go złupić.
 - **Próby:** `RaidTest`: bez strażnika rywal łupi targ i wraca do postawy neutralnej, ze strażnikiem nie wyrusza. `PatrolTest`: 10 regionów po 60 dni, drużyna na patrolu ginęła tak samo często jak stojąca w obozie (3 z 10). W 36 regionach średnia ludność to 132 przed zmianą i po niej.
 
+**Domy rzemiosła: osady o własnym wyglądzie (update134)**
+- Każda wioska ma jeden budynek, po którym ją widać z daleka (`HouseKind.HALL`, `House.trade`, modele w `Structures.hall`):
+  - **spichlerz**: na kamiennych stopach, z drabiną i dwoma brogami siana;
+  - **dom rybacki**: smołowane deski, suszące się ryby, rozwieszone sieci, odwrócona łódź, jasny dym;
+  - **dom myśliwski**: z bali, z porożem nad drzwiami i skórami na ramach;
+  - **tartak**: otwarta szopa z pniem na kozłach, stos kłód i sterta desek;
+  - **kuźnia**: ciemny kamień, wielki komin z czarnym dymem, żarzące się palenisko i kowadło.
+- **Dobór** (`Settlements.ensureHalls`): według tego, co daje okolica (kopalnia, brzeg, las, wzgórza, pola). Powtórzenia w regionie są karane, żeby sąsiednie wioski się różniły. Wioska z ustalonym fachem dostaje dom tego fachu.
+- **Zmiana fachu:** gdy wioska zasłynie z czego innego, przebudowuje dom za 8 drewna (nie zimą).
+- **Działanie, dopóki dom stoi:** praca w jego fachu daje o 10% więcej, a ponadto:
+  - spichlerz: zapas żywności większy o 40%, banici zabierają o 30% mniej;
+  - dom rybacki: łodzie tańsze o 25%;
+  - dom myśliwski: łuk za 2 drewna zamiast 3;
+  - tartak: budowa i odbudowa domów tańsza o 20%;
+  - kuźnia: miecz za 1,5 żelaza zamiast 2.
+- Dom rzemiosła zajmuje miejsce jednego ze zwykłych domów, więc liczba mieszkańców się nie zmienia. Można go spalić, a wioska go odbudowuje. Starsze zapisy dostają domy przy wczytaniu.
+- **Dobrobyt** (`Settlement.prosperity`): wioska przy ruchliwym targu bogaci się. Rodzi się w niej do 50% więcej dzieci, na placu staje kram, a rywale cenią ją do 40% wyżej.
+- **Patrol:** trasa drużyny, którą dowodzisz, jest wykropkowana na minimapie.
+- **Karta wioski** pokazuje dom rzemiosła, jego korzyść i dobrobyt.
+- **Próby:** `HallTest`: 75 regionów, 477 wiosek, każda z domem, w żadnym regionie wszystkie takie same. `HallLife`: w 5 regionach przez 320 dni 9 przebudów i 4 pożary domów rzemiosła. W 36 regionach średnia ludność to 129 wobec 126 przed zmianą, w granicach rozrzutu.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -570,7 +591,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update130 | Wici: stosy sygnałowe na wzgórzach, które układają wieśniacy, zapala straż, a rozrzucają rywale i gracz; zwoływanie poruczników ogniem; siła obrony na karcie wioski. |
 | update131 | Walka o przeprawy: rozkaz obrony brodu i mostu, szereg na brzegu, rywale szukający obejścia, cło od handlarzy, słupki przy brodach, dokończone ruchy postaci. |
 | update132 | Żywe szlaki handlowe: handlarze omijający cło, targi przy uczęszczanych drogach, łupienie targów, cło zależne od postawy; dokończone kroki zwierząt i poprawiona poświata ognia. |
-| **update133** | Patrole po wioskach i targach (U), wypady rywali na niestrzeżone targi, handlarze przystający przy kramach, gwar targu. |
+| update133 | Patrole po wioskach i targach (U), wypady rywali na niestrzeżone targi, handlarze przystający przy kramach, gwar targu. |
+| **update134** | Domy rzemiosła: spichlerz, dom rybacki, dom myśliwski, tartak i kuźnia odróżniają osady i dają im korzyści; dobrobyt przy targu, trasa patrolu na minimapie. Paczka zawiera też zmiany z update132. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -678,8 +700,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, optymalizacja) ma od update130 równy priorytet:
 
-1. **Osady i frakcje**: wioski, przez których targ idzie dużo towaru, bogacą się i rosną szybciej, a rywale cenią je wyżej przy wyborze celu.
-2. **Oprawa**: trasa patrolu pokazana na minimapie.
+1. **Osady**: zwykłe domy też zależne od okolicy (kamienne w górach, kryte trzciną przy mokradłach, z bali w lesie).
+2. **NPC i gracz**: ludzie pracujący przy domu rzemiosła (kowal przy kowadle, rybaczka przy sieciach) oraz zamawianie w kuźni konkretnej broni.
 
 ---
 

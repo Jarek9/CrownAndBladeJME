@@ -93,9 +93,10 @@ public final class Glow {
             pos.put(x).put(cy).put(z);
             pos.put(x + COS[k] * r).put(cy).put(z + SIN[k] * r);
             pos.put(x + COS[k + 1] * r).put(cy).put(z + SIN[k + 1] * r);
-            col.put(1.0f).put(0.55f).put(0.18f).put(a);
-            col.put(0.9f).put(0.35f).put(0.08f).put(0f);
-            col.put(0.9f).put(0.35f).put(0.08f).put(0f);
+            // Linear light: firelight is this orange once the screen has it.
+            col.put(1.25f).put(0.38f).put(0.06f).put(a);
+            col.put(0.9f).put(0.2f).put(0.02f).put(0f);
+            col.put(0.9f).put(0.2f).put(0.02f).put(0f);
         }
     }
 

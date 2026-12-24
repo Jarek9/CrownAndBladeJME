@@ -53,6 +53,11 @@ public final class Patrol implements java.io.Serializable {
         this.stops = stops;
     }
 
+    /** The places of the round in order, as {x, z, reach}. */
+    public List<float[]> stops() {
+        return java.util.Collections.unmodifiableList(stops);
+    }
+
     public int places() {
         return stops.size();
     }

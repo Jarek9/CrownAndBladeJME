@@ -56,7 +56,9 @@ public final class WorldSprites {
         Settlement.HouseKind[] hk = Settlement.HouseKind.values();
         KINDS = new Structures.Kind[hk.length];
         for (Settlement.HouseKind k : hk) {
-            KINDS[k.ordinal()] = Structures.Kind.valueOf(k.name());
+            // The trade house has sprites of its own; see houseFrame.
+            KINDS[k.ordinal()] = k == Settlement.HouseKind.HALL ? Structures.Kind.LONGHOUSE
+                    : Structures.Kind.valueOf(k.name());
         }
     }
 
@@ -217,6 +219,18 @@ public final class WorldSprites {
         }
     }
 
+    /** Behind and before the stalls: a woman selling and a man looking the goods over. */
+    private void marketFolk(com.crownandblade.world.Landmarks.Site l, BattleMap map, float realTime) {
+        ColorRGBA cloth = villagerCloth(l.owner);
+        float[][] at = {{-1.5f, -1.9f, 0f}, {2.3f, 0.6f, 5f}, {0.7f, 2.5f, 4f}};
+        for (int k = 0; k < at.length; k++) {
+            float x = l.x + at[k][0], z = l.z + at[k][1];
+            batch.add(sprites.figure(k == 1 ? Figure.Body.MAN : Figure.Body.WOMAN, Figure.Item.NONE)
+                            .frame(Figure.Anim.IDLE, (int) at[k][2], realTime * 1.6f + k * 1.3f),
+                    x, map.elevationAt(x, z), z, FIGURE_SCALE, tint(cloth, (byte) (k * 3 + 1)), LIFT_FIGURE);
+        }
+    }
+
     /** Marker posts at the fords, as {x, z}; worked out once a map. */
     private List<float[]> posts;
     private BattleMap postsOf;
@@ -291,6 +305,9 @@ public final class WorldSprites {
 
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
+        if (h.kind == Settlement.HouseKind.HALL && h.trade != null) {
+            return sprites.hall(h.trade.ordinal(), orientation, h.ruined, snow > 0.5f);
+        }
         return sprites.house(KINDS[h.kind.ordinal()], h.variant, orientation, h.ruined,
                 snow > 0.5f);
     }
@@ -298,8 +315,8 @@ public final class WorldSprites {
     public Frame frameOf(Fauna.Sheep s, float realTime) {
         int dir = Unit.heading(s.turned, s.facing);
         if (s.wolf) {
-            if (s.moving) {
-                return sprites.wolf(Animals.Anim.WALK, dir, s.walk * 6f);
+            if (s.striding) {
+                return sprites.wolf(Animals.Anim.WALK, dir, s.gait);
             }
             float at = realTime * 3f + s.variant * 1.9f;
             int t = (int) at;
@@ -309,8 +326,8 @@ public final class WorldSprites {
         }
         if (s.deer) {
             boolean stag = s.stag();
-            if (s.moving) {
-                return sprites.deer(Animals.Anim.WALK, dir, s.walk * 5f, stag);
+            if (s.striding) {
+                return sprites.deer(Animals.Anim.WALK, dir, s.gait, stag);
             }
             float at = realTime * 4f + s.variant * 2.3f;
             int t = (int) at;
@@ -320,8 +337,8 @@ public final class WorldSprites {
             }
             return sprites.deer(Animals.Anim.GRAZE, dir, (t / 3) % 2 == 0 ? 0f : at, stag);
         }
-        if (s.moving) {
-            return sprites.sheep(Animals.Anim.WALK, dir, s.walk * 13f);
+        if (s.striding) {
+            return sprites.sheep(Animals.Anim.WALK, dir, s.gait);
         }
         float at = realTime * 5f + s.variant * 3.7f;
         int t = (int) at;
@@ -379,6 +396,9 @@ public final class WorldSprites {
                 batch.add(sprites.banner((int) (realTime * 9f) + (int) l.x), l.x + 0.5f,
                         map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
                         l.owner.colour(), LIFT_HOUSE + 0.5f);
+            }
+            if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
+                marketFolk(l, map, realTime);
             }
             batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
                     LIFT_HOUSE);
@@ -560,6 +580,8 @@ public final class WorldSprites {
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
             s.turned = Unit.turn(s.turned, s.facing, frameTime);
+            // Ticks of the leg cycle to a unit of ground, by length of leg.
+            s.stepOut(frameTime, s.wolf ? 6f : s.deer ? 5f : 13f);
             batch.add(frameOf(s, realTime), s.x, map.elevationAt(s.x, s.z), s.z, size,
                     ColorRGBA.White, LIFT_FIGURE * size);
         }
@@ -803,6 +825,11 @@ public final class WorldSprites {
         }
 
         palisade(map, s);
+        if (s.prosperity > 0.4f && s.alarm <= 0f && s.population() > 0) {
+            // A village doing well by its market has a stall on its own square.
+            float sx = s.x - 4.4f, sz = s.z + 0.6f;
+            batch.add(sprites.stall(), sx, map.elevationAt(sx, sz), sz, 1f, ColorRGBA.White, LIFT_SMALL);
+        }
 
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);
@@ -811,6 +838,8 @@ public final class WorldSprites {
             float up = blaze.isEmpty() ? 0f : blaze.getOrDefault(h, 0f);
             if (up > 0.02f) {
                 flames(h, ground, realTime, up);
+            } else if (h.kind == Settlement.HouseKind.HALL) {
+                atWork(s, h, ground, realTime);
             } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE && smoke != null) {
                 // Hearth smoke from the chimney itself: a thin wisp on a
                 // summer noon, a thick column over every roof in winter,
@@ -965,6 +994,45 @@ public final class WorldSprites {
      * model puts it 0.75 to one side (by variant) and 0.25 back, turned to
      * the way the house faces.
      */
+    /** Life about a trade house: the smith's fire and black smoke, the pale smoke of the fish house. */
+    private void atWork(Settlement s, Settlement.House h, float ground, float realTime) {
+        if (h.ruined || h.trade == null || s.population() == 0 || s.alarm > 0f) {
+            return;
+        }
+        float seed = (s.id * 0.17f + h.x * 0.01f) % 1f;
+        if (h.trade == Settlement.Craft.MINING) {
+            if (smoke != null) {
+                place(s, h, Structures.FLUE, vent);
+                smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], 1f, seed, 7, 0.8f, 0.6f, 0.45f, 0.15f);
+            }
+            place(s, h, Structures.FORGE, vent);
+            float fx = h.x + vent[0], fz = h.z + vent[2];
+            // The bellows: the fire swells and sinks.
+            float blow = 0.72f + 0.28f * (float) Math.sin(realTime * 2.4f + seed * 6f);
+            if (glow != null) {
+                glow.pool(fx, ground, fz, 2.8f, 0.45f * blow, realTime, seed);
+            }
+            if (flames != null && vent[0] + vent[2] > 0.3f) {
+                // Only where the forge is on the near side of the walls.
+                fire(fx, ground + vent[1], fz, 2, 0.24f, 0.55f * blow, 0.12f, 0.9f, LIFT_HOUSE + 0.2f, s.id * 7);
+                if (blow > 0.9f) {
+                    flames.embers(fx, ground + vent[1] + 0.2f, fz, 4, 0.12f, 1.3f, seed, realTime);
+                }
+            }
+        } else if (h.trade == Settlement.Craft.FISHING && smoke != null) {
+            smoke.column(h.x, ground + 3.0f, h.z, 1f, seed, 5, 0.6f, 0.34f, 0.92f, 0f);
+        }
+    }
+
+    /** A point in a house's own axes, turned as the house stands, as an offset in the world. */
+    private static void place(Settlement s, Settlement.House h, double[] at, float[] out) {
+        double a = Unit.direction(s.x - h.x, s.z - h.z) * Math.PI / 4.0;
+        double fx = (Math.cos(a) + Math.sin(a)) * 0.70710678, fz = (Math.cos(a) - Math.sin(a)) * 0.70710678;
+        out[0] = (float) (fz * at[0] + fx * at[2]);
+        out[1] = (float) at[1];
+        out[2] = (float) (-fx * at[0] + fz * at[2]);
+    }
+
     private static void chimney(Settlement s, Settlement.House h, float[] out) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         double a = orientation * Math.PI / 4.0;

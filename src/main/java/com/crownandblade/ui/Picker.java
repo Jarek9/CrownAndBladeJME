@@ -511,6 +511,11 @@ public final class Picker {
                 com.crownandblade.world.Landmarks.Site l = pick.landmark;
                 String text = I18n.get(l.fortified() ? "landmark.fort.named" : l.kind.key() + ".named", l.name) + "\n"
                         + I18n.get(l.fortified() ? "landmark.fort.desc" : l.kind.key() + ".desc");
+                if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
+                    return text + (l.owner == null ? "" : "\n" + r(StatIcons.Icon.SHIELD,
+                                    I18n.get("stats.owner", I18n.get(l.owner.key()))))
+                            + "\n" + r(StatIcons.Icon.COIN, I18n.get("landmark.market.traffic", Math.round(l.work)));
+                }
                 if (l.kind == com.crownandblade.world.Landmarks.Kind.BEACON) {
                     return text + (l.owner == null ? "" : "\n" + r(StatIcons.Icon.SHIELD,
                                     I18n.get("stats.owner", I18n.get(l.owner.key()))))
@@ -648,6 +653,17 @@ public final class Picker {
         return p.kind == Kind.GROUND ? new Vector3f(p.x, 0f, p.z) : null;
     }
 
+    /** The village's trade house and what it is good for, or that it lies in ruins. */
+    private static String hall(Settlement s) {
+        Settlement.House h = s.hall();
+        if (h == null || h.trade == null) {
+            return "";
+        }
+        String key = "hall." + h.trade.name().toLowerCase(Locale.ROOT);
+        return r(StatIcons.Icon.WORK, h.ruined || h.burning > 0f ? I18n.get("hall.ruined", I18n.get(key))
+                : I18n.get(key) + ": " + I18n.get(key + ".gain")) + "\n";
+    }
+
     private static String describeVillage(Settlement s, BattleMap map) {
         String state = "";
         if (s.alarm > 0f && s.attacker != null) {
@@ -658,6 +674,8 @@ public final class Picker {
         return r(StatIcons.Icon.SHIELD, I18n.get("stats.owner", I18n.get(s.owner.key()))) + "\n"
                 + (s.craft != null ? r(StatIcons.Icon.WORK, I18n.get("stats.craft", I18n.get(s.craft.key()))) + "\n"
                         + r(StatIcons.Icon.ARMY, I18n.get(s.craft.key() + ".levy")) + "\n" : "")
+                + hall(s)
+                + (s.prosperity > 0.1f ? r(StatIcons.Icon.COIN, I18n.get("stats.prosperity", percent(s.prosperity))) + "\n" : "")
                 + r(StatIcons.Icon.WOOD, I18n.get("stats.wood", Math.round(s.wood))) + "\n"
                 + (s.wool >= 1f ? r(StatIcons.Icon.CLOAK, I18n.get("stats.wool", Math.round(s.wool))) + "\n" : "")
                 + (s.mill != null ? r(StatIcons.Icon.WORK, I18n.get("stats.mill")) + "\n" : "")

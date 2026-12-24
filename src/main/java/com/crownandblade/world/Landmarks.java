@@ -18,7 +18,9 @@ public final class Landmarks implements java.io.Serializable {
     public enum Kind {
         RUIN, STONES, SHRINE,
         /** A pyre on a hilltop, lit to warn of an enemy; see {@link Beacons}. */
-        BEACON;
+        BEACON,
+        /** Stalls by a busy road, come and gone with the traders; see {@link TradeRoads}. */
+        MARKET;
 
         public String key() {
             return "landmark." + name().toLowerCase(java.util.Locale.ROOT);
@@ -35,7 +37,7 @@ public final class Landmarks implements java.io.Serializable {
         public final int orientation;
         /** A ruin made good: who holds it, or null while it lies empty. */
         public Faction owner;
-        /** Rebuilding done, 0 a bare ruin .. 1 a fort with a palisade; of a beacon, how much wood is stacked. */
+        /** Rebuilding done, 0 a bare ruin .. 1 a fort with a palisade; of a beacon, how much wood is stacked; of a market, how many traders pass. */
         public float work;
         /** Game days a beacon has yet to burn. */
         public float lit;
@@ -80,6 +82,10 @@ public final class Landmarks implements java.io.Serializable {
 
     void add(Site site) {
         sites.add(site);
+    }
+
+    void remove(Site site) {
+        sites.remove(site);
     }
 
     /** The beacon standing ready that would warn a village, the nearest to it, or null. */
@@ -143,6 +149,8 @@ public final class Landmarks implements java.io.Serializable {
                 return 8f;
             case STONES:
                 return 4f;
+            case MARKET:
+                return 3.5f;
             case BEACON:
                 return 2.5f;
             case SHRINE:

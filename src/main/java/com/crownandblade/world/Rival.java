@@ -367,6 +367,8 @@ public final class Rival implements java.io.Serializable {
             if (s.owner == Faction.PLAYER && s.food > 40f && nearestArmyOf(Faction.PLAYER, s.x, s.z) > 110f) {
                 worth *= 1.5f;
             }
+            // A village grown fat on its market is worth more still.
+            worth *= 1f + 0.4f * s.prosperity;
             float risk = 1f + defenders / (float) (band.strength() + 1);
             // Allies pile on: a village of the player's already under an
             // ally's attack is the one to hit, so the alliance's strength

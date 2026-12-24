@@ -1720,6 +1720,14 @@ public class BattleState extends BaseAppState {
                 Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
             }
         }
+        for (Settlement s : settlements.drainHalls()) {
+            Settlement.House h = s.hall();
+            if (h != null && h.trade != null) {
+                log.post(I18n.get("msg.hall", s.name, I18n.get("hall." + h.trade.name().toLowerCase(java.util.Locale.ROOT))), h.x, h.z);
+                dust.puff(h.x, h.z, 12);
+                Sfx.play(Sfx.Cue.HAMMER, earshot(h.x, h.z));
+            }
+        }
         for (Settlement s : settlements.drainCrafts()) {
             if (s.craft == null) {
                 continue;
@@ -3753,6 +3761,21 @@ public class BattleState extends BaseAppState {
         java.util.List<float[]> dots = new java.util.ArrayList<>();
         java.util.List<float[]> figures = new java.util.ArrayList<>();
 
+        com.crownandblade.world.Patrol round = commanded() == null ? null : regionState.patrolOf(commanded());
+        if (round != null) {
+            // The round of the band under command, dotted from place to place.
+            java.util.List<float[]> stops = round.stops();
+            ColorRGBA c = commanded().faction.colour();
+            for (int i = 0; i < stops.size(); i++) {
+                float[] a = stops.get(i), b = stops.get((i + 1) % stops.size());
+                int n = Math.max(1, Math.round((float) Math.hypot(b[0] - a[0], b[1] - a[1]) / 9f));
+                for (int k = 1; k < n; k++) {
+                    float t = k / (float) n;
+                    dots.add(new float[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+                        0.4f + 0.6f * c.r, 0.4f + 0.6f * c.g, 0.4f + 0.6f * c.b, 1.5f});
+                }
+            }
+        }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             if (l.lit > 0f) {
                 // A burning beacon beats in fire colours.

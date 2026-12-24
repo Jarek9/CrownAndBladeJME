@@ -37,6 +37,8 @@ public final class TradeRoads implements java.io.Serializable {
     public static final float AT_MARKET = 9f;
     /** What a stop at a market adds to a load, and the food it leaves the village that keeps it. */
     private static final float BARGAIN = 0.15f, STALLAGE = 1.5f;
+    /** Traffic at which a market makes its village as rich as it will. */
+    private static final float THRIVING = 6f;
     /** Game days a trader spends at the stalls. */
     private static final float BROWSE = 0.35f;
     /** Food an enemy finds in the stalls. */
@@ -348,6 +350,7 @@ public final class TradeRoads implements java.io.Serializable {
                 grudges.remove(i);
             }
         }
+        java.util.Map<Settlement, Float> trade = new java.util.IdentityHashMap<>();
         for (Landmarks.Site site : new ArrayList<>(map.landmarks().all())) {
             if (site.kind != Landmarks.Kind.MARKET) {
                 continue;
@@ -361,6 +364,13 @@ public final class TradeRoads implements java.io.Serializable {
             }
             site.owner = keeper.owner;
             site.work = busy;
+            trade.merge(keeper, Math.min(1f, busy / THRIVING), Math::max);
+        }
+        // Good years are slow to come and slow to go.
+        for (Settlement s : settlements.all()) {
+            float want = trade.getOrDefault(s, 0f);
+            float step = want > s.prosperity ? 0.03f : 0.015f;
+            s.prosperity += Math.max(-step, Math.min(step, want - s.prosperity));
         }
     }
 }

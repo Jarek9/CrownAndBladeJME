@@ -171,14 +171,19 @@ public final class Region implements java.io.Serializable {
     }
 
     public boolean patrolling(Warband b) {
+        return patrolOf(b) != null;
+    }
+
+    /** The round a band is on, or null. */
+    public Patrol patrolOf(Warband b) {
         if (patrols != null) {
             for (Patrol p : patrols) {
                 if (p.band == b) {
-                    return true;
+                    return p;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     public List<Patrol.News> drainPatrolNews() {
@@ -236,6 +241,7 @@ public final class Region implements java.io.Serializable {
 
     public void rewire() {
         settlements.deposits();
+        settlements.ensureHalls();
         settlements.setPathfinder(paths);
         java.util.function.BiPredicate<Faction, Faction> peace = diplomacy::atPeace;
         for (Warband b : bands) {

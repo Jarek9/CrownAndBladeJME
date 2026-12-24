@@ -82,6 +82,34 @@ public final class Fauna implements java.io.Serializable {
         public int facing;
         /** The way it is drawn turned; see Unit.turned. */
         public transient float turned = -1f;
+        /** The leg cycle as drawn, in its eight ticks; standing still when {@link #striding} is off. */
+        public transient float gait;
+        public transient boolean striding;
+        private transient float gaitWalk;
+
+        /**
+         * Moves the drawn legs on: from standing into a stride by its first
+         * step, and out of it by its last, instead of freezing with a leg in
+         * the air. {@code perUnit} is ticks of the cycle to a unit walked.
+         */
+        public void stepOut(float seconds, float perUnit) {
+            if (moving) {
+                if (!striding) {
+                    striding = true;
+                    gait = 0f;
+                } else {
+                    gait += Math.max(0f, Math.min(4f, (walk - gaitWalk) * perUnit));
+                }
+            } else if (striding) {
+                // On to where the legs pass each other, every half cycle.
+                float before = gait;
+                gait += seconds * 16f;
+                if (Math.floor(before / 4f) != Math.floor(gait / 4f)) {
+                    striding = false;
+                }
+            }
+            gaitWalk = walk;
+        }
 
         /**
          * Frozen while a hunter closes in, as in the 3D build.

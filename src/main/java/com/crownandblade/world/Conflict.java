@@ -369,7 +369,8 @@ public final class Conflict implements java.io.Serializable {
             // failed to protect the village pays for it in its loyalty.
             // What the people carried off to the woods or the fort when they
             // ran, the gang never finds.
-            float taken = s.food * (s.fled() ? 0.35f : 0.6f);
+            // A locked granary up on its stones keeps some of it from them.
+            float taken = s.food * (s.fled() ? 0.35f : 0.6f) * (s.keeps(Settlement.Craft.FARMING) ? 0.7f : 1f);
             s.food -= taken;
             b.food += taken;
             s.loyalty = Math.max(0f, s.loyalty - 0.25f);

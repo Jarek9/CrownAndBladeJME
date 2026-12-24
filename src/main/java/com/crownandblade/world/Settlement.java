@@ -68,7 +68,9 @@ public final class Settlement implements java.io.Serializable {
     }
 
     public enum HouseKind {
-        COTTAGE, LONGHOUSE, BARN
+        COTTAGE, LONGHOUSE, BARN,
+        /** The house of the village's own trade; which one is in {@link House#trade}. */
+        HALL
     }
 
     public enum Crop {
@@ -92,6 +94,8 @@ public final class Settlement implements java.io.Serializable {
         public float x, z;
         public float angle;
         public HouseKind kind;
+        /** Of a trade house, the trade: granary, fish house, hunters' lodge, sawmill or smithy; else null. */
+        public Craft trade;
         public byte variant;
         /** Game days of fire left; zero when not burning. */
         public float burning;
@@ -577,7 +581,8 @@ public final class Settlement implements java.io.Serializable {
      */
     /** What the village can keep before it spoils. */
     public float granary() {
-        return 40f + 9f * population();
+        // Up on its stones, out of the reach of damp and mice.
+        return (40f + 9f * population()) * (keeps(Craft.FARMING) ? 1.4f : 1f);
     }
 
     boolean consume(Random rng, float consumptionModifier) {
@@ -629,7 +634,7 @@ public final class Settlement implements java.io.Serializable {
         capacity = standingHouses() * 3;
         // Nobody is born in an empty village; it fills by people moving in.
         if (!starving && alarm <= 0f && population() >= 2 && population() < capacity
-                && food > population() * BIRTH_THRESHOLD && rng.nextFloat() < 0.12f) {
+                && food > population() * BIRTH_THRESHOLD && rng.nextFloat() < 0.12f * (1f + 0.5f * prosperity)) {
             add(rng, 0f);
             food -= 1.5f;
         }
@@ -711,8 +716,72 @@ public final class Settlement implements java.io.Serializable {
 
     /** How much better this job goes here: the village's own craft goes faster. */
     public float skill(Job job) {
-        return craft != null && craft == Craft.of(job) ? CRAFT_SKILL : 1f;
+        return (craft != null && craft == Craft.of(job) ? CRAFT_SKILL : 1f)
+                * (keeps(Craft.of(job)) ? HALL_SKILL : 1f);
     }
+
+    /** What a standing trade house adds to the work of its trade. */
+    private static final float HALL_SKILL = 1.1f;
+    /** Timber to fit the trade house out for another trade, and the chance of it on a day. */
+    private static final float REFIT_WOOD = 8f, REFIT_CHANCE = 0.12f;
+
+    /** The village's trade house, standing or burnt; null before one is chosen. */
+    public House hall() {
+        for (House h : houses) {
+            if (h.kind == HouseKind.HALL) {
+                return h;
+            }
+        }
+        return null;
+    }
+
+    /** Whether the house of this trade stands here and is fit to use. */
+    public boolean keeps(Craft trade) {
+        House h = hall();
+        return h != null && h.trade == trade && !h.ruined && h.burning <= 0f;
+    }
+
+    /**
+     * Turns one of the houses into the house of a trade: one that shows its
+     * front to the viewer, and stands toward where the trade is plied.
+     */
+    void settleHall(Craft trade, float nearX, float nearZ) {
+        House best = null;
+        float bestScore = -Float.MAX_VALUE;
+        for (House h : houses) {
+            // On the far side of the square a house faces the viewer.
+            float score = -0.7f * (h.x + h.z)
+                    - (Float.isNaN(nearX) ? 0f : 0.5f * (float) Math.hypot(h.x - nearX, h.z - nearZ));
+            if (h.burning <= 0f && score > bestScore) {
+                bestScore = score;
+                best = h;
+            }
+        }
+        if (best != null) {
+            best.kind = HouseKind.HALL;
+            best.trade = trade;
+        }
+    }
+
+    /**
+     * A village that has become known for another trade fits its trade house
+     * out for it, once it has the timber.
+     *
+     * @return true on the day the work is done
+     */
+    boolean refit(Random rng) {
+        House h = hall();
+        if (h == null || craft == null || h.trade == craft || h.ruined || h.burning > 0f || alarm > 0f
+                || wood < REFIT_WOOD || rng.nextFloat() > REFIT_CHANCE) {
+            return false;
+        }
+        wood -= REFIT_WOOD;
+        h.trade = craft;
+        return true;
+    }
+
+    /** How well the village does out of a market nearby, 0..1: more children, and more worth taking. */
+    public float prosperity;
 
     /** Iron ore in the hills close by: the village digs it and its smith forges swords. */
     public boolean mine;
@@ -736,7 +805,8 @@ public final class Settlement implements java.io.Serializable {
         int pop = population();
         if (mine && pop >= 3 && alarm <= 0f) {
             // Miners at the face: more hands, more ore.
-            float dug = (0.15f + 0.025f * Math.min(pop, 20)) * (craft == Craft.MINING ? 1.25f : 1f);
+            float dug = (0.15f + 0.025f * Math.min(pop, 20)) * (craft == Craft.MINING ? 1.25f : 1f)
+                    * (keeps(Craft.MINING) ? HALL_SKILL : 1f);
             iron = Math.min(30f, iron + dug);
             credit(Craft.MINING, dug * 4f);
         }
@@ -746,12 +816,15 @@ public final class Settlement implements java.io.Serializable {
         Weapon made = null;
         int swords = weapons[Weapon.SWORD.ordinal()], spears = weapons[Weapon.SPEAR.ordinal()];
         int bows = weapons[Weapon.BOW.ordinal()];
-        if (iron >= 2f && wood >= 1f && swords <= spears + bows) {
-            iron -= 2f;
+        // A real smithy wastes less iron on a blade, a hunters' lodge less
+        // yew on a bow.
+        float blade = keeps(Craft.MINING) ? 1.5f : 2f, stave = keeps(Craft.HUNTING) ? 2f : 3f;
+        if (iron >= blade && wood >= 1f && swords <= spears + bows) {
+            iron -= blade;
             wood -= 1f;
             made = Weapon.SWORD;
-        } else if (bows <= spears && wood >= 3f) {
-            wood -= 3f;
+        } else if (bows <= spears && wood >= stave) {
+            wood -= stave;
             made = Weapon.BOW;
         } else if (wood >= 2f) {
             wood -= 2f;
@@ -900,7 +973,8 @@ public final class Settlement implements java.io.Serializable {
     public boolean reedBeds;
 
     private float thatchSaving() {
-        return reedBeds ? 0.65f : 1f;
+        // Sawn boards go further than hewn logs.
+        return (reedBeds ? 0.65f : 1f) * (keeps(Craft.TIMBER) ? 0.8f : 1f);
     }
 
     /** Most houses a village grows to. */
@@ -1063,10 +1137,12 @@ public final class Settlement implements java.io.Serializable {
         if (!hasShore() || boats + afloat >= cap) {
             return false;
         }
-        if (wood < HULL_WOOD) {
+        // Where there is a slip and a shed for it, a hull takes less timber.
+        float hull = keeps(Craft.FISHING) ? HULL_WOOD * 0.75f : HULL_WOOD;
+        if (wood < hull) {
             return true;
         }
-        wood -= HULL_WOOD;
+        wood -= hull;
         boats++;
         return false;
     }

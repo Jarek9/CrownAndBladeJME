@@ -277,6 +277,17 @@ public final class Pathfinder implements java.io.Serializable {
         return route(sx, sz, gx, gz, null);
     }
 
+    /** How long a way is, walked from (x, z). */
+    static float length(float x, float z, List<float[]> way) {
+        float sum = 0f;
+        for (float[] w : way) {
+            sum += (float) Math.hypot(w[0] - x, w[1] - z);
+            x = w[0];
+            z = w[1];
+        }
+        return sum;
+    }
+
     /** How far round a place to be avoided a route keeps. */
     private static final float WIDE_BERTH = 11f;
     /** What a step through it costs: a very long way round is better. */

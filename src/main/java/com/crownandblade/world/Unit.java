@@ -400,7 +400,8 @@ public abstract class Unit implements java.io.Serializable {
             routeGoalX = tx;
             routeGoalZ = tz;
             routeAge = 0f;
-            route = paths.clear(x, z, tx, tz) ? null : paths.route(x, z, tx, tz);
+            float[] shun = shunned();
+            route = shun == null && paths.clear(x, z, tx, tz) ? null : paths.route(x, z, tx, tz, shun);
             routeAt = 0;
         }
         if (route == null || routeAt >= route.size()) {
@@ -421,6 +422,11 @@ public abstract class Unit implements java.io.Serializable {
             }
         }
         return step;
+    }
+
+    /** A place this walker's routes go round, {x, z}; null for none. */
+    protected float[] shunned() {
+        return null;
     }
 
     /** Forgets the route, e.g. when the walker is set somewhere new. */

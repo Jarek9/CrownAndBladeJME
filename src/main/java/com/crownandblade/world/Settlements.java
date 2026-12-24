@@ -939,6 +939,12 @@ public final class Settlements implements java.io.Serializable {
                 }
                 forged.add(s);
             }
+            if (season != GameClock.Season.WINTER && s.refit(rng)) {
+                if (newHalls == null) {
+                    newHalls = new ArrayList<>();
+                }
+                newHalls.add(s);
+            }
             boolean wasRuined = false;
             for (Settlement.House h : s.houses) {
                 wasRuined |= h.ruined;
@@ -2008,6 +2014,86 @@ public final class Settlements implements java.io.Serializable {
         List<Settlement> out = new ArrayList<>(newCrafts);
         newCrafts.clear();
         return out;
+    }
+
+    /** Villages whose trade house changed since the last call. */
+    private transient List<Settlement> newHalls;
+
+    public List<Settlement> drainHalls() {
+        if (newHalls == null) {
+            return java.util.Collections.emptyList();
+        }
+        List<Settlement> out = newHalls;
+        newHalls = null;
+        return out;
+    }
+
+    /**
+     * Gives every village without one its trade house, by what the land about
+     * it is good for: a mine, a shore, woods, open fields. A trade that many
+     * neighbours have already counts for less, so that the villages of a
+     * region do not all look alike. Runs again after loading, for saves from
+     * before there were any.
+     */
+    void ensureHalls() {
+        Settlement.Craft[] crafts = Settlement.Craft.values();
+        int[] used = new int[crafts.length];
+        for (Settlement s : settlements) {
+            Settlement.House h = s.hall();
+            if (h != null) {
+                used[h.trade.ordinal()]++;
+            }
+        }
+        for (Settlement s : settlements) {
+            if (s.hall() != null || s.houses.isEmpty()) {
+                continue;
+            }
+            int wooded = 0, hilly = 0, land = 0;
+            for (int k = 0; k < 96; k++) {
+                double a = k * 2.39996;
+                float r = s.radius + 6f + 44f * (k / 96f);
+                int ix = Math.round(s.x + (float) Math.cos(a) * r), iz = Math.round(s.z + (float) Math.sin(a) * r);
+                if (ix < 1 || iz < 1 || ix > BattleMap.VERTS - 2 || iz > BattleMap.VERTS - 2 || map.isWater(ix, iz)) {
+                    continue;
+                }
+                land++;
+                WorldMap.Terrain t = map.terrain(ix, iz);
+                wooded += t == WorldMap.Terrain.FOREST ? 1 : 0;
+                hilly += t == WorldMap.Terrain.HILLS || t == WorldMap.Terrain.MOUNTAIN ? 1 : 0;
+            }
+            float wood = wooded / (float) Math.max(1, land), hill = hilly / (float) Math.max(1, land);
+            float[] score = new float[crafts.length];
+            score[Settlement.Craft.FARMING.ordinal()] = 0.9f + 0.9f * s.fields.size() / s.houses.size();
+            score[Settlement.Craft.FISHING.ordinal()] = s.hasShore() ? 1.5f + 0.2f * s.shores.size() : -9f;
+            score[Settlement.Craft.TIMBER.ordinal()] = 0.7f + 2.6f * wood;
+            score[Settlement.Craft.HUNTING.ordinal()] = 0.8f + 1.3f * wood + 1.2f * hill;
+            score[Settlement.Craft.MINING.ordinal()] = s.mine ? 3f : -9f;
+            if (s.craft != null) {
+                // It has a name already: that settles it.
+                score[s.craft.ordinal()] += 20f;
+            }
+            int best = 0;
+            for (int c = 0; c < crafts.length; c++) {
+                score[c] -= 0.9f * used[c];
+                if (score[c] > score[best]) {
+                    best = c;
+                }
+            }
+            used[best]++;
+            float nx = Float.NaN, nz = Float.NaN;
+            if (crafts[best] == Settlement.Craft.FISHING && s.hasShore()) {
+                nx = s.shores.get(0)[0];
+                nz = s.shores.get(0)[1];
+            } else if (crafts[best] == Settlement.Craft.MINING) {
+                for (float[] d : deposits()) {
+                    if (Float.isNaN(nx) || Math.hypot(d[0] - s.x, d[1] - s.z) < Math.hypot(nx - s.x, nz - s.z)) {
+                        nx = d[0];
+                        nz = d[1];
+                    }
+                }
+            }
+            s.settleHall(crafts[best], nx, nz);
+        }
     }
 
     /**
