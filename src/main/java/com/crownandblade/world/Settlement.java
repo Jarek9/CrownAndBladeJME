@@ -1048,6 +1048,8 @@ public final class Settlement implements java.io.Serializable {
 
     /** Game days since the village last changed hands. */
     public float sinceYield = 99f;
+    /** Game days the besieger has stood in the village without a blow struck by him or at him. */
+    float standoff;
 
     /** Takes the village for a new lord. */
     public void surrender(Faction to, float newLoyalty) {
@@ -1058,6 +1060,7 @@ public final class Settlement implements java.io.Serializable {
         attacker = null;
         alarm = 0f;
         persuasion = 0f;
+        standoff = 0f;
         for (Villager v : villagers) {
             v.militia = false;
             v.target = null;
@@ -1083,12 +1086,25 @@ public final class Settlement implements java.io.Serializable {
     public int defenders() {
         int n = 0;
         for (Villager v : villagers) {
-            if (v.alive() && !v.female && v.fleeDays <= 0f
-                    && (v.militia || v.health >= v.maxHealth / 2)) {
+            if (v.fleeDays <= 0f && v.alive() && (v.militia ? !v.female : callable(v))) {
                 n++;
             }
         }
         return n;
+    }
+
+    /** How far past the last houses a trader is still near enough to be called to arms. */
+    static final float MUSTER_REACH = 20f;
+
+    /**
+     * Whether this villager answers the call to arms: a man, fit to fight and
+     * at hand. A trader out on the road does not, until he is back within
+     * reach. The one rule both for calling men up and for counting them -
+     * were anyone counted who is never called, a siege could not end.
+     */
+    boolean callable(Villager v) {
+        return v.alive() && !v.female && v.health >= v.maxHealth / 2
+                && (v.tradeTo == null || v.distanceTo(x, z) < radius + MUSTER_REACH);
     }
 
     /** Timber a burnt house takes to put a roof back on. */

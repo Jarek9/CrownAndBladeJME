@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update136** (2026-12-24)
+Ostatnia aktualizacja: **update137** (2026-12-24)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Oblężenia, które się kończą: błąd P1 (update137)**
+- Przyczyna główna: handlarz (`Villager.tradeTo`) był liczony w `Settlement.defenders()`, ale `Conflict.mobilise` go pomijał. Na alarm chował się z kobietami i nie mógł dokończyć podróży, więc wioska miała na zawsze „jednego obrońcę”, którego nikt nie mógł pokonać.
+- Teraz powoływanie i liczenie obrońców używa jednej reguły, `Settlement.callable`. Handlarz w zasięgu wioski (promień + `MUSTER_REACH` 20) oddaje ładunek do magazynu (`Settlements.callOff`) i staje do walki. Handlarz w drodze nie liczy się jako obrońca.
+- Pospolite ruszenie wraca do wioski trasą (`walkRouted`), a nie po linii prostej. Wcześniej ludzie po drugiej stronie zatoki chodzili po brzegu do końca oblężenia.
+- Pościg przez wodę: po `CHASE_DAYS` (1,2 dnia) bez ciosu, gdy między walczącymi nie ma suchej drogi, obie strony odpuszczają na `CHASE_OFF_DAYS` (0,8 dnia).
+- Kapitan, który stoi we wsi `STANDOFF_DAYS` (2,5 dnia) bez zadanego i otrzymanego ciosu, zajmuje ją (`Settlement.standoff`). Reguły dotyczą tak samo gracza, rywali i band.
+- Pomiar (8 regionów na kampanię × 12 kampanii × 320 dni, 1497 oblężeń): najdłuższe trwa 9,5 dnia, 99% kończy się w ok. 6 dni. Przed poprawką zdarzały się oblężenia po 20–45 dni.
+- Skutek uboczny: przy biernym graczu rywale trzymają w 60. dniu ok. 90–93% wiosek zamiast ok. 82–84%, bo ich wyprawy nie utykają.
+
 **Rywale: ocena obrony wioski (update125)**
 - `Rival.defence(s)` liczy obronę wioski w ludziach: mężczyźni zdolni do walki, plus połowa za każdego, dla którego jest broń w magazynie wioski, a całość razy do 1,8 za ukończoną palisadę.
 - Wartość ta decyduje, czy rywal w ogóle spróbuje ataku (próg: 1,6 × siła oddziału + 2) i jak bardzo wioska jest dla niego ryzykowna.
@@ -486,7 +495,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 
 | # | Problem | Waga | Status |
 |---|---------|------|--------|
-| P1 | `RivalTest3` (przed update48): rywal potrafił przez 20+ dni oblegać tę samą wioskę i słabnąć (cond 1.00 → 0.64). Po zmianach w update48 przebieg jest inny (rywale zajmują 2/6 wiosek), ale przyczyna nie została zbadana. | średnia | do obserwacji |
+| P1 | Zawieszone oblężenie: rywal przez 20+ dni oblegał tę samą wioskę. Przyczyna: handlarz liczony jako obrońca, choć nigdy niepowoływany, oraz ludzie odcięci wodą. Pilnuje tego `gradlew siegeEndTest`. | średnia | naprawione (update137) |
 | P2 | Mosty: tylko 11 osad na 25 regionów ma dogodne miejsce (rzeka w zasięgu promień+55, z dala od brodów). `BalanceTest` za 200 dni: C1 1 most, G1 3, E1 2, B2 0. | niska | ok, obserwować |
 | P3 | Most nie był rysowany na minimapie. Od update65 jest rysowany jako ciemne deski wzdłuż przęsła. | niska | naprawione |
 | P7 | Drzewa stojące na trasie drogi poprowadzonej później (po moście) nie znikają. Roślinność omija drogi tylko przy sadzeniu. | niska | otwarty |
@@ -534,7 +543,7 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 **Frakcje i AI**
 - [x] Palenie mostów przez wycofującą się armię i odbudowa przez wieś (update60).
 - [ ] Rywal wybiera bród do natarcia, unika ataku przez bród na broniony brzeg i szuka innej przeprawy.
-- [ ] Naprawić P1 (zawieszone oblężenie).
+- [x] Naprawić P1 (zawieszone oblężenie) (update137).
 
 **Opcje gracza**
 - [x] Odbudowa ruin przez gracza na własny gródek (update58).
@@ -615,7 +624,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update133 | Patrole po wioskach i targach (U), wypady rywali na niestrzeżone targi, handlarze przystający przy kramach, gwar targu. |
 | update134 | Domy rzemiosła: spichlerz, dom rybacki, dom myśliwski, tartak i kuźnia odróżniają osady i dają im korzyści; dobrobyt przy targu, trasa patrolu na minimapie. Paczka zawiera też zmiany z update132. |
 | update135 | Domy zależne od okolicy (szachulec, kamień, trzcina, bale), ludzie pracujący przy domach rzemiosła, broń na zamówienie dla gracza i rywali. |
-| **update136** | Sady przy wioskach, wypady palące domy rzemiosła (gracz i rywale), gaszenie pożarów wiadrami, atlas mniejszy o stronę. |
+| update136 | Sady przy wioskach, wypady palące domy rzemiosła (gracz i rywale), gaszenie pożarów wiadrami, atlas mniejszy o stronę. |
+| **update137** | Naprawa P1: oblężenia nie zawieszają się na handlarzu ani na ludziach odciętych wodą, test `siegeEndTest`. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -731,6 +741,7 @@ Wszystkie siedem obszarów (świat, osady, NPC, frakcje, opcje gracza, oprawa, o
 ## Testy (headless, katalog `build/test`)
 
 - `SaveTest`: zapis i odczyt stanu.
+- `SiegeEndTest` (update137), w repo: `src/test/java/com/crownandblade/world/SiegeEndTest.java`, uruchamiany przez `gradlew siegeEndTest`. Sprawdza handlarza w domu i w drodze, człowieka odciętego od wioski, zwrot ładunku do magazynu oraz trzy regiony po 200 dni (żadne oblężenie dłuższe niż 14 dni). Na kodzie z update136 zawodzi 6 z 7 przypadków.
 - `RivalChoiceTest` (update124), w repo: `src/test/java/com/crownandblade/world/RivalChoiceTest.java`, uruchamiany przez `gradlew rivalChoiceTest` (bez frameworka testowego; wypisuje przypadki i kończy się kodem 1 przy błędzie). Sprawdza wybór ofiary przez rywala w przygotowanym regionie: silny, najedzony rywal, jedna słaba wioska gracza, armia gracza daleko. Przypadki:
   - zwykła ofiara → atak;
   - pamięć porażki tego rodu → brak ataku;

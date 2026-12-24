@@ -90,6 +90,13 @@ tasks.register('rivalChoiceTest', JavaExec) {
     mainClass = 'com.crownandblade.world.RivalChoiceTest'
 }
 
+tasks.register('siegeEndTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks that every siege comes to an end (traders, men cut off, long run).'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.crownandblade.world.SiegeEndTest'
+}
+
 jar {
     manifest {
         attributes 'Main-Class': application.mainClass

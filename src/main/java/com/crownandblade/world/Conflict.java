@@ -83,6 +83,9 @@ public final class Conflict implements java.io.Serializable {
 
     private static final float SOLDIER_RUN = 34f;
     private static final float MILITIA_RUN = 26f;
+    /** Game days a man goes after an enemy across water before he lets him be, and for how long. */
+    private static final float CHASE_DAYS = 1.2f;
+    private static final float CHASE_OFF_DAYS = 0.8f;
     private static final float SIEGE_REACH = 36f;
 
     private final BattleMap map;
@@ -204,6 +207,12 @@ public final class Conflict implements java.io.Serializable {
         }
     }
 
+    /**
+     * How long a village holds out once the enemy captain stands among its
+     * houses and nobody comes to fight him for them.
+     */
+    static final float STANDOFF_DAYS = 2.5f;
+
     private void sieges(float gameDays) {
         for (Settlement s : settlements.all()) {
             s.alarm = Math.max(0f, s.alarm - gameDays);
@@ -260,7 +269,13 @@ public final class Conflict implements java.io.Serializable {
             if (b.posture == Warband.Posture.AGGRESSIVE) {
                 arson(s, b, gameDays);
             }
-            if (s.defenders() == 0 && s.sinceYield > 1f) {
+            // Men who were called up but cannot get home - the ice went out
+            // behind them, or they were felling timber three valleys away -
+            // hold nothing. The village is his who stands in it unopposed.
+            if (b.captain.distanceTo(s.x, s.z) < s.radius + 2f) {
+                s.standoff += gameDays;
+            }
+            if ((s.defenders() == 0 || s.standoff > STANDOFF_DAYS) && s.sinceYield > 1f) {
                 yieldTo(s, b, b.posture == Warband.Posture.AGGRESSIVE ? 0.22f : 0.48f,
                         EventKind.SURRENDER);
             }
@@ -292,6 +307,7 @@ public final class Conflict implements java.io.Serializable {
 
     private void standDown(Settlement s) {
         s.attacker = null;
+        s.standoff = 0f;
         s.persuasion = Math.max(0f, s.persuasion - 0.02f);
         for (Settlement.Villager v : s.villagers) {
             if (v.militia) {
@@ -308,8 +324,13 @@ public final class Conflict implements java.io.Serializable {
 
     private void mobilise(Settlement s) {
         for (Settlement.Villager v : s.villagers) {
-            if (v.female || v.militia || !v.alive() || v.health < v.maxHealth / 2 || v.tradeTo != null) {
+            if (v.militia || !s.callable(v)) {
                 continue;
+            }
+            if (v.tradeTo != null) {
+                // A trader caught at home puts his load back in the store
+                // and takes up arms with the rest.
+                Settlements.callOff(s, v);
             }
             v.militia = true;
             v.working = false;
@@ -529,8 +550,13 @@ public final class Conflict implements java.io.Serializable {
         }
         if (u.target == null && !(u instanceof Warband.Soldier && ((Warband.Soldier) u).band.isScout(u))) {
             u.target = acquire(u);
+            if (u.chaseOff > 0f && u.target != null && u.distanceTo(u.target) > u.range() + 2f) {
+                u.target = null;
+            }
         }
+        u.chaseOff = Math.max(0f, u.chaseOff - gameDays);
         if (u.target == null) {
+            u.chase = Math.max(0f, u.chase - gameDays);
             if (u instanceof Settlement.Villager) {
                 guard((Settlement.Villager) u, gameDays);
             } else if (u.act == Unit.Act.ATTACK && !u.hunting) {
@@ -550,13 +576,29 @@ public final class Conflict implements java.io.Serializable {
             float speed = u instanceof Settlement.Villager ? MILITIA_RUN : SOLDIER_RUN;
             float moved = u.walkToward(map, t.x, t.z, speed, gameDays, reach * 0.85f, false);
             u.setAct(moved > 0f ? Unit.Act.WALK : Unit.Act.IDLE);
+            if (u instanceof Settlement.Villager) {
+                // The chase takes him off any way home he had planned.
+                u.clearRoute();
+            }
             if (moved <= 0f) {
                 // Cannot close - water between them. Let it go.
                 u.target = null;
             }
+            u.chase += gameDays;
+            if (u.chase > CHASE_DAYS) {
+                u.chase = 0f;
+                if (settlements.paths() != null && !settlements.paths().clear(u.x, u.z, t.x, t.z)) {
+                    // Both sides feeling along the two shores of one bay
+                    // could go on for ever: he lets it be, and goes where he
+                    // was sent by a way that gets there.
+                    u.target = null;
+                    u.chaseOff = CHASE_OFF_DAYS;
+                }
+            }
             u.attackTimer = Math.min(u.attackTimer, u.interval() * 0.5f);
             return;
         }
+        u.chase = 0f;
         u.face(t.x - u.x, t.z - u.z);
         if (u.act != Unit.Act.ATTACK) {
             u.setAct(Unit.Act.ATTACK);
@@ -569,6 +611,8 @@ public final class Conflict implements java.io.Serializable {
         }
         u.attackTimer = u.interval() * (0.85f + 0.3f * rng.nextFloat());
         u.animTime = 0f;
+        contested(u);
+        contested(t);
         boolean bow = u.weapon == Settlement.Weapon.BOW;
         // Wet strings and driving rain: arrows go wide.
         float chance = bow ? (rain ? 0.44f : 0.62f) : 0.72f;
@@ -745,7 +789,9 @@ public final class Conflict implements java.io.Serializable {
         double a = (v.variant * 1.7 + v.ageDays * 0.013);
         float gx = s.x + (float) Math.cos(a) * (s.radius * 0.55f);
         float gz = s.z + (float) Math.sin(a) * (s.radius * 0.55f);
-        float moved = v.walkToward(map, gx, gz, MILITIA_RUN * 0.6f, gameDays, 1.0f, false);
+        // By a real way home, not straight at it: called up on the far side of
+        // a bay, he would pace the shore for as long as the siege lasted.
+        float moved = v.walkRouted(map, settlements.paths(), gx, gz, MILITIA_RUN * 0.6f, gameDays, 1.0f, false);
         if (moved > 0f) {
             v.setAct(Unit.Act.WALK);
         } else {
@@ -862,6 +908,14 @@ public final class Conflict implements java.io.Serializable {
         }
         want = Math.max(0f, Math.min(1f, want));
         s.morale += (want - s.morale) * Math.min(1f, gameDays * 3f);
+    }
+
+    /** A blow by a besieger's man, or at one: his village is being fought for. */
+    private void contested(Unit u) {
+        Warband b = bandOf(u);
+        if (b != null && b.targetVillage() != null) {
+            b.targetVillage().standoff = 0f;
+        }
     }
 
     private float leash(Unit u) {

@@ -56,6 +56,11 @@ public abstract class Unit implements java.io.Serializable {
     /** Game days an archer has spent stepping back from a swordsman lately. */
     public float backedOff;
 
+    /** Game days spent making for an enemy without coming to blows. */
+    float chase;
+    /** Game days he will yet leave alone enemies who are out of arm's reach. */
+    float chaseOff;
+
     /** Which way a walker is feeling along a shore: 1, -1, or 0 for not. */
     private byte slide;
     private static final double[] TURNS = {Math.PI / 4, Math.PI / 2, Math.PI * 3 / 4};

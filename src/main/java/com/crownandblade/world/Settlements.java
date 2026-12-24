@@ -575,9 +575,7 @@ public final class Settlements implements java.io.Serializable {
         if (!there) {
             // The road closed - a war between their lords - and he turns back.
             if (!v.tradeBack && !friendly(s.owner, v.tradeTo.owner)) {
-                v.tradeBack = true;
-                // Whatever he never sold comes home as it went out.
-                v.cargo = v.cargo == 0 ? UNSOLD_FOOD : -v.cargo;
+                turnBack(v);
                 v.targetX = s.x;
                 v.targetZ = s.z;
             }
@@ -616,6 +614,26 @@ public final class Settlements implements java.io.Serializable {
             v.targetZ = s.z;
             return true;
         }
+        unload(s, v);
+        return true;
+    }
+
+    /** Calls a trader off his journey at home: what he carries goes into the store. */
+    static void callOff(Settlement s, Settlement.Villager v) {
+        if (!v.tradeBack) {
+            turnBack(v);
+        }
+        unload(s, v);
+    }
+
+    /** Homeward without a sale: whatever he never sold comes home as it went out. */
+    private static void turnBack(Settlement.Villager v) {
+        v.tradeBack = true;
+        v.cargo = v.cargo == 0 ? UNSOLD_FOOD : -v.cargo;
+    }
+
+    /** Home again: his load into the store, and the journey is over. */
+    private static void unload(Settlement s, Settlement.Villager v) {
         if (v.cargo > 0 || v.cargo == UNSOLD_FOOD) {
             s.food += v.load;
         } else if (v.cargo == -2) {
@@ -634,7 +652,6 @@ public final class Settlements implements java.io.Serializable {
         v.leg = 0;
         v.browsing = 0f;
         v.hasWorkSite = false;
-        return true;
     }
 
     public Remnants remnants() {
@@ -662,6 +679,10 @@ public final class Settlements implements java.io.Serializable {
     }
 
     /** Lets villagers walk round water instead of into it. */
+    Pathfinder paths() {
+        return paths;
+    }
+
     public void setPathfinder(Pathfinder paths) {
         this.paths = paths;
     }
