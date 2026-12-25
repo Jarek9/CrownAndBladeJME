@@ -112,6 +112,8 @@ public abstract class Unit implements java.io.Serializable {
     /** What he is drawn doing, and how far into it: the old motion is finished before the new one shows. */
     public transient Act shownAct;
     public transient float shownTime;
+    /** How far into it he was when last listened to (audio.WorkSounds). */
+    public transient float heard;
 
     /**
      * Moves the drawn motion on: someone who stops brings his back foot up

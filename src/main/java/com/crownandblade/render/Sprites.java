@@ -216,24 +216,18 @@ public final class Sprites {
     }
 
     public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined) {
-        return house(kind, variant, orientation, ruined, false);
-    }
-
-    public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined,
-                       boolean snowy) {
         Frame[][][] cache = houseSheets;
         if (cache == null) {
-            cache = new Frame[Structures.Kind.values().length][3][];
-            String[] states = {"false", "true", "snow"};
+            cache = new Frame[Structures.Kind.values().length][2][];
+            String[] states = {"false", "true"};
             for (Structures.Kind k : Structures.Kind.values()) {
-                for (int st = 0; st < 3; st++) {
+                for (int st = 0; st < 2; st++) {
                     cache[k.ordinal()][st] = sheets.get("house:" + k + ":" + states[st]);
                 }
             }
             houseSheets = cache;
         }
-        int state = ruined ? 1 : (snowy ? 2 : 0);
-        return cache[kind.ordinal()][state][(variant & 3) * 8 + (orientation & 7)];
+        return cache[kind.ordinal()][ruined ? 1 : 0][(variant & 3) * 8 + (orientation & 7)];
     }
 
     public Frame mine() {
@@ -414,6 +408,16 @@ public final class Sprites {
         void into(Raster r);
     }
 
+    private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
+            "styled", "hall", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
+            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "stump", "bones"));
+
+    /**
+     * The instance colour of whatever gathers snow: a red below zero, which
+     * no faction has, tells the shader that the mask is not a faction's.
+     */
+    public static final ColorRGBA SCENERY = new ColorRGBA(-1f, 1f, 1f, 1f);
+
     private static final class Job {
         final String key;
         final int index;
@@ -432,6 +436,14 @@ public final class Sprites {
                     || key.equals("mule") || key.equals("deer");
         }
 
+        /**
+         * What stands outside all winter and gathers snow. These wear no
+         * one's colours, and must be drawn with {@link #SCENERY}, or as plants.
+         */
+        boolean weathered() {
+            return WEATHERED.contains(key) || key.startsWith("house:") || key.startsWith("tree:");
+        }
+
         Job(String key, int index, double halfX, double maxY, double scale, Draw draw) {
             this.key = key;
             this.index = index;
@@ -447,6 +459,7 @@ public final class Sprites {
                 r.outline = CONTOUR;
                 r.punch = true;
             }
+            r.weathered = weathered();
             draw.into(r);
             int[] full = new int[r.width * r.height];
             byte[] t = new byte[full.length];
@@ -577,21 +590,21 @@ public final class Sprites {
     }
 
     /** A cottage or longhouse in one of the ways of building; ruins and barns look alike everywhere. */
-    public Frame house(Structures.Kind kind, int style, int variant, int orientation, boolean ruined, boolean snowy) {
+    public Frame house(Structures.Kind kind, int style, int variant, int orientation, boolean ruined) {
         if (style <= 0 || ruined || kind == Structures.Kind.BARN) {
-            return house(kind, variant, orientation, ruined, snowy);
+            return house(kind, variant, orientation, ruined);
         }
-        return sheets.get("styled")[styledIndex(kind.ordinal(), style, variant, orientation, snowy)];
+        return sheets.get("styled")[styledIndex(kind.ordinal(), style, variant, orientation)];
     }
 
-    private static int styledIndex(int kind, int style, int variant, int orientation, boolean snowy) {
+    private static int styledIndex(int kind, int style, int variant, int orientation) {
         int v = variant & (Structures.STYLE_VARIANTS - 1);
-        return ((((style - 1) * 2 + kind) * 2 + (snowy ? 1 : 0)) * Structures.STYLE_VARIANTS + v) * 8 + (orientation & 7);
+        return (((style - 1) * 2 + kind) * Structures.STYLE_VARIANTS + v) * 8 + (orientation & 7);
     }
 
     /** A village's trade house; {@code trade} counts as Settlement.Craft does. */
-    public Frame hall(int trade, int orientation, boolean ruined, boolean snowy) {
-        return sheets.get("hall")[((ruined ? 1 : snowy ? 2 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
+    public Frame hall(int trade, int orientation, boolean ruined) {
+        return sheets.get("hall")[((ruined ? 1 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
     }
 
     /** A tree of a village orchard; {@code state} as in Trees.fruit. */
@@ -605,20 +618,19 @@ public final class Sprites {
     }
 
     private void planStructures(List<Job> jobs) {
-        for (int i = 0; i < (Structures.STYLES - 1) * 2 * 2 * Structures.STYLE_VARIANTS * 8; i++) {
+        for (int i = 0; i < (Structures.STYLES - 1) * 2 * Structures.STYLE_VARIANTS * 8; i++) {
             int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS;
-            boolean snowy = (rest & 1) == 1;
-            Structures.Kind kind = (rest >> 1 & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
-            int style = (rest >> 2) + 1;
+            Structures.Kind kind = (rest & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
+            int style = (rest >> 1) + 1;
             jobs.add(new Job("styled", i, 3.8, 5.0, SCALE,
-                    r -> Structures.styled(r, kind, style, v, o, snowy)));
+                    r -> Structures.styled(r, kind, style, v, o)));
         }
-        for (int st = 0; st < 3; st++) {
+        for (int st = 0; st < 2; st++) {
             for (int t = 0; t < Structures.TRADES; t++) {
                 for (int o = 0; o < 8; o++) {
                     final int state = st, trade = t, oo = o;
                     jobs.add(new Job("hall", (st * Structures.TRADES + t) * 8 + o, 4.3, 5.0, SCALE,
-                            r -> Structures.hall(r, trade, oo, state == 1, state == 2)));
+                            r -> Structures.hall(r, trade, oo, state == 1)));
                 }
             }
         }
@@ -631,14 +643,13 @@ public final class Sprites {
         }
         jobs.add(new Job("stall", 0, 1.9, 2.8, SCALE, Structures::stall));
         for (Structures.Kind kind : Structures.Kind.values()) {
-            for (String state : new String[]{"false", "true", "snow"}) {
+            for (String state : new String[]{"false", "true"}) {
                 boolean ruined = state.equals("true");
-                boolean snowy = state.equals("snow");
                 for (int v = 0; v < 4; v++) {
                     for (int o = 0; o < 8; o++) {
                         final int vv = v, oo = o;
                         jobs.add(new Job("house:" + kind + ":" + state, v * 8 + o, 3.5, 5.0, SCALE,
-                                r -> Structures.house(r, kind, vv, oo, ruined, snowy)));
+                                r -> Structures.house(r, kind, vv, oo, ruined)));
                     }
                 }
             }
@@ -1123,6 +1134,44 @@ public final class Sprites {
             m.setFloat("Clouds", amount);
             m.setFloat("Mist", mist);
         }
+    }
+
+    /** Snow on roofs and trees, 0 none .. 1 deep winter. */
+    public void setSnow(float snow) {
+        if (bodyMaterials == null) {
+            return;
+        }
+        for (Material m : bodyMaterials) {
+            m.setFloat("Snow", snow);
+        }
+        for (Material m : swaying) {
+            m.setFloat("Snow", snow);
+        }
+    }
+
+    /**
+     * The fires whose light falls on everyone and everything about them.
+     *
+     * @param fires {@link Glow#LIGHTS} of them: place, and reach and strength in one
+     * @param count how many of them burn
+     */
+    public void setFires(com.jme3.math.Vector4f[] fires, int count) {
+        if (bodyMaterials == null) {
+            return;
+        }
+        for (Material m : bodyMaterials) {
+            light(m, fires, count);
+        }
+        for (Material m : swaying) {
+            light(m, fires, count);
+        }
+    }
+
+    private static void light(Material m, com.jme3.math.Vector4f[] fires, int count) {
+        if (count > 0) {
+            m.setParam("Fires", com.jme3.shader.VarType.Vector4Array, fires);
+        }
+        m.setInt("FireCount", count);
     }
 
     private void upload(AssetManager assets) {

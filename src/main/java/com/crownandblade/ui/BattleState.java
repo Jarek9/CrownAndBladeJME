@@ -1546,7 +1546,7 @@ public class BattleState extends BaseAppState {
         float snow = snowCover();
         terrain.getMaterial().setFloat("Snow", snow);
         terrain.getMaterial().setFloat("Frost", frost(snow));
-        worldSprites.setSnow(snow);
+        sprites.setSnow(snow);
         worldSprites.setSeason(clock.season());
         worldSprites.setAir(airWind(), hearthFires());
         // Trees and grass move with the same wind as the chimney smoke.
@@ -1595,11 +1595,14 @@ public class BattleState extends BaseAppState {
         wildlife.update(map, fauna, allPigeons(), realTime);
         fallingTrees(tpf);
         ripples.update(tpf, settlements, regionState.bands, fauna, focus.x, focus.z, zoom * 1.5f, clock.isPaused());
+        if (!clock.isPaused()) {
+            work.update(tpf, settlements, focus.x, focus.z, zoom * 1.4f, ear);
+        }
         float[] oar = ripples.drainOar();
         if (oar != null) {
-            float ear = earshot(oar[0], oar[1]);
-            if (ear > 0.2f) {
-                Sfx.play(Sfx.Cue.OAR, ear, panOf(oar[0], oar[1]));
+            float near = earshot(oar[0], oar[1]);
+            if (near > 0.2f) {
+                Sfx.play(Sfx.Cue.OAR, near, panOf(oar[0], oar[1]));
             }
         }
         lightning(tpf);
@@ -3565,6 +3568,19 @@ public class BattleState extends BaseAppState {
     }
 
     private float treeCooldown;
+
+    private final com.crownandblade.audio.WorkSounds work = new com.crownandblade.audio.WorkSounds();
+    private final com.crownandblade.audio.WorkSounds.Ear ear = new com.crownandblade.audio.WorkSounds.Ear() {
+        @Override
+        public float near(float x, float z) {
+            return earshot(x, z);
+        }
+
+        @Override
+        public float pan(float x, float z) {
+            return panOf(x, z);
+        }
+    };
 
     /** Lightning and thunder at the height of a downpour. */
     private void lightning(float tpf) {

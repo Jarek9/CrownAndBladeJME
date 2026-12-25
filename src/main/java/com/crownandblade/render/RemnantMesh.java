@@ -30,7 +30,7 @@ public final class RemnantMesh {
             boolean stump = r.kind == Remnants.Kind.STUMP;
             float alpha = Math.min(1f, 0.25f + remnants.freshness(r, day) * 5f);
             batch.add(stump ? sprites.stump(r.variant) : sprites.bones(r.variant), r.x, map.elevationAt(r.x, r.z), r.z,
-                    stump ? STUMP_SIZE : BONES_SIZE, 1f, 1f, 1f, alpha, 0.45f);
+                    stump ? STUMP_SIZE : BONES_SIZE, -1f, 1f, 1f, alpha, 0.45f);
         }
         batch.flush();
     }

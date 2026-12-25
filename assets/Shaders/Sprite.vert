@@ -10,6 +10,15 @@ varying vec2 texCoord;
 varying vec4 teamColour;
 varying vec3 worldPos;
 
+#ifndef SHADOW_PASS
+// Must be Glow.LIGHTS long.
+uniform vec4 m_Fires[8];
+uniform int m_FireCount;
+// xy: which way on the screen the fires lie, by weight; z: light falling on
+// the side that is seen; w: light in all.
+varying vec4 firelight;
+#endif
+
 #ifdef SWAY
 // Plants: x is how high the corner stands above the foot, y a phase of the
 // plant's own.
@@ -34,5 +43,25 @@ void main() {
     p.z -= 0.7071 * bend * amount;
 #endif
     worldPos = p;
+#ifndef SHADOW_PASS
+    // A sprite is flat and has no surface to light, but what it shows is
+    // known: the side toward the camera. A fire in front of a man lights
+    // that side, one behind him only his edges (Sprite.frag).
+    firelight = vec4(0.0);
+    for (int i = 0; i < 8; i++) {
+        if (i >= m_FireCount) {
+            break;
+        }
+        vec3 d = m_Fires[i].xyz - p;
+        float reach = floor(m_Fires[i].w) * 0.125;
+        float len = length(d);
+        float k = max(0.0, 1.0 - len / max(reach, 0.01));
+        k *= k * fract(m_Fires[i].w);
+        d /= max(len, 0.5);
+        float front = 0.45 + 0.55 * dot(d, vec3(0.5487, 0.6310, 0.5487));
+        firelight += k * vec4(dot(d, vec3(0.7071, 0.0, -0.7071)),
+                              dot(d, vec3(-0.4461, 0.7759, -0.4461)), max(0.0, front), 1.0);
+    }
+#endif
     gl_Position = g_WorldViewProjectionMatrix * vec4(p, 1.0);
 }

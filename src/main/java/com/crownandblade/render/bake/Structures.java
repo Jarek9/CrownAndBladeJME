@@ -30,34 +30,6 @@ public final class Structures {
     private final Raster r;
     private final V fwd, left;
 
-    /** Roofs carry snow when set. */
-    private boolean snow;
-
-    /**
-     * A roof surface under snow: white where it faces the sky, the material
-     * showing through at the steep edges and in a few thin patches.
-     */
-    private Mat snowy(Mat m) {
-        if (!snow) {
-            return m;
-        }
-        return Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            if (m.paint != null) {
-                m.paint.at(x, y, z, nx, ny, nz, out);
-            } else {
-                out[0] = m.r;
-                out[1] = m.g;
-                out[2] = m.b;
-            }
-            double patch = noise(x * 2.3, y * 2.3, z * 2.3);
-            double k = Math.max(0, Math.min(1, (ny - 0.25) * 2.6)) * (0.70 + 0.35 * patch);
-            k = Math.min(1, k);
-            out[0] += (0.93 - out[0]) * k;
-            out[1] += (0.95 - out[1]) * k;
-            out[2] += (0.99 - out[2]) * k;
-        });
-    }
-
     private Structures(Raster r, double yaw) {
         this.r = r;
         this.fwd = V.of(Math.sin(yaw), 0, Math.cos(yaw));
@@ -173,14 +145,7 @@ public final class Structures {
      * @param ruined  burnt shell instead of a standing house
      */
     public static void house(Raster r, Kind kind, int variant, int orientation, boolean ruined) {
-        house(r, kind, variant, orientation, ruined, false);
-    }
-
-    /** @param snowy winter: roofs under a layer of snow */
-    public static void house(Raster r, Kind kind, int variant, int orientation, boolean ruined,
-                             boolean snowy) {
         Structures s = new Structures(r, yaw(orientation));
-        s.snow = snowy;
         r.ink = 0.55;
         if (ruined) {
             s.ruin(kind, variant);
@@ -206,9 +171,8 @@ public final class Structures {
     public static final int STYLE_VARIANTS = 2;
 
     /** A cottage or longhouse built as they build in the hills (1), the fens (2) or the woods (3). */
-    public static void styled(Raster r, Kind kind, int style, int variant, int orientation, boolean snowy) {
+    public static void styled(Raster r, Kind kind, int style, int variant, int orientation) {
         Structures s = new Structures(r, yaw(orientation));
-        s.snow = snowy;
         r.ink = 0.55;
         boolean tall = kind == Kind.LONGHOUSE;
         double hx = tall ? 2.4 : 1.55, hz = 1.15;
@@ -428,7 +392,7 @@ public final class Structures {
 
     /** Hipped roof: four slopes up to a short ridge along x. */
     private void roofHip(double hx, double hz, double eave, double height, double ridgeHalfFrac, Mat roof) {
-        Mat m = snowy(roof);
+        Mat m = roof;
         double rx = hx * ridgeHalfFrac * 0.6;
         V a = V.of(-hx, eave, hz), b = V.of(hx, eave, hz), c = V.of(hx, eave, -hz), d = V.of(-hx, eave, -hz);
         V ra = V.of(-rx, eave + height, 0), rb = V.of(rx, eave + height, 0);
@@ -446,7 +410,7 @@ public final class Structures {
 
     /** Gable roof with the ridge along x; gable ends are walled. */
     private void roofGable(double hx, double hz, double eave, double height, Mat roof, boolean thick) {
-        Mat m = snowy(roof);
+        Mat m = roof;
         V a = V.of(-hx, eave, hz), b = V.of(hx, eave, hz), c = V.of(hx, eave, -hz), d = V.of(-hx, eave, -hz);
         V ra = V.of(-hx, eave + height, 0), rb = V.of(hx, eave + height, 0);
         quad(a, b, rb, ra, m);
@@ -825,9 +789,8 @@ public final class Structures {
     public static final int TRADES = 5;
 
     /** The house of a village's trade, which tells one village from another at a glance. */
-    public static void hall(Raster r, int trade, int orientation, boolean ruined, boolean snowy) {
+    public static void hall(Raster r, int trade, int orientation, boolean ruined) {
         Structures s = new Structures(r, yaw(orientation));
-        s.snow = snowy;
         r.ink = 0.55;
         if (ruined) {
             s.ruin(Kind.BARN, trade);
@@ -881,7 +844,7 @@ public final class Structures {
         // Ricks: straw stacked round a pole, a cap of thatch on top.
         double[][] ricks = {{-2.45, 0.5, 0.72}, {2.4, -0.1, 0.62}};
         for (double[] k : ricks) {
-            Mat hay = snowy(thatch(0xD8B860, 0));
+            Mat hay = thatch(0xD8B860, 0);
             r.capsule(w(k[0], 0.35, k[1]), w(k[0], 0.75, k[1]), k[2], k[2] * 0.95, thatch(0xC8A44E, 0));
             r.capsule(w(k[0], 1.0, k[1]), w(k[0], 1.95, k[1]), k[2] * 0.92, 0.08, hay);
             r.capsule(w(k[0], 1.9, k[1]), w(k[0], 2.3, k[1]), 0.04, POLE);
@@ -1039,7 +1002,7 @@ public final class Structures {
         }
         // The roof covers the house; a lean-to in front covers the forge.
         roofGable(hx + 0.28, hz + 0.28, wall - 0.05, 1.3, slate, false);
-        Mat lean = snowy(slate);
+        Mat lean = slate;
         quad(V.of(-0.15, 1.72, 1.15), V.of(-0.15, 1.35, 2.15), V.of(1.85, 1.35, 2.15), V.of(1.85, 1.72, 1.15), lean);
         for (int e = 0; e < 2; e++) {
             r.capsule(w(e == 0 ? -0.05 : 1.75, 0, 2.05), w(e == 0 ? -0.05 : 1.75, 1.37, 2.05), 0.06, BEAM);

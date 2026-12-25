@@ -42,7 +42,15 @@ public final class Sfx {
         /** An oar dipping, and its knock on the thole. */
         OAR,
         /** A blade getting through: a dull chop, and mail rings jumping. */
-        WOUND
+        WOUND,
+        /** A hoe in the soil. */
+        HOE,
+        /** The smith's hammer on the anvil. */
+        ANVIL,
+        /** A flail on the threshing floor. */
+        THRESH,
+        /** A knife scraping hide or fish. */
+        SCRAPE
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -497,7 +505,13 @@ public final class Sfx {
             case SHIELD:
             case ARROW_HIT:
             case WOUND:
+            case HOE:
+            case THRESH:
+            case SCRAPE:
                 return 0.08f;
+            case ANVIL:
+                // A piece of iron rings at one pitch; only the blow differs.
+                return 0.015f;
             case SHOT:
             case DEATH:
             case BLEAT:
@@ -527,7 +541,12 @@ public final class Sfx {
             case SHIELD:
             case ARROW_HIT:
             case WOUND:
+            case HOE:
+            case ANVIL:
                 return 4;
+            case THRESH:
+            case SCRAPE:
+                return 3;
             case THUNDER:
             case THUNDER_FAR:
                 return 2;
@@ -614,6 +633,14 @@ public final class Sfx {
                 return 0.36f;
             case WOUND:
                 return 0.34f;
+            case HOE:
+                return 0.15f;
+            case ANVIL:
+                return 0.17f;
+            case THRESH:
+                return 0.20f;
+            case SCRAPE:
+                return 0.11f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -856,6 +883,89 @@ public final class Sfx {
                 Synth.mix(s, rim, 0, 0.8);
                 Synth.lowPass(s, 5200);
                 Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                return s;
+            }
+
+            case HOE: {
+                // The blade goes in with a soft crunch, a stone or two
+                // against the iron, and drags the clod back.
+                s = Synth.buffer(0.5);
+                Synth.drum(s, 0, 120 + take * 9, 0.6, 0.022, 0.9, 210 + take);
+                float[] soil = Synth.buffer(0.5);
+                for (int k = 0; k < 16; k++) {
+                    double when = Math.pow(r.nextDouble(), 1.6) * 0.07;
+                    tick(soil, when, 0.004 + 0.005 * r.nextDouble(), 0.7 * (1 - when * 8), r);
+                }
+                Synth.tone(soil, 0.12, 0.26, 1, 0.22, Synth.Wave.NOISE, 0.07, 0.07);
+                Synth.bandPass(soil, 900 + take * 120, 0.6);
+                Synth.mix(s, soil, 0, 0.9);
+                if (take % 2 == 1) {
+                    Synth.tone(s, 0.006, 0.06, 2900 + take * 300, 0.10, Synth.Wave.SINE, 0.0003, 0.012);
+                }
+                Synth.lowPass(s, 4200);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case ANVIL: {
+                // Hot iron takes the blow dull; the anvil under it rings,
+                // its partials out of tune with one another as a bar's are.
+                s = Synth.buffer(1.1);
+                double f = 1480;
+                double[] part = {1.0, 2.13, 2.76, 4.07, 5.4};
+                double[] amp = {0.42, 0.34, 0.20, 0.14, 0.07};
+                double[] last = {0.26, 0.20, 0.13, 0.08, 0.04};
+                double hard = 0.75 + 0.25 * r.nextDouble();
+                for (int k = 0; k < part.length; k++) {
+                    double a = amp[k] * (0.75 + 0.5 * r.nextDouble()) * (k > 1 ? hard : 1);
+                    Synth.tone(s, 0, 1.0, f * part[k], a, Synth.Wave.SINE, 0.0006, last[k]);
+                    // A second tone a hair off: the ring beats.
+                    Synth.tone(s, 0, 1.0, f * part[k] * 1.0021, a * 0.5, Synth.Wave.SINE, 0.0006, last[k]);
+                }
+                knock(s, 0, 260 + take * 12, 0.8, 0.018);
+                float[] hit = Synth.buffer(1.1);
+                Synth.tone(hit, 0, 0.03, 1, 0.8, Synth.Wave.NOISE, 0.0003, 0.005);
+                Synth.bandPass(hit, 3200, 0.8);
+                Synth.mix(s, hit, 0, 0.7);
+                Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                return s;
+            }
+
+            case THRESH: {
+                // The swingle slaps down flat on the straw, boards booming
+                // under it, and the grain jumps.
+                s = Synth.buffer(0.55);
+                Synth.drum(s, 0, 88 + take * 7, 0.9, 0.050, 0.9, 230 + take);
+                float[] slap = Synth.buffer(0.55);
+                Synth.tone(slap, 0, 0.12, 1, 1.0, Synth.Wave.NOISE, 0.001, 0.022);
+                Synth.bandPass(slap, 1500 + take * 160, 0.6);
+                Synth.mix(s, slap, 0, 0.7);
+                float[] grain = Synth.buffer(0.55);
+                for (int k = 0; k < 14; k++) {
+                    double when = 0.03 + r.nextDouble() * 0.26;
+                    tick(grain, when, 0.0015, 0.35 * Math.exp(-when * 7), r);
+                }
+                Synth.highPass(grain, 2500);
+                Synth.mix(s, grain, 0, 0.8);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case SCRAPE: {
+                // Two short strokes of an edge along something wet.
+                s = Synth.buffer(0.45);
+                for (int k = 0; k < 2; k++) {
+                    float[] rasp = Synth.buffer(0.45);
+                    int from = (int) ((0.01 + k * 0.17) * Synth.RATE), n = (int) (0.12 * Synth.RATE);
+                    for (int i = 0; i < n; i++) {
+                        double u = i / (double) n;
+                        double teeth = 0.65 + 0.35 * Math.sin(u * 60 + take);
+                        rasp[from + i] = (float) ((r.nextDouble() * 2 - 1) * Math.sin(Math.PI * u) * teeth);
+                    }
+                    Synth.bandPass(rasp, 2100 + k * 500 + take * 150, 0.9);
+                    Synth.mix(s, rasp, 0, k == 0 ? 0.9 : 0.7);
+                }
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

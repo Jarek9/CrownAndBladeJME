@@ -259,13 +259,6 @@ public final class Trees {
             out[0] = (0.15 + tip * 0.3) * k;
             out[1] = (0.33 + tip * 0.4) * k;
             out[2] = (0.19 + tip * 0.1) * k;
-            if (season == WINTER) {
-                double snow = Math.max(0, ny - 0.55) * 1.6 * (0.5 + 0.5 * n);
-                snow = Math.min(1, snow);
-                out[0] += (0.92 - out[0]) * snow;
-                out[1] += (0.95 - out[1]) * snow;
-                out[2] += (0.99 - out[2]) * snow;
-            }
         });
     }
 
@@ -310,14 +303,12 @@ public final class Trees {
             r.capsule(fork, tips[i], 0.075, 0.035, BARK);
         }
         if (state == WINTER) {
-            Mat snow = Mat.of(0xEEF2F8);
             for (int i = 0; i < tips.length; i++) {
                 for (int k = 0; k < 4; k++) {
                     double a = t.rnd(60 + i * 7 + k) * Math.PI * 2;
                     r.capsule(tips[i], tips[i].add(V.of(Math.cos(a) * 0.36, 0.16 + t.rnd(80 + i * 7 + k) * 0.3,
                             Math.sin(a) * 0.36)), 0.028, 0.010, BARK);
                 }
-                r.capsule(tips[i], tips[i].lerp(fork, 0.4).add(V.UP, 0.04), 0.035, 0.025, snow);
             }
             return;
         }
@@ -368,7 +359,7 @@ public final class Trees {
             r.capsule(fork, tips[i], 0.10, 0.05, BARK);
         }
         if (season == WINTER) {
-            // Bare crown: twigs off every limb, a dusting of snow on top.
+            // Bare crown: twigs off every limb. What snow lies on them the shader lays.
             for (int i = 0; i < limbs; i++) {
                 for (int k = 0; k < 4; k++) {
                     double a = rnd(60 + i * 7 + k) * Math.PI * 2;
@@ -376,10 +367,6 @@ public final class Trees {
                             Math.sin(a) * 0.55));
                     r.capsule(tips[i], end, 0.035, 0.012, BARK);
                 }
-            }
-            Mat snow = Mat.of(0xEEF2F8);
-            for (int i = 0; i < limbs; i++) {
-                r.capsule(tips[i], tips[i].lerp(fork, 0.4).add(V.UP, 0.05), 0.04, 0.03, snow);
             }
             return;
         }

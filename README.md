@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update139** (2026-12-24)
+Ostatnia aktualizacja: **update140** (2026-12-24)
 
 ---
 
@@ -456,6 +456,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Światło ognia, narastający śnieg, odgłosy pracy (update140)**
+- **Światło ognia na postaciach i budynkach:** ogniska, pożary domów i drzew, wici i kuźnia oświetlają ludzi, ściany i drzewa wokół, a nie tylko ziemię. Postać przodem do ognia nabiera jego barwy, stojąca tyłem ma świecącą krawędź od strony ognia. Światło migocze razem z płomieniem. `Glow` wybiera 8 najważniejszych ogni w kadrze, resztę liczy `Sprite.vert` i `Sprite.frag`.
+- **Śnieg narasta i topnieje stopniowo** na dachach, drzewach, głazach, kamieniach, palisadach, pniakach i studniach: najpierw kalenice i półki, potem stoki, nie wszędzie o tej samej godzinie. Wcześniej dach stawał się biały w jednej chwili, a drzewa pierwszego dnia zimy.
+- Śnieg nakłada shader. Wypiek zapisuje tylko, jak chętnie piksel zbiera śnieg (`Raster.weathered`, w kanale maski barw rodu). Takie obiekty trzeba rysować z kolorem `Sprites.SCENERY` albo jako rośliny, inaczej maska zostanie wzięta za barwę rodu.
+- Osobne zimowe obrazki domów są zbędne, więc ostatnia strona atlasu zmalała o ok. 1/5 (ok. 25 MB pamięci karty mniej).
+- **Odgłosy pracy (`audio/WorkSounds`):** motyka na polu, siekiera, kowadło, cep w stodole i nóż przy skórach i rybach. Każdy dźwięk pada w chwili, gdy narzędzie trafia w animacji, z miejsca, w którym stoi ten człowiek. Z wysoka słychać tylko najgłośniejsze.
+
 **Walka, którą widać: ciosy, zasłony, upadki (update139)**
 - **Cios trafia, gdy go słychać.** Wcześniej obrażenia i dźwięk przypadały na początek zamachu, a widoczne uderzenie ok. pół sekundy później. Teraz zamach biegnie w tempie wyliczonym z czasu do następnego ciosu (`Unit.strike`, `Unit.poise`), a strzała wylatuje w chwili zwolnienia cięciwy. Pomiar: 101 ciosów na 101 przypada w klatce uderzenia, przedtem żaden. Częstość i siła ciosów są bez zmian.
 - **Drugi cios** (`Figure.Anim.ATTACK2`), ok. 2 na 5: cięcie na odlew mieczem, pchnięcie włócznią znad głowy, lewa pięść.
@@ -647,7 +654,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update136 | Sady przy wioskach, wypady palące domy rzemiosła (gracz i rywale), gaszenie pożarów wiadrami, atlas mniejszy o stronę. |
 | update137 | Naprawa P1: oblężenia nie zawieszają się na handlarzu ani na ludziach odciętych wodą, test `siegeEndTest`. |
 | update138 | Padające drzewa, kręgi i piana na wodzie, kołyszące się łodzie, wbite strzały, modele 3D ryb, ptaków, pniaków i kości, odcienie drzew, burza z piorunami, 7 nowych dźwięków. |
-| **update139** | Animacja walki: cios zgrany z dźwiękiem, drugi rodzaj ciosu, zasłony, zachwianie, upadek na plecy lub twarz, poprawiony skręt tułowia, dźwięk trafienia. |
+| update139 | Animacja walki: cios zgrany z dźwiękiem, drugi rodzaj ciosu, zasłony, zachwianie, upadek na plecy lub twarz, poprawiony skręt tułowia, dźwięk trafienia. |
+| **update140** | Światło ognia na ludziach, ścianach i drzewach, śnieg narastający stopniowo, odgłosy pracy zgrane z animacją, mniejszy atlas. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -755,9 +763,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Grafika**: światło ogniska i pożaru na ludziach i ścianach wokół, śnieg na drzewach narastający stopniowo.
-2. **Dźwięk**: odgłosy pracy we wsi (kosa, żarna, krosno) dobrane do tego, co robią wieśniacy w kadrze.
-3. **Optymalizacja oprawy**: mniejszy atlas (lustrzane kierunki postaci, kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
+1. **Animacja**: praca różna od narzędzia (kosa przy żniwach, cep, młot przy kowadle zamiast wspólnych ruchów motyki i siekiery).
+2. **Grafika**: mokre brzegi po fali, cienie chmur zgodne z kierunkiem wiatru, dym reagujący na deszcz.
+3. **Optymalizacja oprawy**: dalsze zmniejszenie atlasu (kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
 
 ---
 

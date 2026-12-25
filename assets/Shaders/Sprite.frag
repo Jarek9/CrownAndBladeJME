@@ -14,10 +14,14 @@ uniform float m_Time;
 uniform float m_Clouds;
 uniform vec2 m_Texel;
 uniform float m_Mist;
+uniform float m_Snow;
 
 varying vec2 texCoord;
 varying vec4 teamColour;
 varying vec3 worldPos;
+#ifndef SHADOW_PASS
+varying vec4 firelight;
+#endif
 
 #import "Shaders/Clouds.glsllib"
 
@@ -70,9 +74,23 @@ void main() {
     // A plant wears nobody's colours: its vertex colour is its own shade,
     // from its vigour and from the hill it may stand in the shadow of.
     vec3 rgb = c.rgb * teamColour.rgb;
+    float gathers = aux.r;
 #else
-    vec3 rgb = c.rgb + aux.r * teamColour.rgb;
+    // A red below zero: a thing that gathers snow, not one in a faction's
+    // colours (Sprites.SCENERY).
+    bool scenery = teamColour.r < -0.5;
+    float gathers = scenery ? aux.r : 0.0;
+    vec3 rgb = scenery ? c.rgb : c.rgb + aux.r * teamColour.rgb;
 #endif
+    if (m_Snow > 0.0 && gathers > 0.0) {
+        // It settles on ledges and ridges first and creeps down the slopes
+        // as winter goes on, and thaws the other way about; not at the same
+        // hour all over the land.
+        float fallen = m_Snow * 0.98 + (cnoise(worldPos.xz * 0.11) - 0.5) * 0.30 * (1.0 - m_Snow);
+        float cover = smoothstep(1.0 - fallen, 1.22 - fallen, gathers);
+        float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
+        rgb = mix(rgb, vec3(0.90, 0.94, 1.0) * clamp(0.60 + lum * 1.3, 0.62, 1.0), cover * 0.96);
+    }
     // Alpha past one is a hit: the figure blinks pale for a moment.
     float hit = max(0.0, a - 1.0);
     rgb = mix(rgb, vec3(1.0, 0.96, 0.90), hit * 0.6);
@@ -80,6 +98,15 @@ void main() {
     rgb *= m_Tint.rgb;
 #endif
     rgb *= cloudShade(worldPos, m_Time, m_Clouds);
+    if (firelight.w > 0.004) {
+        // Firelight: what faces it takes its colour, and whatever edge of
+        // the figure is turned to the fire shines.
+        vec2 dir = firelight.xy / max(length(firelight.xy), 0.0001);
+        float edge = 1.0 - texture2D(m_ColorMap, texCoord + dir * m_Texel * 3.0).a;
+        vec3 warm = vec3(1.0, 0.42, 0.11);
+        rgb += rgb * warm * firelight.z * 5.0;
+        rgb += warm * edge * min(1.0, length(firelight.xy) * 1.6) * 0.55;
+    }
     rgb = mist(rgb, worldPos, m_Time, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 #endif

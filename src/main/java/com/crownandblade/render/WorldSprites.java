@@ -203,13 +203,6 @@ public final class WorldSprites {
         return sprites.tree(SPECIES[p.species.ordinal()], VegetationMesh.stateOf(p, season), p.variant);
     }
 
-    /** Winter cover, 0..1; past the half the roofs are white. */
-    private float snow;
-
-    public void setSnow(float snow) {
-        this.snow = snow;
-    }
-
     /** 0 calm .. 1 a gale; bends the chimney smoke over. */
     private float wind = 0.2f;
     /** How much the hearths are burning: thick in winter, a wisp in summer. */
@@ -300,7 +293,7 @@ public final class WorldSprites {
         }
         for (float[] p : posts) {
             if (seen(p[0], p[1], 3f)) {
-                batch.add(sprites.fordPost(), p[0], map.elevationAt(p[0], p[1]), p[1], 1f, ColorRGBA.White,
+                batch.add(sprites.fordPost(), p[0], map.elevationAt(p[0], p[1]), p[1], 1f, Sprites.SCENERY,
                         LIFT_HOUSE * 0.5f);
             }
         }
@@ -342,10 +335,9 @@ public final class WorldSprites {
     public Frame houseFrame(Settlement s, Settlement.House h) {
         int orientation = Unit.direction(s.x - h.x, s.z - h.z);
         if (h.kind == Settlement.HouseKind.HALL && h.trade != null) {
-            return sprites.hall(h.trade.ordinal(), orientation, h.ruined, snow > 0.5f);
+            return sprites.hall(h.trade.ordinal(), orientation, h.ruined);
         }
-        return sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, h.ruined,
-                snow > 0.5f);
+        return sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, h.ruined);
     }
 
     public Frame frameOf(Fauna.Sheep s, float realTime) {
@@ -400,21 +392,21 @@ public final class WorldSprites {
             flames.setWind(wind);
         }
         if (glow != null) {
-            glow.begin();
+            glow.begin(viewX, viewZ);
         }
 
         for (float[] d : settlements.deposits()) {
             if (!seen(d[0], d[1], 4f)) {
                 continue;
             }
-            batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, ColorRGBA.White, LIFT_HOUSE);
+            batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
         }
         for (float[] b : map.boulders()) {
             if (!seen(b[0], b[1], 3f)) {
                 continue;
             }
             batch.add(sprites.boulder((int) b[2]), b[0], map.elevationAt(b[0], b[1]), b[1], b[3],
-                    ColorRGBA.White, LIFT_HOUSE * 0.5f);
+                    Sprites.SCENERY, LIFT_HOUSE * 0.5f);
         }
         fordPosts(map);
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
@@ -436,7 +428,7 @@ public final class WorldSprites {
             if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
                 marketFolk(l, map, realTime);
             }
-            batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, ColorRGBA.White,
+            batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
                     LIFT_HOUSE);
         }
         for (Settlement s : settlements.all()) {
@@ -454,7 +446,7 @@ public final class WorldSprites {
             if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
                 batch.add(sprites.mill(o), s.mill[0], map.elevationAt(s.mill[0], s.mill[1]), s.mill[1], 1f,
-                        ColorRGBA.White, LIFT_HOUSE);
+                        Sprites.SCENERY, LIFT_HOUSE);
             }
             if (near && s.feastLeft > 0f && s.alarm <= 0f) {
                 // The harvest bonfire, bigger than any camp fire.
@@ -653,6 +645,7 @@ public final class WorldSprites {
         }
         if (glow != null) {
             glow.end();
+            sprites.setFires(glow.lights(), glow.lit());
         }
     }
 
@@ -671,7 +664,7 @@ public final class WorldSprites {
         for (float[] t : s.orchard) {
             if (seen(t[0], t[1], 4f)) {
                 batch.add(sprites.fruit(state, (int) t[2]), t[0], map.elevationAt(t[0], t[1]), t[1], 1f,
-                        ColorRGBA.White, LIFT_SMALL);
+                        Sprites.SCENERY, LIFT_SMALL);
             }
         }
     }
@@ -729,7 +722,7 @@ public final class WorldSprites {
             if (map.isWater(Math.round(x), Math.round(z))) {
                 continue;
             }
-            batch.add(sprites.stakes(i + s.id), x, map.elevationAt(x, z), z, 1f, ColorRGBA.White, LIFT_SMALL);
+            batch.add(sprites.stakes(i + s.id), x, map.elevationAt(x, z), z, 1f, Sprites.SCENERY, LIFT_SMALL);
         }
     }
 
@@ -857,7 +850,7 @@ public final class WorldSprites {
 
     private void structures(BattleMap map, Settlement s, float realTime) {
         Frame centre = s.centre == Settlement.Centre.WELL ? sprites.well() : sprites.monument();
-        batch.add(centre, s.x, map.elevationAt(s.x, s.z), s.z, 1f, ColorRGBA.White, LIFT_SMALL);
+        batch.add(centre, s.x, map.elevationAt(s.x, s.z), s.z, 1f, Sprites.SCENERY, LIFT_SMALL);
 
         Float since = taken.get(s);
         float age = since == null ? Float.MAX_VALUE : realTime - since;
@@ -896,12 +889,12 @@ public final class WorldSprites {
         if (s.prosperity > 0.4f && s.alarm <= 0f && s.population() > 0) {
             // A village doing well by its market has a stall on its own square.
             float sx = s.x - 4.4f, sz = s.z + 0.6f;
-            batch.add(sprites.stall(), sx, map.elevationAt(sx, sz), sz, 1f, ColorRGBA.White, LIFT_SMALL);
+            batch.add(sprites.stall(), sx, map.elevationAt(sx, sz), sz, 1f, Sprites.SCENERY, LIFT_SMALL);
         }
 
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);
-            batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, ColorRGBA.White, LIFT_HOUSE);
+            batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
             // How high it burns is kept by followFires, in view or not.
             float up = blaze.isEmpty() ? 0f : blaze.getOrDefault(h, 0f);
             if (up > 0.02f) {

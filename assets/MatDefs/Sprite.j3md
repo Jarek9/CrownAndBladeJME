@@ -11,6 +11,11 @@ MaterialDef CnbSprite {
         Boolean Sway
         Float Wind
         Vector2 Texel
+        // Snow on what stands outside, 0..1.
+        Float Snow : 0.0
+        // Fires near by: xyz, and reach in eighths plus strength as the fraction.
+        Vector4Array Fires
+        Int FireCount : 0
     }
 
     Technique {

@@ -30,12 +30,25 @@ public final class Glow {
         }
     }
 
+    /** Most fires that light figures and walls; the shader has this many (Sprite.vert). */
+    public static final int LIGHTS = 8;
+    /** How much farther than its pool on the ground a fire is seen on what stands round it. */
+    private static final float CAST = 2.1f;
+
+    private final com.jme3.math.Vector4f[] lights = new com.jme3.math.Vector4f[LIGHTS];
+    private final float[] worth = new float[LIGHTS];
+    private int lit;
+    private float eyeX, eyeZ;
+
     private final Geometry geom;
     private final FloatBuffer pos, col;
     private int pools;
     private boolean drawnEmpty;
 
     public Glow(AssetManager assets) {
+        for (int i = 0; i < LIGHTS; i++) {
+            lights[i] = new com.jme3.math.Vector4f();
+        }
         pos = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 9 + 9);
         col = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 12 + 12);
         pos.put(ZERO9).flip();
@@ -61,7 +74,11 @@ public final class Glow {
         return geom;
     }
 
-    public void begin() {
+    /** @param x,z the middle of the view: with too many fires, the ones near it count */
+    public void begin(float x, float z) {
+        eyeX = x;
+        eyeZ = z;
+        lit = 0;
         pools = 0;
         pos.clear();
         col.clear();
@@ -88,6 +105,7 @@ public final class Glow {
                 + 0.05f * (float) Math.sin(time * 5.3 + seed * 5.0);
         float r = radius * flicker;
         float a = strength * (0.85f + 0.15f * flicker);
+        light(x, y, z, radius * CAST, Math.min(0.99f, strength * flicker));
         float cy = y + 0.12f;
         for (int k = 0; k < SEGMENTS; k++) {
             pos.put(x).put(cy).put(z);
@@ -98,6 +116,37 @@ public final class Glow {
             col.put(0.9f).put(0.2f).put(0.02f).put(0f);
             col.put(0.9f).put(0.2f).put(0.02f).put(0f);
         }
+    }
+
+    /** Keeps the fire if it is among the brightest seen from the middle of the view. */
+    private void light(float x, float y, float z, float reach, float strength) {
+        float dx = x - eyeX, dz = z - eyeZ;
+        float w = strength * reach * reach / (60f + dx * dx + dz * dz);
+        int at = lit;
+        if (lit == LIGHTS) {
+            at = 0;
+            for (int i = 1; i < LIGHTS; i++) {
+                if (worth[i] < worth[at]) {
+                    at = i;
+                }
+            }
+            if (worth[at] >= w) {
+                return;
+            }
+        } else {
+            lit++;
+        }
+        worth[at] = w;
+        // Reach in eighths before the point, strength after it.
+        lights[at].set(x, y + 1f, z, (float) Math.floor(reach * 8f) + Math.max(0f, strength));
+    }
+
+    public com.jme3.math.Vector4f[] lights() {
+        return lights;
+    }
+
+    public int lit() {
+        return lit;
     }
 
     public void end() {

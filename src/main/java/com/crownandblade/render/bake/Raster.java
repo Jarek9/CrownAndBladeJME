@@ -45,6 +45,14 @@ public final class Raster {
 
     private final int sw, sh;
     private final float[] depth;
+    /**
+     * Stands out of doors all winter: the faction mask, which nothing of the
+     * kind has a use for, then says how readily each pixel gathers snow -
+     * 1 a level ledge, white with the first fall, 0 a wall or the underside
+     * of a bough. The shader lays the snow on by it (Sprite.frag).
+     */
+    public boolean weathered;
+
     private final float[] red, green, blue, team;
     private final boolean[] covered;
 
@@ -378,11 +386,22 @@ public final class Raster {
             green[i] = (float) spec;
             blue[i] = (float) spec;
         } else {
-            team[i] = 0f;
+            team[i] = weathered ? (float) gathers(wx, wy, wz, ny) : 0f;
             red[i] = (float) (base[0] * light + spec);
             green[i] = (float) (base[1] * light + spec);
             blue[i] = (float) (base[2] * light + spec);
         }
+    }
+
+    /** How readily snow lies on a surface, by its slope, broken up so that it comes in patches. */
+    private static double gathers(double x, double y, double z, double ny) {
+        double level = Math.max(0, Math.min(1, (ny - 0.20) * 1.75));
+        if (level == 0) {
+            return 0;
+        }
+        double patch = 0.5 + 0.25 * Math.sin(x * 4.1 + Math.sin(z * 3.3 + y * 1.7) * 1.4)
+                + 0.25 * Math.sin(z * 5.3 + Math.sin(x * 2.9 - y * 2.3) * 1.6);
+        return level * (0.58 + 0.42 * patch);
     }
 
     private static double sq(double v) {
