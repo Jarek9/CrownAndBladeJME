@@ -181,7 +181,20 @@ public final class WorldSprites {
             item = itemOf(u.weapon);
         }
         Sprites.FigureSheet sheet = sprites.figure(body, item);
-        return sheet.frame(ANIM[(u.shownAct == null ? u.act : u.shownAct).ordinal()],
+        if (u.showsReaction()) {
+            Figure.Anim how = u.reaction == Unit.PARRY ? Figure.Anim.PARRY : Figure.Anim.HIT;
+            if (sheet.has(how)) {
+                return sheet.frame(how, Unit.heading(u.turned, u.facing), 7.99f * (1f - u.reacting));
+            }
+        }
+        Unit.Act act = u.shownAct == null ? u.act : u.shownAct;
+        if (act == Unit.Act.DEATH && u.onBack) {
+            return sheet.frame(Figure.Anim.DEATH_BACK, Unit.heading(u.turned, u.facing), u.animTime);
+        }
+        if (act == Unit.Act.ATTACK && u.otherBlow() && sheet.has(Figure.Anim.ATTACK2)) {
+            return sheet.frame(Figure.Anim.ATTACK2, Unit.heading(u.turned, u.facing), u.shownTime);
+        }
+        return sheet.frame(ANIM[act.ordinal()],
                 Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
     }
 
@@ -812,6 +825,9 @@ public final class WorldSprites {
             float fall = FALL * p * (2f - p);
             px += u.recoilX * fall;
             pz += u.recoilZ * fall;
+        }
+        if (u.reacting > 0f) {
+            u.reacting = Math.max(0f, u.reacting - frameTime * (u.reaction == Unit.PARRY ? 3.0f : 2.6f));
         }
         // A figure just struck blinks pale: alpha past one tells the sprite
         // shader how much (see Sprite.frag). Not while fading away.

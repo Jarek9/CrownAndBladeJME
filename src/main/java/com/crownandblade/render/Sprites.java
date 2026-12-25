@@ -144,7 +144,7 @@ public final class Sprites {
             }
             // The clock counts in cycle ticks; the sheet may have more frames.
             int step = (int) Math.floor(time * set.length / a.cycle);
-            int i = a == Figure.Anim.DEATH ? Math.min(Math.max(0, step), set.length - 1)
+            int i = a == Figure.Anim.DEATH || a == Figure.Anim.DEATH_BACK ? Math.min(Math.max(0, step), set.length - 1)
                     : Math.floorMod(step, set.length);
             return set[i];
         }
@@ -160,6 +160,10 @@ public final class Sprites {
             switch (anim) {
                 case CARRY:
                     return Figure.Anim.WALK;
+                case DEATH_BACK:
+                    return Figure.Anim.DEATH;
+                case ATTACK2:
+                    return resolve(Figure.Anim.ATTACK);
                 case ATTACK:
                     return has(Figure.Anim.WORK) ? Figure.Anim.WORK : Figure.Anim.IDLE;
                 case WORK:
@@ -517,9 +521,14 @@ public final class Sprites {
     private static final Figure.Anim[] FISHER_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH, Figure.Anim.ROW, Figure.Anim.ANGLE};
     private static final Figure.Anim[] HUNT_FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
-        Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT};
+        Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT,
+        Figure.Anim.ATTACK2, Figure.Anim.HIT, Figure.Anim.PARRY, Figure.Anim.DEATH_BACK};
     private static final Figure.Anim[] FIGHT_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
-        Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT};
+        Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT,
+        Figure.Anim.ATTACK2, Figure.Anim.HIT, Figure.Anim.PARRY, Figure.Anim.DEATH_BACK};
+    /** An archer shoots one way only and has nothing to parry with. */
+    private static final Figure.Anim[] BOW_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
+        Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT, Figure.Anim.HIT, Figure.Anim.DEATH_BACK};
 
     private void planFigures(List<Job> jobs) {
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};
@@ -542,8 +551,8 @@ public final class Sprites {
                 new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH});
         for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW,
             Figure.Item.SPEAR, Figure.Item.SWORD}) {
-            planFigure(jobs, Figure.Body.SOLDIER, item, FIGHT_ANIMS);
-            planFigure(jobs, Figure.Body.CLOAKED, item, FIGHT_ANIMS);
+            planFigure(jobs, Figure.Body.SOLDIER, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
+            planFigure(jobs, Figure.Body.CLOAKED, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, FIGHT_ANIMS);
     }

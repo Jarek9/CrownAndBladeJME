@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update138** (2026-12-24)
+Ostatnia aktualizacja: **update139** (2026-12-24)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Walka, którą widać: ciosy, zasłony, upadki (update139)**
+- **Cios trafia, gdy go słychać.** Wcześniej obrażenia i dźwięk przypadały na początek zamachu, a widoczne uderzenie ok. pół sekundy później. Teraz zamach biegnie w tempie wyliczonym z czasu do następnego ciosu (`Unit.strike`, `Unit.poise`), a strzała wylatuje w chwili zwolnienia cięciwy. Pomiar: 101 ciosów na 101 przypada w klatce uderzenia, przedtem żaden. Częstość i siła ciosów są bez zmian.
+- **Drugi cios** (`Figure.Anim.ATTACK2`), ok. 2 na 5: cięcie na odlew mieczem, pchnięcie włócznią znad głowy, lewa pięść.
+- **Zasłona** (`PARRY`), gdy cios chybia: tarczą, klingą, drzewcem albo przedramionami. **Zachwianie** (`HIT`) po trafieniu. Oba ruchy ustępują własnemu ciosowi postaci, żeby zawsze było go widać (`Unit.showsReaction`).
+- **Upadek w kierunku ciosu:** trafiony od przodu pada na plecy (`DEATH_BACK`), od tyłu na twarz. Odrzut liczy się od napastnika, a nie od tego, z kim postać walczyła.
+- **Poprawka tułowia:** przy cięciu, pchnięciu, rąbaniu, strzale i w marszu barki skręcały się w złą stronę. Teraz bark idzie za ręką z bronią, a łucznik stoi bokiem do celu.
+- **Dźwięk zgodny z obrazem:** odbity cios dzwoni o stal lub stuka o tarczę, celny brzmi głucho z brzękiem kolczugi (`Sfx.Cue.WOUND`). Iskry i drzazgi lecą głównie z odbitych ciosów.
+- Atlas ma 5 stron zamiast 4 (ok. 130 MB więcej pamięci karty graficznej), a pierwsze wypiekanie trwa o ok. 15% dłużej.
+
 **Drzewa padają, woda żyje, strzały zostają (update138)**
 - Kierunek od update138: mechanik jest dość, kolejne aktualizacje skupiają się na grafice, animacji i dźwięku.
 - **Padające drzewa:** ścięte i spróchniałe drzewo drży, przechyla się coraz szybciej, uderza o ziemię, odbija się i po chwili znika (`render/TreeFall.java`, zdarzenia z `Vegetation.drainToppled`). Pada w dół stoku. Wzdłuż pnia unosi się kurz i lecą drzazgi, a dźwięk trafia w uderzenie (1,5 s).
@@ -637,7 +646,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update135 | Domy zależne od okolicy (szachulec, kamień, trzcina, bale), ludzie pracujący przy domach rzemiosła, broń na zamówienie dla gracza i rywali. |
 | update136 | Sady przy wioskach, wypady palące domy rzemiosła (gracz i rywale), gaszenie pożarów wiadrami, atlas mniejszy o stronę. |
 | update137 | Naprawa P1: oblężenia nie zawieszają się na handlarzu ani na ludziach odciętych wodą, test `siegeEndTest`. |
-| **update138** | Padające drzewa, kręgi i piana na wodzie, kołyszące się łodzie, wbite strzały, modele 3D ryb, ptaków, pniaków i kości, odcienie drzew, burza z piorunami, 7 nowych dźwięków. |
+| update138 | Padające drzewa, kręgi i piana na wodzie, kołyszące się łodzie, wbite strzały, modele 3D ryb, ptaków, pniaków i kości, odcienie drzew, burza z piorunami, 7 nowych dźwięków. |
+| **update139** | Animacja walki: cios zgrany z dźwiękiem, drugi rodzaj ciosu, zasłony, zachwianie, upadek na plecy lub twarz, poprawiony skręt tułowia, dźwięk trafienia. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -745,9 +755,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Animacja walki**: różne ciosy i zasłony zamiast jednego zamachu, odrzut trafionego, upadek w kierunku ciosu.
-2. **Grafika**: światło ogniska i pożaru na ludziach i ścianach wokół, śnieg na drzewach narastający stopniowo.
-3. **Dźwięk**: odgłosy pracy we wsi (kosa, żarna, krosno) dobrane do tego, co robią wieśniacy w kadrze.
+1. **Grafika**: światło ogniska i pożaru na ludziach i ścianach wokół, śnieg na drzewach narastający stopniowo.
+2. **Dźwięk**: odgłosy pracy we wsi (kosa, żarna, krosno) dobrane do tego, co robią wieśniacy w kadrze.
+3. **Optymalizacja oprawy**: mniejszy atlas (lustrzane kierunki postaci, kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
 
 ---
 

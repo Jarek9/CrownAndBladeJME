@@ -63,6 +63,8 @@ public final class Conflict implements java.io.Serializable {
         public boolean armed;
         /** For a melee blow: what it was struck with, or null for a fist or a tool. */
         public Settlement.Weapon weapon;
+        /** For a melee blow: turned aside; and whether the man it was aimed at has a shield, and mail. */
+        public boolean parried, shielded, mailed;
         /** For an arrow coming down: the way it was flying. */
         public float dirX, dirZ;
         /** For loot: how much food was in it. */
@@ -604,17 +606,13 @@ public final class Conflict implements java.io.Serializable {
         }
         u.chase = 0f;
         u.face(t.x - u.x, t.z - u.z);
-        if (u.act != Unit.Act.ATTACK) {
-            u.setAct(Unit.Act.ATTACK);
-        } else {
-            u.tick(gameDays);
-        }
+        u.setAct(Unit.Act.ATTACK);
         u.attackTimer -= gameDays;
         if (u.attackTimer > 0f) {
+            u.poise();
             return;
         }
-        u.attackTimer = u.interval() * (0.85f + 0.3f * rng.nextFloat());
-        u.animTime = 0f;
+        u.strike(u.interval() * (0.85f + 0.3f * rng.nextFloat()));
         contested(u);
         contested(t);
         boolean bow = u.weapon == Settlement.Weapon.BOW;
@@ -692,8 +690,12 @@ public final class Conflict implements java.io.Serializable {
         Event clash = new Event(EventKind.CLASH, u.x, u.z, u.faction(), null);
         clash.armed = u.weapon != null || u instanceof Warband.Captain;
         clash.weapon = u instanceof Warband.Captain ? Settlement.Weapon.SWORD : u.weapon;
+        clash.parried = !hit;
+        clash.shielded = t.weapon == Settlement.Weapon.SWORD || t instanceof Warband.Captain;
+        clash.mailed = !(t instanceof Settlement.Villager);
         events.add(clash);
         if (!hit) {
+            t.parry();
             return;
         }
         land(u, t, dmg);
@@ -743,7 +745,7 @@ public final class Conflict implements java.io.Serializable {
         if (!t.alive()) {
             return;
         }
-        boolean killed = t.wound(dmg);
+        boolean killed = t.wound(dmg, u);
         if (killed) {
             // A fallen comrade weighs on the rest; a fallen captain most.
             Warband lost = bandOf(t);

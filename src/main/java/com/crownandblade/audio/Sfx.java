@@ -40,7 +40,9 @@ public final class Sfx {
         /** Thunder far off: only the roll. */
         THUNDER_FAR,
         /** An oar dipping, and its knock on the thole. */
-        OAR
+        OAR,
+        /** A blade getting through: a dull chop, and mail rings jumping. */
+        WOUND
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -494,6 +496,7 @@ public final class Sfx {
             case THUD:
             case SHIELD:
             case ARROW_HIT:
+            case WOUND:
                 return 0.08f;
             case SHOT:
             case DEATH:
@@ -523,6 +526,7 @@ public final class Sfx {
             case BELL:
             case SHIELD:
             case ARROW_HIT:
+            case WOUND:
                 return 4;
             case THUNDER:
             case THUNDER_FAR:
@@ -608,6 +612,8 @@ public final class Sfx {
                 return 0.16f;
             case SHIELD:
                 return 0.36f;
+            case WOUND:
+                return 0.34f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -850,6 +856,28 @@ public final class Sfx {
                 Synth.mix(s, rim, 0, 0.8);
                 Synth.lowPass(s, 5200);
                 Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                return s;
+            }
+
+            case WOUND: {
+                // Cloth and flesh take a blow with a dull, wet chop and give
+                // nothing back; the mail over them answers, a scatter of
+                // small rings settling.
+                s = Synth.buffer(0.4);
+                Synth.drum(s, 0, 95 + take * 10, 0.8, 0.032, 0.9, 170 + take);
+                float[] cut = Synth.buffer(0.4);
+                Synth.tone(cut, 0, 0.09, 1, 1.0, Synth.Wave.NOISE, 0.0015, 0.018);
+                Synth.bandPass(cut, 620 + take * 70, 0.8);
+                Synth.mix(s, cut, 0, 1.0);
+                float[] rings = Synth.buffer(0.4);
+                for (int k = 0; k < 11; k++) {
+                    double when = 0.004 + Math.pow(r.nextDouble(), 1.5) * 0.12;
+                    Synth.tone(rings, when, 0.05, 3300 + r.nextDouble() * 2900, 0.22 * Math.exp(-when * 9),
+                            Synth.Wave.SINE, 0.0003, 0.009);
+                }
+                Synth.mix(s, rings, 0, 0.55);
+                Synth.lowPass(s, 6000);
+                Synth.reverb(s, 0.3, 0.6, 0.10, false);
                 return s;
             }
 

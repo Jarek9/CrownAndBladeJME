@@ -2770,7 +2770,8 @@ public class BattleState extends BaseAppState {
                     }
                     // Separate beats per sound, so a volley of arrows does not
                     // drown out the swords.
-                    if (e.armed && ear > 0f) {
+                    if (e.armed && ear > 0f && (e.parried || (e.mailed && fxRng.nextFloat() < 0.25f))) {
+                        // Only what meets steel or wood sparks and splinters.
                         if (e.weapon == Settlement.Weapon.SPEAR) {
                             // Ash shafts and shield rims splinter; steel sparks.
                             debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, e.x, e.z, 1.3f, 3);
@@ -2791,9 +2792,18 @@ public class BattleState extends BaseAppState {
                         clashDust = 0.15f;
                     }
                     if (e.armed && clashCooldown <= 0f && ear > 0f) {
-                        // Most spears end on a shield, most swords on a sword.
-                        boolean wood = fxRng.nextFloat() < (e.weapon == Settlement.Weapon.SPEAR ? 0.65f : 0.30f);
-                        Sfx.play(wood ? Sfx.Cue.SHIELD : Sfx.Cue.CLASH, ear, panOf(e.x, e.z));
+                        // Heard as it is seen: a blow turned aside rings on
+                        // steel or knocks on a shield, one that gets through
+                        // does neither.
+                        Sfx.Cue sound;
+                        if (!e.parried && (e.mailed || fxRng.nextFloat() < 0.6f)) {
+                            sound = e.mailed ? Sfx.Cue.WOUND : Sfx.Cue.PUNCH;
+                        } else {
+                            boolean wood = fxRng.nextFloat() < (e.shielded ? 0.75f
+                                    : e.weapon == Settlement.Weapon.SPEAR ? 0.6f : 0.15f);
+                            sound = wood ? Sfx.Cue.SHIELD : Sfx.Cue.CLASH;
+                        }
+                        Sfx.play(sound, ear, panOf(e.x, e.z));
                         clashCooldown = 0.09f;
                     } else if (!e.armed && punchCooldown <= 0f && ear > 0f) {
                         Sfx.play(Sfx.Cue.PUNCH, ear, panOf(e.x, e.z));

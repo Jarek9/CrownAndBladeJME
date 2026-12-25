@@ -219,6 +219,77 @@ public abstract class Unit implements java.io.Serializable {
         return 0f;
     }
 
+    // ------------------------------------------------- the blow as it is drawn
+
+    /** Ticks of one swing, and the one at which a blade or a fist lands and an arrow leaves. */
+    private static final float SWING = 8f, LANDS = 4.4f, LOOSED = 5.6f;
+
+    /** Game days from the last blow to the next, and how many have been struck. */
+    private transient float beat;
+    private transient int swings;
+
+    private float landsAt() {
+        return weapon == Settlement.Weapon.BOW ? LOOSED : LANDS;
+    }
+
+    /** A blow is struck this instant, the next follows in so many game days. */
+    void strike(float next) {
+        attackTimer = next;
+        beat = next;
+        swings++;
+        animTime = landsAt();
+    }
+
+    /**
+     * Between two blows: he follows the last one through and winds up for
+     * the next, at the pace that has it land exactly when it is struck. The
+     * swing used to begin at the blow, and was seen to land half a second
+     * after it was heard.
+     */
+    void poise() {
+        float whole = beat > 0f ? beat : interval();
+        animTime = landsAt() + SWING * (1f - Math.max(0f, Math.min(1f, attackTimer / whole)));
+    }
+
+    /** Whether the swing now drawn is his other blow: about two in five, never foretold by the last. */
+    public boolean otherBlow() {
+        int n = swings + (shownTime >= SWING ? 1 : 0);
+        int h = (n * 0x9E3779B1) ^ (System.identityHashCode(this) * 0x85EBCA6B);
+        return ((h >>> 15) & 0x7fff) % 5 < 2;
+    }
+
+    /** What a blow aimed at him made him do; drawing only. */
+    public static final byte STAGGER = 1, PARRY = 2;
+    public transient byte reaction;
+    /** How much of it is left, 1 just begun .. 0 over. */
+    public transient float reacting;
+
+    /** He turned a blow aside. */
+    void parry() {
+        if (alive() && (act == Act.ATTACK || act == Act.IDLE)) {
+            reaction = PARRY;
+            reacting = 1f;
+        }
+    }
+
+    /**
+     * Whether a stagger or a parry may be shown: not over his own blow as it
+     * goes in, which has to be seen, nor on the move.
+     */
+    public boolean showsReaction() {
+        if (reacting <= 0f || !alive()) {
+            return false;
+        }
+        if (shownAct == Act.IDLE) {
+            return true;
+        }
+        float at = shownTime % SWING - landsAt();
+        return shownAct == Act.ATTACK && (at < -1.8f || at > 0.8f);
+    }
+
+    /** He was killed by a blow from in front, and lies on his back. */
+    public boolean onBack;
+
     /** A blow just landed: the figure blinks pale for a moment. Drawing only. */
     public transient float flash;
 
@@ -229,18 +300,28 @@ public abstract class Unit implements java.io.Serializable {
      */
     public transient float recoilX, recoilZ, recoil;
 
-    /** Applies a blow; true when it killed. */
+    /** Applies a blow from no one in particular; true when it killed. */
     public boolean wound(int amount) {
+        return wound(amount, null);
+    }
+
+    /** Applies a blow; true when it killed. */
+    public boolean wound(int amount, Unit from) {
         if (!alive()) {
             return false;
+        }
+        if (from == null) {
+            from = target;
         }
         health -= Math.max(1, Math.round(amount * (1f - armour())));
         flash = 1f;
         recoil = 1f;
+        reaction = STAGGER;
+        reacting = 1f;
         float rx, rz;
-        if (target != null) {
-            rx = x - target.x;
-            rz = z - target.z;
+        if (from != null) {
+            rx = x - from.x;
+            rz = z - from.z;
         } else {
             double a = (System.identityHashCode(this) + health * 7919) * 0.618;
             rx = (float) Math.cos(a);
@@ -250,6 +331,12 @@ public abstract class Unit implements java.io.Serializable {
         recoilX = len > 1e-3f ? rx / len : 1f;
         recoilZ = len > 1e-3f ? rz / len : 0f;
         if (health <= 0) {
+            // Driven back from the way he faced, he goes over on his back;
+            // cut down from behind, on his face.
+            double a = facing * Math.PI / 4.0;
+            double fx = (Math.cos(a) + Math.sin(a)) * 0.70710678, fz = (Math.cos(a) - Math.sin(a)) * 0.70710678;
+            double along = recoilX * fx + recoilZ * fz;
+            onBack = from != null && (Math.abs(along) < 0.3 ? (System.identityHashCode(this) & 1) == 0 : along < 0);
             health = 0;
             deadDays = 0f;
             target = null;
