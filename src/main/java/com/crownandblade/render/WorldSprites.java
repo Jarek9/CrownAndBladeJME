@@ -7,6 +7,7 @@ import com.crownandblade.render.bake.Structures;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Faction;
 import com.crownandblade.world.Fauna;
+import com.crownandblade.world.Posture;
 import com.crownandblade.world.Settlement;
 import com.crownandblade.world.Settlements;
 import com.crownandblade.world.Unit;
@@ -367,38 +368,74 @@ public final class WorldSprites {
         return sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, h.ruined);
     }
 
-    public Frame frameOf(Fauna.Sheep s, float realTime) {
+    public Frame frameOf(Fauna.Sheep s) {
         int dir = Unit.heading(s.turned, s.facing);
-        if (s.wolf) {
-            if (s.striding) {
-                return sprites.wolf(Animals.Anim.WALK, dir, s.gait);
-            }
-            float at = realTime * 3f + s.variant * 1.9f;
-            int t = (int) at;
-            // Resting with the head up, now and then nose to the ground.
-            return (t / 5) % 3 == 0 ? sprites.wolf(Animals.Anim.GRAZE, dir, at)
-                    : sprites.wolf(Animals.Anim.WALK, dir, 0);
+        Animals.Anim anim = s.posture == null ? Animals.Anim.IDLE : animOf(s.posture);
+        float at = s.posture == null ? 0f : s.posture.at;
+        return s.wolf ? sprites.wolf(anim, dir, at) : s.deer ? sprites.deer(anim, dir, at, s.stag())
+                : sprites.sheep(anim, dir, at);
+    }
+
+    private static Animals.Anim animOf(Posture p) {
+        switch (p.show) {
+            case WALK:
+                return Animals.Anim.WALK;
+            case RUN:
+                return Animals.Anim.RUN;
+            case GRAZE:
+                return Animals.Anim.GRAZE;
+            case DOWN:
+                return Animals.Anim.DOWN;
+            case LIE:
+                return Animals.Anim.LIE;
+            default:
+                return Animals.Anim.IDLE;
         }
-        if (s.deer) {
-            boolean stag = s.stag();
-            if (s.striding) {
-                return sprites.deer(Animals.Anim.WALK, dir, s.gait, stag);
+    }
+
+    /** Share of its time on its feet that each kind has its head down. */
+    private static final float SHEEP_FEEDS = 0.75f, DEER_FEEDS = 0.5f, WOLF_SNIFFS = 0.25f, MULE_FEEDS = 0.6f;
+    /** A dog stands as high as a man's knee. */
+    private static final float DOG_SCALE = 1.2f, MULE_SCALE = FIGURE_SCALE * 1.1f;
+    private static final ColorRGBA[] COATS = {new ColorRGBA(0.16f, 0.15f, 0.16f, 1f), new ColorRGBA(0.44f, 0.27f, 0.15f, 1f),
+        new ColorRGBA(0.62f, 0.46f, 0.27f, 1f), new ColorRGBA(0.40f, 0.40f, 0.42f, 1f)};
+    private com.crownandblade.world.Dogs dogs;
+
+    public void setDogs(com.crownandblade.world.Dogs dogs) {
+        this.dogs = dogs;
+    }
+
+    private void beasts(BattleMap map, Fauna fauna) {
+        for (Fauna.Sheep s : fauna.sheep()) {
+            float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
+            s.turned = Unit.turn(s.turned, s.facing, frameTime);
+            if (s.posture == null) {
+                s.posture = new Posture((int) (s.x * 7351f) ^ (int) (s.z * 5119f) ^ s.variant);
+                s.drawn = s.walk;
             }
-            float at = realTime * 4f + s.variant * 2.3f;
-            int t = (int) at;
-            // Deer graze with one eye up: head down only part of the time.
-            if ((t / 7) % 3 == 0) {
-                return sprites.deer(Animals.Anim.WALK, dir, 0, stag);
+            Animals.Beast kind = s.wolf ? Animals.Beast.WOLF : s.deer ? Animals.Beast.DEER : Animals.Beast.SHEEP;
+            boolean running = s.running();
+            s.posture.update(frameTime, s.moving, running, (s.walk - s.drawn) * Animals.ticks(kind, running, size),
+                    s.atRest(), s.wolf ? WOLF_SNIFFS : s.deer ? DEER_FEEDS : SHEEP_FEEDS);
+            s.drawn = s.walk;
+            batch.add(frameOf(s), s.x, map.elevationAt(s.x, s.z), s.z, size, ColorRGBA.White, LIFT_FIGURE * size);
+        }
+        if (dogs == null) {
+            return;
+        }
+        for (com.crownandblade.world.Dogs.Dog d : dogs.all()) {
+            if (!seen(d.x, d.z, 3f)) {
+                d.drawn = d.walk;
+                continue;
             }
-            return sprites.deer(Animals.Anim.GRAZE, dir, (t / 3) % 2 == 0 ? 0f : at, stag);
+            d.turned = Unit.turn(d.turned, d.facing, frameTime);
+            d.posture.update(frameTime, d.moving, d.running,
+                    (d.walk - d.drawn) * Animals.ticks(Animals.Beast.DOG, d.running, DOG_SCALE), d.resting && !d.moving, 0.3f);
+            d.drawn = d.walk;
+            ColorRGBA c = COATS[d.coat % COATS.length];
+            batch.add(sprites.dog(animOf(d.posture), Unit.heading(d.turned, d.facing), d.posture.at),
+                    d.x, map.elevationAt(d.x, d.z), d.z, DOG_SCALE, c.r, c.g, c.b, d.seen, LIFT_FIGURE * DOG_SCALE);
         }
-        if (s.striding) {
-            return sprites.sheep(Animals.Anim.WALK, dir, s.gait);
-        }
-        float at = realTime * 5f + s.variant * 3.7f;
-        int t = (int) at;
-        // Grazing is mostly a lowered head; the jaw works in short bursts.
-        return sprites.sheep(Animals.Anim.GRAZE, dir, (t / 3) % 2 == 0 ? 0f : at);
     }
 
     /** Bridges burning or smouldering: {x, z, seconds since lit}; kept by the battle screen. */
@@ -568,21 +605,19 @@ public final class WorldSprites {
             if (p.gone || !seen(p.x, p.z, 4f)) {
                 continue;
             }
-            // Walking: the legs step with the ground covered, a full stride
-            // cycle to about a unit. Halted: it stands, and only after a
-            // while at a stop drops its head to graze.
+            // The legs step with the ground covered. Halted it stands, looks
+            // about, and only after a while at a stop drops its head to feed.
             p.muleTurned = Unit.turn(p.muleTurned, p.muleFacing, frameTime);
-            int muleDir = Unit.heading(p.muleTurned, p.muleFacing);
-            Frame mule;
-            if (p.muleMoving) {
-                mule = sprites.mule(Animals.Anim.WALK, muleDir,
-                        p.muleWalk * Animals.Anim.WALK.cycle / 1.1f);
-            } else if (p.muleStill > 0.5f) {
-                mule = sprites.mule(Animals.Anim.GRAZE, muleDir, realTime * 2.5f);
-            } else {
-                mule = sprites.mule(Animals.Anim.WALK, muleDir, 0);
+            if (p.mulePosture == null) {
+                p.mulePosture = new Posture((int) (p.muleX * 7351f) ^ (int) (p.muleZ * 5119f));
+                p.muleDrawn = p.muleWalk;
             }
-            batch.add(mule, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, FIGURE_SCALE * 1.1f,
+            p.mulePosture.update(frameTime, p.muleMoving, false,
+                    (p.muleWalk - p.muleDrawn) * Animals.ticks(Animals.Beast.MULE, false, MULE_SCALE),
+                    false, p.muleStill > 0.5f ? MULE_FEEDS : 0f);
+            p.muleDrawn = p.muleWalk;
+            Frame mule = sprites.mule(animOf(p.mulePosture), Unit.heading(p.muleTurned, p.muleFacing), p.mulePosture.at);
+            batch.add(mule, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, MULE_SCALE,
                     ColorRGBA.White, LIFT_FIGURE);
             figure(p, map.elevationAt(p.x, p.z), PEDLAR_CLOTH, 1f);
         }
@@ -635,14 +670,7 @@ public final class WorldSprites {
                     s[2] - sway * 0.7f, 0.9f, 1f, 1f, 1f, alpha * 0.9f, LIFT_FIGURE + 1f);
         }
 
-        for (Fauna.Sheep s : fauna.sheep()) {
-            float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
-            s.turned = Unit.turn(s.turned, s.facing, frameTime);
-            // Ticks of the leg cycle to a unit of ground, by length of leg.
-            s.stepOut(frameTime, s.wolf ? 6f : s.deer ? 5f : 13f);
-            batch.add(frameOf(s, realTime), s.x, map.elevationAt(s.x, s.z), s.z, size,
-                    ColorRGBA.White, LIFT_FIGURE * size);
-        }
+        beasts(map, fauna);
 
         treeFires(map, realTime);
         for (float[] f : burning) {

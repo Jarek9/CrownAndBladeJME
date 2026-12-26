@@ -1,7 +1,7 @@
 package com.crownandblade.render.bake;
 
 /**
- * Sheep, rigged like the people: a woolly body on four two-bone legs.
+ * The beasts, rigged like the people: a body on four two-bone legs.
  *
  * Model space: y up, facing +z, left +x. Adult proportions; lambs are the
  * same frames drawn smaller.
@@ -10,7 +10,18 @@ public final class Animals {
 
     /** As with the figures: drawn in {@code frames}, timed in {@code cycle} ticks. */
     public enum Anim {
-        WALK(16, 8), GRAZE(12, 6), DEATH(12, 4);
+        WALK(16, 8),
+        /** Head going down in the first four frames, feeding in a loop of the other eight. */
+        GRAZE(12, 12),
+        DEATH(12, 4),
+        /** A gallop or a bound. */
+        RUN(12, 8),
+        /** Looking round: ahead to the left in the first four frames, to the right in the rest. */
+        IDLE(8, 8),
+        /** From standing to lying. */
+        DOWN(6, 6),
+        /** Lying awake, a loop of four frames, and in the other four the head going down to sleep. */
+        LIE(8, 8);
 
         /** Most frames any animation has; the sheets' index stride. */
         public static final int MAX_FRAMES = 16;
@@ -51,85 +62,340 @@ public final class Animals {
     private Animals() {
     }
 
-    public static void sheep(Raster r, Anim anim, int frame, int direction) {
-        V fwd = View.facing(direction);
-        V left = V.UP.cross(fwd).norm();
-        double t = frame / (double) anim.frames;
-        double ph = t * 2 * Math.PI;
+    // ------------------------------------------------------------- carriage
 
-        double fall = 0;
-        double bodyY = 0.52;
-        double headDown = 0;
-        double[] legPhase = {0, Math.PI, Math.PI, 0};
-        double stride = 0;
+    private static final int WALKING = 0, TROTTING = 1;
+
+    /** The build of a kind of beast: how it stands, steps, feeds and lies. */
+    private static final class Build {
+        /** Height of the body standing and lying; how far it drops dead, and how far over. */
+        double stand, lie, drop, over;
+        /** Where the legs join, fore pair and hind pair: half the width between them, and along the body. */
+        double foreX, foreZ, hindX, hindZ;
+        /** Half a step, share of the cycle a foot is down, and how high it is picked up. */
+        double step, down, lift;
+        double leap, leapDown, leapLift, bounce, rock;
+        int gait = WALKING;
+        /** Bend of the knee and of the hock, forward positive. */
+        double knee, hock;
+        /** Lies on its elbows with its paws out, and goes down hind end first. */
+        boolean paws;
+        /** Nodding of the head to the step. */
+        double nod;
+        /** Neck and head carried, from the height of the body; feeding and asleep, from the ground. */
+        V neck, carry, feed, sleep;
+        V look, feedLook, sleepLook;
+    }
+
+    /** How one frame of a beast is held; body parts go through {@link #w}, legs through {@link #g}. */
+    private static final class Pose {
+        final V fwd, left;
+        final Build b;
+        double by, pitch, fall;
+        /** Drawn out at the leap, gathered under it: a factor on the body's length. */
+        double stretch = 1;
+        /** The tail's swing to the side, -1..1, and how far it streams out behind, 0..1. */
+        double wag, stream;
+        /** The left ear's twitch. */
+        double flick;
+        final V[] hip = new V[4], joint = new V[4], foot = new V[4];
+        V neck, head, look, side, crown;
+
+        Pose(Build b, int direction) {
+            this.b = b;
+            fwd = View.facing(direction);
+            left = V.UP.cross(fwd).norm();
+        }
+
+        /** Rocks a point with the body, nose up or down about its middle. */
+        V rocked(V p) {
+            double c = Math.cos(pitch), s = Math.sin(pitch);
+            return V.of(p.x, (p.y - by) * c + p.z * s + by, p.z * c - (p.y - by) * s);
+        }
+
+        V turned(V p) {
+            double c = Math.cos(fall), s = Math.sin(fall);
+            return V.of(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+        }
+
+        V g(V p) {
+            V q = turned(p);
+            double x = q.x, y = q.y;
+            if (fall != 0) {
+                y = Math.max(y, 0.02);
+                x += b.over * Math.sin(fall);
+            }
+            return left.mul(x).add(V.UP, y).add(fwd, q.z);
+        }
+
+        V w(V p) {
+            return g(rocked(p));
+        }
+
+        /** A direction, or the axis of an ellipsoid. */
+        V d(V p) {
+            double c = Math.cos(pitch), s = Math.sin(pitch);
+            V q = turned(V.of(p.x, p.y * c + p.z * s, p.z * c - p.y * s));
+            return left.mul(q.x).add(V.UP, q.y).add(fwd, q.z);
+        }
+
+        V d(double x, double y, double z) {
+            return d(V.of(x, y, z));
+        }
+
+        /** A point on the head: to its left, above it, and out along the muzzle. */
+        V onHead(double x, double y, double z) {
+            return w(head.add(side, x).add(crown, y).add(look, z));
+        }
+
+        V headAxis(double x, double y, double z) {
+            return d(side.mul(x).add(crown, y).add(look, z));
+        }
+    }
+
+    private static double ease(double x) {
+        double k = Math.max(0, Math.min(1, x));
+        return k * k * (3 - 2 * k);
+    }
+
+    private static V swing(V p, double yaw) {
+        double c = Math.cos(yaw), s = Math.sin(yaw);
+        return V.of(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
+    }
+
+    /** When in the cycle each foot comes down: left fore, right fore, left hind, right hind. */
+    private static final double[][] FOOTFALL = {
+        // A walk is four beats, hind foot then the fore on the same side.
+        {0.25, 0.75, 0.00, 0.50},
+        // A trot is two, the legs moving in diagonal pairs.
+        {0.00, 0.50, 0.50, 0.00}};
+    /** A gallop: the hind pair, then the fore pair, then nothing on the ground. */
+    private static final double[] GALLOP = {0.44, 0.54, 0.00, 0.09};
+
+    /** Model units covered in one cycle of the legs, so that a foot on the ground stays where it is. */
+    private static double ground(Build b, boolean running) {
+        return running ? 2 * b.leap / b.leapDown : 2 * b.step / b.down;
+    }
+
+    /** Kinds of beast, for {@link #ticks}. */
+    public enum Beast { SHEEP, DEER, WOLF, DOG, MULE }
+
+    /** Ticks of the leg cycle to a unit of ground for a beast drawn at the given size. */
+    public static float ticks(Beast kind, boolean running, float size) {
+        Build b = kind == Beast.SHEEP ? SHEEP : kind == Beast.DEER ? DEER : kind == Beast.WOLF ? WOLF
+                : kind == Beast.DOG ? DOG : MULE_BUILD;
+        return (float) (Anim.WALK.cycle / (ground(b, running) * size));
+    }
+
+    private static Pose pose(Build b, Anim anim, int frame, int direction) {
+        Pose p = new Pose(b, direction);
+        double t = frame / (double) anim.frames;
+        double fore = 0, hind = 0;
+        double step = 0, down = 1, lift = 0;
+        double[] falls = FOOTFALL[b.gait];
+        double low = 0, sleep = 0, yaw = 0;
+        V nibble = V.ZERO;
+        p.by = b.stand;
         switch (anim) {
             case WALK:
-                stride = 0.13;
-                bodyY = 0.52 + 0.015 * Math.cos(2 * ph);
+                step = b.step;
+                down = b.down;
+                lift = b.lift;
+                // The body rises over each supporting leg, twice a cycle,
+                // and rolls the tail from side to side.
+                p.by += b.lift * 0.16 * Math.cos(4 * Math.PI * (t - 0.06));
+                p.wag = 0.6 * Math.sin(2 * Math.PI * t);
+                nibble = V.of(0, -b.nod * Math.cos(4 * Math.PI * (t - 0.32)), b.nod * 0.5 * Math.sin(4 * Math.PI * t));
                 break;
+            case RUN: {
+                step = b.leap;
+                down = b.leapDown;
+                lift = b.leapLift;
+                falls = GALLOP;
+                p.by += b.bounce * (0.5 + 0.5 * Math.cos(2 * Math.PI * (t - 0.90)));
+                p.pitch = b.rock * Math.sin(2 * Math.PI * (t + 0.05));
+                p.stretch = 1 + 0.07 * Math.cos(2 * Math.PI * (t - 0.40));
+                p.stream = 1;
+                nibble = V.of(0, -b.nod * Math.sin(2 * Math.PI * (t + 0.05)), 0.03 * Math.cos(2 * Math.PI * (t - 0.40)));
+                break;
+            }
             case GRAZE:
-                headDown = 1;
-                bodyY = 0.50;
-                stride = 0;
+                if (frame < 4) {
+                    low = ease((frame + 1) / 5.0);
+                } else {
+                    // Head down: a tuft here, a tuft there, a tug at each.
+                    double k = (frame - 4) / 8.0 * 2 * Math.PI;
+                    low = 1;
+                    nibble = V.of(0.06 * Math.sin(k), 0.018 * Math.cos(2 * k), 0.02 * Math.sin(2 * k));
+                    p.wag = Math.sin(2 * k);
+                }
+                break;
+            case IDLE: {
+                double k = (frame & 3) / 3.0;
+                yaw = (frame < 4 ? 1 : -1) * 0.75 * ease(k);
+                p.flick = (frame & 3) == 1 ? 1 : 0;
+                p.wag = frame < 4 ? k : -k;
+                break;
+            }
+            case DOWN: {
+                double k = (frame + 1) / (anim.frames + 1.0);
+                double first = ease(k * 1.7), second = ease((k - 0.35) * 1.55);
+                fore = b.paws ? second : first;
+                hind = b.paws ? first : second;
+                break;
+            }
+            case LIE:
+                fore = 1;
+                hind = 1;
+                if (frame < 4) {
+                    // Chewing the cud, or panting.
+                    nibble = V.of(0.012 * Math.sin(frame * Math.PI / 2), 0.012 * Math.cos(frame * Math.PI / 2), 0);
+                    p.flick = frame == 2 ? 1 : 0;
+                } else {
+                    sleep = ease((frame - 3) / 4.0);
+                }
                 break;
             case DEATH:
-                fall = topple(t) * Math.PI / 2 * 0.95;
-                bodyY = 0.52 - 0.18 * topple(t);
+                p.fall = topple(t) * Math.PI / 2 * 0.95;
+                p.by -= b.drop * topple(t);
                 break;
             default:
                 break;
         }
-        final double tip = fall;
-        final double cf = Math.cos(fall), sf = Math.sin(fall);
-        final V fw = fwd, lf = left;
-        // Tip over onto the left side when dying.
-        java.util.function.Function<V, V> w = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            if (tip != 0) {
-                y = Math.max(y, 0.02);
-                x = x + 0.25 * Math.sin(tip);
-            }
-            return lf.mul(x).add(V.UP, y).add(fw, p.z);
-        };
-        java.util.function.Function<V, V> wd = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            return lf.mul(x).add(V.UP, y).add(fw, p.z);
-        };
-
-        // Legs.
-        double[][] hips = {{0.12, 0.08}, {-0.12, 0.08}, {0.12, -0.33}, {-0.12, -0.33}};
-        for (int i = 0; i < 4; i++) {
-            double lp = ph + legPhase[i];
-            double z = hips[i][1] + stride * Math.sin(lp);
-            double lift = stride > 0 ? 0.07 * Math.max(0, Math.cos(lp)) : 0;
-            V hip = V.of(hips[i][0], bodyY - 0.05, hips[i][1]);
-            V foot = V.of(hips[i][0] * 0.95, 0.03 + lift, z);
-            V knee = hip.lerp(foot, 0.5).add(V.of(0, 0, i < 2 ? 0.035 : -0.04));
-            r.capsule(w.apply(hip), w.apply(knee), 0.042, 0.03, LEG);
-            r.capsule(w.apply(knee), w.apply(foot), 0.03, 0.025, LEG);
+        double foreY = b.stand + (b.lie - b.stand) * fore, hindY = b.stand + (b.lie - b.stand) * hind;
+        if (fore + hind > 0) {
+            p.by = (foreY + hindY) / 2;
+            p.pitch = Math.asin(Math.max(-0.7, Math.min(0.7, (foreY - hindY) / (b.foreZ - b.hindZ))));
         }
-        // Body and fleece.
-        V c = V.of(0, bodyY + 0.12, -0.12);
-        r.ellipsoid(w.apply(c), wd.apply(V.of(0.24, 0, 0)), wd.apply(V.of(0, 0.21, 0)),
-                wd.apply(V.of(0, 0, 0.38)), WOOL);
-        r.sphere(w.apply(c.add(V.of(0, 0.12, 0.12))), 0.17, WOOL);
-        r.sphere(w.apply(c.add(V.of(0, 0.10, -0.18))), 0.16, WOOL);
-        // Neck and head; grazing drops it to the grass.
-        double bob = anim == Anim.GRAZE ? 0.02 * Math.sin(ph * 2) : 0;
-        V neck = V.of(0, bodyY + 0.24, 0.20);
-        V head = headDown > 0 ? V.of(0, 0.16 + bob, 0.46) : V.of(0, bodyY + 0.36, 0.38);
-        r.capsule(w.apply(neck), w.apply(head.lerp(neck, 0.3)), 0.11, 0.08, WOOL);
-        V hd = head.sub(neck).norm();
-        r.ellipsoid(w.apply(head), wd.apply(V.of(0.075, 0, 0)), wd.apply(V.of(0, 0.08, 0)),
-                wd.apply(hd.mul(0.12)), FACE);
-        r.sphere(w.apply(head.add(V.of(0, 0.07, -0.02))), 0.075, WOOL);
-        for (int e = -1; e <= 1; e += 2) {
-            V ear = head.add(V.of(e * 0.07, 0.04, -0.03));
-            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.09, -0.02, -0.02))), 0.025, 0.02, EAR);
+
+        for (int i = 0; i < 4; i++) {
+            boolean front = i < 2;
+            double sideX = (i % 2 == 0 ? 1 : -1) * (front ? b.foreX : b.hindX);
+            double hz = front ? b.foreZ : b.hindZ;
+            double folded = front ? fore : hind;
+            double z = 0, up = 0;
+            if (step > 0) {
+                double u = t - falls[i];
+                u -= Math.floor(u);
+                if (u < down) {
+                    z = step * (1 - 2 * u / down);
+                } else {
+                    double q = (u - down) / (1 - down);
+                    z = step * (2 * ease(q) - 1);
+                    up = lift * Math.sin(Math.PI * q);
+                }
+            }
+            V hip = p.rocked(V.of(sideX, p.by - 0.05, hz * p.stretch));
+            V foot = V.of(sideX * 0.92, 0.03 + up, hz * p.stretch + z);
+            // The more a leg is picked up, the more it bends.
+            double bend = 1 + 3 * up;
+            V joint = hip.lerp(foot, 0.5).add(V.of(0, up * 0.35, (front ? b.knee : b.hock) * bend));
+            if (folded > 0) {
+                V lyingFoot, lyingJoint;
+                if (b.paws && front) {
+                    lyingFoot = V.of(sideX * 1.05, 0.03, hz + 0.24);
+                    lyingJoint = V.of(sideX * 1.25, 0.05, hz + 0.02);
+                } else if (front) {
+                    // Knees forward, the hooves tucked back under the chest.
+                    lyingFoot = V.of(sideX * 0.8, 0.03, hz - 0.02);
+                    lyingJoint = V.of(sideX * 1.2, 0.05, hz + 0.16);
+                } else {
+                    lyingFoot = V.of(sideX * 1.9, 0.03, hz + 0.24);
+                    lyingJoint = V.of(sideX * 1.8, 0.07, hz + 0.02);
+                }
+                foot = foot.lerp(lyingFoot, folded);
+                joint = joint.lerp(lyingJoint, folded);
+            }
+            p.hip[i] = hip;
+            p.joint[i] = joint;
+            p.foot[i] = foot;
+        }
+
+        p.neck = V.of(b.neck.x, p.by + b.neck.y, b.neck.z * p.stretch);
+        V head = V.of(b.carry.x, p.by + b.carry.y, b.carry.z * p.stretch);
+        V look = b.look;
+        if (low > 0) {
+            head = head.lerp(b.feed, low);
+            look = look.lerp(b.feedLook, low).norm();
+        }
+        if (sleep > 0) {
+            head = head.lerp(b.sleep, sleep);
+            look = look.lerp(b.sleepLook, sleep).norm();
+        }
+        if (yaw != 0) {
+            head = p.neck.add(swing(head.sub(p.neck), yaw * 0.55));
+            look = swing(look, yaw);
+        }
+        p.head = head.add(nibble);
+        p.look = look;
+        p.side = V.UP.cross(look).norm();
+        p.crown = look.cross(p.side).norm();
+        return p;
+    }
+
+    private static void legs(Raster r, Pose p, double foreTop, double hindTop, double mid, double low, Mat m, Mat hoof) {
+        for (int i = 0; i < 4; i++) {
+            r.capsule(p.g(p.hip[i]), p.g(p.joint[i]), i < 2 ? foreTop : hindTop, mid, m);
+            r.capsule(p.g(p.joint[i]), p.g(p.foot[i]), mid, low, m);
+            if (hoof != null) {
+                r.sphere(p.g(p.foot[i]), low * 1.25, hoof);
+            }
         }
     }
+
+    // ---------------------------------------------------------------- sheep
+
+    private static final Build SHEEP = new Build();
+
+    static {
+        Build b = SHEEP;
+        b.stand = 0.52;
+        b.lie = 0.11;
+        b.drop = 0.18;
+        b.over = 0.25;
+        b.foreX = b.hindX = 0.12;
+        b.foreZ = 0.08;
+        b.hindZ = -0.33;
+        b.step = 0.15;
+        b.down = 0.62;
+        b.lift = 0.08;
+        b.leap = 0.23;
+        b.leapDown = 0.38;
+        b.leapLift = 0.13;
+        b.bounce = 0.09;
+        b.rock = 0.13;
+        b.knee = 0.035;
+        b.hock = -0.04;
+        b.nod = 0.018;
+        b.neck = V.of(0, 0.24, 0.20);
+        b.carry = V.of(0, 0.36, 0.38);
+        b.feed = V.of(0, 0.16, 0.46);
+        b.sleep = V.of(0.10, 0.17, 0.40);
+        b.look = V.of(0, -0.30, 0.95).norm();
+        b.feedLook = V.of(0, -0.75, 0.66).norm();
+        b.sleepLook = V.of(0.45, -0.35, 0.80).norm();
+    }
+
+    public static void sheep(Raster r, Anim anim, int frame, int direction) {
+        Pose p = pose(SHEEP, anim, frame, direction);
+        legs(r, p, 0.042, 0.046, 0.03, 0.025, LEG, null);
+        // Body and fleece.
+        V c = V.of(0, p.by + 0.12, -0.12);
+        r.ellipsoid(p.w(c), p.d(0.24, 0, 0), p.d(0, 0.21, 0), p.d(0, 0, 0.38 * p.stretch), WOOL);
+        r.sphere(p.w(c.add(V.of(0, 0.12, 0.12))), 0.17, WOOL);
+        r.sphere(p.w(c.add(V.of(0, 0.10, -0.18))), 0.16, WOOL);
+        V dock = V.of(0, p.by + 0.17, -0.47 * p.stretch);
+        r.capsule(p.w(dock), p.w(dock.add(V.of(0.04 * p.wag, -0.13, -0.03 - 0.05 * p.stream))), 0.05, 0.035, WOOL);
+        r.capsule(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.3)), 0.11, 0.08, WOOL);
+        r.ellipsoid(p.w(p.head), p.headAxis(0.075, 0, 0), p.headAxis(0, 0.08, 0), p.headAxis(0, 0, 0.125), FACE);
+        r.sphere(p.onHead(0, 0.065, -0.04), 0.075, WOOL);
+        for (int e = -1; e <= 1; e += 2) {
+            double f = e > 0 ? p.flick : 0;
+            r.capsule(p.onHead(e * 0.07, 0.035, -0.04), p.onHead(e * 0.16, 0.01 + 0.07 * f, -0.06), 0.025, 0.02, EAR);
+        }
+    }
+
+    // ----------------------------------------------------------------- deer
 
     private static final Mat HIDE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         // Red-brown coat, paler under the belly and toward the rump.
@@ -144,111 +410,82 @@ public final class Animals {
     private static final Mat ANTLER = Mat.of(0xBFA982);
     private static final Mat MUZZLE = Mat.of(0x2B2420);
 
+    private static final Build DEER = new Build();
+
+    static {
+        Build b = DEER;
+        b.stand = 0.86;
+        b.lie = 0.12;
+        b.drop = 0.42;
+        b.over = 0.35;
+        b.foreX = b.hindX = 0.10;
+        b.foreZ = 0.30;
+        b.hindZ = -0.32;
+        b.step = 0.24;
+        b.down = 0.62;
+        b.lift = 0.13;
+        b.leap = 0.40;
+        b.leapDown = 0.32;
+        b.leapLift = 0.26;
+        b.bounce = 0.20;
+        b.rock = 0.17;
+        b.knee = 0.05;
+        b.hock = -0.12;
+        b.nod = 0.03;
+        b.neck = V.of(0, 0.22, 0.34);
+        b.carry = V.of(0, 0.62, 0.55);
+        b.feed = V.of(0, 0.18, 0.70);
+        b.sleep = V.of(0.20, 0.36, 0.48);
+        b.look = V.of(0, -0.25, 1).norm();
+        b.feedLook = V.of(0, -0.6, 0.8).norm();
+        b.sleepLook = V.of(0.9, -0.35, 0.15).norm();
+    }
+
     /**
      * A red deer on long two-bone legs. Taller and slighter than a sheep,
-     * neck carried high; a stag wears antlers. WALK is drawn as a bounding
-     * run - deer in this game are mostly seen leaving.
+     * neck carried high; a stag wears antlers. It walks on four beats and
+     * runs in bounds, all four feet off the ground at the top.
      */
     public static void deer(Raster r, Anim anim, int frame, int direction, boolean stag) {
-        V fwd = View.facing(direction);
-        V left = V.UP.cross(fwd).norm();
-        double t = frame / (double) anim.frames;
-        double ph = t * 2 * Math.PI;
-
-        double fall = 0;
-        double bodyY = 0.86;
-        double headDown = 0;
-        double stride = 0;
-        double pitch = 0;
-        switch (anim) {
-            case WALK:
-                stride = 0.24;
-                bodyY = 0.88 + 0.06 * Math.max(0, Math.sin(ph));
-                pitch = 0.10 * Math.sin(ph);
-                break;
-            case GRAZE:
-                headDown = 1;
-                break;
-            case DEATH:
-                fall = topple(t) * Math.PI / 2 * 0.95;
-                bodyY = 0.86 - 0.42 * topple(t);
-                break;
-            default:
-                break;
-        }
-        final double tip = fall;
-        final double cf = Math.cos(fall), sf = Math.sin(fall);
-        final double cp = Math.cos(pitch), sp = Math.sin(pitch);
-        final V fw = fwd, lf = left;
-        final double by = bodyY;
-        java.util.function.Function<V, V> w = p -> {
-            // Bounding: the body rocks nose-up, nose-down about its middle.
-            double py = (p.y - by) * cp + p.z * sp + by;
-            double pz = p.z * cp - (p.y - by) * sp;
-            double x = p.x * cf - py * sf;
-            double y = p.x * sf + py * cf;
-            if (tip != 0) {
-                y = Math.max(y, 0.02);
-                x = x + 0.35 * Math.sin(tip);
-            }
-            return lf.mul(x).add(V.UP, y).add(fw, pz);
-        };
-        java.util.function.Function<V, V> wd = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            return lf.mul(x).add(V.UP, y).add(fw, p.z);
-        };
-
-        // Legs: fore pair and hind pair move together in a bound.
-        double[][] hips = {{0.10, 0.30}, {-0.10, 0.30}, {0.10, -0.32}, {-0.10, -0.32}};
-        double[] legPhase = anim == Anim.WALK ? new double[]{0, 0.35, Math.PI, Math.PI + 0.35}
-                : new double[]{0, Math.PI, Math.PI, 0};
-        for (int i = 0; i < 4; i++) {
-            double lp = ph + legPhase[i];
-            boolean fore = i < 2;
-            double z = hips[i][1] + stride * Math.sin(lp);
-            double lift = stride > 0 ? 0.16 * Math.max(0, Math.cos(lp)) : 0;
-            V hip = V.of(hips[i][0], bodyY - 0.06, hips[i][1]);
-            V foot = V.of(hips[i][0] * 0.9, 0.03 + lift, z);
-            // Hocks bend back, knees forward: the hind leg's zig-zag is what
-            // reads as a deer and not a horse.
-            V knee = hip.lerp(foot, 0.48).add(V.of(0, 0, fore ? 0.05 : -0.12));
-            r.capsule(w.apply(hip), w.apply(knee), fore ? 0.05 : 0.07, 0.03, HIDE);
-            r.capsule(w.apply(knee), w.apply(foot), 0.028, 0.02, HIDE);
-            r.sphere(w.apply(foot), 0.028, HOOF);
-        }
+        Pose p = pose(DEER, anim, frame, direction);
+        // The hind leg's zig-zag is what reads as a deer and not a horse.
+        legs(r, p, 0.05, 0.07, 0.03, 0.021, HIDE, HOOF);
         // Body: deep chest, tucked waist.
-        r.ellipsoid(w.apply(V.of(0, bodyY + 0.10, -0.02)), wd.apply(V.of(0.17, 0, 0)),
-                wd.apply(V.of(0, 0.19, 0)), wd.apply(V.of(0, 0, 0.44)), HIDE);
-        r.sphere(w.apply(V.of(0, bodyY + 0.12, 0.26)), 0.17, HIDE);
-        r.sphere(w.apply(V.of(0, bodyY + 0.12, -0.36)), 0.14, RUMP);
-        r.sphere(w.apply(V.of(0, bodyY + 0.20, -0.47)), 0.05, RUMP);
+        double by = p.by, s = p.stretch;
+        r.ellipsoid(p.w(V.of(0, by + 0.10, -0.02)), p.d(0.17, 0, 0), p.d(0, 0.19, 0), p.d(0, 0, 0.44 * s), HIDE);
+        r.sphere(p.w(V.of(0, by + 0.12, 0.26 * s)), 0.17, HIDE);
+        r.sphere(p.w(V.of(0, by + 0.12, -0.36 * s)), 0.14, RUMP);
+        // The scut goes up white when it runs.
+        V scut = V.of(0, by + 0.20, -0.47 * s);
+        r.capsule(p.w(scut), p.w(scut.add(V.of(0.03 * p.wag, -0.06 + 0.15 * p.stream, -0.04))), 0.05, 0.04, RUMP);
         // Neck up and forward; grazing brings the muzzle to the grass.
-        V neck = V.of(0, bodyY + 0.22, 0.34);
-        V head = headDown > 0 ? V.of(0, 0.18 + 0.02 * Math.sin(ph * 2), 0.70)
-                : V.of(0, bodyY + 0.62, 0.55);
-        r.capsule(w.apply(neck), w.apply(head.lerp(neck, 0.25)), 0.10, 0.06, HIDE);
-        V hd = headDown > 0 ? V.of(0, -0.6, 0.8).norm() : V.of(0, -0.25, 1).norm();
-        r.ellipsoid(w.apply(head), wd.apply(V.of(0.06, 0, 0)), wd.apply(V.of(0, 0.07, 0)),
-                wd.apply(hd.mul(0.14)), HIDE);
-        r.sphere(w.apply(head.add(hd.mul(0.13))), 0.035, MUZZLE);
+        r.capsule(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.08)), 0.10, 0.055, HIDE);
+        r.ellipsoid(p.w(p.head), p.headAxis(0.06, 0, 0), p.headAxis(0, 0.07, 0), p.headAxis(0, 0, 0.14), HIDE);
+        r.sphere(p.onHead(0, 0, 0.13), 0.035, MUZZLE);
         for (int e = -1; e <= 1; e += 2) {
-            V ear = head.add(V.of(e * 0.05, 0.06, -0.06));
-            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.10, 0.06, -0.03))), 0.03, 0.015, HIDE);
+            double f = e > 0 ? p.flick : 0;
+            r.capsule(p.onHead(e * 0.05, 0.06, -0.06), p.onHead(e * (0.15 - 0.05 * f), 0.12, -0.09 + 0.10 * f),
+                    0.03, 0.015, HIDE);
         }
         if (stag) {
             for (int e = -1; e <= 1; e += 2) {
-                V base = head.add(V.of(e * 0.035, 0.07, -0.04));
+                V base = V.of(e * 0.035, 0.07, -0.04);
                 V mid = base.add(V.of(e * 0.10, 0.20, -0.06));
                 V top = mid.add(V.of(e * 0.06, 0.18, 0.02));
-                r.capsule(w.apply(base), w.apply(mid), 0.02, 0.016, ANTLER);
-                r.capsule(w.apply(mid), w.apply(top), 0.016, 0.01, ANTLER);
-                r.capsule(w.apply(mid.lerp(base, 0.4)), w.apply(mid.lerp(base, 0.4).add(V.of(0, 0.06, 0.12))),
-                        0.012, 0.008, ANTLER);
-                r.capsule(w.apply(mid), w.apply(mid.add(V.of(e * 0.02, 0.07, 0.10))), 0.012, 0.008, ANTLER);
+                V fork = mid.lerp(base, 0.4);
+                antler(r, p, base, mid, 0.02, 0.016);
+                antler(r, p, mid, top, 0.016, 0.01);
+                antler(r, p, fork, fork.add(V.of(0, 0.06, 0.12)), 0.012, 0.008);
+                antler(r, p, mid, mid.add(V.of(e * 0.02, 0.07, 0.10)), 0.012, 0.008);
             }
         }
     }
+
+    private static void antler(Raster r, Pose p, V a, V b, double ra, double rb) {
+        r.capsule(p.onHead(a.x, a.y, a.z), p.onHead(b.x, b.y, b.z), ra, rb, ANTLER);
+    }
+
+    // ----------------------------------------------------------------- mule
 
     private static final Mat MULE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         // Mouse-grey coat, pale muzzle and belly, a dark stripe down the back.
@@ -269,86 +506,73 @@ public final class Animals {
     });
     private static final Mat BALE = Mat.of(0x8C7A58);
     private static final Mat STRAP = Mat.of(0x3C2A1C);
+    private static final Mat BRASS = Mat.metal(0xC79A3C);
+
+    private static final Build MULE_BUILD = new Build();
+
+    static {
+        Build b = MULE_BUILD;
+        b.stand = 0.70;
+        b.lie = 0.12;
+        b.drop = 0.30;
+        b.foreX = b.hindX = 0.11;
+        b.foreZ = 0.26;
+        b.hindZ = -0.30;
+        b.step = 0.21;
+        b.down = 0.64;
+        b.lift = 0.10;
+        b.leap = 0.30;
+        b.leapDown = 0.38;
+        b.leapLift = 0.16;
+        b.bounce = 0.08;
+        b.rock = 0.08;
+        b.knee = 0.03;
+        b.hock = -0.05;
+        b.nod = 0.045;
+        b.neck = V.of(0, 0.18, 0.32);
+        b.carry = V.of(0, 0.40, 0.56);
+        b.feed = V.of(0, 0.20, 0.66);
+        b.sleep = V.of(0, 0.60, 0.62);
+        b.look = V.of(0, -0.35, 1).norm();
+        b.feedLook = V.of(0, -0.7, 0.7).norm();
+        b.sleepLook = V.of(0, -0.6, 0.8).norm();
+    }
 
     /**
-     * A pedlar's pack mule: a stocky little horse with long ears, straight
-     * legs and a wicker pannier slung on either side, a bale roped on top.
+     * A pedlar's pack mule: a stocky little horse with long ears, short
+     * sturdy legs and a wicker pannier slung on either side, a bale roped on
+     * top. It plods on four beats, nodding, and its load rolls with it.
      */
     public static void mule(Raster r, Anim anim, int frame, int direction) {
-        V fwd = View.facing(direction);
-        V left = V.UP.cross(fwd).norm();
-        double t = frame / (double) anim.frames;
-        double ph = t * 2 * Math.PI;
-        double fall = 0;
-        double bodyY = 0.70;
-        double headDown = 0;
-        double stride = 0;
-        switch (anim) {
-            case WALK:
-                stride = 0.16;
-                bodyY = 0.70 + 0.02 * Math.cos(2 * ph);
-                break;
-            case GRAZE:
-                headDown = 1;
-                break;
-            case DEATH:
-                fall = topple(t) * Math.PI / 2 * 0.95;
-                bodyY = 0.70 - 0.30 * topple(t);
-                break;
-            default:
-                break;
-        }
-        final double cf = Math.cos(fall), sf = Math.sin(fall);
-        final V fw = fwd, lf = left;
-        java.util.function.Function<V, V> w = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            return lf.mul(x).add(V.UP, Math.max(y, 0.02)).add(fw, p.z);
-        };
-        java.util.function.Function<V, V> wd = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            return lf.mul(x).add(V.UP, y).add(fw, p.z);
-        };
-        // Legs: a steady walk, diagonal pairs together.
-        double[][] hips = {{0.11, 0.26}, {-0.11, 0.26}, {0.11, -0.30}, {-0.11, -0.30}};
-        double[] legPhase = {0, Math.PI, Math.PI, 0};
-        for (int i = 0; i < 4; i++) {
-            double lp = ph + legPhase[i];
-            double z = hips[i][1] + stride * Math.sin(lp);
-            double lift = stride > 0 ? 0.08 * Math.max(0, Math.cos(lp)) : 0;
-            V hip = V.of(hips[i][0], bodyY - 0.05, hips[i][1]);
-            V foot = V.of(hips[i][0], 0.03 + lift, z);
-            r.capsule(w.apply(hip), w.apply(foot), 0.055, 0.035, MULE);
-            r.sphere(w.apply(foot), 0.035, HOOF);
-        }
+        Pose p = pose(MULE_BUILD, anim, frame, direction);
+        double by = p.by;
+        legs(r, p, 0.058, 0.066, 0.042, 0.032, MULE, HOOF);
         // Barrel of a body.
-        r.ellipsoid(w.apply(V.of(0, bodyY + 0.10, -0.02)), wd.apply(V.of(0.19, 0, 0)),
-                wd.apply(V.of(0, 0.19, 0)), wd.apply(V.of(0, 0, 0.42)), MULE);
+        r.ellipsoid(p.w(V.of(0, by + 0.10, -0.02)), p.d(0.19, 0, 0), p.d(0, 0.19, 0), p.d(0, 0, 0.42), MULE);
         // Neck carried low and forward, a big head with long ears.
-        V neck = V.of(0, bodyY + 0.18, 0.32);
-        V head = headDown > 0 ? V.of(0, 0.16 + 0.02 * Math.sin(ph * 2), 0.64)
-                : V.of(0, bodyY + 0.40, 0.56);
-        r.capsule(w.apply(neck), w.apply(head), 0.11, 0.08, MULE);
-        V hd = headDown > 0 ? V.of(0, -0.7, 0.7).norm() : V.of(0, -0.35, 1).norm();
-        r.capsule(w.apply(head), w.apply(head.add(hd.mul(0.20))), 0.08, 0.065, MULE);
-        r.sphere(w.apply(head.add(hd.mul(0.22))), 0.06, RUMP);
+        r.capsule(p.w(p.neck), p.w(p.head), 0.11, 0.08, MULE);
+        r.capsule(p.w(p.head), p.onHead(0, 0, 0.20), 0.08, 0.065, MULE);
+        r.sphere(p.onHead(0, 0, 0.22), 0.06, RUMP);
         for (int e = -1; e <= 1; e += 2) {
-            V ear = head.add(V.of(e * 0.05, 0.05, -0.04));
-            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.06, 0.20, -0.06))), 0.03, 0.018, MULE);
+            double f = e > 0 ? p.flick : 0;
+            r.capsule(p.onHead(e * 0.05, 0.05, -0.04), p.onHead(e * (0.11 + 0.06 * f), 0.25 - 0.06 * f, -0.08 - 0.08 * f),
+                    0.03, 0.018, MULE);
         }
-        r.capsule(w.apply(V.of(0, bodyY + 0.12, -0.42)), w.apply(V.of(0, bodyY - 0.18, -0.50)), 0.025, 0.04, MUZZLE);
+        // The bell under its throat, which is heard before the pedlar is seen.
+        V throat = p.neck.lerp(p.head, 0.55).add(V.of(0, -0.13, 0.02));
+        r.sphere(p.w(throat), 0.035, BRASS);
+        r.capsule(p.w(V.of(0, by + 0.12, -0.42)), p.w(V.of(0.11 * p.wag, by - 0.18, -0.50)), 0.025, 0.04, MUZZLE);
         // Panniers either side, the bale between them, a strap round the girth.
+        double roll = anim == Anim.WALK ? 0.018 * p.wag : 0;
         for (int e = -1; e <= 1; e += 2) {
-            V c = V.of(e * 0.27, bodyY + 0.02, -0.02);
-            r.box(w.apply(c), wd.apply(V.of(0.07, 0, 0)),
-                    wd.apply(V.of(0, 0.14, 0)),
-                    wd.apply(V.of(0, 0, 0.17)), PANNIER);
+            V c = V.of(e * 0.27, by + 0.02 + e * roll, -0.02);
+            r.box(p.w(c), p.d(0.07, 0, 0), p.d(0, 0.14, 0), p.d(0, 0, 0.17), PANNIER);
         }
-        r.ellipsoid(w.apply(V.of(0, bodyY + 0.33, -0.02)), wd.apply(V.of(0.15, 0, 0)),
-                wd.apply(V.of(0, 0.09, 0)), wd.apply(V.of(0, 0, 0.20)), BALE);
-        r.capsule(w.apply(V.of(0.2, bodyY + 0.12, 0.10)), w.apply(V.of(-0.2, bodyY + 0.12, 0.10)), 0.02, STRAP);
+        r.ellipsoid(p.w(V.of(roll, by + 0.33, -0.02)), p.d(0.15, 0, 0), p.d(0, 0.09, 0), p.d(0, 0, 0.20), BALE);
+        r.capsule(p.w(V.of(0.2, by + 0.12, 0.10)), p.w(V.of(-0.2, by + 0.12, 0.10)), 0.02, STRAP);
     }
+
+    // ------------------------------------------------------- wolf and dog
 
     private static final Mat PELT = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         // Grey with a darker saddle and a pale belly and throat.
@@ -363,87 +587,140 @@ public final class Animals {
     private static final Mat NOSE = Mat.of(0x1C1A18);
     private static final Mat EYE = Mat.of(0xD8B040);
 
+    private static final Build WOLF = new Build();
+
+    static {
+        Build b = WOLF;
+        b.stand = 0.56;
+        b.lie = 0.10;
+        b.drop = 0.26;
+        b.over = 0.25;
+        b.foreX = b.hindX = 0.09;
+        b.foreZ = 0.27;
+        b.hindZ = -0.30;
+        b.step = 0.22;
+        b.down = 0.50;
+        b.lift = 0.10;
+        b.gait = TROTTING;
+        b.leap = 0.37;
+        b.leapDown = 0.32;
+        b.leapLift = 0.16;
+        b.bounce = 0.08;
+        b.rock = 0.13;
+        b.knee = 0.04;
+        b.hock = -0.09;
+        b.paws = true;
+        b.nod = 0.015;
+        b.neck = V.of(0, 0.16, 0.34);
+        b.carry = V.of(0, 0.30, 0.56);
+        b.feed = V.of(0, 0.20, 0.62);
+        b.sleep = V.of(0.04, 0.12, 0.60);
+        b.look = V.of(0, -0.15, 1).norm();
+        b.feedLook = V.of(0, -0.7, 0.7).norm();
+        b.sleepLook = V.of(0.15, -0.05, 1).norm();
+    }
+
     /**
      * A grey wolf: long low body, deep chest, pointed ears and muzzle, the
-     * tail carried low. WALK is a loping trot; GRAZE is head down, feeding
-     * or following a scent.
+     * tail carried low. It travels at a trot, gallops at its prey, and
+     * GRAZE is head down, feeding or following a scent.
      */
     public static void wolf(Raster r, Anim anim, int frame, int direction) {
-        V fwd = View.facing(direction);
-        V left = V.UP.cross(fwd).norm();
-        double t = frame / (double) anim.frames;
-        double ph = t * 2 * Math.PI;
-        double fall = 0;
-        double bodyY = 0.56;
-        double stride = 0;
-        boolean down = false;
-        switch (anim) {
-            case WALK:
-                stride = 0.20;
-                bodyY = 0.57 + 0.03 * Math.cos(2 * ph);
-                break;
-            case GRAZE:
-                down = true;
-                break;
-            case DEATH:
-                fall = topple(t) * Math.PI / 2 * 0.95;
-                bodyY = 0.56 - 0.26 * topple(t);
-                break;
-            default:
-                break;
-        }
-        final double tip = fall;
-        final double cf = Math.cos(fall), sf = Math.sin(fall);
-        final V fw = fwd, lf = left;
-        java.util.function.Function<V, V> w = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            if (tip != 0) {
-                y = Math.max(y, 0.02);
-                x = x + 0.25 * Math.sin(tip);
-            }
-            return lf.mul(x).add(V.UP, y).add(fw, p.z);
-        };
-        java.util.function.Function<V, V> wd = p -> {
-            double x = p.x * cf - p.y * sf;
-            double y = p.x * sf + p.y * cf;
-            return lf.mul(x).add(V.UP, y).add(fw, p.z);
-        };
-        double[][] hips = {{0.09, 0.27}, {-0.09, 0.27}, {0.09, -0.30}, {-0.09, -0.30}};
-        double[] legPhase = {0, Math.PI, Math.PI, 0};
-        for (int i = 0; i < 4; i++) {
-            boolean fore = i < 2;
-            double lp = ph + legPhase[i];
-            double z = hips[i][1] + stride * Math.sin(lp);
-            double lift = stride > 0 ? 0.10 * Math.max(0, Math.cos(lp)) : 0;
-            V hip = V.of(hips[i][0], bodyY - 0.04, hips[i][1]);
-            V foot = V.of(hips[i][0] * 0.9, 0.03 + lift, z);
-            V knee = hip.lerp(foot, 0.5).add(V.of(0, 0, fore ? 0.04 : -0.09));
-            r.capsule(w.apply(hip), w.apply(knee), fore ? 0.05 : 0.06, 0.03, PELT);
-            r.capsule(w.apply(knee), w.apply(foot), 0.03, 0.025, PELT);
-        }
+        Pose p = pose(WOLF, anim, frame, direction);
+        double by = p.by, s = p.stretch;
+        legs(r, p, 0.05, 0.06, 0.03, 0.025, PELT, null);
         // Chest deep, loins narrow; a ruff over the shoulders.
-        r.ellipsoid(w.apply(V.of(0, bodyY + 0.08, 0.0)), wd.apply(V.of(0.17, 0, 0)),
-                wd.apply(V.of(0, 0.16, 0)), wd.apply(V.of(0, 0, 0.42)), PELT);
-        r.sphere(w.apply(V.of(0, bodyY + 0.11, 0.24)), 0.19, PELT);
-        // Tail low and bushy, swinging with the gait.
-        double sway = stride > 0 ? 0.06 * Math.sin(ph) : 0;
-        V tailBase = V.of(0, bodyY + 0.12, -0.38);
-        V tailTip = V.of(sway, bodyY - 0.18, -0.62);
-        r.capsule(w.apply(tailBase), w.apply(tailTip), 0.06, 0.035, PELT);
+        r.ellipsoid(p.w(V.of(0, by + 0.08, 0.0)), p.d(0.17, 0, 0), p.d(0, 0.16, 0), p.d(0, 0, 0.42 * s), PELT);
+        r.sphere(p.w(V.of(0, by + 0.11, 0.24 * s)), 0.19, PELT);
+        // Tail low and bushy, swinging with the gait, straight out at a run.
+        V root = V.of(0, by + 0.12, -0.38 * s);
+        V tip = root.add(V.of(0.08 * p.wag, -0.30 + 0.27 * p.stream, -0.24 - 0.14 * p.stream));
+        r.capsule(p.w(root), p.g(grounded(p.rocked(tip))), 0.06, 0.035, PELT);
         // Head: forward and level, or down at the ground.
-        V neck = V.of(0, bodyY + 0.16, 0.34);
-        V head = down ? V.of(0, 0.20, 0.62) : V.of(0, bodyY + 0.30, 0.56);
-        r.capsule(w.apply(neck), w.apply(head), 0.10, 0.08, PELT);
-        V hd = down ? V.of(0, -0.7, 0.7).norm() : V.of(0, -0.15, 1).norm();
-        r.sphere(w.apply(head), 0.09, PELT);
-        V snout = head.add(hd.mul(0.16));
-        r.capsule(w.apply(head), w.apply(snout), 0.055, 0.03, PELT);
-        r.sphere(w.apply(snout), 0.025, NOSE);
+        r.capsule(p.w(p.neck), p.w(p.head), 0.10, 0.08, PELT);
+        r.sphere(p.w(p.head), 0.09, PELT);
+        r.capsule(p.w(p.head), p.onHead(0, 0, 0.16), 0.055, 0.03, PELT);
+        r.sphere(p.onHead(0, 0, 0.16), 0.025, NOSE);
         for (int e = -1; e <= 1; e += 2) {
-            V ear = head.add(V.of(e * 0.05, 0.07, -0.03));
-            r.capsule(w.apply(ear), w.apply(ear.add(V.of(e * 0.02, 0.09, -0.01))), 0.03, 0.006, PELT);
-            r.sphere(w.apply(head.add(V.of(e * 0.045, 0.03, 0.06))), 0.012, EYE);
+            // Ears laid back at a run.
+            double back = 0.05 * p.stream + (e > 0 ? 0.04 * p.flick : 0);
+            r.capsule(p.onHead(e * 0.05, 0.07, -0.03), p.onHead(e * 0.07, 0.16 - back, -0.04 - back), 0.03, 0.006, PELT);
+            r.sphere(p.onHead(e * 0.045, 0.03, 0.06), 0.012, EYE);
+        }
+    }
+
+    /** A tail does not hang through the ground when its owner lies down. */
+    private static V grounded(V v) {
+        return V.of(v.x, Math.max(0.04, v.y), v.z);
+    }
+
+    /** Coat of the dog, coloured as it is drawn: no two villages keep quite the same one. */
+    private static final Mat COAT = Mat.team(0.92);
+    private static final Mat SOCKS = Mat.of(0xE6E0D2);
+
+    private static final Build DOG = new Build();
+
+    static {
+        Build b = DOG;
+        b.stand = 0.44;
+        b.lie = 0.07;
+        b.drop = 0.20;
+        b.over = 0.2;
+        b.foreX = b.hindX = 0.075;
+        b.foreZ = 0.20;
+        b.hindZ = -0.23;
+        b.step = 0.17;
+        b.down = 0.50;
+        b.lift = 0.08;
+        b.gait = TROTTING;
+        b.leap = 0.30;
+        b.leapDown = 0.32;
+        b.leapLift = 0.13;
+        b.bounce = 0.08;
+        b.rock = 0.15;
+        b.knee = 0.03;
+        b.hock = -0.07;
+        b.paws = true;
+        b.nod = 0.015;
+        b.neck = V.of(0, 0.13, 0.25);
+        b.carry = V.of(0, 0.30, 0.39);
+        b.feed = V.of(0, 0.15, 0.46);
+        b.sleep = V.of(0.03, 0.10, 0.46);
+        b.look = V.of(0, -0.12, 1).norm();
+        b.feedLook = V.of(0, -0.75, 0.66).norm();
+        b.sleepLook = V.of(0.1, -0.05, 1).norm();
+    }
+
+    /**
+     * A shepherd's dog: half the wolf it keeps away, long in the coat, with
+     * a white chest, blaze and socks, half-pricked ears and a plume of a tail.
+     */
+    public static void dog(Raster r, Anim anim, int frame, int direction) {
+        Pose p = pose(DOG, anim, frame, direction);
+        double by = p.by, s = p.stretch;
+        for (int i = 0; i < 4; i++) {
+            r.capsule(p.g(p.hip[i]), p.g(p.joint[i]), i < 2 ? 0.042 : 0.052, 0.028, COAT);
+            r.capsule(p.g(p.joint[i]), p.g(p.foot[i]), 0.026, 0.023, SOCKS);
+        }
+        r.ellipsoid(p.w(V.of(0, by + 0.07, -0.01)), p.d(0.13, 0, 0), p.d(0, 0.125, 0), p.d(0, 0, 0.32 * s), COAT);
+        r.sphere(p.w(V.of(0, by + 0.09, 0.17 * s)), 0.135, COAT);
+        // The white bib.
+        r.sphere(p.w(V.of(0, by + 0.06, 0.225 * s)), 0.105, SOCKS);
+        // The tail up and waving, or streaming out behind.
+        V root = V.of(0, by + 0.12, -0.30 * s);
+        V mid = root.add(V.of(0.07 * p.wag, 0.05 - 0.05 * p.stream, -0.13));
+        V tip = root.add(V.of(0.17 * p.wag, 0.17 - 0.16 * p.stream, -0.19 - 0.08 * p.stream));
+        r.capsule(p.w(root), p.w(mid), 0.035, 0.045, COAT);
+        r.capsule(p.w(mid), p.w(tip), 0.045, 0.02, SOCKS);
+        r.capsule(p.w(p.neck), p.w(p.head), 0.085, 0.065, COAT);
+        r.sphere(p.w(p.head), 0.078, COAT);
+        r.capsule(p.onHead(0, 0.0, 0.03), p.onHead(0, -0.01, 0.13), 0.05, 0.03, SOCKS);
+        r.sphere(p.onHead(0, 0, 0.145), 0.022, NOSE);
+        for (int e = -1; e <= 1; e += 2) {
+            double back = 0.03 * p.stream + (e > 0 ? 0.03 * p.flick : 0);
+            V prick = V.of(e * 0.065, 0.115 - back, -0.025 - back);
+            r.capsule(p.onHead(e * 0.045, 0.055, -0.02), p.onHead(prick.x, prick.y, prick.z), 0.026, 0.014, COAT);
+            r.capsule(p.onHead(prick.x, prick.y, prick.z), p.onHead(e * 0.075, 0.09 - back, 0.02 - back), 0.014, 0.008, COAT);
         }
     }
 

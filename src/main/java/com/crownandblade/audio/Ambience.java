@@ -23,7 +23,6 @@ public final class Ambience {
 
     private final Random rng = new Random();
 
-    private float bleatTimer = 4f;
     private float birdTimer = 2f;
     private float wingTimer = 9f;
 
@@ -250,16 +249,6 @@ public final class Ambience {
         // Small sounds belong to the close view.
         float near = 0.25f + 0.75f * closeness;
 
-        bleatTimer -= tpf;
-        if (bleatTimer <= 0f) {
-            int sheep = fauna.sheepCount();
-            if (sheep > 0) {
-                Sfx.play(Sfx.Cue.BLEAT, near);
-            }
-            float base = sheep > 0 ? Math.max(16.7f, 160f / sheep) : 30f;
-            bleatTimer = base + rng.nextFloat() * base;
-        }
-
         birdTimer -= tpf;
         if (birdTimer <= 0f) {
             boolean song = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
@@ -272,13 +261,13 @@ public final class Ambience {
             }
         }
 
-        // A village close by: an axe, a mallet, a dog.
+        // A village close by: an axe, a mallet. Its dog barks for itself (BeastSounds).
         villageTimer -= tpf;
         if (villageTimer <= 0f) {
             if (village > 0.15f && closeness > 0.3f) {
                 float g = village * near * 0.8f;
                 float pick = rng.nextFloat();
-                Sfx.play(pick < 0.4f ? Sfx.Cue.CHOP : (pick < 0.7f ? Sfx.Cue.BARK : Sfx.Cue.HAMMER), g);
+                Sfx.play(pick < 0.55f ? Sfx.Cue.CHOP : Sfx.Cue.HAMMER, g);
             }
             villageTimer = 7f + rng.nextFloat() * 12f;
         }

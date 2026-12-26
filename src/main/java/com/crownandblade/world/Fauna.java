@@ -82,33 +82,20 @@ public final class Fauna implements java.io.Serializable {
         public int facing;
         /** The way it is drawn turned; see Unit.turned. */
         public transient float turned = -1f;
-        /** The leg cycle as drawn, in its eight ticks; standing still when {@link #striding} is off. */
-        public transient float gait;
-        public transient boolean striding;
-        private transient float gaitWalk;
+        /** How it is seen to hold itself, and how much of its walk has been drawn. */
+        public transient Posture posture;
+        public transient float drawn;
+        /** Game days it means to go on lying where it is. */
+        public float resting;
 
-        /**
-         * Moves the drawn legs on: from standing into a stride by its first
-         * step, and out of it by its last, instead of freezing with a leg in
-         * the air. {@code perUnit} is ticks of the cycle to a unit walked.
-         */
-        public void stepOut(float seconds, float perUnit) {
-            if (moving) {
-                if (!striding) {
-                    striding = true;
-                    gait = 0f;
-                } else {
-                    gait += Math.max(0f, Math.min(4f, (walk - gaitWalk) * perUnit));
-                }
-            } else if (striding) {
-                // On to where the legs pass each other, every half cycle.
-                float before = gait;
-                gait += seconds * 16f;
-                if (Math.floor(before / 4f) != Math.floor(gait / 4f)) {
-                    striding = false;
-                }
-            }
-            gaitWalk = walk;
+        /** Lying down, or about to: it gets up a little before it means to go. */
+        public boolean atRest() {
+            return resting > 0.15f && !moving && !hunted;
+        }
+
+        /** At its fastest gait rather than at a walk. */
+        public boolean running() {
+            return wolf ? chasing != null || fleeing > 0f : fleeing > 0f;
         }
 
         /**
@@ -426,6 +413,10 @@ public final class Fauna implements java.io.Serializable {
             } else if (!s.hunted) {
                 fleeWolves(s);
             }
+            if (s.hunted || s.fleeing > 0f || s.chasing != null) {
+                s.resting = 0f;
+            }
+            s.resting = Math.max(0f, s.resting - gameDays);
             if (s.hunted) {
                 // A quarry that keeps grazing away from its killer is why the
                 // hunter used to mime a kill and come home with nothing.
@@ -540,7 +531,11 @@ public final class Fauna implements java.io.Serializable {
                 continue;
             }
             // Deer browse as they go; sheep graze where they stop.
-            if ((arrived || (s.deer && s.fleeing <= 0f)) && available > 0.08f) {
+            if (s.resting > 0f) {
+                // Chewing the cud: it neither crops the grass bare where it
+                // lies nor grows much hungrier.
+                s.hunger += 0.05f;
+            } else if ((arrived || (s.deer && s.fleeing <= 0f)) && available > 0.08f) {
                 float eaten = Math.min(available, 0.30f);
                 grass[cell] = available - eaten;
                 s.hunger = Math.max(0f, s.hunger - eaten * 2.4f);
@@ -555,7 +550,7 @@ public final class Fauna implements java.io.Serializable {
                 slaughter(s);
                 continue;
             }
-            if (arrived) {
+            if (arrived && !settleDown(s)) {
                 chooseTarget(s);
             }
             breed(s, season);
@@ -786,6 +781,36 @@ public final class Fauna implements java.io.Serializable {
     }
 
     /**
+     * Whether an animal that has got where it was going stays there a while.
+     * Fed, it lies down for a day or three to chew it over, the more readily
+     * when others by it are down already.
+     */
+    private boolean settleDown(Sheep s) {
+        if (s.resting > 0f) {
+            return true;
+        }
+        if (s.fleeing > 0f || s.claimed || s.hunger > (s.wolf ? 0.35f : 0.3f)) {
+            return false;
+        }
+        int company = 0;
+        for (Sheep o : sheep) {
+            if (o != s && o.resting > 0f && o.wolf == s.wolf && o.deer == s.deer
+                    && Math.abs(o.x - s.x) + Math.abs(o.z - s.z) < 14f) {
+                company++;
+            }
+        }
+        // A die of its own: the world's is left alone.
+        int h = (int) (s.ageDays * 7919f) ^ (int) (s.x * 7351f) * 31 ^ (int) (s.z * 5119f) * 17;
+        h ^= h >>> 13;
+        h = (h * 0x5BD1E995) >>> 8;
+        if (h % 100 >= 16 + Math.min(3, company) * 12) {
+            return false;
+        }
+        s.resting = 1.3f + (h / 100 % 100) * 0.018f;
+        return true;
+    }
+
+    /**
      * Heads for the best grass within reach, with a random tie-break.
      */
     private void chooseTarget(Sheep s) {
@@ -969,7 +994,8 @@ public final class Fauna implements java.io.Serializable {
                 }
             }
         }
-        if (w.chasing == null && Math.abs(w.targetX - w.x) < 2f && Math.abs(w.targetZ - w.z) < 2f) {
+        if (w.chasing == null && Math.abs(w.targetX - w.x) < 2f && Math.abs(w.targetZ - w.z) < 2f
+                && !settleDown(w)) {
             chooseTarget(w);
         }
         // A fed she-wolf whelps once in spring: a litter of two to four

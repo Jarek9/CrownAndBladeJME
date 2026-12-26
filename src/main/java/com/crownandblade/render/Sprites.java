@@ -393,6 +393,10 @@ public final class Sprites {
         return sheets.get("mule")[beast(anim.ordinal(), anim, direction, time)];
     }
 
+    public Frame dog(Animals.Anim anim, int direction, float time) {
+        return sheets.get("dog")[beast(anim.ordinal(), anim, direction, time)];
+    }
+
     public Frame wolf(Animals.Anim anim, int direction, float time) {
         return sheets.get("wolf")[beast(anim.ordinal(), anim, direction, time)];
     }
@@ -440,7 +444,7 @@ public final class Sprites {
 
         /** People and beasts take the contour and the harder light. */
         boolean living() {
-            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf")
+            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog")
                     || key.equals("mule") || key.equals("deer");
         }
 
@@ -731,7 +735,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.0, 1.2, FIGURE_SCALE,
+                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.4, FIGURE_SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
                 }
             }
@@ -770,7 +774,7 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.3, FIGURE_SCALE,
+                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.4, 1.5, FIGURE_SCALE,
                             r -> Animals.wolf(r, anim, fr, d)));
                 }
             }
@@ -791,6 +795,19 @@ public final class Sprites {
             }
         }
         for (Animals.Anim anim : Animals.Anim.values()) {
+            // The dogs do not die: they are only for show.
+            if (anim == Animals.Anim.DEATH) {
+                continue;
+            }
+            for (int dir = 0; dir < 8; dir++) {
+                for (int f = 0; f < anim.frames; f++) {
+                    final int d = dir, fr = f;
+                    jobs.add(new Job("dog", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.2, FIGURE_SCALE,
+                            r -> Animals.dog(r, anim, fr, d)));
+                }
+            }
+        }
+        for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE}) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
@@ -806,7 +823,7 @@ public final class Sprites {
                     for (int f = 0; f < anim.frames; f++) {
                         final int d = dir, fr = f;
                         int a = (st ? Animals.Anim.values().length : 0) + anim.ordinal();
-                        jobs.add(new Job("deer", (a * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.3, 2.0, FIGURE_SCALE,
+                        jobs.add(new Job("deer", (a * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.6, 2.6, FIGURE_SCALE,
                                 r -> Animals.deer(r, anim, fr, d, st)));
                     }
                 }

@@ -52,7 +52,13 @@ public final class Sfx {
         /** A knife scraping hide or fish. */
         SCRAPE,
         /** A scythe through standing corn. */
-        MOW
+        MOW,
+        /** The bell on a pack mule's neck, one swing of it. */
+        MULE_BELL,
+        /** A lamb: higher and thinner than its dam. */
+        LAMB,
+        /** One bound of a running deer: hind feet, then fore, on turf. */
+        HOOVES
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -511,7 +517,12 @@ public final class Sfx {
             case THRESH:
             case SCRAPE:
             case MOW:
+            case HOOVES:
                 return 0.08f;
+            case MULE_BELL:
+                return 0.012f;
+            case LAMB:
+                return 0.07f;
             case ANVIL:
                 // A piece of iron rings at one pitch; only the blow differs.
                 return 0.015f;
@@ -561,6 +572,9 @@ public final class Sfx {
             case FIRE:
             case WING:
             case CAW:
+            case MULE_BELL:
+            case LAMB:
+            case HOOVES:
             case BARK:
             case THUD:
             case BLEAT:
@@ -648,6 +662,12 @@ public final class Sfx {
                 return 0.11f;
             case MOW:
                 return 0.17f;
+            case MULE_BELL:
+                return 0.09f;
+            case LAMB:
+                return 0.13f;
+            case HOOVES:
+                return 0.24f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -761,13 +781,52 @@ public final class Sfx {
                 return s;
             }
 
+            case MULE_BELL: {
+                // A small cast bell with a loose clapper: a dull tonk, not a
+                // chime - thick bronze, and a leather collar that damps it.
+                s = Synth.buffer(0.7);
+                double f = 905;
+                double[] part = {1.0, 1.52, 2.27, 3.18, 4.41};
+                double[] amp = {0.50, 0.30, 0.26, 0.12, 0.06};
+                double[] last = {0.17, 0.11, 0.09, 0.05, 0.03};
+                double hit = take == 0 ? 0 : 0.012;
+                for (int k = 0; k < part.length; k++) {
+                    double a = amp[k] * (0.7 + 0.6 * r.nextDouble());
+                    Synth.tone(s, 0, 0.6, f * part[k], a, Synth.Wave.SINE, 0.0008, last[k]);
+                    // The clapper comes back and touches the other side.
+                    Synth.tone(s, 0.105 + hit, 0.5, f * part[k] * 1.003, a * 0.4, Synth.Wave.SINE, 0.0008, last[k] * 0.8);
+                }
+                Synth.reverb(s, 0.3, 0.6, 0.10, false);
+                return s;
+            }
+
+            case HOOVES: {
+                // Turf, not cobbles: four soft blows, a pair and a pair, each
+                // with a scuff of torn grass after it.
+                s = Synth.buffer(0.6);
+                double[] at = {0.0, 0.055, 0.235, 0.300};
+                for (int k = 0; k < at.length; k++) {
+                    double when = at[k] + r.nextDouble() * 0.012;
+                    double a = (k == 1 || k == 2 ? 0.9 : 0.7) * (0.8 + 0.4 * r.nextDouble());
+                    knock(s, when, 88 + 14 * r.nextDouble(), a, 0.035);
+                    float[] scuff = Synth.buffer(0.12);
+                    Synth.tone(scuff, 0, 0.09, 1, 0.5, Synth.Wave.NOISE, 0.002, 0.022);
+                    Synth.bandPass(scuff, 900 + 300 * r.nextDouble(), 0.7);
+                    Synth.mix(s, scuff, when + 0.004, a * 0.5);
+                }
+                Synth.lowPass(s, 2600);
+                return s;
+            }
+
+            case LAMB:
             case BLEAT: {
                 // A ewe's "meh": short - under half a second - opening
                 // nasal through closed lips and breaking into a bright,
                 // buzzy "eh" that thins away. A long held vowel with a
                 // waver was what kept it sounding like a voice, not a sheep.
-                double len = take == 0 ? 0.40 : 0.48;
-                double f = take == 0 ? 330 : 295;
+                boolean lamb = cue == Cue.LAMB;
+                double len = (take == 0 ? 0.40 : 0.48) * (lamb ? 0.78 : 1);
+                double f = (take == 0 ? 330 : 295) * (lamb ? 1.62 : 1);
                 float[] buzz = Synth.buffer(len + 0.05);
                 Synth.voiced(buzz, 0.0, len, f,
                         new double[]{1.0, 0.9, 0.75, 0.6, 0.48, 0.36, 0.26, 0.18, 0.12},
@@ -776,7 +835,7 @@ public final class Sfx {
                 float[] nasal = Synth.formants(buzz, new double[]{280, 1250, 2500},
                         new double[]{1.0, 0.25, 0.08}, 5.0);
                 // "eh": open and bright.
-                float[] open = Synth.formants(buzz, new double[]{640, 1820, 2600},
+                float[] open = Synth.formants(buzz, lamb ? new double[]{820, 2250, 3200} : new double[]{640, 1820, 2600},
                         new double[]{1.0, 0.65, 0.22}, 4.5);
                 float[] v = Synth.buffer(len + 0.05);
                 int lips = (int) (0.07 * Synth.RATE);

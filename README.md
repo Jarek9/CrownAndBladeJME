@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update142** (2026-12-26)
+Ostatnia aktualizacja: **update143** (2026-12-26)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Zwierzęta: chód, odpoczynek, psy (update143)**
+
+- `render/bake/Animals.java`: owca, jeleń, wilk, muł i pies stoją na wspólnym szkielecie (`Build` + `Pose`). Chód na cztery takty, kłus wilka i psa, galop oraz skok jelenia. `Animals.ticks` wiąże tempo nóg z przebytą drogą, więc stopa na ziemi się nie ślizga; po zmianie długości kroku nie trzeba nic poprawiać gdzie indziej.
+- `world/Posture.java`: płynne przejścia między staniem, skubaniem, rozglądaniem się, kładzeniem i snem. Tylko do rysowania, niezapisywane.
+- `Fauna.settleDown`: najedzone zwierzę po dojściu na miejsce może się położyć na 1-3 dni. Podczas odpoczynku nie zjada trawy i wolniej głodnieje, inaczej stada wymierały.
+- `world/Dogs.java`: pies w każdej wiosce od 4 mieszkańców. Chodzi z owczarzem, obiega stado, szczeka na wilka. Nie wpływa na świat i nie jest zapisywany.
+- `audio/BeastSounds.java`: dzwonek muła zgrany z krokiem, tętent uciekających jeleni i owiec, beczenie jagniąt i odpowiedź owcy, szczekanie z miejsca, w którym stoi pies.
+- W grze nie ma koni; pozostaje muł domokrążcy.
+
 **Jeden wiatr, mokre brzegi, dym w deszczu (update142)**
 
 - `render/Wind.java`: wspólny wiatr z kierunkiem (powoli się odchyla), siłą zależną od pogody i podmuchami wędrującymi po mapie. Korzystają z niego cienie chmur, mgła, trawa, drzewa, dym, płomienie, sztandary, liście, deszcz i śnieg. `gustAt` w Javie i w `Shaders/Clouds.glsllib` to ten sam wzór; zmiana jednego wymaga zmiany drugiego.
@@ -674,7 +683,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update139 | Animacja walki: cios zgrany z dźwiękiem, drugi rodzaj ciosu, zasłony, zachwianie, upadek na plecy lub twarz, poprawiony skręt tułowia, dźwięk trafienia. |
 | update140 | Światło ognia na ludziach, ścianach i drzewach, śnieg narastający stopniowo, odgłosy pracy zgrane z animacją, mniejszy atlas. |
 | update141 | Prawdziwe żniwa na polach, ściernisko i snopy, animacje kosy, cepa i kowala, iskry, wióry i plewy zgrane z ruchem. |
-| **update142** | Wspólny wiatr z podmuchami dla chmur, roślin, dymu, opadów i dźwięku, mokre brzegi z falą, dym reagujący na deszcz. |
+| update142 | Wspólny wiatr z podmuchami dla chmur, roślin, dymu, opadów i dźwięku, mokre brzegi z falą, dym reagujący na deszcz. |
+| **update143** | Nowe animacje zwierząt (chód, galop, skubanie, kładzenie się, sen), psy w wioskach i przy owczarzu, dźwięki zwierząt z ich miejsca. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -782,9 +792,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Animacja zwierząt**: konie i muły z różnym chodem, owce skubiące i kładące się, psy przy owczarzu.
-2. **Optymalizacja oprawy**: zmniejszenie atlasu (kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
-3. **Światło**: dłuższe cienie o świcie i zmierzchu, poświata okien na śniegu i mokrej ziemi.
+1. **Optymalizacja oprawy**: zmniejszenie atlasu (6 stron, kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
+2. **Światło**: dłuższe cienie o świcie i zmierzchu, poświata okien na śniegu i mokrej ziemi.
+3. **Konie**: wierzchowce kapitanów, na szkielecie zwierząt z update143.
 
 ---
 

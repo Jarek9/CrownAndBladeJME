@@ -69,6 +69,9 @@ public final class Pedlars implements java.io.Serializable {
         /** The way it is drawn turned; see Unit.turned. */
         public transient float muleTurned = -1f;
         public float muleWalk;
+        /** How the mule is seen to hold itself, and how much of its walk has been drawn. */
+        public transient Posture mulePosture;
+        public transient float muleDrawn;
         public boolean muleMoving;
         /** Game days the mule has stood still; it starts to graze after a while. */
         public float muleStill;
