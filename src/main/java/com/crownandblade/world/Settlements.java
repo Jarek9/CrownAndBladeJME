@@ -1095,6 +1095,9 @@ public final class Settlements implements java.io.Serializable {
                 }
                 if (v.working) {
                     v.workLeft -= gameDays;
+                    if (v.job == Settlement.Job.FARMER && !v.crafting && !v.picking && v.stoking == null) {
+                        tend(s, v, gameDays);
+                    }
                     if (v.prey != null && v.workLeft <= 0f && vegetationRef != null && faunaRef != null) {
                         // The kill is done: he shoulders the carcass and turns
                         // for home now, not tomorrow.
@@ -1193,6 +1196,9 @@ public final class Settlements implements java.io.Serializable {
             migrate(s);
             fetchLoot(s);
             sendCaravan(s);
+            for (Settlement.Field f : s.fields) {
+                f.pass(season == GameClock.Season.WINTER);
+            }
             if (season != GameClock.Season.WINTER) {
                 for (Settlement.Field f : s.fields) {
                     // Water meadows: a field down by a river grows a quarter faster.
@@ -1520,8 +1526,9 @@ public final class Settlements implements java.io.Serializable {
                     v.fieldIndex = s.villagers.indexOf(v) % s.fields.size();
                 }
                 Settlement.Field f = s.fields.get(v.fieldIndex);
-                f.growth = 0f;
-                float[] spot = plotSpot(s, v, f);
+                // The field used to be bare from the moment he left home; now
+                // the crop stands until it is mown (tend).
+                float[] spot = f.ripe() && firstOn(s, v) ? f.edge() : plotSpot(s, v, f);
                 v.targetX = spot[0];
                 v.targetZ = spot[1];
                 return true;
@@ -2700,6 +2707,60 @@ public final class Settlements implements java.io.Serializable {
             }
         }
         return null;
+    }
+
+    /** Whether he is the one of those sharing a plot who mows it. */
+    private static boolean firstOn(Settlement s, Settlement.Villager v) {
+        for (Settlement.Villager o : s.villagers) {
+            if (o.alive() && o.job == Settlement.Job.FARMER && o.fieldIndex == v.fieldIndex) {
+                return o == v;
+            }
+        }
+        return false;
+    }
+
+    /** Paces a mower gets along his swathe in a game day: one good step to a stroke. */
+    private static final float MOWS = 13f;
+
+    /**
+     * A farmer at his work: hoeing while the crop grows, and once it is ripe
+     * bringing it in, swathe by swathe over several days. One mows; whoever
+     * shares the plot with him gathers up behind.
+     */
+    private void tend(Settlement s, Settlement.Villager v, float gameDays) {
+        v.toil = Settlement.Villager.HOEING;
+        Settlement.Field f = v.fieldIndex >= 0 && v.fieldIndex < s.fields.size() ? s.fields.get(v.fieldIndex) : null;
+        if (f == null || season == GameClock.Season.WINTER
+                || v.distanceTo(f.x, f.z) > f.halfWidth + f.halfDepth + 3f) {
+            v.toil = Settlement.Villager.CHORES;
+            return;
+        }
+        if (!f.ripe()) {
+            return;
+        }
+        if (!firstOn(s, v)) {
+            v.toil = f.cut > 0.15f ? Settlement.Villager.GATHERING : Settlement.Villager.HOEING;
+            return;
+        }
+        v.toil = f.crop == Settlement.Crop.WHEAT ? Settlement.Villager.MOWING
+                : f.crop == Settlement.Crop.ROOTS ? Settlement.Villager.DIGGING : Settlement.Villager.GATHERING;
+        f.cut += gameDays * MOWS / f.swathe();
+        if (f.cut >= 1f) {
+            f.cut = 1f;
+            f.growth = 0f;
+            return;
+        }
+        // He goes along with the edge of the standing crop.
+        float[] at = f.edge();
+        float dx = at[0] - v.x, dz = at[1] - v.z;
+        float d = (float) Math.sqrt(dx * dx + dz * dz), step = Math.min(d, gameDays * MOWS * 1.8f);
+        if (d > 1e-3f) {
+            v.x += dx / d * step;
+            v.z += dz / d * step;
+        }
+        v.targetX = v.x;
+        v.targetZ = v.z;
+        v.face(at[2], at[3]);
     }
 
     /**

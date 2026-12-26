@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update140** (2026-12-24)
+Ostatnia aktualizacja: **update141** (2026-12-24)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Żniwa, cep i kowadło (update141)**
+- **Żniwa widać na polu.** Wcześniej pole było zerowane w chwili, gdy rolnik wyruszał z domu, więc łan znikał, zanim ktoś do niego doszedł, i rzadko dojrzewał. Teraz plon rośnie do końca, a potem jest zbierany pokos po pokosie przez kilka dni (`Settlement.Field.cut`, `Settlements.tend`).
+- Kosiarz idzie wzdłuż krawędzi stojącego łanu, tam i z powrotem. Kto dzieli z nim pole, zbiera za nim. Pszenicę się kosi, korzenie wykopuje, len zbiera ręcznie.
+- Po żniwach zostaje ściernisko i mendle snopów, a zimą ściernisko pod śniegiem (`Crops.stubble`, `Crops.stook`).
+- Wzrost i zbiór pól służą tylko do rysowania. Ilość jedzenia, którą rolnik przynosi, od nich nie zależy.
+- **Nowe ruchy i narzędzia:** koszenie (`SCYTHE`), młócenie cepem z luźnym bijakiem (`FLAIL`) na klepisku przed spichlerzem, kucie młotem z rozżarzonym żelazem w kleszczach (`HAMMER`). Wcześniej młocarz machał motyką, a kowal siekierą. Zimą rolnik bez pola rąbie drewno pod domem.
+- **Efekty zgrane z narzędziem:** iskry z kowadła, wióry spod siekiery, plewy spod cepa i kosy, grudki spod motyki (`WorkSounds.Ear.struck`). Stary, niezależny od ruchu dźwięk i iskry kowala usunięto.
+- Nowy dźwięk kosy (`Sfx.Cue.MOW`).
+
 **Światło ognia, narastający śnieg, odgłosy pracy (update140)**
 - **Światło ognia na postaciach i budynkach:** ogniska, pożary domów i drzew, wici i kuźnia oświetlają ludzi, ściany i drzewa wokół, a nie tylko ziemię. Postać przodem do ognia nabiera jego barwy, stojąca tyłem ma świecącą krawędź od strony ognia. Światło migocze razem z płomieniem. `Glow` wybiera 8 najważniejszych ogni w kadrze, resztę liczy `Sprite.vert` i `Sprite.frag`.
 - **Śnieg narasta i topnieje stopniowo** na dachach, drzewach, głazach, kamieniach, palisadach, pniakach i studniach: najpierw kalenice i półki, potem stoki, nie wszędzie o tej samej godzinie. Wcześniej dach stawał się biały w jednej chwili, a drzewa pierwszego dnia zimy.
@@ -655,7 +664,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update137 | Naprawa P1: oblężenia nie zawieszają się na handlarzu ani na ludziach odciętych wodą, test `siegeEndTest`. |
 | update138 | Padające drzewa, kręgi i piana na wodzie, kołyszące się łodzie, wbite strzały, modele 3D ryb, ptaków, pniaków i kości, odcienie drzew, burza z piorunami, 7 nowych dźwięków. |
 | update139 | Animacja walki: cios zgrany z dźwiękiem, drugi rodzaj ciosu, zasłony, zachwianie, upadek na plecy lub twarz, poprawiony skręt tułowia, dźwięk trafienia. |
-| **update140** | Światło ognia na ludziach, ścianach i drzewach, śnieg narastający stopniowo, odgłosy pracy zgrane z animacją, mniejszy atlas. |
+| update140 | Światło ognia na ludziach, ścianach i drzewach, śnieg narastający stopniowo, odgłosy pracy zgrane z animacją, mniejszy atlas. |
+| **update141** | Prawdziwe żniwa na polach, ściernisko i snopy, animacje kosy, cepa i kowala, iskry, wióry i plewy zgrane z ruchem. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -763,9 +773,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Animacja**: praca różna od narzędzia (kosa przy żniwach, cep, młot przy kowadle zamiast wspólnych ruchów motyki i siekiery).
-2. **Grafika**: mokre brzegi po fali, cienie chmur zgodne z kierunkiem wiatru, dym reagujący na deszcz.
-3. **Optymalizacja oprawy**: dalsze zmniejszenie atlasu (kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
+1. **Grafika**: mokre brzegi po fali, cienie chmur zgodne z kierunkiem wiatru, dym reagujący na deszcz.
+2. **Animacja zwierząt**: konie i muły z różnym chodem, owce skubiące i kładące się, psy przy owczarzu.
+3. **Optymalizacja oprawy**: zmniejszenie atlasu (kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
 
 ---
 

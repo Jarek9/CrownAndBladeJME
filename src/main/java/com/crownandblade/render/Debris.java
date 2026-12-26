@@ -23,7 +23,9 @@ import java.util.Random;
 public final class Debris {
 
     /** What flies: its colour, weight and how long it lies. */
-    public enum Kind { SPLINTER, EARTH, MUD, SNOW, WATER }
+    public enum Kind { SPLINTER, EARTH, MUD, SNOW, WATER,
+        /** Bits of straw, light, that hang a moment and drift down. */
+        CHAFF }
 
     private static final int MAX = 600;
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
@@ -101,6 +103,13 @@ public final class Debris {
                     size[i] = 0.05f + rng.nextFloat() * 0.05f;
                     tint(i, 0.78f, 0.86f, 0.92f, 0.05f);
                     life[i] = 0.5f + rng.nextFloat() * 0.3f;
+                    break;
+                case CHAFF:
+                    sp = 0.5f + rng.nextFloat() * 1.3f;
+                    up = 1.8f + rng.nextFloat() * 1.8f;
+                    size[i] = 0.05f + rng.nextFloat() * 0.05f;
+                    tint(i, 0.86f, 0.74f, 0.40f, 0.08f);
+                    life[i] = 1.0f + rng.nextFloat() * 0.7f;
                     break;
                 case MUD:
                     sp = 1.0f + rng.nextFloat() * 1.8f;

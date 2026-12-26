@@ -30,7 +30,9 @@ public final class Figure {
     public enum Item {
         NONE, HOE, AXE, BOW, ROD, SPEAR, SWORD,
         /** A hunter with no weapon finishes his kill with a belt knife. */
-        KNIFE
+        KNIFE,
+        /** Tools held only while at that work: at the harvest, on the threshing floor, at the anvil. */
+        SCYTHE, FLAIL, HAMMER
     }
 
     /**
@@ -77,6 +79,7 @@ public final class Figure {
     private static final Mat WOOD_DARK = Mat.of(0x6A4526);
     private static final Mat STEEL = Mat.metal(0xB2B8C2);
     private static final Mat IRON = Mat.metal(0x7C828C);
+    private static final Mat HOT = Mat.glow(0xFF9A3C);
     private static final Mat MAIL = Mat.metal(0x8A9098);
     private static final Mat GOLD = Mat.metal(0xD8B048);
     private static final Mat LEATHER = Mat.of(0x6E4424);
@@ -131,6 +134,8 @@ public final class Figure {
         boolean bobber;
         /** A fish on the hook, swinging out of the water. */
         boolean caught;
+        /** Which way the loose end of a flail lies. */
+        V swingle;
         /** How far over he has gone, for falling, and whether on his back or his face. */
         double fall;
         boolean back;
@@ -508,6 +513,12 @@ public final class Figure {
                 return thrustDown(t);
             case KNIFE:
                 return stab(t);
+            case SCYTHE:
+                return mow(t);
+            case FLAIL:
+                return thresh(t);
+            case HAMMER:
+                return forge(t);
             default:
                 return attack(item, t);
         }
@@ -562,6 +573,91 @@ public final class Figure {
         p.lean = 0.42 + 0.10 * strike;
         p.footL = V.of(0.15, 0.06, 0.28);
         p.footR = V.of(-0.14, 0.06, -0.10);
+        return p;
+    }
+
+    /**
+     * Mowing: the blade drawn back low to the right, then swept round to the
+     * left through the standing corn, the whole body turning with it.
+     */
+    private static Pose mow(double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.34, 0.62, 1.0};
+        double[] sweep = {0.10, -1.15, 0.85, 0.10};
+        // It rides a hand's breadth higher on the way back than in the cut.
+        double[] height = {0.13, 0.10, 0.05, 0.13};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        double a = sweep[k] + (sweep[k + 1] - sweep[k]) * u;
+        double y = height[k] + (height[k + 1] - height[k]) * u;
+        V top = V.of(0.15 + 0.12 * Math.sin(a), 1.12, 0.06 + 0.06 * Math.cos(a));
+        V heel = V.of(0.80 * Math.sin(a), y, 0.78 * Math.cos(a));
+        V d = heel.sub(top).norm();
+        p.itemBase = top;
+        p.itemDir = d;
+        // The blade, square to the shaft and hooked a little back to him.
+        p.itemUp = V.of(Math.cos(a) - 0.30 * Math.sin(a), 0, -Math.sin(a) - 0.30 * Math.cos(a)).norm();
+        p.handL = top.add(d, 0.16);
+        p.handR = top.add(d, 0.58);
+        p.twist = a * 0.55;
+        p.lean = 0.26;
+        p.pelvis = V.of(0.05 * Math.sin(a), 0.84, 0);
+        p.footL = V.of(0.18, 0.06, 0.12);
+        p.footR = V.of(-0.18, 0.06, -0.08);
+        return p;
+    }
+
+    /** Threshing: the staff goes up over the shoulder, and the swingle comes down flat on the straw. */
+    private static Pose thresh(double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.42, 0.62, 1.0};
+        V[] hand = {V.of(-0.12, 1.05, 0.28), V.of(-0.17, 1.44, 0.00), V.of(-0.08, 0.84, 0.36), V.of(-0.12, 1.05, 0.28)};
+        V[] tip = {V.of(-0.03, 1.10, 1.08), V.of(-0.26, 2.12, -0.32), V.of(0.0, 0.16, 0.80), V.of(-0.03, 1.10, 1.08)};
+        // On its thong the swingle hangs, trails behind, then slaps down level.
+        V[] loose = {V.of(0, -1, 0.10), V.of(0.05, -0.55, -0.85), V.of(0.02, -0.10, 1), V.of(0, -1, 0.10)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        p.handR = hand[k].lerp(hand[k + 1], u);
+        V d = tip[k].lerp(tip[k + 1], u).sub(p.handR).norm();
+        p.itemBase = p.handR.add(d, -0.08);
+        p.itemDir = d;
+        // It lags the staff going down, and only straightens at the floor.
+        double lag = k == 1 ? u * u : u;
+        p.swingle = loose[k].norm().lerp(loose[k + 1].norm(), lag).norm();
+        p.itemUp = d.cross(V.of(1, 0, 0)).norm();
+        p.handL = p.handR.add(d, 0.34);
+        double strike = Math.max(0, 1 - Math.abs(t - 0.62) / 0.2);
+        p.twist = -0.18 + 0.20 * strike;
+        p.lean = 0.10 + 0.30 * strike;
+        p.pelvis = V.of(0, 0.87 - 0.05 * strike, 0);
+        p.footL = V.of(0.13, 0.06, 0.18);
+        p.footR = V.of(-0.14, 0.06, -0.14);
+        return p;
+    }
+
+    /** At the anvil: the left hand holds the iron in tongs, the right brings the hammer down on it. */
+    private static Pose forge(double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.44, 0.62, 0.72, 1.0};
+        V[] hand = {V.of(-0.24, 0.98, 0.24), V.of(-0.30, 1.42, 0.02), V.of(-0.12, 0.70, 0.20),
+            V.of(-0.15, 0.82, 0.22), V.of(-0.24, 0.98, 0.24)};
+        V[] dir = {V.of(0.15, 0.55, 0.80), V.of(-0.05, 0.85, -0.50), V.of(0.22, -0.32, 0.92),
+            V.of(0.18, 0.10, 0.98), V.of(0.15, 0.55, 0.80)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        p.handR = hand[k].lerp(hand[k + 1], u);
+        V d = dir[k].norm().lerp(dir[k + 1].norm(), u).norm();
+        p.itemBase = p.handR;
+        p.itemDir = d;
+        p.itemUp = d.cross(V.of(1, 0, 0)).norm();
+        p.handL = V.of(0.20, 0.70, 0.24);
+        double strike = Math.max(0, 1 - Math.abs(t - 0.62) / 0.18);
+        double raise = Math.max(0, 1 - Math.abs(t - 0.44) / 0.25);
+        p.twist = -0.25 * raise + 0.15 * strike;
+        p.lean = 0.36 - 0.14 * raise + 0.08 * strike;
+        p.pelvis = V.of(0, 0.82, -0.03);
+        p.footL = V.of(0.14, 0.06, 0.16);
+        p.footR = V.of(-0.15, 0.06, -0.14);
         return p;
     }
 
@@ -1318,6 +1414,47 @@ public final class Figure {
                 V w = sd.mul(0.034);
                 tri(b0.add(w), b0.add(w, -1), b1.add(w, -0.3), STEEL);
                 tri(b0.add(w), b1.add(w, -0.3), b1.add(d, 0.04), STEEL);
+                break;
+            }
+            case SCYTHE: {
+                // The shaft reaches from his elbow to the ground, whatever its slope.
+                double len = Math.max(0.6, (b.y - 0.06) / Math.max(0.2, -d.y));
+                V heel = b.add(d, len);
+                cap(b, heel, 0.024, 0.022, WOOD);
+                cap(handL, handL.add(V.of(0, 0.07, 0.07)), 0.018, 0.016, WOOD_DARK);
+                cap(handR, handR.add(V.of(0, 0.07, 0.07)), 0.018, 0.016, WOOD_DARK);
+                V blade = p.itemUp, back = V.of(-blade.z, 0, blade.x);
+                if (back.z * heel.z + back.x * heel.x > 0) {
+                    back = back.mul(-1);
+                }
+                V prev = heel;
+                for (int i = 1; i <= 6; i++) {
+                    double q = i / 6.0;
+                    V next = heel.add(blade, 0.66 * q).add(back, 0.17 * q * q);
+                    cap(prev, next, 0.034 * (1 - 0.75 * (i - 1) / 6.0), 0.034 * (1 - 0.75 * q), STEEL);
+                    prev = next;
+                }
+                break;
+            }
+            case FLAIL: {
+                V tip = b.add(d, 0.98);
+                cap(b, tip, 0.022, 0.020, WOOD);
+                V loose = p.swingle == null ? V.of(0, -1, 0) : p.swingle;
+                V from = tip.add(loose, 0.07);
+                cap(tip, from, 0.010, 0.010, LEATHER);
+                V to = from.add(loose, 0.48);
+                cap(V.of(from.x, Math.max(0.035, from.y), from.z), V.of(to.x, Math.max(0.035, to.y), to.z),
+                        0.032, 0.034, WOOD_DARK);
+                break;
+            }
+            case HAMMER: {
+                V head = b.add(d, 0.34);
+                cap(b.add(d, -0.05), head, 0.020, 0.020, WOOD);
+                box(head, sd.mul(0.040), u.mul(0.085), d.mul(0.040), IRON);
+                // The tongs, and the piece on the anvil, straight from the fire.
+                V jaw = V.of(0.06, 0.52, 0.45);
+                cap(handL.add(V.of(0.05, 0.05, -0.08)), jaw, 0.014, 0.014, IRON);
+                cap(jaw, V.of(-0.13, 0.52, 0.52), 0.026, 0.020, HOT);
                 break;
             }
             case SPEAR: {

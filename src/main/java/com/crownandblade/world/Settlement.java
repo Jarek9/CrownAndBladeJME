@@ -117,6 +117,83 @@ public final class Settlement implements java.io.Serializable {
         public Crop crop;
         public float growth;
         public byte variant;
+        /**
+         * How much of the crop is in, 0 none .. 1 all of it; it stays at 1,
+         * a field of stubble, until the next crop is up. For the eye alone:
+         * what a farmer brings home does not depend on it.
+         */
+        public float cut;
+
+        /** From when a crop stands ripe, and until when what was cut still shows. */
+        private static final float RIPE = 0.8f, SPROUTED = 0.12f;
+        /** Depth of a row of plants, as they are drawn. */
+        private static final float ROW = 0.9f;
+
+        /** Whether there is a crop here to bring in. */
+        public boolean ripe() {
+            return cut < 1f && (growth >= RIPE || cut > 0f);
+        }
+
+        public int rows() {
+            return Math.max(2, Math.round(halfDepth / ROW));
+        }
+
+        public int columns() {
+            return Math.max(2, Math.round(halfWidth / ROW));
+        }
+
+        /** Swathes to mow it in, two rows to a swathe. */
+        private int swathes() {
+            return (rows() + 1) / 2;
+        }
+
+        /** Paces along all the swathes together. */
+        float swathe() {
+            return swathes() * 2f * halfWidth;
+        }
+
+        /** Whether the plants in a row and column are down already. */
+        public boolean down(int row, int column) {
+            if (cut >= 1f) {
+                return true;
+            }
+            if (cut <= 0f) {
+                return false;
+            }
+            float at = cut * swathes();
+            int now = (int) at, mine = row / 2;
+            if (mine != now) {
+                return mine < now;
+            }
+            // Up one swathe and back along the next.
+            float along = (column + 0.5f) / columns();
+            return (now & 1) == 0 ? along < at - now : 1f - along < at - now;
+        }
+
+        /** Where the mower stands, and which way he works from there: {x, z, dx, dz}. */
+        float[] edge() {
+            float at = Math.min(0.9999f, Math.max(0f, cut)) * swathes();
+            int now = (int) at;
+            boolean up = (now & 1) == 0;
+            float u = up ? at - now : 1f - (at - now);
+            // He stands on what he has mown, a step behind the edge.
+            float lx = -halfWidth + u * 2f * halfWidth + (up ? -0.7f : 0.7f);
+            float lz = Math.min(halfDepth, -halfDepth + (now * 2 + 1f) * 2f * halfDepth / rows());
+            float ca = (float) Math.cos(angle), sa = (float) Math.sin(angle);
+            float way = up ? 1f : -1f;
+            return new float[]{x + ca * lx - sa * lz, z + sa * lx + ca * lz, ca * way, sa * way};
+        }
+
+        /** A day goes by over it. */
+        void pass(boolean winter) {
+            if (winter) {
+                // Whatever was still out is in, or lost; snow lies on stubble.
+                growth = 0f;
+                cut = 1f;
+            } else if (cut >= 1f && growth > SPROUTED) {
+                cut = 0f;
+            }
+        }
     }
 
     public static final class Villager extends Unit implements java.io.Serializable {
@@ -176,6 +253,9 @@ public final class Settlement implements java.io.Serializable {
         public Landmarks.Site stoking;
         /** Off to work at the village's trade house, or at it. */
         public boolean crafting;
+        /** What a farmer at work is about, for drawing and hearing him; one of the below. */
+        public transient byte toil;
+        public static final byte HOEING = 0, MOWING = 1, GATHERING = 2, DIGGING = 3, CHORES = 4;
         /** Off to the orchard for fruit, at it, or bringing it home. */
         public boolean picking;
         /** At a fire: a full bucket on the way to it, or an empty one on the way back to the well. */
@@ -771,7 +851,7 @@ public final class Settlement implements java.io.Serializable {
     public Style style;
 
     /** Where a craftsman stands before each trade house, in the house's own axes: across, and out to the front. */
-    private static final float[][] BENCH = {{0.9f, 2.2f}, {2.5f, 1.5f}, {-2.5f, 1.5f}, {0.4f, 1.4f}, {-0.6f, 3.0f}};
+    private static final float[][] BENCH = {{-1.0f, 3.2f}, {2.5f, 1.5f}, {-2.5f, 1.5f}, {0.4f, 1.4f}, {-0.6f, 3.0f}};
 
     /** Where the craftsman stands at the trade house, and which way it lies from him: {x, z, dx, dz}; or null. */
     public float[] bench() {

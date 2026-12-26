@@ -19,10 +19,13 @@ public final class WorkSounds {
         float near(float x, float z);
 
         float pan(float x, float z);
+
+        /** Every stroke that lands within earshot, whether it is given a voice or not. */
+        void struck(Sfx.Cue tool, Settlement.Villager by);
     }
 
     /** Ticks of one stroke of work, and those at which each tool lands. */
-    private static final float STROKE = 8f, SWUNG = 4.96f, STABBED = 4.4f;
+    private static final float STROKE = 8f, SWUNG = 4.96f, STABBED = 4.4f, SWEPT = 3.1f;
     /** Quieter than this is not worth a voice. */
     private static final float FAINT = 0.10f;
     /** Least time between two strokes of any kind, and of the same kind, in seconds. */
@@ -55,11 +58,14 @@ public final class WorkSounds {
                 if (cue == null) {
                     continue;
                 }
-                float lands = cue == Sfx.Cue.SCRAPE ? STABBED : SWUNG;
+                float lands = cue == Sfx.Cue.SCRAPE ? STABBED : cue == Sfx.Cue.MOW ? SWEPT : SWUNG;
                 if (Math.floor((before - lands) / STROKE) == Math.floor((v.animTime - lands) / STROKE)) {
                     continue;
                 }
                 float near = ear.near(v.x, v.z);
+                if (near > FAINT) {
+                    ear.struck(cue, v);
+                }
                 if (near > loudest && same[cue.ordinal()] <= 0f) {
                     loudest = near;
                     best = cue;
@@ -98,7 +104,16 @@ public final class WorkSounds {
         }
         switch (v.job) {
             case FARMER:
-                return Sfx.Cue.HOE;
+                switch (v.toil) {
+                    case Settlement.Villager.MOWING:
+                        return Sfx.Cue.MOW;
+                    case Settlement.Villager.GATHERING:
+                        return null;
+                    case Settlement.Villager.CHORES:
+                        return Sfx.Cue.CHOP;
+                    default:
+                        return Sfx.Cue.HOE;
+                }
             case LUMBERJACK:
                 return Sfx.Cue.CHOP;
             default:

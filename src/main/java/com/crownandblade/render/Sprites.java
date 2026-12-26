@@ -295,6 +295,14 @@ public final class Sprites {
         return sheets.get("soul")[Math.floorMod(frame, Structures.SOUL_FRAMES)];
     }
 
+    public Frame stubble(int variant) {
+        return sheets.get("stubble")[variant & 1];
+    }
+
+    public Frame stook(int variant) {
+        return sheets.get("stook")[variant & 1];
+    }
+
     public Frame crop(Crops.Kind kind, float growth, int variant) {
         int stage = Math.max(0, Math.min(Crops.STAGES - 1, (int) (growth * Crops.STAGES)));
         return sheets.get("crop:" + kind)[stage * Crops.VARIANTS + (variant & 1)];
@@ -410,7 +418,7 @@ public final class Sprites {
 
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
             "styled", "hall", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
-            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "stump", "bones"));
+            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "stump", "bones", "stubble", "stook"));
 
     /**
      * The instance colour of whatever gathers snow: a red below zero, which
@@ -543,7 +551,14 @@ public final class Sprites {
     private static final Figure.Anim[] BOW_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT, Figure.Anim.HIT, Figure.Anim.DEATH_BACK};
 
+    private static final Figure.Anim[] WORK_ONLY = {Figure.Anim.WORK};
+
     private void planFigures(List<Job> jobs) {
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.SCYTHE, Figure.Item.FLAIL, Figure.Item.HAMMER}) {
+                planFigure(jobs, body, item, WORK_ONLY);
+            }
+        }
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
             for (Figure.Item item : tools) {
@@ -684,6 +699,11 @@ public final class Sprites {
             jobs.add(new Job("fire", f, 0.8, 1.3, SCALE, r -> Structures.fire(r, ff)));
         }
         jobs.add(new Job("smoke", 0, 0.8, 1.0, SCALE, Structures::smoke));
+        for (int v = 0; v < Crops.VARIANTS; v++) {
+            final int vv = v;
+            jobs.add(new Job("stubble", v, 1.1, 0.6, SCALE, r -> Crops.stubble(r, vv)));
+            jobs.add(new Job("stook", v, 1.0, 1.5, SCALE, r -> Crops.stook(r, vv)));
+        }
         for (Crops.Kind kind : Crops.Kind.values()) {
             for (int stage = 0; stage < Crops.STAGES; stage++) {
                 for (int v = 0; v < Crops.VARIANTS; v++) {

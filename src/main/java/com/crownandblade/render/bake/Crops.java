@@ -121,4 +121,48 @@ public final class Crops {
             }
         }
     }
+
+    /** What the scythe leaves standing: a hand's breadth of straw, in lines. */
+    public static void stubble(Raster r, int variant) {
+        r.ink = 0.25;
+        Crops c = new Crops(r, 0x51ED270BL * (variant + 5));
+        for (int i = 0; i < 46; i++) {
+            double x = -0.75 + 1.5 * (i % 23) / 22.0 + (c.rnd(i) - 0.5) * 0.10;
+            double z = (i / 23 - 0.5) * 0.8 + (c.rnd(60 + i) - 0.5) * 0.36;
+            V base = V.of(x, 0, z);
+            Mat straw = blend(0xB08E3E, 0xD8BC6C, c.rnd(120 + i));
+            r.capsule(base, base.add(V.of((c.rnd(180 + i) - 0.5) * 0.07, 0.11 + 0.08 * c.rnd(240 + i), 0)),
+                    0.030, 0.024, straw);
+        }
+        // Straws dropped flat between.
+        for (int i = 0; i < 5; i++) {
+            V at = V.of((c.rnd(300 + i) - 0.5) * 1.2, 0.03, (c.rnd(310 + i) - 0.5) * 1.0);
+            double a = c.rnd(320 + i) * Math.PI;
+            r.capsule(at, at.add(V.of(Math.cos(a) * 0.35, 0.01, Math.sin(a) * 0.35)), 0.022, 0.014, Mat.of(0xD2B260));
+        }
+    }
+
+    /** A stook: sheaves bound at the waist and stood up against each other to dry. */
+    public static void stook(Raster r, int variant) {
+        r.ink = 0.45;
+        Crops c = new Crops(r, 0x2C1B3C6DL * (variant + 7));
+        int sheaves = 3 + variant % 2;
+        for (int s = 0; s < sheaves; s++) {
+            double a = Math.PI * 2 * s / sheaves + 0.5 + variant;
+            V foot = V.of(Math.cos(a) * 0.30, 0, Math.sin(a) * 0.30);
+            V head = V.of(Math.cos(a) * 0.05, 1.0, Math.sin(a) * 0.05);
+            V waist = foot.lerp(head, 0.58);
+            for (int i = 0; i < 16; i++) {
+                double b = c.rnd(s * 40 + i) * Math.PI * 2, d = Math.sqrt(c.rnd(s * 40 + 400 + i));
+                V off = V.of(Math.cos(b) * d, 0, Math.sin(b) * d);
+                Mat straw = blend(0xB8963F, 0xDDBD62, c.rnd(s * 40 + 800 + i));
+                V tie = waist.add(off, 0.07);
+                r.capsule(foot.add(off, 0.17), tie, 0.032, 0.026, straw);
+                V ear = head.add(off, 0.20);
+                r.capsule(tie, ear, 0.026, 0.028, straw);
+                r.capsule(ear, ear.add(off, 0.07).add(V.UP, -0.03), 0.042, 0.030, blend(0xD0A648, 0xEACB70, c.rnd(s * 40 + 1200 + i)));
+            }
+            r.ellipsoid(waist, V.of(0.105, 0, 0), V.of(0, 0.035, 0), V.of(0, 0, 0.105), Mat.of(0x9A7630));
+        }
+    }
 }

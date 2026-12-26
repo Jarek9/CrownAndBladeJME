@@ -841,6 +841,15 @@ public final class Structures {
             double t = (i + 0.7) / 4.4;
             r.capsule(w(-0.24, 0.8 * t, 1.75 - 0.63 * t), w(0.24, 0.8 * t, 1.75 - 0.63 * t), 0.028, POLE);
         }
+        // The threshing floor: straw strewn on trodden earth before the ladder.
+        r.ellipsoid(w(-1.0, 0.0, 1.65), wd(0.62, 0, 0), wd(0, 0.05, 0), wd(0, 0, 0.42), Mat.of(0x9C8252));
+        for (int i = 0; i < 26; i++) {
+            double a = i * 2.399, d = 0.55 * Math.sqrt((i + 0.5) / 26);
+            double sx = -1.0 + Math.cos(a) * d, sz = 1.65 + Math.sin(a) * d * 0.7;
+            r.capsule(w(sx - 0.14 * Math.cos(a * 1.7), 0.07, sz - 0.14 * Math.sin(a * 1.7)),
+                    w(sx + 0.14 * Math.cos(a * 1.7), 0.09, sz + 0.14 * Math.sin(a * 1.7)), 0.024, 0.018,
+                    Mat.of(i % 3 == 0 ? 0xE4C874 : 0xCFAE58));
+        }
         // Ricks: straw stacked round a pole, a cap of thatch on top.
         double[][] ricks = {{-2.45, 0.5, 0.72}, {2.4, -0.1, 0.62}};
         for (double[] k : ricks) {

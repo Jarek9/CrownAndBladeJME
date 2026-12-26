@@ -50,7 +50,9 @@ public final class Sfx {
         /** A flail on the threshing floor. */
         THRESH,
         /** A knife scraping hide or fish. */
-        SCRAPE
+        SCRAPE,
+        /** A scythe through standing corn. */
+        MOW
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -508,6 +510,7 @@ public final class Sfx {
             case HOE:
             case THRESH:
             case SCRAPE:
+            case MOW:
                 return 0.08f;
             case ANVIL:
                 // A piece of iron rings at one pitch; only the blow differs.
@@ -547,6 +550,8 @@ public final class Sfx {
             case THRESH:
             case SCRAPE:
                 return 3;
+            case MOW:
+                return 4;
             case THUNDER:
             case THUNDER_FAR:
                 return 2;
@@ -641,6 +646,8 @@ public final class Sfx {
                 return 0.20f;
             case SCRAPE:
                 return 0.11f;
+            case MOW:
+                return 0.17f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -883,6 +890,34 @@ public final class Sfx {
                 Synth.mix(s, rim, 0, 0.8);
                 Synth.lowPass(s, 5200);
                 Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                return s;
+            }
+
+            case MOW: {
+                // A long swish that brightens as the blade gathers way, with
+                // the crackle of straw parting, and the swathe falling over.
+                s = Synth.buffer(0.62);
+                float[] low = Synth.buffer(0.62), high = Synth.buffer(0.62);
+                int n = (int) (0.34 * Synth.RATE);
+                for (int i = 0; i < n; i++) {
+                    double u = i / (double) n;
+                    double swell = Math.sin(Math.PI * Math.pow(u, 0.75));
+                    low[i] = (float) ((r.nextDouble() * 2 - 1) * swell * (1 - 0.6 * u));
+                    high[i] = (float) ((r.nextDouble() * 2 - 1) * swell * swell * u);
+                }
+                Synth.bandPass(low, 1500 + take * 120, 0.8);
+                Synth.bandPass(high, 4300 + take * 250, 0.9);
+                Synth.mix(s, low, 0, 0.9);
+                Synth.mix(s, high, 0, 0.9);
+                float[] straw = Synth.buffer(0.62);
+                for (int k = 0; k < 24; k++) {
+                    double when = 0.05 + r.nextDouble() * 0.26;
+                    tick(straw, when, 0.0018, 0.25 + 0.25 * r.nextDouble(), r);
+                }
+                Synth.tone(straw, 0.34, 0.24, 1, 0.16, Synth.Wave.NOISE, 0.05, 0.07);
+                Synth.bandPass(straw, 2600, 0.6);
+                Synth.mix(s, straw, 0, 0.8);
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

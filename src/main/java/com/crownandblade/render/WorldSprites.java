@@ -123,14 +123,35 @@ public final class WorldSprites {
         }
         switch (h.trade) {
             case FARMING:
-                return Figure.Item.HOE;
+                return Figure.Item.FLAIL;
+            case MINING:
+                return Figure.Item.HAMMER;
             case FISHING:
             case HUNTING:
                 return Figure.Item.KNIFE;
             case TIMBER:
-            case MINING:
             default:
                 return Figure.Item.AXE;
+        }
+    }
+
+    /** Whether he is drawn at work: some tools are only ever seen in use. */
+    private static boolean atWork(Unit u) {
+        return (u.shownAct == null ? u.act : u.shownAct) == Unit.Act.WORK;
+    }
+
+    /** What a farmer holds for what he is about. */
+    private static Figure.Item farmTool(Settlement.Villager v) {
+        switch (v.toil) {
+            case Settlement.Villager.MOWING:
+                return Figure.Item.SCYTHE;
+            case Settlement.Villager.GATHERING:
+                // Stooping, a hand to the ground.
+                return Figure.Item.KNIFE;
+            case Settlement.Villager.CHORES:
+                return Figure.Item.AXE;
+            default:
+                return Figure.Item.HOE;
         }
     }
 
@@ -162,10 +183,11 @@ public final class WorldSprites {
             Settlement.Villager v = (Settlement.Villager) u;
             body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
             item = v.militia ? itemOf(v.weapon)
-                    : v.crafting && v.working ? benchTool(v.home)
+                    : v.crafting && v.working && atWork(v) ? benchTool(v.home)
                     // Stooping for apples, then home with a basket.
                     : v.picking ? v.working ? Figure.Item.KNIFE : Figure.Item.HOE
                     : v.act == Unit.Act.CARRY && !v.carrying ? Figure.Item.HOE
+                    : v.job == Settlement.Job.FARMER && v.working && atWork(v) ? farmTool(v)
                     : v.job == Settlement.Job.HUNTER ? huntingItem(v.weapon) : toolOf(v.job);
         } else if (u instanceof com.crownandblade.world.Pedlars.Pedlar) {
             // A pedlar: a man with a belt knife and a bundle on his back.
@@ -669,17 +691,33 @@ public final class WorldSprites {
         }
     }
 
+    /** Where the corn is down: stubble, and stooks standing on it until the field is carted. */
+    private void reaped(BattleMap map, Settlement.Field f, int r, int c, float x, float z) {
+        if (f.crop == Settlement.Crop.ROOTS) {
+            return;
+        }
+        float y = map.elevationAt(x, z);
+        batch.add(sprites.stubble(r + c), x, y, z, 1f, Sprites.SCENERY, 0.6f);
+        boolean carted = f.cut >= 1f && (f.growth > 0.06f || season == com.crownandblade.core.GameClock.Season.WINTER);
+        if (!carted && (r * 2 + c * 3 + f.variant) % 5 == 0) {
+            batch.add(sprites.stook(r + c + f.variant), x, y, z, 1f, Sprites.SCENERY, 0.8f);
+        }
+    }
+
     private void fields(BattleMap map, Settlement s) {
         for (Settlement.Field f : s.fields) {
             float ca = (float) Math.cos(f.angle), sa = (float) Math.sin(f.angle);
             Crops.Kind kind = Crops.Kind.valueOf(f.crop.name());
-            int cols = Math.max(2, Math.round(f.halfWidth / 0.9f));
-            int rows = Math.max(2, Math.round(f.halfDepth / 0.9f));
+            int cols = f.columns(), rows = f.rows();
             for (int r = 0; r < rows; r++) {
                 for (int c = 0; c < cols; c++) {
                     float lx = -f.halfWidth + (c + 0.5f) * (2f * f.halfWidth / cols);
                     float lz = -f.halfDepth + (r + 0.5f) * (2f * f.halfDepth / rows);
                     float wx = f.x + ca * lx - sa * lz, wz = f.z + sa * lx + ca * lz;
+                    if (f.down(r, c)) {
+                        reaped(map, f, r, c, wx, wz);
+                        continue;
+                    }
                     Frame fr = sprites.crop(kind, f.growth, f.variant + r + c);
                     batch.add(fr, wx, map.elevationAt(wx, wz), wz, 1f, ColorRGBA.White, 0.6f);
                 }
