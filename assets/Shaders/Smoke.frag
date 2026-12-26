@@ -7,6 +7,7 @@
 // says which side of a billow is lit; over a fire the undersides glow.
 
 uniform float m_Time;
+uniform float m_Blaze;
 uniform vec2 m_Sun;
 
 varying vec2 corner;
@@ -46,6 +47,6 @@ void main() {
     // Firelight on the underside, breathing with the flames.
     float under = smoothstep(0.55, -0.75, corner.y) * look.y;
     float breath = 0.82 + 0.18 * sin(m_Time * 7.0 + seed * 19.0) * sin(m_Time * 4.3 + seed * 5.0);
-    rgb += vec3(0.95, 0.40, 0.10) * under * breath * (0.45 + 0.9 * n);
-    gl_FragColor = vec4(min(rgb, vec3(1.0)), a);
+    rgb += vec3(0.95, 0.40, 0.10) * under * breath * m_Blaze * (0.45 + 0.9 * n);
+    gl_FragColor = vec4(min(rgb, vec3(max(1.0, m_Blaze))), a);
 }

@@ -58,7 +58,11 @@ public final class Sfx {
         /** A lamb: higher and thinner than its dam. */
         LAMB,
         /** One bound of a running deer: hind feet, then fore, on turf. */
-        HOOVES
+        HOOVES,
+        /** The cock on the dunghill, at first light. */
+        COCK,
+        /** A tawny owl: one long note, a wait, and the quavering one after. */
+        OWL
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -522,7 +526,10 @@ public final class Sfx {
             case MULE_BELL:
                 return 0.012f;
             case LAMB:
+            case COCK:
                 return 0.07f;
+            case OWL:
+                return 0.04f;
             case ANVIL:
                 // A piece of iron rings at one pitch; only the blow differs.
                 return 0.015f;
@@ -575,6 +582,8 @@ public final class Sfx {
             case MULE_BELL:
             case LAMB:
             case HOOVES:
+            case COCK:
+            case OWL:
             case BARK:
             case THUD:
             case BLEAT:
@@ -668,6 +677,10 @@ public final class Sfx {
                 return 0.13f;
             case HOOVES:
                 return 0.24f;
+            case COCK:
+                return 0.16f;
+            case OWL:
+                return 0.17f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -778,6 +791,41 @@ public final class Sfx {
                 Synth.pluck(s, 0.02, 1.3, 293.66, 0.45, 0.7, 0.9993, 6);
                 Synth.pluck(s, 0.09, 1.2, 440, 0.35, 0.7, 0.9993, 7);
                 Synth.reverb(s, 0.6, 0.5, 0.3, false);
+                return s;
+            }
+
+            case COCK: {
+                // Four notes, the third the highest and the last long drawn
+                // out and falling: a hoarse, bright voice.
+                s = Synth.buffer(2.6);
+                double k = take == 0 ? 1.0 : 0.93;
+                double[] at = {0.0, 0.24, 0.42, 0.78}, last = {0.17, 0.13, 0.30, 1.05};
+                double[] f = {560, 690, 900, 800}, slide = {-0.12, -0.10, -0.16, 0.22};
+                float[] v = Synth.buffer(2.6);
+                for (int i = 0; i < at.length; i++) {
+                    Synth.voiced(v, at[i], last[i], f[i] * k, new double[]{1.0, 0.85, 0.7, 0.5, 0.35, 0.22, 0.14},
+                            i == 3 ? 7.0 : 0.0, i == 3 ? 0.012 : 0.0, slide[i], i == 3 ? 1.4 : 6.0,
+                            i == 3 ? 0.05 : 0.12, i == 3 ? 0.40 : 0.25, 0.22, 0.9);
+                }
+                float[] w = Synth.formants(v, new double[]{1050, 1900, 3300}, new double[]{1.0, 0.8, 0.35}, 2.5);
+                Synth.mix(s, w, 0, 1.0);
+                Synth.lowPass(s, 5200);
+                Synth.reverb(s, 0.75, 0.45, 0.28, false);
+                return s;
+            }
+
+            case OWL: {
+                s = Synth.buffer(5.0);
+                float[] v = Synth.buffer(5.0);
+                double f = 760 + take * 45;
+                double[] pure = {1.0, 0.10, 0.04};
+                Synth.voiced(v, 0.0, 0.85, f, pure, 0.0, 0.0, -0.06, 2.0, 0.12, 0.30, 0.05, 0.8);
+                // A soft catch, then the long shaking note.
+                Synth.voiced(v, 2.3, 0.14, f * 0.97, pure, 0.0, 0.0, -0.04, 2.0, 0.03, 0.06, 0.05, 0.5);
+                Synth.voiced(v, 2.65, 1.35, f * 1.02, pure, 11.0, 0.030, -0.09, 2.0, 0.10, 0.45, 0.06, 0.9);
+                Synth.lowPass(v, 2200);
+                Synth.mix(s, v, 0, 1.0);
+                Synth.reverb(s, 0.9, 0.4, 0.45, false);
                 return s;
             }
 

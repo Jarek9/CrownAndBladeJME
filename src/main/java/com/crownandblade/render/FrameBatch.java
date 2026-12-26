@@ -62,6 +62,9 @@ public final class FrameBatch {
     private final boolean sway;
     private FloatBuffer[] bendBuf = new FloatBuffer[0];
     private float[] scratchBend = new float[0];
+    /** Each corner from the anchor across and up the screen, the foot and the reach of the shadow. */
+    private FloatBuffer[] fallBuf = new FloatBuffer[0];
+    private float[] scratchFall = new float[0];
 
     public FrameBatch(Sprites sprites, AssetManager assets, Node parent, String name) {
         this(sprites, assets, parent, name, false);
@@ -164,6 +167,7 @@ public final class FrameBatch {
             colBuf = java.util.Arrays.copyOf(colBuf, pages);
             idxBuf = java.util.Arrays.copyOf(idxBuf, pages);
             bendBuf = java.util.Arrays.copyOf(bendBuf, pages);
+            fallBuf = java.util.Arrays.copyOf(fallBuf, pages);
             perPage = new int[pages];
         }
         java.util.Arrays.fill(perPage, 0);
@@ -186,6 +190,7 @@ public final class FrameBatch {
                 posBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 3);
                 texBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 2);
                 colBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 4);
+                fallBuf[p] = castShadows ? BufferUtils.createFloatBuffer(capacity[p] * 4 * 4) : null;
                 if (sway) {
                     bendBuf[p] = BufferUtils.createFloatBuffer(capacity[p] * 4 * 2);
                 }
@@ -204,12 +209,14 @@ public final class FrameBatch {
                 scratchTex = new float[room * 8];
                 scratchCol = new float[room * 16];
                 scratchBend = new float[room * 8];
+                scratchFall = new float[room * 16];
             }
             // Filled as plain arrays and copied to the native buffers in one
             // go each: a put per float into a direct buffer was the bulk of
             // the cost of drawing a crowd.
             float[] ps = scratchPos, ts = scratchTex, cs = scratchCol, bs = scratchBend;
-            int pi = 0, ti = 0, ci = 0, bi = 0;
+            float[] fs = scratchFall;
+            int pi = 0, ti = 0, ci = 0, bi = 0, fi = 0;
             for (int i = 0; i < count; i++) {
                 Frame f = frames[i];
                 if (f.page != p) {
@@ -248,6 +255,18 @@ public final class FrameBatch {
                     pi = corner(ps, pi, ax, ay, az, r * c + bt * n1, bt * c - r * n1);
                     pi = corner(ps, pi, ax, ay, az, r * c + tp * n1, tp * c - r * n1);
                     pi = corner(ps, pi, ax, ay, az, l * c + tp * n1, tp * c - l * n1);
+                }
+                if (castShadows) {
+                    float foot = f.foot * s, reach = f.reach * s;
+                    float c = roll == 0f ? 1f : (float) Math.cos(roll), n1 = roll == 0f ? 0f : (float) Math.sin(roll);
+                    for (int k = 0; k < 4; k++) {
+                        float a = k == 0 || k == 3 ? l : r, b = k < 2 ? bt : tp;
+                        fs[fi] = a * c + b * n1;
+                        fs[fi + 1] = b * c - a * n1;
+                        fs[fi + 2] = foot;
+                        fs[fi + 3] = reach;
+                        fi += 4;
+                    }
                 }
                 ts[ti] = fu0;
                 ts[ti + 1] = fv0;
@@ -299,6 +318,11 @@ public final class FrameBatch {
                 bend.clear();
                 bend.put(bs, 0, bi).flip();
             }
+            FloatBuffer fall = fallBuf[p];
+            if (fall != null) {
+                fall.clear();
+                fall.put(fs, 0, fi).flip();
+            }
             if (bodies[p] == null) {
                 // Body and shadow are one mesh drawn with two materials, so
                 // the quads are built and uploaded once, not twice.
@@ -317,6 +341,9 @@ public final class FrameBatch {
                 m.setBuffer(VertexBuffer.Type.TexCoord, 2, tex);
                 m.setBuffer(VertexBuffer.Type.Color, 4, col);
                 m.setBuffer(VertexBuffer.Type.Index, 3, idx);
+                if (fall != null) {
+                    m.setBuffer(VertexBuffer.Type.TexCoord3, 4, fall);
+                }
                 if (bend != null) {
                     m.setBuffer(VertexBuffer.Type.TexCoord2, 2, bend);
                 }
@@ -325,6 +352,9 @@ public final class FrameBatch {
                 m.getBuffer(VertexBuffer.Type.TexCoord).updateData(tex);
                 m.getBuffer(VertexBuffer.Type.Color).updateData(col);
                 m.getBuffer(VertexBuffer.Type.Index).updateData(idx);
+                if (fall != null) {
+                    m.getBuffer(VertexBuffer.Type.TexCoord3).updateData(fall);
+                }
                 if (bend != null) {
                     m.getBuffer(VertexBuffer.Type.TexCoord2).updateData(bend);
                 }
@@ -356,8 +386,9 @@ public final class FrameBatch {
                 z0 = Math.min(z0, z);
                 z1 = Math.max(z1, z);
             }
-            setBound(new com.jme3.bounding.BoundingBox(new com.jme3.math.Vector3f(x0, y0, z0),
-                    new com.jme3.math.Vector3f(x1, y1, z1)));
+            // With room for the long shadows of the evening.
+            setBound(new com.jme3.bounding.BoundingBox(new com.jme3.math.Vector3f(x0 - 4f, y0, z0 - 4f),
+                    new com.jme3.math.Vector3f(x1 + 4f, y1, z1 + 4f)));
         }
 
         @Override

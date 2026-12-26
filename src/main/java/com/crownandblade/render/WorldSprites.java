@@ -416,7 +416,7 @@ public final class WorldSprites {
             Animals.Beast kind = s.wolf ? Animals.Beast.WOLF : s.deer ? Animals.Beast.DEER : Animals.Beast.SHEEP;
             boolean running = s.running();
             s.posture.update(frameTime, s.moving, running, (s.walk - s.drawn) * Animals.ticks(kind, running, size),
-                    s.atRest(), s.wolf ? WOLF_SNIFFS : s.deer ? DEER_FEEDS : SHEEP_FEEDS);
+                    s.atRest() || night > 0.7f && !s.moving && !s.wolf && !s.hunted, s.wolf ? WOLF_SNIFFS : s.deer ? DEER_FEEDS : SHEEP_FEEDS);
             s.drawn = s.walk;
             batch.add(frameOf(s), s.x, map.elevationAt(s.x, s.z), s.z, size, ColorRGBA.White, LIFT_FIGURE * size);
         }
@@ -430,7 +430,7 @@ public final class WorldSprites {
             }
             d.turned = Unit.turn(d.turned, d.facing, frameTime);
             d.posture.update(frameTime, d.moving, d.running,
-                    (d.walk - d.drawn) * Animals.ticks(Animals.Beast.DOG, d.running, DOG_SCALE), d.resting && !d.moving, 0.3f);
+                    (d.walk - d.drawn) * Animals.ticks(Animals.Beast.DOG, d.running, DOG_SCALE), (d.resting || night > 0.7f) && !d.moving, 0.3f);
             d.drawn = d.walk;
             ColorRGBA c = COATS[d.coat % COATS.length];
             batch.add(sprites.dog(animOf(d.posture), Unit.heading(d.turned, d.facing), d.posture.at),
@@ -966,6 +966,7 @@ public final class WorldSprites {
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);
             batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
+            windows(s, h, ground);
             // How high it burns is kept by followFires, in view or not.
             float up = blaze.isEmpty() ? 0f : blaze.getOrDefault(h, 0f);
             if (up > 0.02f) {
@@ -981,6 +982,53 @@ public final class WorldSprites {
                         (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
                         0.38f + 0.37f * hearth, 0.88f, 0f);
+            }
+        }
+    }
+
+    private float lamps, night, snowLies, wetness;
+
+    /** How much brighter than by day fire is drawn; see Daylight. */
+    public void setBlaze(float value) {
+        if (smoke != null) {
+            smoke.setBlaze(value);
+        }
+        if (flames != null) {
+            flames.setBlaze(value);
+        }
+        if (glow != null) {
+            glow.setBlaze(value);
+        }
+    }
+
+    /** The hour: share of windows lit, how far into the night, and what lies on the ground to catch the light. */
+    public void setHour(float lamps, float night, float snow, float wet) {
+        this.lamps = lamps;
+        this.night = night;
+        this.snowLies = snow;
+        this.wetness = wet;
+    }
+
+    /** Lamplight behind the shutters of the houses people live in. */
+    private void windows(Settlement s, Settlement.House h, float ground) {
+        if (lamps <= 0f || glow == null || h.ruined || h.kind == Settlement.HouseKind.BARN
+                || s.population() == 0 || blaze.containsKey(h)) {
+            return;
+        }
+        // Three to a house: a village half empty has dark houses in it.
+        int at = s.houses.indexOf(h);
+        if (at > 1 + s.population() / 2) {
+            return;
+        }
+        int o = Unit.direction(s.x - h.x, s.z - h.z);
+        float[][] panes = h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.panes(h.trade.ordinal(), o)
+                : sprites.panes(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, o);
+        for (int i = 0; i < panes.length; i++) {
+            // Each its own hour to be lit and put out.
+            float turn = Math.abs((float) Math.sin(h.x * 12.99f + h.z * 78.23f + i * 3.7f) * 437.58f) % 1f;
+            float lit = Math.max(0f, Math.min(1f, (lamps - turn * 0.85f) / 0.12f));
+            if (lit > 0f) {
+                glow.window(panes[i], h.x, ground, h.z, LIFT_HOUSE + 0.05f, lit, snowLies, wetness);
             }
         }
     }

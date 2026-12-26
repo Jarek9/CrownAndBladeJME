@@ -1523,6 +1523,7 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setVector2("Air", wind.air());
         terrain.getMaterial().setVector2("Gusts", wind.gusts());
         sprites.setAir(wind);
+        hourOfLight(clock.isPaused() ? 0f : tpf);
         // Fair-weather cumulus throw patches of shade that sail over the
         // land; under rain or snow the sky is one grey lid and they go.
         float wantClouds = weather.isFalling() ? 0.22f * (1f - Math.min(1f, weather.intensity())) : 0.22f;
@@ -3591,6 +3592,23 @@ public class BattleState extends BaseAppState {
             }
         }
     };
+
+    private final com.crownandblade.render.Daylight daylight = new com.crownandblade.render.Daylight();
+
+    /** Moves the light on and hands it to everything that shines, casts a shadow or sleeps. */
+    private void hourOfLight(float tpf) {
+        daylight.update(tpf, lookEffects && diorama != null);
+        float blaze = daylight.blaze(), overcast = weather.isFalling() ? weather.intensity() : 0f;
+        sprites.setLight(daylight.sun(overcast), blaze);
+        worldSprites.setBlaze(blaze);
+        worldSprites.setHour(daylight.lamps(), daylight.night(), snowCover(), wetness);
+        sparks.setBlaze(blaze);
+        healthBars.setBlaze(blaze);
+        if (diorama != null) {
+            diorama.setLight(daylight.light(), daylight.night());
+        }
+        ambience.setHour(daylight.night(), daylight.dawn());
+    }
 
     /** Lightning and thunder at the height of a downpour. */
     private void lightning(float tpf) {

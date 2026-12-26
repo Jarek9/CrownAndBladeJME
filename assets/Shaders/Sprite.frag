@@ -20,6 +20,8 @@ uniform float m_Snow;
 varying vec2 texCoord;
 varying vec4 teamColour;
 varying vec3 worldPos;
+uniform vec4 m_Sun;
+uniform float m_Blaze;
 #ifndef SHADOW_PASS
 varying vec4 firelight;
 #endif
@@ -47,7 +49,7 @@ void main() {
         a -= 3.0;
     }
 #ifdef SHADOW_PASS
-    float s = aux.a * min(1.0, a);
+    float s = aux.a * min(1.0, a) * m_Sun.z;
     if (s < 0.01) {
         discard;
     }
@@ -111,8 +113,8 @@ void main() {
         vec2 wide = clamp(fwidth(texCoord) * 1.3, m_Texel * 3.0, m_Texel * 6.0);
         float edge = 1.0 - texture2D(m_ColorMap, texCoord + dir * wide).a;
         vec3 warm = vec3(1.0, 0.42, 0.11);
-        rgb += rgb * warm * firelight.z * 5.0;
-        rgb += warm * edge * min(1.0, length(firelight.xy) * 1.6) * 0.55;
+        rgb += rgb * warm * firelight.z * 5.0 * m_Blaze;
+        rgb += warm * edge * min(1.0, length(firelight.xy) * 1.6) * 0.55 * m_Blaze;
     }
     rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);

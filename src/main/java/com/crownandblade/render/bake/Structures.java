@@ -376,6 +376,8 @@ public final class Structures {
         double z = hz + 0.015;
         quad(V.of(x - 0.22, y - 0.2, z), V.of(x + 0.22, y - 0.2, z), V.of(x + 0.22, y + 0.2, z),
                 V.of(x - 0.22, y + 0.2, z), DARK);
+        r.pane(w(x - 0.20, y - 0.18, z), w(x + 0.20, y - 0.18, z), w(x + 0.20, y + 0.18, z),
+                w(x - 0.20, y + 0.18, z), wd(0, 0, 1));
         quad(V.of(x - 0.42, y - 0.22, z + 0.01), V.of(x - 0.24, y - 0.22, z + 0.01),
                 V.of(x - 0.24, y + 0.22, z + 0.01), V.of(x - 0.42, y + 0.22, z + 0.01), SHUTTER);
         quad(V.of(x + 0.24, y - 0.22, z + 0.01), V.of(x + 0.42, y - 0.22, z + 0.01),
@@ -388,6 +390,10 @@ public final class Structures {
                 V.of(x, y + 0.2, z - 0.2), DARK);
         quad(V.of(-x, y - 0.2, z - 0.2), V.of(-x, y - 0.2, z + 0.2), V.of(-x, y + 0.2, z + 0.2),
                 V.of(-x, y + 0.2, z - 0.2), DARK);
+        for (int side = -1; side <= 1; side += 2) {
+            r.pane(w(side * x, y - 0.18, z - 0.18), w(side * x, y - 0.18, z + 0.18), w(side * x, y + 0.18, z + 0.18),
+                    w(side * x, y + 0.18, z - 0.18), wd(side, 0, 0));
+        }
     }
 
     /** Hipped roof: four slopes up to a short ridge along x. */

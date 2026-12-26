@@ -101,6 +101,39 @@ public final class Raster {
         java.util.Arrays.fill(depth, Float.NEGATIVE_INFINITY);
     }
 
+    private final java.util.List<V[]> glass = new java.util.ArrayList<>();
+
+    /** Notes a window, corners in order; {@code out} is the way it faces. */
+    public void pane(V a, V b, V c, V d, V out) {
+        glass.add(new V[]{a, b, c, d, out});
+    }
+
+    /** The windows noted that nothing drawn hides; see Sprites.panes. */
+    public float[][] panes() {
+        java.util.List<float[]> seen = new java.util.ArrayList<>();
+        for (V[] g : glass) {
+            V mid = g[0].lerp(g[2], 0.5);
+            if (g[4].dot(T) < 0.15) {
+                continue;
+            }
+            int sx = toSX(mid.dot(R)), sy = toSY(mid.dot(U));
+            if (sx < 0 || sy < 0 || sx >= sw || sy >= sh || depth[sy * sw + sx] > mid.dot(T) + 0.12) {
+                continue;
+            }
+            float[] p = new float[12];
+            for (int i = 0; i < 4; i++) {
+                p[i * 2] = (float) g[i].dot(R);
+                p[i * 2 + 1] = (float) g[i].dot(U);
+            }
+            p[8] = (float) mid.x;
+            p[9] = (float) mid.z;
+            p[10] = (float) g[4].x;
+            p[11] = (float) g[4].z;
+            seen.add(p);
+        }
+        return seen.toArray(new float[0][]);
+    }
+
     /**
      * A canvas that fits everything inside the given model-space box, plus
      * its shadow, at the given scale.
@@ -625,9 +658,8 @@ public final class Raster {
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 int o = y * width + x;
-                if (alpha[o] >= 0.999) {
-                    continue;
-                }
+                // Under the body too: when the sun is low the shader draws the
+                // shadow out, and what the body hid comes from behind it.
                 int hits = 0;
                 for (int sy = 0; sy < sub; sy++) {
                     for (int sx = 0; sx < sub; sx++) {
@@ -637,7 +669,7 @@ public final class Raster {
                     }
                 }
                 if (hits > 0) {
-                    double v = hits / (double) (sub * sub) * SHADOW_STRENGTH * (1 - alpha[o]);
+                    double v = hits / (double) (sub * sub) * SHADOW_STRENGTH;
                     shadow[o] = (byte) to255(v);
                 }
             }

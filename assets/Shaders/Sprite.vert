@@ -10,7 +10,28 @@ varying vec2 texCoord;
 varying vec4 teamColour;
 varying vec3 worldPos;
 
-#ifndef SHADOW_PASS
+#ifdef SHADOW_PASS
+// From the anchor: across and up the screen; half the depth of what the
+// thing stands on; and how far its painted shadow reaches beyond that.
+attribute vec4 inTexCoord3;
+uniform vec4 m_Sun;
+
+// The shadow is a picture lying on the ground, painted for one height of the
+// sun. For another it is drawn out along the way it falls and turned about
+// the anchor. A house keeps the ground it stands on: only what reaches past
+// its walls grows, and it turns the less for being broad.
+vec2 fallen(vec4 s) {
+    const float TILT = 0.631;
+    vec2 g = vec2(s.x, s.y / TILT);
+    vec2 along = vec2(0.900, 0.436), aside = vec2(-0.436, 0.900);
+    float whole = 2.0 * s.z + s.w;
+    float longer = (2.0 * s.z + s.w * m_Sun.x) / whole;
+    float a = m_Sun.y * s.w / whole;
+    mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
+    g = turn * (along * ((dot(g, along) + s.z) * longer - s.z) + aside * dot(g, aside));
+    return vec2(g.x, g.y * TILT);
+}
+#else
 // Must be Glow.LIGHTS long.
 uniform vec4 m_Fires[8];
 uniform int m_FireCount;
@@ -46,6 +67,12 @@ void main() {
     float amount = m_Wind * 0.06 * pow(h, 1.4);
     p.x += 0.7071 * bend * amount;
     p.z -= 0.7071 * bend * amount;
+#endif
+#ifdef SHADOW_PASS
+    vec2 moved = fallen(inTexCoord3) - inTexCoord3.xy;
+    p += vec3(0.7071, 0.0, -0.7071) * moved.x + vec3(-0.4461, 0.7759, -0.4461) * moved.y;
+    // Behind the body that casts it, which hides what falls beneath it.
+    p -= vec3(0.5487, 0.6310, 0.5487) * 0.12;
 #endif
     worldPos = p;
 #ifndef SHADOW_PASS

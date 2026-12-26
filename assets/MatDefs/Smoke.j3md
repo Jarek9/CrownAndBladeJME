@@ -2,6 +2,7 @@ MaterialDef CnbSmoke {
 
     MaterialParameters {
         Float Time
+        Float Blaze : 1.0
         // Where the sun stands as the screen sees it: right, up.
         Vector2 Sun
     }

@@ -20,6 +20,9 @@ MaterialDef CnbDiorama {
         Vector2 Resolution
         // Lightning: how much brighter the whole view is this instant.
         Float Flash : 0.0
+        // The hour: what the picture is multiplied by, and 0 day .. 1 night.
+        Vector3 Light : 1.0 1.0 1.0
+        Float Night : 0.0
         // Hot air over fires: middle of each in screen coordinates (xy), its
         // radius as a share of the screen's height (z), and strength (w).
         Vector4Array Heat

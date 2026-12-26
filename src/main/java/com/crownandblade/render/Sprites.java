@@ -904,7 +904,7 @@ public final class Sprites {
                     aux[dst + 1] = j.shadow[src];
                 }
             }
-            j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0);
+            j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             x += w;
             shelf = Math.max(shelf, h);
         }
@@ -949,7 +949,7 @@ public final class Sprites {
             float top = (float) (j.originY / s), bottom = (float) ((j.originY - j.h) / s);
             Frame f = new Frame(j.frame.page, u0, v0, u1, v1, left, right, bottom, top,
                     (float) ((j.hitX0 - j.originX) / s), (float) ((j.hitX1 - j.originX) / s),
-                    (float) ((j.originY - j.hitY1) / s), (float) ((j.originY - j.hitY0) / s));
+                    (float) ((j.originY - j.hitY1) / s), (float) ((j.originY - j.hitY0) / s), footOf(j.key));
             register(j.key, j.index, sizes.get(j.key), f);
         }
     }
@@ -1087,13 +1087,45 @@ public final class Sprites {
                     v[j] = in.readFloat();
                 }
                 s.register(k, index, size, new Frame(page, v[0], v[1], v[2], v[3], v[4], v[5],
-                        v[6], v[7], v[8], v[9], v[10], v[11]));
+                        v[6], v[7], v[8], v[9], v[10], v[11], footOf(k)));
             }
             s.frameCount = count;
             return s;
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.WARNING, "Sprite cache unreadable, baking again", e);
             return null;
+        }
+    }
+
+    /** Half the depth of what a thing stands on: a house has walls a pace and a half out, a man only his feet. */
+    private static float footOf(String key) {
+        if (key.startsWith("house:") || key.equals("styled") || key.equals("hall")) {
+            return 1.4f;
+        }
+        switch (key) {
+            case "ruin":
+            case "fort":
+                return 5f;
+            case "stones":
+                return 4f;
+            case "mill":
+            case "mine":
+            case "market":
+                return 1.6f;
+            case "stall":
+            case "boulder":
+            case "well":
+            case "beacon":
+            case "boat:back":
+            case "boat:front":
+                return 0.9f;
+            case "stook":
+            case "shrine":
+            case "monument":
+            case "loot":
+                return 0.4f;
+            default:
+                return key.startsWith("crop") || key.equals("stubble") || key.equals("bones") ? 0.8f : 0.12f;
         }
     }
 
@@ -1169,6 +1201,56 @@ public final class Sprites {
             m.setVector2("Gusts", gusts);
             m.setFloat("Across", air.across());
         }
+    }
+
+    /** How the shadows fall (Daylight.sun), and how much brighter fire is drawn. */
+    public void setLight(com.jme3.math.Vector4f sun, float blaze) {
+        if (bodyMaterials == null) {
+            return;
+        }
+        for (Material m : bodyMaterials) {
+            m.setFloat("Blaze", blaze);
+        }
+        for (Material m : shadowMaterials) {
+            m.setVector4("Sun", sun);
+        }
+        for (Material m : swaying) {
+            m.setFloat("Blaze", blaze);
+            m.setVector4("Sun", sun);
+        }
+    }
+
+    // --------------------------------------------------------------- windows
+
+    private final Map<String, float[][]> panes = new HashMap<>();
+
+    /**
+     * The windows of a house that can be seen, each as twelve numbers: its
+     * four corners across and up the screen from the anchor, then on the
+     * ground where it stands below the window, and which way that faces.
+     * Worked out from the model the first time a kind of house is lit.
+     */
+    public float[][] panes(Structures.Kind kind, int style, int variant, int orientation) {
+        boolean plain = style <= 0 || kind == Structures.Kind.BARN;
+        int v = plain ? variant & 3 : variant & (Structures.STYLE_VARIANTS - 1);
+        return panes.computeIfAbsent(kind + ":" + (plain ? 0 : style) + ":" + v + ":" + (orientation & 7), k -> {
+            Raster r = Raster.fitting(3.8, 0, 5.0, 3.8, 14);
+            if (plain) {
+                Structures.house(r, kind, v, orientation & 7, false);
+            } else {
+                Structures.styled(r, kind, style, v, orientation & 7);
+            }
+            return r.panes();
+        });
+    }
+
+    /** The same for a village's trade house. */
+    public float[][] panes(int trade, int orientation) {
+        return panes.computeIfAbsent("hall:" + trade + ":" + (orientation & 7), k -> {
+            Raster r = Raster.fitting(4.3, 0, 5.0, 4.3, 14);
+            Structures.hall(r, trade, orientation & 7, false);
+            return r.panes();
+        });
     }
 
     /** Season tint applied to every sprite, matching the terrain's. */

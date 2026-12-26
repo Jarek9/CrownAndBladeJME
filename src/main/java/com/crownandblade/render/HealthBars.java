@@ -125,4 +125,9 @@ public final class HealthBars {
             col.put(cr).put(cg).put(cb).put(ca);
         }
     }
+
+    /** Kept as bright by night as by day. */
+    public void setBlaze(float blaze) {
+        geom.getMaterial().setColor("Color", new com.jme3.math.ColorRGBA(blaze, blaze, blaze, 1f));
+    }
 }

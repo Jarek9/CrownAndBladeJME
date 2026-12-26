@@ -127,6 +127,8 @@ public final class DioramaFilter extends Filter {
         material.setFloat("MaxBlur", maxBlur);
         material.setVector2("Resolution", resolution);
         material.setFloat("Flash", flash);
+        material.setVector3("Light", light);
+        material.setFloat("Night", night);
         return material;
     }
 
@@ -137,6 +139,15 @@ public final class DioramaFilter extends Filter {
     public void setFocus(float distance, float span) {
         focusDistance = distance;
         focusSpan = span;
+    }
+
+    private final Vector3f light = new Vector3f(1f, 1f, 1f);
+    private float night;
+
+    /** The light of the hour over the whole picture, and how far into the night it is; see Daylight. */
+    public void setLight(Vector3f light, float night) {
+        this.light.set(light);
+        this.night = night;
     }
 
     private float flash;

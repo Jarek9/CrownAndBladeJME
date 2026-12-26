@@ -208,4 +208,9 @@ public final class Smoke {
         m.clearCollisionData();
         geom.updateModelBound();
     }
+
+    /** How much brighter than by day fire is drawn; see Daylight. */
+    public void setBlaze(float blaze) {
+        material.setFloat("Blaze", blaze);
+    }
 }

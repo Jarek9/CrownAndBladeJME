@@ -285,4 +285,9 @@ public final class Flames {
         m.updateCounts();
         m.updateBound();
     }
+
+    /** How much brighter than by day fire is drawn; see Daylight. */
+    public void setBlaze(float blaze) {
+        material.setFloat("Blaze", blaze);
+    }
 }

@@ -26,7 +26,7 @@ public final class Ambience {
     private float birdTimer = 2f;
     private float wingTimer = 9f;
 
-    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE, MARKET,
+    private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE, MARKET, CRICKETS,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -101,6 +101,14 @@ public final class Ambience {
 
     private float windHere = 0.2f, gustHere = 0.5f, gustHeard = 0.5f;
 
+    private float night, dawn, cockTimer = 2f, owlTimer = 6f;
+
+    /** 0 day .. 1 night, and 0..1..0 as the day breaks (render.Daylight). */
+    public void setHour(float night, float dawn) {
+        this.night = clamp(night);
+        this.dawn = clamp(dawn);
+    }
+
     private float altitude;
     private boolean flying;
     private float landedFor;
@@ -171,7 +179,11 @@ public final class Ambience {
         // cicadas in the grass. It hushes under rain, and the battle din and
         // the wind from high up push it back without ever quite silencing it.
         targets[Bed.CICADAS.ordinal()] = season == GameClock.Season.SUMMER && !rain && !snow
-                ? (0.028f + 0.050f * closeness) * (1f - 0.6f * battle) : 0f;
+                ? (0.028f + 0.050f * closeness) * (1f - 0.6f * battle) * (1f - night) : 0f;
+        // And of its night: crickets, from the last of spring until the frosts.
+        targets[Bed.CRICKETS.ordinal()] = season != GameClock.Season.WINTER && !rain && !snow
+                ? night * (0.016f + 0.030f * closeness) * (1f - 0.6f * battle)
+                * (season == GameClock.Season.SUMMER ? 1f : 0.6f) : 0f;
 
         boolean warm = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
         // The place: waves on the beach, the stream, leaves, frogs in the
@@ -187,7 +199,7 @@ public final class Ambience {
         if (altitude > 0f) {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
-            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CAMP}) {
+            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -252,19 +264,31 @@ public final class Ambience {
         birdTimer -= tpf;
         if (birdTimer <= 0f) {
             boolean song = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
-            if (song && !rain && !snow) {
+            if (song && !rain && !snow && night < 0.5f) {
                 Sfx.play(Sfx.Cue.CHIRP, near);
                 // Birds answer each other: sometimes a second call follows.
-                birdTimer = rng.nextFloat() < 0.35f ? 0.6f + rng.nextFloat() : 3.5f + rng.nextFloat() * 6f;
+                birdTimer = rng.nextFloat() < 0.35f + 0.4f * dawn ? 0.6f + rng.nextFloat()
+                        : (3.5f + rng.nextFloat() * 6f) * (1f - 0.6f * dawn);
             } else {
                 birdTimer = 14f + rng.nextFloat() * 10f;
             }
         }
 
+        cockTimer -= tpf;
+        if (dawn > 0.4f && village > 0.1f && cockTimer <= 0f) {
+            Sfx.play(Sfx.Cue.COCK, village * near, rng.nextFloat() * 0.8f - 0.4f);
+            cockTimer = 5f + rng.nextFloat() * 9f;
+        }
+        owlTimer -= tpf;
+        if (night > 0.7f && woods > 0.08f && !rain && owlTimer <= 0f) {
+            Sfx.play(Sfx.Cue.OWL, Math.min(1f, 0.35f + woods) * near, rng.nextFloat() * 1.4f - 0.7f);
+            owlTimer = 14f + rng.nextFloat() * 22f;
+        }
+
         // A village close by: an axe, a mallet. Its dog barks for itself (BeastSounds).
         villageTimer -= tpf;
         if (villageTimer <= 0f) {
-            if (village > 0.15f && closeness > 0.3f) {
+            if (village > 0.15f && closeness > 0.3f && night < 0.6f) {
                 float g = village * near * 0.8f;
                 float pick = rng.nextFloat();
                 Sfx.play(pick < 0.55f ? Sfx.Cue.CHOP : Sfx.Cue.HAMMER, g);
@@ -344,6 +368,8 @@ public final class Ambience {
                 return battle();
             case CAMP:
                 return camp();
+            case CRICKETS:
+                return crickets();
             case CICADAS:
                 return cicadas();
             case SURF:
@@ -728,6 +754,34 @@ public final class Ambience {
      * Every beat rate fits the loop a whole number of times, and the tail is
      * crossfaded into the head, so it loops without a seam.
      */
+    /** Crickets in the grass by night: soft triple chirps, each singer to a beat of his own. */
+    private static float[] crickets() {
+        Random r = new Random(67);
+        double len = 12.0;
+        int n = (int) (len * Synth.RATE);
+        float[] out = new float[n];
+        for (int k = 0; k < 5; k++) {
+            // A whole number of chirps to the loop, so it closes on itself.
+            int chirps = 23 + r.nextInt(9);
+            double pitch = 4150 + r.nextDouble() * 700, level = k == 0 ? 0.9 : 0.25 + 0.35 * r.nextDouble();
+            double start = r.nextDouble() * len;
+            for (int c = 0; c < chirps; c++) {
+                double at = start + (c + (r.nextDouble() - 0.5) * 0.10) * len / chirps;
+                for (int p = 0; p < 3; p++) {
+                    int from = (int) ((at + p * 0.034) * Synth.RATE), size = (int) (0.022 * Synth.RATE);
+                    for (int i = 0; i < size; i++) {
+                        double t = i / (double) Synth.RATE, env = Math.sin(Math.PI * i / size);
+                        out[Math.floorMod(from + i, n)] += (float) (level * env * env * (0.7 + 0.15 * p)
+                                * (Math.sin(2 * Math.PI * pitch * t) + 0.25 * Math.sin(4 * Math.PI * pitch * t)));
+                    }
+                }
+            }
+        }
+        Synth.lowPass(out, 7000);
+        Synth.normalize(out, 0.5f);
+        return out;
+    }
+
     private static float[] cicadas() {
         Random r = new Random(61);
         double len = 20.0, fade = 1.0;

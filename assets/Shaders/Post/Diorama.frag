@@ -22,12 +22,15 @@ uniform float m_Warmth;
 uniform float m_Saturation;
 uniform vec2 m_Resolution;
 uniform float m_Flash;
+uniform vec3 m_Light;
+uniform float m_Night;
 
 // The scene is lit past white - fire, sparks, sun on the water. Up to four
 // fifths of white the picture is left as painted; above that the light is
 // rolled off toward white instead of being cut, so a flame keeps its shape.
 vec4 toned(vec2 uv) {
     vec4 c = getColor(m_Texture, uv);
+    c.rgb *= m_Light;
     vec3 over = max(c.rgb - 0.8, vec3(0.0));
     c.rgb = c.rgb - over + over * 0.2 / (over + 0.2);
     return c;
@@ -138,6 +141,10 @@ void main() {
     rgb *= mix(cool, warm, smoothstep(0.25, 0.75, lum));
     lum = dot(rgb, vec3(0.299, 0.587, 0.114));
     rgb = mix(vec3(lum), rgb, m_Saturation);
+
+    // By moonlight the eye sees little colour, but fire keeps its own.
+    float dim = m_Night * (1.0 - smoothstep(0.25, 0.50, max(rgb.r, max(rgb.g, rgb.b))));
+    rgb = mix(rgb, vec3(lum) * vec3(0.82, 0.96, 1.30), dim * 0.45);
 
     // Lightning: cold light over everything, the colours half drowned in it.
     rgb = mix(rgb, vec3(lum), m_Flash * 0.5) * (1.0 + m_Flash * vec3(0.80, 0.90, 1.10));

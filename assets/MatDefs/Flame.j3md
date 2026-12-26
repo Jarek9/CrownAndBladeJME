@@ -2,6 +2,7 @@ MaterialDef CnbFlame {
 
     MaterialParameters {
         Float Time
+        Float Blaze : 1.0
     }
 
     Technique {

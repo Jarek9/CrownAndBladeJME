@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update144** (2026-12-26)
+Ostatnia aktualizacja: **update145** (2026-12-26)
 
 ---
 
@@ -456,6 +456,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Pory dnia: światło, cienie, okna (update145)**
+
+- `render/Daylight.java`: światło ma własny rytm w czasie rzeczywistym (dzień 8 min, wieczór 100 s, noc 110 s, świt 80 s), bo doba gry trwa 8 sekund. Świat gry od niego nie zależy; pauza zatrzymuje je razem z grą.
+- Obraz przyciemnia i barwi na końcu `DioramaFilter`. Wszystko, co świeci samo, jest rysowane jaśniej o `Daylight.blaze()`. Wyłączenie efektów obrazu przywraca stałe południe.
+- `Sprite.vert` wydłuża i obraca wypalone cienie. `Frame.foot` mówi, jak szeroko rzecz stoi, żeby cień domu rósł od ściany, a nie od środka.
+- `Sprites.panes` wylicza widoczne okna z modeli domów; `Glow.window` rysuje szybę, światło na ziemi (szersze na śniegu) i odbicie na mokrym gruncie.
+- Dźwięki: świerszcze i puszczyk nocą, kogut i więcej ptaków o świcie, cykady tylko w dzień.
+
 **Skompresowany atlas, ostrzejsze budynki (update144)**
 
 - `render/bake/BlockCodec.java`: atlas jest zapisywany w formatach, które karta czyta wprost: BC7 (kolor) i RGTC2 (maski), razem z mipmapami. Zajmuje 2 bajty na piksel zamiast 6.
@@ -692,7 +700,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update141 | Prawdziwe żniwa na polach, ściernisko i snopy, animacje kosy, cepa i kowala, iskry, wióry i plewy zgrane z ruchem. |
 | update142 | Wspólny wiatr z podmuchami dla chmur, roślin, dymu, opadów i dźwięku, mokre brzegi z falą, dym reagujący na deszcz. |
 | update143 | Nowe animacje zwierząt (chód, galop, skubanie, kładzenie się, sen), psy w wioskach i przy owczarzu, dźwięki zwierząt z ich miejsca. |
-| **update144** | Atlas skompresowany do BC7 i RGTC2, dużo mniejsze zużycie pamięci karty, ostrzejsze budynki i drzewa. |
+| update144 | Atlas skompresowany do BC7 i RGTC2, dużo mniejsze zużycie pamięci karty, ostrzejsze budynki i drzewa. |
+| **update145** | Wieczór, księżycowa noc i świt, długie cienie, światło w oknach, dźwięki nocy i poranka. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -800,9 +809,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Światło**: dłuższe cienie o świcie i zmierzchu, poświata okien na śniegu i mokrej ziemi.
-2. **Konie**: wierzchowce kapitanów, na szkielecie zwierząt z update143.
-3. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
+1. **Konie**: wierzchowce kapitanów, na szkielecie zwierząt z update143.
+2. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
+3. **Noc w obozie i wiosce**: pochodnie wart, ludzie przy ogniskach, świetliki nad łąkami latem.
 
 ---
 

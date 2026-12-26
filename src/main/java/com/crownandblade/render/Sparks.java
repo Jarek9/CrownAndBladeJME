@@ -114,7 +114,7 @@ public final class Sparks {
             float ax = sx / sl * 0.22f, ay = sy / sl * 0.22f;
             float b = 1f - t;
             // Past white, for the bloom: steel struck from steel is white-hot.
-            b *= 3f;
+            b *= 3f * blaze;
             float r = 1f * b, g = (0.85f - 0.4f * t) * b, bl = (0.45f - 0.4f * t) * b;
             float[][] corners = {{-ax - s, -ay - s}, {ax + s, ay - s}, {ax + s, ay + s},
                 {-ax - s, -ay - s}, {ax + s, ay + s}, {-ax - s, -ay + s}};
@@ -132,5 +132,12 @@ public final class Sparks {
         m.updateBound();
         m.clearCollisionData();
         geom.updateModelBound();
+    }
+
+    private float blaze = 1f;
+
+    /** How much brighter than by day sparks are drawn; see Daylight. */
+    public void setBlaze(float blaze) {
+        this.blaze = blaze;
     }
 }
