@@ -227,14 +227,19 @@ public final class WorldSprites {
 
     /** 0 calm .. 1 a gale; bends the chimney smoke over. */
     private float wind = 0.2f;
+    private Wind air = new Wind(0L);
+    private float rain;
     /** How much the hearths are burning: thick in winter, a wisp in summer. */
     private float hearth = 0.6f;
 
-    public void setAir(float wind, float hearth) {
-        this.wind = wind;
+    /** @param rain how hard it rains, 0..1 */
+    public void setAir(Wind air, float rain, float hearth) {
+        this.air = air;
+        this.wind = air.strength();
+        this.rain = rain;
         this.hearth = hearth;
         if (smoke != null) {
-            smoke.setWind(wind);
+            smoke.setAir(air, rain);
         }
     }
 
@@ -332,7 +337,7 @@ public final class WorldSprites {
             flames.embers(l.x, ground + 2f, l.z, (int) (26 * up), 0.7f, 5f, seed, realTime);
             flames.hotAir(l.x, ground + 3f, l.z, 2.2f, up);
         } else {
-            batch.add(sprites.fire((int) (realTime * 11f)), l.x, ground + 0.3f, l.z, 1.8f, ColorRGBA.White, LIFT_HOUSE + 0.3f);
+            batch.add(sprites.fire((int) (air.flap() * 1.2f)), l.x, ground + 0.3f, l.z, 1.8f, ColorRGBA.White, LIFT_HOUSE + 0.3f);
         }
         if (glow != null) {
             glow.pool(l.x, ground, l.z, 13f, 0.65f * up, realTime, seed);
@@ -344,7 +349,7 @@ public final class WorldSprites {
 
     public void setSmoke(Smoke smoke) {
         this.smoke = smoke;
-        smoke.setWind(wind);
+        smoke.setAir(air, rain);
     }
 
     public Frame landmarkFrame(com.crownandblade.world.Landmarks.Site site) {
@@ -411,7 +416,7 @@ public final class WorldSprites {
         }
         if (flames != null) {
             flames.begin();
-            flames.setWind(wind);
+            flames.setWind(air);
         }
         if (glow != null) {
             glow.begin(viewX, viewZ);
@@ -443,7 +448,7 @@ public final class WorldSprites {
             }
             if (l.owner != null && !beacon) {
                 // The holder's standard over the gate, rebuilt or not.
-                batch.add(sprites.banner((int) (realTime * 9f) + (int) l.x), l.x + 0.5f,
+                batch.add(sprites.banner((int) air.flap() + (int) l.x), l.x + 0.5f,
                         map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
                         l.owner.colour(), LIFT_HOUSE + 0.5f);
             }
@@ -479,7 +484,7 @@ public final class WorldSprites {
                     flames.embers(fx, gy + 1.2f, fz, 14, 0.5f, 3.0f, (fx * 0.05f) % 1f, realTime);
                     flames.hotAir(fx, gy + 1.8f, fz, 1.5f, 0.8f);
                 } else {
-                    batch.add(sprites.fire((int) (realTime * 11f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
+                    batch.add(sprites.fire((int) (air.flap() * 1.2f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
                 }
                 if (glow != null) {
                     glow.pool(fx, gy, fz, 7.5f, 0.55f, realTime, (fx * 0.05f) % 1f);
@@ -519,7 +524,7 @@ public final class WorldSprites {
                     flames.embers(b.rallyX, gy + 0.6f, b.rallyZ, 5, 0.2f, 1.9f, (b.rallyX * 0.05f) % 1f, realTime);
                     flames.hotAir(b.rallyX, gy + 0.9f, b.rallyZ, 0.8f, 0.6f);
                 } else {
-                    batch.add(sprites.fire((int) (realTime * 11f)), b.rallyX,
+                    batch.add(sprites.fire((int) (air.flap() * 1.2f)), b.rallyX,
                             gy, b.rallyZ, 0.75f, ColorRGBA.White, 0.3f);
                 }
                 if (glow != null) {
@@ -554,7 +559,7 @@ public final class WorldSprites {
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
                 float size = (b.lieutenant ? 0.62f : 0.78f) * FIGURE_SCALE / 1.3f;
-                batch.add(sprites.banner((int) (realTime * 9f) + b.rank()), b.captain.x - 0.6f, g,
+                batch.add(sprites.banner((int) air.flap() + b.rank()), b.captain.x - 0.6f, g,
                         b.captain.z - 0.6f, size, colour, LIFT_FIGURE - 0.2f);
             }
         }
@@ -900,7 +905,7 @@ public final class WorldSprites {
             float bx = s.x + 3.2f, bz = s.z + 3.2f;
             // Run up afresh: the new banner climbs the pole over two seconds.
             float raise = age == Float.MAX_VALUE ? 1f : smooth01(age / 2f);
-            batch.add(sprites.banner((int) (realTime * 9f) + s.id * 3), bx, map.elevationAt(bx, bz), bz,
+            batch.add(sprites.banner((int) air.flap() + s.id * 3), bx, map.elevationAt(bx, bz), bz,
                     Math.max(0.05f, raise), s.owner.colour(), 0.4f);
             if (age != Float.MAX_VALUE) {
                 // Pennants on the roofs, put up one house after another,
@@ -917,7 +922,7 @@ public final class WorldSprites {
                         continue;
                     }
                     float roof = h.kind == Settlement.HouseKind.COTTAGE ? 2.7f : 3.5f;
-                    batch.add(sprites.banner((int) (realTime * 11f) + k * 5), h.x, map.elevationAt(h.x, h.z) + roof,
+                    batch.add(sprites.banner((int) (air.flap() * 1.2f) + k * 5), h.x, map.elevationAt(h.x, h.z) + roof,
                             h.z, 0.55f * up, s.owner.colour(), 0.6f);
                 }
             }

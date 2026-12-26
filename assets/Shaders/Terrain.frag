@@ -15,6 +15,8 @@ uniform float m_Wet;
 uniform float m_Rain;
 uniform float m_Mist;
 uniform float m_Wind;
+uniform vec2 m_Air;
+uniform vec2 m_Gusts;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
@@ -134,6 +136,8 @@ void main() {
             }
         }
 #endif
+        // Cat's paws: a gust roughens the water and darkens it where it goes.
+        rgb *= 1.0 - 0.16 * m_Wind * smoothstep(0.35, 0.9, gustAt(p, m_Gusts)) * deep;
         // Broad sheen on the swell, visible from any height.
         float sheen = smoothstep(0.60, 0.80, swell * 0.6 + ripple * 0.4);
         rgb += vec3(0.06, 0.07, 0.08) * sheen * deep;
@@ -186,7 +190,7 @@ void main() {
             rgb = mix(rgb, vec3(0.90, 0.94, 0.96), crest * surfZone * breaking * 0.6 * amp * mix(0.4, 1.0, near));
         }
         // The sky's clouds drift across the open water as brighter patches.
-        float cloudSky = 1.0 - cloudShade(vec3(p.x + 37.0, 0.0, p.y - 21.0), t, 1.0);
+        float cloudSky = 1.0 - cloudShade(vec3(p.x + 37.0, 0.0, p.y - 21.0), m_Air, 1.0);
         rgb += vec3(0.07, 0.08, 0.09) * cloudSky * deep * sea;
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
@@ -283,10 +287,12 @@ void main() {
         // green rolling across the grass as the blades bend and straighten.
         if (grassy > 0.0 && m_Wind > 0.0) {
             vec2 wp2 = worldPos.xz;
-            float roll = sin(dot(wp2, vec2(0.7071, -0.7071)) * 0.28 - m_Time * 1.6
-                             + cnoise(wp2 * 0.05) * 4.0);
+            // Each gust shows as it passes, with quick ripples running in it.
+            float gust = gustAt(wp2, m_Gusts);
+            float roll = (gust - 0.4) * 1.2
+                       + (cnoise((wp2 - m_Gusts) * 0.16) - 0.5) * (0.6 + 2.0 * gust);
             float far = 1.0 - smoothstep(60.0, 160.0, m_Zoom);
-            rgb *= 1.0 + 0.045 * m_Wind * roll * grassy * far;
+            rgb *= 1.0 + 0.085 * m_Wind * roll * grassy * far;
         }
         // Cliffs: the painted texture is laid from straight above, so on a
         // steep face it smears into streaks. Strata drawn here in world
@@ -419,10 +425,43 @@ void main() {
                      * (1.0 - smoothstep(0.0, 0.25, age)) * struck;
         rgb += vec3(0.30, 0.32, 0.34) * splash * (1.0 - smoothstep(30.0, 70.0, m_Zoom));
     }
-    rgb *= cloudShade(worldPos, m_Time, m_Clouds);
+    if (water <= 0.004 && m_Zoom < 150.0) {
+        // The edge of the water. A coarse level of the painted texture has
+        // the water's alpha spread a couple of paces inland: that is where
+        // the ground is damp, whatever the season has laid on it.
+        float by = smoothstep(0.015, 0.16, 1.0 - texture2D(m_ColorMap, texCoord, 3.0).a);
+        if (by > 0.0) {
+            float fade = 1.0 - smoothstep(80.0, 150.0, m_Zoom);
+            vec2 sp = worldPos.xz;
+            float rag = cnoise(sp * 0.8 + 5.0) * 0.6 + cnoise(sp * 2.9) * 0.4;
+            float damp = smoothstep(0.25, 0.75, by + (rag - 0.5) * 0.5) * fade * (1.0 - 0.6 * m_Snow);
+            rgb = mix(rgb, mix(rgb, c.rgb, 0.7) * vec3(0.74, 0.76, 0.80), damp * 0.75);
+            // Ice holds the water still.
+            float sea = 1.0 - m_Snow;
+#ifdef HAS_FLOW
+            sea -= texture2D(m_FlowMap, texCoord).a;
+#endif
+            if (worldPos.y < 0.9 && sea > 0.0) {
+                fade *= sea;
+                // The beach: every wave runs a little way up the sand, thins
+                // to a lace of foam and drains back, leaving it shining.
+                float beat = m_Time * 0.75 + cnoise(sp * 0.06) * 9.0;
+                float up = 0.5 + 0.5 * sin(beat);
+                float reach = (0.10 + 0.42 * up * up) * (0.7 + 0.6 * rag) * (1.0 + 0.5 * m_Wind);
+                float sheet = 1.0 - smoothstep(reach - 0.05, reach, worldPos.y);
+                float lace = smoothstep(reach - 0.16, reach - 0.03, worldPos.y) * sheet;
+                float drained = (1.0 - smoothstep(0.45, 0.85, worldPos.y)) * (1.0 - sheet);
+                vec3 film = mix(rgb, vec3(0.46, 0.60, 0.62), 0.45);
+                rgb += vec3(0.05, 0.06, 0.07) * drained * by * fade;
+                rgb = mix(rgb, film, sheet * by * fade * 0.8);
+                rgb = mix(rgb, vec3(0.91, 0.94, 0.95), lace * by * fade * (0.45 + 0.4 * cos(beat) * 0.5 + 0.2 * rag));
+            }
+        }
+    }
+    rgb *= cloudShade(worldPos, m_Air, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;
 #endif
-    rgb = mist(rgb, worldPos, m_Time, m_Mist);
+    rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 }

@@ -100,7 +100,10 @@ public final class Precipitation {
      *             streaks grow with it so the weather fills any view and a
      *             drop stays about a pixel wide
      */
-    public void update(Weather weather, float time, float fx, float fy, float fz, float zoom, float wind) {
+    public void update(Weather weather, float time, float fx, float fy, float fz, float zoom, Wind air) {
+        float step = Math.max(0f, Math.min(0.1f, time - lastTime));
+        lastTime = time;
+        float wind = air.at(fx, fz);
         boolean falling = weather.isFalling();
         node.setCullHint(falling ? Spatial.CullHint.Inherit : Spatial.CullHint.Always);
         if (!falling) {
@@ -121,15 +124,29 @@ public final class Precipitation {
         float area = (70f * 70f) / (box * box);
         if (snowing) {
             m.setFloat("Density", Math.min(1f, (0.15f + 0.85f * k) * Math.max(0.35f, area)));
-            m.setVector2("Drift", new Vector2f(3f + 9f * wind, 1.5f + 4f * wind));
+            blow(m, air, 3.5f + 10f * wind, step);
             m.setFloat("Width", 0.10f + zoom * 0.0062f);
             m.setFloat("Alpha", 0.85f);
         } else {
             m.setFloat("Density", Math.min(1f, (0.12f + 0.88f * k) * Math.max(0.35f, area)));
-            m.setVector2("Drift", new Vector2f(6f + 16f * wind, 3f + 6f * wind));
+            blow(m, air, 5f + 19f * wind, step);
             m.setFloat("Width", 0.04f + zoom * 0.0024f);
             m.setFloat("Length", 1.0f + zoom * 0.024f);
             m.setFloat("Alpha", 0.20f + 0.22f * k);
         }
+    }
+
+    private float lastTime;
+    private final Vector2f moved = new Vector2f();
+
+    /**
+     * Slants what falls downwind. How far it has drifted is added up: time
+     * times the wind, as it was, threw every flake aside when the wind changed.
+     */
+    private void blow(Material m, Wind air, float speed, float step) {
+        Vector2f drift = new Vector2f(air.dirX() * speed, air.dirZ() * speed);
+        moved.addLocal(drift.x * step, drift.y * step);
+        m.setVector2("Drift", drift);
+        m.setVector2("Moved", moved.clone());
     }
 }

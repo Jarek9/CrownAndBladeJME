@@ -7,6 +7,7 @@ MaterialDef CnbPrecip {
         Float Height
         Float Fall
         Vector2 Drift
+        Vector2 Moved
         Float Density
         Float Width
         Float Length

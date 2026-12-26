@@ -10,6 +10,10 @@ MaterialDef CnbSprite {
         Float Mist
         Boolean Sway
         Float Wind
+        // How far the wind has carried the clouds, and the gusts; how it blows across the screen.
+        Vector2 Air
+        Vector2 Gusts
+        Float Across : 1.0
         Vector2 Texel
         // Snow on what stands outside, 0..1.
         Float Snow : 0.0

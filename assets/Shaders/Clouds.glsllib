@@ -24,15 +24,27 @@ float cfbm(vec2 p) {
     return s / 0.875;
 }
 
+// Whether a gust of wind is passing over a place, 0 a lull .. 1 the height of
+// it. The same sum as Wind.gustAt: the two must agree, or the smoke would
+// lean over while the trees beside it stood still.
+float gustAt(vec2 p, vec2 gusts) {
+    vec2 q = p - gusts;
+    float s = sin(q.x * 0.041 + 1.3 * sin(q.y * 0.023))
+            + sin(q.y * 0.037 + 1.7 * sin(q.x * 0.019 + 2.0))
+            + 0.6 * sin((q.x + q.y) * 0.071 + sin(q.x * 0.050));
+    return smoothstep(-0.6, 1.7, s);
+}
+
 // Cloud shadows: broad soft patches drifting with the wind. The point is
 // first carried down along the sun to the ground, so a man and the earth he
-// stands on fall under the same cloud.
-float cloudShade(vec3 wp, float t, float amount) {
+// stands on fall under the same cloud. The drift is how far the wind has
+// carried them.
+float cloudShade(vec3 wp, vec2 drift, float amount) {
     if (amount <= 0.0) {
         return 1.0;
     }
     vec2 g = wp.xz - wp.y * vec2(0.55, 0.35);
-    vec2 q = g * 0.021 + vec2(t * 0.018, t * 0.011);
+    vec2 q = (g - drift) * 0.021;
     float n = cfbm(q);
     float cover = smoothstep(0.45, 0.64, n);
     return 1.0 - cover * amount;
@@ -42,11 +54,11 @@ float cloudShade(vec3 wp, float t, float amount) {
 // in the low ground - the river meadows and the shore - after rain and on
 // autumn and winter days. Never more than a veil: the ground and everyone
 // on it must still read through it.
-vec3 mist(vec3 rgb, vec3 wp, float t, float amount) {
+vec3 mist(vec3 rgb, vec3 wp, vec2 drift, float amount) {
     if (amount <= 0.0) {
         return rgb;
     }
-    vec2 q = wp.xz * 0.013 + vec2(t * 0.011, t * 0.007);
+    vec2 q = (wp.xz - drift * 0.7) * 0.013;
     float bank = smoothstep(0.40, 0.70, cfbm(q) * 0.75 + cfbm(q * 3.1 + 4.0) * 0.25);
     float low = 1.0 - smoothstep(1.0, 9.0, wp.y);
     float d = amount * bank * (0.30 + 0.70 * low);

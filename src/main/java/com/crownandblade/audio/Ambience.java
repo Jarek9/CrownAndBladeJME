@@ -94,6 +94,14 @@ public final class Ambience {
         altitude = clamp(value);
     }
 
+    /** The wind where the view is, 0 calm .. 1 a gale, and whether a gust is passing, 0..1. */
+    public void setWind(float strength, float gust) {
+        windHere = clamp(strength);
+        gustHere = clamp(gust);
+    }
+
+    private float windHere = 0.2f, gustHere = 0.5f, gustHeard = 0.5f;
+
     private float altitude;
     private boolean flying;
     private float landedFor;
@@ -144,7 +152,7 @@ public final class Ambience {
         float storm = weather == null ? 0f : weather.intensity();
         float far = 1f - closeness;
 
-        targets[Bed.BREEZE.ordinal()] = 0.035f + 0.05f * far + (season == GameClock.Season.WINTER ? 0.02f : 0f)
+        targets[Bed.BREEZE.ordinal()] = 0.030f + 0.055f * windHere + 0.05f * far + (season == GameClock.Season.WINTER ? 0.02f : 0f)
                 + 0.11f * altitude;
         targets[Bed.RAIN.ordinal()] = rain ? storm * (0.05f + 0.03f * closeness) : 0f;
         targets[Bed.STORM.ordinal()] = snow ? storm * 0.08f : 0f;
@@ -192,8 +200,9 @@ public final class Ambience {
             landedFor = 0f;
         }
         gustTime += tpf;
-        float gust = 0.70f + 0.20f * (float) Math.sin(gustTime * 0.37)
-                + 0.10f * (float) Math.sin(gustTime * 1.13 + 1.7);
+        gustHeard += (gustHere - gustHeard) * Math.min(1f, tpf * 2f);
+        // Heard as it is seen to pass over the middle of the view.
+        float gust = 0.50f + 0.45f * gustHeard + 0.06f * (float) Math.sin(gustTime * 1.13 + 1.7);
         float master = Sfx.volume();
         for (Bed b : Bed.values()) {
             int i = b.ordinal();
@@ -226,6 +235,7 @@ public final class Ambience {
                 pans[i] += (panTargets[i] - pans[i]) * Math.min(1f, tpf * 1.5f);
                 place(beds[i], pans[i]);
                 float shape = (b == Bed.BREEZE || b == Bed.STORM) ? gust
+                        : b == Bed.LEAVES ? 0.55f + 0.75f * gustHeard
                         : (b == Bed.RAIN ? 0.85f + 0.15f * gust : 1f);
                 beds[i].setVolume(levels[i] * master * shape);
                 if (b == Bed.BREEZE || b == Bed.STORM) {

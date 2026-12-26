@@ -10,6 +10,9 @@ MaterialDef CnbTerrain {
         Float Clouds
         Float Mist
         Float Wind
+        // How far the wind has carried the clouds, and the gusts (render.Wind).
+        Vector2 Air
+        Vector2 Gusts
         Texture2D WearMap
         Texture2D FloodMap
         Texture2D FlowMap

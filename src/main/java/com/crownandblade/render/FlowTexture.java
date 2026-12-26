@@ -10,7 +10,8 @@ import java.nio.ByteBuffer;
 
 /**
  * Which way the rivers run, as a texture over the map: red and green carry
- * the direction, blue marks river water. The terrain shader drifts the
+ * the direction, blue marks river water and alpha the
+ * river with its banks, where no sea runs up. The terrain shader drifts the
  * ripples of a river along it, so the stream visibly flows downhill. Built
  * once with the map; rivers do not move.
  */
@@ -25,6 +26,7 @@ public final class FlowTexture {
         float[] flow = map.riverFlow();
         int verts = BattleMap.VERTS;
         float scale = (verts - 1) / (float) SIZE;
+        boolean[] banks = banks(flow, verts);
         ByteBuffer bytes = BufferUtils.createByteBuffer(SIZE * SIZE * 4);
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
@@ -37,7 +39,7 @@ public final class FlowTexture {
                 bytes.put((byte) Math.round((dx * 0.5f + 0.5f) * 255f));
                 bytes.put((byte) Math.round((dz * 0.5f + 0.5f) * 255f));
                 bytes.put((byte) (river ? 255 : 0));
-                bytes.put((byte) 255);
+                bytes.put((byte) (banks[v] ? 255 : 0));
             }
         }
         bytes.flip();
@@ -47,5 +49,25 @@ public final class FlowTexture {
         texture.setMagFilter(Texture.MagFilter.Bilinear);
         texture.setWrap(Texture.WrapMode.EdgeClamp);
         return texture;
+    }
+
+    /** Every vertex within a few paces of a river. */
+    private static boolean[] banks(float[] flow, int verts) {
+        boolean[] out = new boolean[verts * verts];
+        int reach = 4;
+        for (int z = 0; z < verts; z++) {
+            for (int x = 0; x < verts; x++) {
+                int v = z * verts + x;
+                if (flow[v * 2] == 0f && flow[v * 2 + 1] == 0f) {
+                    continue;
+                }
+                for (int j = Math.max(0, z - reach); j <= Math.min(verts - 1, z + reach); j++) {
+                    for (int i = Math.max(0, x - reach); i <= Math.min(verts - 1, x + reach); i++) {
+                        out[j * verts + i] = true;
+                    }
+                }
+            }
+        }
+        return out;
     }
 }

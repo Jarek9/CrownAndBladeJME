@@ -67,7 +67,7 @@ public final class Leaves {
         return geom;
     }
 
-    public void update(float tpf, Vegetation vegetation, GameClock.Season season, float wind,
+    public void update(float tpf, Vegetation vegetation, GameClock.Season season, Wind air,
                        float focusX, float focusZ, float reach) {
         tpf = Math.min(tpf, 0.1f);
         time += tpf;
@@ -91,14 +91,14 @@ public final class Leaves {
                 }
             }
         }
-        float drift = 0.6f + wind * 1.4f;
         for (int i = count - 1; i >= 0; i--) {
             if (y[i] > ground[i]) {
                 // Falling: slow, swinging from side to side, carried by the wind.
                 y[i] -= tpf * 0.9f;
                 float s = (float) Math.sin(time * 2.2f + sway[i]);
-                x[i] += (s * 0.8f + drift) * tpf;
-                z[i] += (s * 0.5f - drift * 0.4f) * tpf;
+                float drift = 0.4f + air.at(x[i], z[i]) * 5f;
+                x[i] += (s * 0.8f + drift * air.dirX()) * tpf;
+                z[i] += (s * 0.5f + drift * air.dirZ()) * tpf;
                 spin[i] += tpf * 5f;
                 if (y[i] <= ground[i]) {
                     y[i] = ground[i];

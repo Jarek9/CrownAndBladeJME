@@ -19,6 +19,8 @@ uniform float m_Box;
 uniform float m_Height;
 uniform float m_Fall;
 uniform vec2 m_Drift;
+// How far they have been blown since the start.
+uniform vec2 m_Moved;
 uniform float m_Density;
 uniform float m_Width;
 uniform float m_Length;
@@ -44,7 +46,7 @@ void main() {
     float drop = mod(inPosition.y * m_Height + speed * t, m_Height);
     p.y = m_Focus.y + m_Height * 0.55 - drop;
     vec2 base = m_Focus.xz - vec2(m_Box);
-    vec2 moved = inPosition.xz * span + m_Drift * t * (0.85 + 0.30 * inTexCoord.w);
+    vec2 moved = inPosition.xz * span + m_Moved * (0.85 + 0.30 * inTexCoord.w);
     p.xz = base + mod(moved - base, span);
 #ifdef SNOW
     // A flake wanders on its way down; each its own way.

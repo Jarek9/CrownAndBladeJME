@@ -14,6 +14,7 @@ uniform float m_Time;
 uniform float m_Clouds;
 uniform vec2 m_Texel;
 uniform float m_Mist;
+uniform vec2 m_Air;
 uniform float m_Snow;
 
 varying vec2 texCoord;
@@ -97,7 +98,7 @@ void main() {
 #ifdef HAS_TINT
     rgb *= m_Tint.rgb;
 #endif
-    rgb *= cloudShade(worldPos, m_Time, m_Clouds);
+    rgb *= cloudShade(worldPos, m_Air, m_Clouds);
     if (firelight.w > 0.004) {
         // Firelight: what faces it takes its colour, and whatever edge of
         // the figure is turned to the fire shines.
@@ -107,7 +108,7 @@ void main() {
         rgb += rgb * warm * firelight.z * 5.0;
         rgb += warm * edge * min(1.0, length(firelight.xy) * 1.6) * 0.55;
     }
-    rgb = mist(rgb, worldPos, m_Time, m_Mist);
+    rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 #endif
 }

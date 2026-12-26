@@ -25,6 +25,9 @@ varying vec4 firelight;
 attribute vec2 inTexCoord2;
 uniform float m_Time;
 uniform float m_Wind;
+uniform vec2 m_Gusts;
+uniform float m_Across;
+#import "Shaders/Clouds.glsllib"
 #endif
 
 void main() {
@@ -32,12 +35,14 @@ void main() {
     teamColour = inColor;
     vec3 p = inPosition;
 #ifdef SWAY
-    // The wind bends the top of every plant along the screen, in gusts that
-    // roll across the land, and each plant at its own pace.
+    // The wind leans the top of every plant over the way it blows, farther
+    // as a gust goes by, and each one shakes in it at its own pace.
     float h = inTexCoord2.x;
     float ph = inTexCoord2.y * 6.2832;
-    float gust = 0.55 + 0.45 * sin(m_Time * 0.6 - (p.x + p.z) * 0.045);
-    float bend = (sin(m_Time * (1.3 + 0.4 * inTexCoord2.y) + ph) * 0.6 + 0.4 * gust) * gust;
+    float gust = gustAt(p.xz, m_Gusts);
+    float shake = sin(m_Time * (1.3 + 0.4 * inTexCoord2.y) + ph) * 0.55
+                + sin(m_Time * (3.1 + 0.9 * inTexCoord2.y) + ph * 2.0) * 0.18 * gust;
+    float bend = m_Across * (0.15 + 0.95 * gust) + shake * (0.40 + 0.60 * gust);
     float amount = m_Wind * 0.06 * pow(h, 1.4);
     p.x += 0.7071 * bend * amount;
     p.z -= 0.7071 * bend * amount;

@@ -37,7 +37,9 @@ public final class Smoke {
     private final FloatBuffer pos, tex, col;
     private int puffs;
     private boolean drawnEmpty;
-    private float wind = 0.2f;
+    private Wind air = new Wind(0L);
+    /** How hard it rains on the smoke, 0..1. */
+    private float rain;
 
     /**
      * How far the smoke has risen since the battle began, in puff lifetimes.
@@ -90,9 +92,10 @@ public final class Smoke {
         return geom;
     }
 
-    /** 0 calm .. 1 a gale. */
-    public void setWind(float wind) {
-        this.wind = wind;
+    /** @param rain how hard it rains, 0 dry .. 1 a downpour: it beats the smoke down and washes it out */
+    public void setAir(Wind air, float rain) {
+        this.air = air;
+        this.rain = rain;
     }
 
     /** @param realTime seconds since the battle began, as the screen counts them */
@@ -100,7 +103,7 @@ public final class Smoke {
         float step = Float.isNaN(lastTime) ? 0f : Math.max(0f, Math.min(0.25f, realTime - lastTime));
         lastTime = realTime;
         time = realTime;
-        clock += step * (0.22 + wind * 0.2);
+        clock += step * (0.22 + air.strength() * 0.2);
         puffs = 0;
         pos.clear();
         tex.clear();
@@ -120,8 +123,14 @@ public final class Smoke {
      */
     public void column(float x, float y, float z, float pace, float seed, int count,
                        float scale, float opacity, float grey, float fire) {
-        float lean = 0.6f + wind * 4.5f;
-        float rise = (5.5f - wind * 3f) * Math.max(0.6f, scale);
+        // A gust going by lays the whole column over.
+        float wind = Math.min(1f, air.at(x, z));
+        float lean = 0.6f + wind * 5.5f;
+        float rise = (5.5f - wind * 3f) * Math.max(0.6f, scale) * (1f - 0.38f * rain);
+        // Rain washes thin smoke out of the air; off a blaze it steams, paler
+        // and no thinner.
+        opacity *= 1f - 0.45f * rain * (1f - fire);
+        grey += (0.72f - grey) * 0.40f * rain * fire;
         for (int k = 0; k < count && puffs < MAX_PUFFS; k++) {
             double at = clock * pace + seed + k / (double) count;
             float phase = (float) (at - Math.floor(at));
@@ -130,10 +139,10 @@ public final class Smoke {
             // A little sideways waver, different for every puff.
             float waver = (float) Math.sin((seed * 7f + k) * 2.3f + time * 0.9f) * 0.25f * phase;
             waver += (own - 0.5f) * 0.7f * phase * scale;
-            float px = x + phase * lean + waver;
-            float pz = z - phase * lean * 0.3f + waver * 0.5f;
+            float px = x + phase * lean * air.dirX() + waver;
+            float pz = z + phase * lean * air.dirZ() + waver * 0.5f;
             float py = y + phase * rise;
-            float rad = scale * (0.35f + phase * (1.1f + wind * 0.6f)) * (0.9f + 0.3f * own);
+            float rad = scale * (0.35f + phase * (1.1f + wind * 0.6f + rain * 0.5f)) * (0.9f + 0.3f * own);
             // Fades in over the first moments, then thins out as it climbs.
             // Over a blaze it stays dense most of the way, and goes at the top.
             float gone = phase < 0.12f ? 0f : (phase - 0.12f) / 0.88f;

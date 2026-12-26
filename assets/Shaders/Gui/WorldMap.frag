@@ -59,7 +59,7 @@ void main() {
 
     // Cloud shadows over everything.
     vec3 wp = vec3(p.x, 0.0, p.y);
-    c *= cloudShade(wp, t * 1.6, 0.22);
+    c *= cloudShade(wp, vec2(1.55, -0.45) * t, 0.22);
 
     // Mist over the unknown: thick, slow, pale as the paper.
     float unknown = mask.g;

@@ -166,6 +166,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Leaves leaves;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
+    private com.crownandblade.render.Wind wind = new com.crownandblade.render.Wind(System.nanoTime());
     /** Rain and snow, moved on the card; built on the first frame. */
     private Precipitation precipitation;
     private RemnantMesh remnantMesh;
@@ -1466,7 +1467,7 @@ public class BattleState extends BaseAppState {
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused());
-        leaves.update(tpf, vegetation, clock.season(), weather.isFalling() ? weather.intensity() : 0.2f,
+        leaves.update(tpf, vegetation, clock.season(), wind,
                 focus.x, focus.z, zoom * 1.2f);
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
             float near = earshot(r.x, r.z);
@@ -1514,6 +1515,10 @@ public class BattleState extends BaseAppState {
         realTime += tpf;
         terrain.getMaterial().setFloat("Time", realTime);
         terrain.getMaterial().setFloat("Zoom", zoom);
+        wind.update(tpf, airWind());
+        terrain.getMaterial().setVector2("Air", wind.air());
+        terrain.getMaterial().setVector2("Gusts", wind.gusts());
+        sprites.setAir(wind);
         // Fair-weather cumulus throw patches of shade that sail over the
         // land; under rain or snow the sky is one grey lid and they go.
         float wantClouds = weather.isFalling() ? 0.22f * (1f - Math.min(1f, weather.intensity())) : 0.22f;
@@ -1547,9 +1552,10 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setFloat("Frost", frost(snow));
         sprites.setSnow(snow);
         worldSprites.setSeason(clock.season());
-        worldSprites.setAir(airWind(), hearthFires());
+        worldSprites.setAir(wind, weather.kind() == Weather.Kind.RAIN && weather.isFalling() ? weather.intensity() : 0f,
+                hearthFires());
         // Trees and grass move with the same wind as the chimney smoke.
-        float windNow = 0.3f + 0.7f * airWind();
+        float windNow = 0.3f + 0.7f * wind.strength();
         if (sprites != null) {
             sprites.setWind(windNow);
         }
@@ -1623,7 +1629,7 @@ public class BattleState extends BaseAppState {
             precipitation = new Precipitation(getApplication().getAssetManager());
             worldNode.attachChild(precipitation.node());
         }
-        precipitation.update(weather, realTime, focus.x, map.groundAt(focus.x, focus.z), focus.z, zoom, airWind());
+        precipitation.update(weather, realTime, focus.x, map.groundAt(focus.x, focus.z), focus.z, zoom, wind);
 
         for (java.util.Iterator<float[]> it = worldSprites.burning.iterator(); it.hasNext();) {
             float[] f = it.next();
@@ -1838,6 +1844,7 @@ public class BattleState extends BaseAppState {
         Soundtrack.setSeason(clock.season());
         float close = 1f - (float) (Math.log(zoom / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN));
         ambience.setCloseness(close);
+        ambience.setWind(wind.strength(), wind.gustAt(focus.x, focus.z));
         ambience.setBattle(heat);
         boolean alive = band != null && band.captain.alive();
         // A camp fire, or a roof on fire: the crackle of whichever is nearer.

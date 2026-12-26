@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update141** (2026-12-24)
+Ostatnia aktualizacja: **update142** (2026-12-26)
 
 ---
 
@@ -456,6 +456,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Jeden wiatr, mokre brzegi, dym w deszczu (update142)**
+
+- `render/Wind.java`: wspólny wiatr z kierunkiem (powoli się odchyla), siłą zależną od pogody i podmuchami wędrującymi po mapie. Korzystają z niego cienie chmur, mgła, trawa, drzewa, dym, płomienie, sztandary, liście, deszcz i śnieg. `gustAt` w Javie i w `Shaders/Clouds.glsllib` to ten sam wzór; zmiana jednego wymaga zmiany drugiego.
+- Drogi chmur, podmuchów i opadu są sumowane w czasie, więc zmiana wiatru nie przerzuca ich skokiem.
+- Podmuch marszczy i przyciemnia wodę, przechyla korony drzew i kolumny dymu; szum wiatru i liści narasta, gdy przechodzi przez środek widoku.
+- Brzegi: wilgotny pas przy każdej wodzie; na plaży fala wbiega na piasek, zostawia pianę i mokry połysk. Rzeki nie mają fal (kanał alfa `FlowTexture`), lód zatrzymuje falę.
+- Deszcz przybija dym do ziemi i rozrzedza dym z kominów; dym z pożaru jaśnieje od pary.
+
 **Żniwa, cep i kowadło (update141)**
 - **Żniwa widać na polu.** Wcześniej pole było zerowane w chwili, gdy rolnik wyruszał z domu, więc łan znikał, zanim ktoś do niego doszedł, i rzadko dojrzewał. Teraz plon rośnie do końca, a potem jest zbierany pokos po pokosie przez kilka dni (`Settlement.Field.cut`, `Settlements.tend`).
 - Kosiarz idzie wzdłuż krawędzi stojącego łanu, tam i z powrotem. Kto dzieli z nim pole, zbiera za nim. Pszenicę się kosi, korzenie wykopuje, len zbiera ręcznie.
@@ -665,7 +673,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update138 | Padające drzewa, kręgi i piana na wodzie, kołyszące się łodzie, wbite strzały, modele 3D ryb, ptaków, pniaków i kości, odcienie drzew, burza z piorunami, 7 nowych dźwięków. |
 | update139 | Animacja walki: cios zgrany z dźwiękiem, drugi rodzaj ciosu, zasłony, zachwianie, upadek na plecy lub twarz, poprawiony skręt tułowia, dźwięk trafienia. |
 | update140 | Światło ognia na ludziach, ścianach i drzewach, śnieg narastający stopniowo, odgłosy pracy zgrane z animacją, mniejszy atlas. |
-| **update141** | Prawdziwe żniwa na polach, ściernisko i snopy, animacje kosy, cepa i kowala, iskry, wióry i plewy zgrane z ruchem. |
+| update141 | Prawdziwe żniwa na polach, ściernisko i snopy, animacje kosy, cepa i kowala, iskry, wióry i plewy zgrane z ruchem. |
+| **update142** | Wspólny wiatr z podmuchami dla chmur, roślin, dymu, opadów i dźwięku, mokre brzegi z falą, dym reagujący na deszcz. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -773,9 +782,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Grafika**: mokre brzegi po fali, cienie chmur zgodne z kierunkiem wiatru, dym reagujący na deszcz.
-2. **Animacja zwierząt**: konie i muły z różnym chodem, owce skubiące i kładące się, psy przy owczarzu.
-3. **Optymalizacja oprawy**: zmniejszenie atlasu (kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
+1. **Animacja zwierząt**: konie i muły z różnym chodem, owce skubiące i kładące się, psy przy owczarzu.
+2. **Optymalizacja oprawy**: zmniejszenie atlasu (kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
+3. **Światło**: dłuższe cienie o świcie i zmierzchu, poświata okien na śniegu i mokrej ziemi.
 
 ---
 

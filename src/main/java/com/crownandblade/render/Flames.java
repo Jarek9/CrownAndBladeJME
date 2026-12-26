@@ -87,11 +87,13 @@ public final class Flames {
     }
 
     /** 0 calm .. 1 a gale: flames bend and embers fly downwind. */
-    public void setWind(float wind) {
-        this.wind = wind;
+    public void setWind(Wind air) {
+        this.wind = air.strength();
+        this.dirX = air.dirX();
+        this.dirZ = air.dirZ();
     }
 
-    private float wind;
+    private float wind, dirX = 0.957f, dirZ = -0.29f;
 
     // ------------------------------------------------------------ hot air
 
@@ -171,11 +173,11 @@ public final class Flames {
     }
 
     private float driftX(float ph, float rate, int k, float s) {
-        return wind * 3.2f * ph * ph / rate + ph * 0.7f * (float) Math.sin(ph * 9f + k * 1.9f + s);
+        return dirX * wind * 3.3f * ph * ph / rate + ph * 0.7f * (float) Math.sin(ph * 9f + k * 1.9f + s);
     }
 
     private float driftZ(float ph, float rate, int k, float s) {
-        return -wind * ph * ph / rate + ph * 0.7f * (float) Math.cos(ph * 7.5f + k * 2.7f + s);
+        return dirZ * wind * 3.3f * ph * ph / rate + ph * 0.7f * (float) Math.cos(ph * 7.5f + k * 2.7f + s);
     }
 
     private static float hash(int k, float a, float b) {
@@ -242,8 +244,8 @@ public final class Flames {
         pos.put(bx + rx + dx).put(by + dy).put(bz + rz + dz);
         // The tip bends downwind, the way the smoke above it goes.
         float bend = height * wind * 0.45f;
-        ux += bend;
-        uz -= bend * 0.3f;
+        ux += bend * dirX;
+        uz += bend * dirZ;
         pos.put(bx + rx + ux + dx).put(by + uy + dy).put(bz + rz + uz + dz);
         pos.put(bx - rx + ux + dx).put(by + uy + dy).put(bz - rz + uz + dz);
         tex.put(0f).put(0f).put(seed).put(heat);

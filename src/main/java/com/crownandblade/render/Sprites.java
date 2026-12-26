@@ -1113,6 +1113,22 @@ public final class Sprites {
         }
     }
 
+    /** Where the clouds and the gusts have got to, and how the wind blows across the screen. */
+    public void setAir(Wind air) {
+        if (bodyMaterials == null) {
+            return;
+        }
+        com.jme3.math.Vector2f clouds = air.air(), gusts = air.gusts();
+        for (Material m : bodyMaterials) {
+            m.setVector2("Air", clouds);
+        }
+        for (Material m : swaying) {
+            m.setVector2("Air", clouds);
+            m.setVector2("Gusts", gusts);
+            m.setFloat("Across", air.across());
+        }
+    }
+
     /** Season tint applied to every sprite, matching the terrain's. */
     public void setTint(ColorRGBA tint) {
         if (bodyMaterials == null) {
