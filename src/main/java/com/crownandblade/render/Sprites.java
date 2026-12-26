@@ -1,6 +1,7 @@
 package com.crownandblade.render;
 
 import com.crownandblade.render.bake.Animals;
+import com.crownandblade.render.bake.BlockCodec;
 import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Raster;
 import com.crownandblade.render.bake.Structures;
@@ -54,8 +55,12 @@ public final class Sprites {
 
     private static final Logger LOG = Logger.getLogger(Sprites.class.getName());
 
-    /** Atlas pixels per world unit. */
-    public static final double SCALE = 22.0;
+    /**
+     * Atlas pixels per world unit, for buildings, trees and things: enough
+     * for the closest zoom on a full-HD screen. There are few of them beside
+     * the people, so their fineness costs little.
+     */
+    public static final double SCALE = 40.0;
     /**
      * People are baked finer than the rest: they are small on screen, and
      * at the old density a face, a buckle or a hand was a single pixel.
@@ -67,6 +72,8 @@ public final class Sprites {
 
     private static final int PAGE = 4096;
     private static final int PAD = 3;
+    /** Room round a picture drawn finer than it is mostly seen: its coarse mip levels reach further. */
+    private static final int PAD_FINE = 6;
 
     private static Future<Sprites> pending;
     private static Sprites ready;
@@ -176,7 +183,11 @@ public final class Sprites {
 
     private final Map<String, FigureSheet> figures = new HashMap<>();
     private final Map<String, Frame[]> sheets = new HashMap<>();
-    private final List<int[]> pages = new ArrayList<>();
+    /**
+     * The pages as the card reads them (BlockCodec), bottom row first, every
+     * mip level after the last: colour with coverage, and the two masks.
+     */
+    private final List<byte[]> pages = new ArrayList<>();
     private final List<byte[]> auxPages = new ArrayList<>();
     private final List<Integer> pageHeights = new ArrayList<>();
     private int frameCount;
@@ -472,6 +483,9 @@ public final class Sprites {
                 r.punch = true;
             }
             r.weathered = weathered();
+            if (scale == SCALE) {
+                r.inkReach = 4;
+            }
             draw.into(r);
             int[] full = new int[r.width * r.height];
             byte[] t = new byte[full.length];
@@ -862,7 +876,8 @@ public final class Sprites {
                 continue;
             }
             alike.add(j);
-            int w = j.w + PAD * 2, h = j.h + PAD * 2;
+            int pad = j.scale == SCALE ? PAD_FINE : PAD;
+            int w = j.w + pad * 2, h = j.h + pad * 2;
             if (x + w > PAGE) {
                 x = 0;
                 y += shelf;
@@ -870,18 +885,16 @@ public final class Sprites {
             }
             if (page < 0 || y + h > PAGE) {
                 if (page >= 0) {
-                    pageHeights.add(Math.min(PAGE, y + shelf));
+                    seal(colour, aux, Math.min(PAGE, y + shelf));
                 }
                 colour = new int[PAGE * PAGE];
                 aux = new byte[PAGE * PAGE * 2];
-                pages.add(colour);
-                auxPages.add(aux);
                 page++;
                 x = 0;
                 y = 0;
                 shelf = 0;
             }
-            int ox = x + PAD, oy = y + PAD;
+            int ox = x + pad, oy = y + pad;
             for (int row = 0; row < j.h; row++) {
                 System.arraycopy(j.argb, row * j.w, colour, (oy + row) * PAGE + ox, j.w);
                 for (int col = 0; col < j.w; col++) {
@@ -900,7 +913,23 @@ public final class Sprites {
             j.team = null;
             j.shadow = null;
         }
-        pageHeights.add(Math.min(PAGE, y + shelf));
+        seal(colour, aux, Math.min(PAGE, y + shelf));
+    }
+
+    /** Packs a finished page for the card; the plain pixels are not kept. */
+    private void seal(int[] colour, byte[] aux, int height) {
+        pageHeights.add(height);
+        int h = textureHeight(pageHeights.size() - 1);
+        // Image rows run bottom-up in GL; the page is flipped so that v = 1
+        // is its first row.
+        int[] c = new int[PAGE * h];
+        byte[] a = new byte[PAGE * h * 2];
+        for (int row = 0; row < height; row++) {
+            System.arraycopy(colour, row * PAGE, c, (h - 1 - row) * PAGE, PAGE);
+            System.arraycopy(aux, row * PAGE * 2, a, (h - 1 - row) * PAGE * 2, PAGE * 2);
+        }
+        pages.add(BlockCodec.packColour(c, PAGE, h));
+        auxPages.add(BlockCodec.packPair(a, PAGE, h));
     }
 
     /** Converts pixel rectangles to texture coordinates and world extents. */
@@ -950,7 +979,7 @@ public final class Sprites {
 
     // ---------------------------------------------------------------- cache
 
-    private static final int MAGIC = 0x434E4253;
+    private static final int MAGIC = 0x434E4254;
 
     /**
      * Identifies one version of everything that decides how sprites look.
@@ -962,7 +991,7 @@ public final class Sprites {
     private static long bakeKey() {
         long h = 1469598103934665603L;
         Class<?>[] sources = {Sprites.class, Figure.Anim.class, Figure.Body.class, Animals.Anim.class, Raster.class, Figure.class, Structures.class,
-            Animals.class, Trees.class, Crops.class, com.crownandblade.render.bake.Mat.class,
+            Animals.class, Trees.class, Crops.class, BlockCodec.class, com.crownandblade.render.bake.Mat.class,
             com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
         for (Class<?> c : sources) {
             String res = "/" + c.getName().replace('.', '/') + ".class";
@@ -995,11 +1024,9 @@ public final class Sprites {
             for (int p = 0; p < pages.size(); p++) {
                 int h = pageHeights.get(p);
                 out.writeInt(h);
-                int[] colour = pages.get(p);
-                for (int i = 0; i < PAGE * h; i++) {
-                    out.writeInt(colour[i]);
-                }
-                out.write(auxPages.get(p), 0, PAGE * h * 2);
+                out.writeInt(pages.get(p).length);
+                out.write(pages.get(p));
+                out.write(auxPages.get(p));
             }
             out.writeInt(frames.size());
             for (int i = 0; i < frames.size(); i++) {
@@ -1041,12 +1068,10 @@ public final class Sprites {
             int n = in.readInt();
             for (int p = 0; p < n; p++) {
                 int h = in.readInt();
-                int[] colour = new int[PAGE * PAGE];
-                for (int i = 0; i < PAGE * h; i++) {
-                    colour[i] = in.readInt();
-                }
-                byte[] aux = new byte[PAGE * PAGE * 2];
-                in.readFully(aux, 0, PAGE * h * 2);
+                byte[] colour = new byte[in.readInt()];
+                in.readFully(colour);
+                byte[] aux = new byte[colour.length];
+                in.readFully(aux);
                 s.pages.add(colour);
                 s.auxPages.add(aux);
                 s.pageHeights.add(h);
@@ -1227,35 +1252,54 @@ public final class Sprites {
         m.setInt("FireCount", count);
     }
 
+    /** Whether the card reads the packed pages as they are. */
+    private boolean packed;
+
+    /**
+     * Told what the card can do before the first material is made. All made
+     * in the last dozen years read the packed pages; for the rest, and with
+     * -Dsprites.plain=true, they are unpacked to three times the size.
+     */
+    public void fit(java.util.Set<com.jme3.renderer.Caps> caps) {
+        boolean colour = caps.contains(com.jme3.renderer.Caps.OpenGL42)
+                || caps.contains(com.jme3.renderer.Caps.TextureCompressionBPTC);
+        boolean masks = caps.contains(com.jme3.renderer.Caps.OpenGL30)
+                || caps.contains(com.jme3.renderer.Caps.TextureCompressionRGTC);
+        packed = colour && masks && !Boolean.getBoolean("sprites.plain");
+        LOG.log(Level.INFO, "Sprite atlas goes to the card {0}", packed ? "packed" : "unpacked");
+    }
+
+    private static ByteBuffer direct(byte[] data) {
+        ByteBuffer b = BufferUtils.createByteBuffer(data.length);
+        b.put(data).flip();
+        return b;
+    }
+
     private void upload(AssetManager assets) {
         int n = pages.size();
         bodyMaterials = new Material[n];
         shadowMaterials = new Material[n];
         for (int p = 0; p < n; p++) {
             int h = textureHeight(p);
-            int[] colour = pages.get(p);
-            byte[] aux = auxPages.get(p);
-            ByteBuffer cb = BufferUtils.createByteBuffer(PAGE * h * 4);
-            ByteBuffer ab = BufferUtils.createByteBuffer(PAGE * h * 2);
-            // Image rows run bottom-up in GL; write the page flipped so that
-            // v = 1 is the first packed row.
-            for (int row = h - 1; row >= 0; row--) {
-                for (int x = 0; x < PAGE; x++) {
-                    int c = row < pageHeights.get(p) ? colour[row * PAGE + x] : 0;
-                    cb.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
-                    int a = (row * PAGE + x) * 2;
-                    ab.put(row < pageHeights.get(p) ? aux[a] : 0).put(row < pageHeights.get(p) ? aux[a + 1] : 0);
-                }
+            Texture2D ct, at;
+            if (packed) {
+                int[] levels = BlockCodec.levelSizes(PAGE, h);
+                ct = texture(new Image(Image.Format.BC7_UNORM, PAGE, h, direct(pages.get(p)), levels, ColorSpace.Linear));
+                at = texture(new Image(Image.Format.RGTC2, PAGE, h, direct(auxPages.get(p)), levels.clone(), ColorSpace.Linear));
+            } else {
+                ByteBuffer cb = BufferUtils.createByteBuffer(PAGE * h * 4);
+                ByteBuffer ab = BufferUtils.createByteBuffer(PAGE * h * 2);
+                BlockCodec.unpackColour(pages.get(p), PAGE, h, cb);
+                BlockCodec.unpackPair(auxPages.get(p), PAGE, h, ab);
+                ct = texture(new Image(Image.Format.RGBA8, PAGE, h, cb, ColorSpace.Linear));
+                at = texture(new Image(Image.Format.Luminance8Alpha8, PAGE, h, ab, ColorSpace.Linear));
             }
-            cb.flip();
-            ab.flip();
-            Texture2D ct = texture(new Image(Image.Format.RGBA8, PAGE, h, cb, ColorSpace.Linear));
-            Texture2D at = texture(new Image(Image.Format.Luminance8Alpha8, PAGE, h, ab, ColorSpace.Linear));
 
             Material body = new Material(assets, "MatDefs/Sprite.j3md");
             body.setVector2("Texel", new com.jme3.math.Vector2f(1f / PAGE, 1f / h));
             body.setTexture("ColorMap", ct);
             body.setTexture("AuxMap", at);
+            body.setBoolean("AuxPair", packed);
             body.setColor("Tint", ColorRGBA.White);
             body.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
             body.getAdditionalRenderState().setBlendMode(BlendMode.Off);
@@ -1264,6 +1308,7 @@ public final class Sprites {
             Material shade = new Material(assets, "MatDefs/Sprite.j3md");
             shade.setTexture("ColorMap", ct);
             shade.setTexture("AuxMap", at);
+            shade.setBoolean("AuxPair", packed);
             shade.setBoolean("ShadowPass", true);
             shade.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
             shade.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
@@ -1271,7 +1316,7 @@ public final class Sprites {
             shadowMaterials[p] = shade;
         }
         // The CPU copies are no longer needed once the images own the data.
-        pages.replaceAll(a -> new int[0]);
+        pages.replaceAll(a -> new byte[0]);
         auxPages.replaceAll(a -> new byte[0]);
     }
 

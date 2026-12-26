@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update143** (2026-12-26)
+Ostatnia aktualizacja: **update144** (2026-12-26)
 
 ---
 
@@ -456,6 +456,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Skompresowany atlas, ostrzejsze budynki (update144)**
+
+- `render/bake/BlockCodec.java`: atlas jest zapisywany w formatach, które karta czyta wprost: BC7 (kolor) i RGTC2 (maski), razem z mipmapami. Zajmuje 2 bajty na piksel zamiast 6.
+- `Sprites.fit` sprawdza możliwości karty. Gdy brakuje BC7 (OpenGL 4.2 lub `ARB_texture_compression_bptc`), atlas jest rozpakowywany i działa jak dawniej. To samo wymusza `-Dsprites.plain=true`, przydatne do porównań.
+- Skompresowany atlas trafia też do `sprites.cache`, więc wczytuje się szybciej.
+- `Sprites.SCALE` wzrosło z 22 do 40 pikseli na jednostkę: budynki, drzewa i przedmioty są ostre także przy największym zbliżeniu. Ludzie i zwierzęta zostają przy 32.
+
 **Zwierzęta: chód, odpoczynek, psy (update143)**
 
 - `render/bake/Animals.java`: owca, jeleń, wilk, muł i pies stoją na wspólnym szkielecie (`Build` + `Pose`). Chód na cztery takty, kłus wilka i psa, galop oraz skok jelenia. `Animals.ticks` wiąże tempo nóg z przebytą drogą, więc stopa na ziemi się nie ślizga; po zmianie długości kroku nie trzeba nic poprawiać gdzie indziej.
@@ -684,7 +691,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update140 | Światło ognia na ludziach, ścianach i drzewach, śnieg narastający stopniowo, odgłosy pracy zgrane z animacją, mniejszy atlas. |
 | update141 | Prawdziwe żniwa na polach, ściernisko i snopy, animacje kosy, cepa i kowala, iskry, wióry i plewy zgrane z ruchem. |
 | update142 | Wspólny wiatr z podmuchami dla chmur, roślin, dymu, opadów i dźwięku, mokre brzegi z falą, dym reagujący na deszcz. |
-| **update143** | Nowe animacje zwierząt (chód, galop, skubanie, kładzenie się, sen), psy w wioskach i przy owczarzu, dźwięki zwierząt z ich miejsca. |
+| update143 | Nowe animacje zwierząt (chód, galop, skubanie, kładzenie się, sen), psy w wioskach i przy owczarzu, dźwięki zwierząt z ich miejsca. |
+| **update144** | Atlas skompresowany do BC7 i RGTC2, dużo mniejsze zużycie pamięci karty, ostrzejsze budynki i drzewa. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -792,9 +800,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Optymalizacja oprawy**: zmniejszenie atlasu (6 stron, kompresja tekstur), żeby gra mieściła się w pamięci słabszych kart.
-2. **Światło**: dłuższe cienie o świcie i zmierzchu, poświata okien na śniegu i mokrej ziemi.
-3. **Konie**: wierzchowce kapitanów, na szkielecie zwierząt z update143.
+1. **Światło**: dłuższe cienie o świcie i zmierzchu, poświata okien na śniegu i mokrej ziemi.
+2. **Konie**: wierzchowce kapitanów, na szkielecie zwierząt z update143.
+3. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
 
 ---
 

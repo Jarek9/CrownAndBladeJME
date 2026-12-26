@@ -66,6 +66,9 @@ public final class Raster {
     /** Ink strength multiplier; buildings take a lighter line than people. */
     public double ink = 1.0;
 
+    /** Width of the lines at outlines and creases, in samples: three to a pixel. */
+    public int inkReach = 2;
+
     /**
      * Width, in final pixels, of a dark contour drawn just outside the
      * silhouette; 0 for none. This is the line Stronghold and Age of Empires
@@ -527,7 +530,7 @@ public final class Raster {
     }
 
     private void applyInk() {
-        int k = 2;
+        int k = inkReach;
         float[] dark = new float[covered.length];
         for (int sy = 0; sy < sh; sy++) {
             for (int sx = 0; sx < sw; sx++) {

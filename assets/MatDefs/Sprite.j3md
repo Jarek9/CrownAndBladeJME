@@ -5,6 +5,8 @@ MaterialDef CnbSprite {
         Texture2D AuxMap
         Color Tint
         Boolean ShadowPass
+        // The masks as red and green rather than luminance and alpha.
+        Boolean AuxPair
         Float Time
         Float Clouds
         Float Mist
@@ -32,6 +34,7 @@ MaterialDef CnbSprite {
 
         Defines {
             SHADOW_PASS : ShadowPass
+            AUX_PAIR : AuxPair
             HAS_TINT : Tint
             SWAY : Sway
         }

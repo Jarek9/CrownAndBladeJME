@@ -34,6 +34,10 @@ varying vec4 firelight;
 
 void main() {
     vec4 aux = texture2D(m_AuxMap, texCoord, SHARPEN_BIAS);
+#ifdef AUX_PAIR
+    // Packed, the two masks come as red and green.
+    aux = aux.rrrg;
+#endif
     // Alpha carries three things: 0..1 fades the figure, the part past one
     // is a hit flash, and three or more asks for a rim round it.
     float a = teamColour.a;
@@ -103,7 +107,9 @@ void main() {
         // Firelight: what faces it takes its colour, and whatever edge of
         // the figure is turned to the fire shines.
         vec2 dir = firelight.xy / max(length(firelight.xy), 0.0001);
-        float edge = 1.0 - texture2D(m_ColorMap, texCoord + dir * m_Texel * 3.0).a;
+        // Never thinner than a pixel of the screen, nor past the sprite's margin.
+        vec2 wide = clamp(fwidth(texCoord) * 1.3, m_Texel * 3.0, m_Texel * 6.0);
+        float edge = 1.0 - texture2D(m_ColorMap, texCoord + dir * wide).a;
         vec3 warm = vec3(1.0, 0.42, 0.11);
         rgb += rgb * warm * firelight.z * 5.0;
         rgb += warm * edge * min(1.0, length(firelight.xy) * 1.6) * 0.55;

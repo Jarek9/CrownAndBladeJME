@@ -872,6 +872,7 @@ public class BattleState extends BaseAppState {
 
         // Normally finished in the background long before this point.
         sprites = Sprites.get();
+        sprites.fit(app.getRenderer().getCaps());
 
         vegetation = resume != null ? resume.vegetation
                 : new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
