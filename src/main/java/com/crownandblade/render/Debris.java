@@ -25,7 +25,8 @@ public final class Debris {
     /** What flies: its colour, weight and how long it lies. */
     public enum Kind { SPLINTER, EARTH, MUD, SNOW, WATER,
         /** Bits of straw, light, that hang a moment and drift down. */
-        CHAFF }
+        CHAFF,
+        BLOOD }
 
     private static final int MAX = 600;
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
@@ -103,6 +104,13 @@ public final class Debris {
                     size[i] = 0.05f + rng.nextFloat() * 0.05f;
                     tint(i, 0.78f, 0.86f, 0.92f, 0.05f);
                     life[i] = 0.5f + rng.nextFloat() * 0.3f;
+                    break;
+                case BLOOD:
+                    sp = 0.8f + rng.nextFloat() * 2.0f;
+                    up = 0.8f + rng.nextFloat() * 1.6f;
+                    size[i] = 0.035f + rng.nextFloat() * 0.035f;
+                    tint(i, 0.46f, 0.07f, 0.06f, 0.05f);
+                    life[i] = 0.5f + rng.nextFloat() * 0.4f;
                     break;
                 case CHAFF:
                     sp = 0.5f + rng.nextFloat() * 1.3f;

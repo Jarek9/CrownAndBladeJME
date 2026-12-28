@@ -63,7 +63,7 @@ public final class Dust {
      * @param wet    rain on the ground: mud does not fly
      */
     public void update(float tpf, Iterable<Warband> bands, GameClock.Season season, boolean wet,
-                       float focusX, float focusZ, float reach, boolean paused) {
+                       float focusX, float focusZ, float reach, boolean paused, Wind air) {
         tpf = Math.min(tpf, 0.1f);
         boolean winter = season == GameClock.Season.WINTER;
         float rate = winter ? 2.2f : (wet ? 0f : season == GameClock.Season.SPRING ? 0.8f : 1.8f);
@@ -91,6 +91,10 @@ public final class Dust {
                 seed[i] = seed[count];
             } else {
                 py[i] += tpf * 0.35f;
+                // Carried off downwind as it rises.
+                float blow = air.strength() * 3.2f * Math.min(1f, age[i] / life[i] * 2f) * tpf;
+                px[i] += air.dirX() * blow;
+                pz[i] += air.dirZ() * blow;
             }
         }
         // An empty sky stays empty: no need to refill the buffers each frame.

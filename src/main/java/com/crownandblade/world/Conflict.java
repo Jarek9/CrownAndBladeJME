@@ -65,7 +65,9 @@ public final class Conflict implements java.io.Serializable {
         public Settlement.Weapon weapon;
         /** For a melee blow: turned aside; and whether the man it was aimed at has a shield, and mail. */
         public boolean parried, shielded, mailed;
-        /** For an arrow coming down: the way it was flying. */
+        /** For a melee blow: whose man it was aimed at. */
+        public Faction struck;
+        /** For an arrow coming down, a blow or a death by one: the way it was going. */
         public float dirX, dirZ;
         /** For loot: how much food was in it. */
         public float amount;
@@ -688,6 +690,9 @@ public final class Conflict implements java.io.Serializable {
             return;
         }
         Event clash = new Event(EventKind.CLASH, u.x, u.z, u.faction(), null);
+        clash.dirX = t.x - u.x;
+        clash.dirZ = t.z - u.z;
+        clash.struck = t.faction();
         clash.armed = u.weapon != null || u instanceof Warband.Captain;
         clash.weapon = u instanceof Warband.Captain ? Settlement.Weapon.SWORD : u.weapon;
         clash.parried = !hit;
@@ -761,8 +766,15 @@ public final class Conflict implements java.io.Serializable {
             } else if (u.faction() == Faction.PLAYER) {
                 playerSlain++;
             }
-            events.add(new Event(t instanceof Warband.Captain ? EventKind.CAPTAIN_FELL : EventKind.DEATH,
-                    t.x, t.z, t.faction(), t instanceof Warband.Captain ? ((Warband.Captain) t).name : null));
+            Event fell = new Event(t instanceof Warband.Captain ? EventKind.CAPTAIN_FELL : EventKind.DEATH,
+                    t.x, t.z, t.faction(), t instanceof Warband.Captain ? ((Warband.Captain) t).name : null);
+            fell.armed = true;
+            fell.mailed = !(t instanceof Settlement.Villager);
+            fell.shielded = t.weapon == Settlement.Weapon.SWORD || t instanceof Warband.Captain;
+            fell.weapon = t.weapon;
+            fell.dirX = t.x - u.x;
+            fell.dirZ = t.z - u.z;
+            events.add(fell);
             if (u.target == t) {
                 u.target = null;
             }

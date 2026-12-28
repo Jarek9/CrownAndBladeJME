@@ -20,6 +20,9 @@ uniform vec2 m_Gusts;
 #ifdef HAS_COLOR
 uniform vec4 m_Color;
 #endif
+#ifdef HAS_SCARS
+uniform sampler2D m_ScarMap;
+#endif
 #ifdef HAS_WEAR
 uniform sampler2D m_WearMap;
 #endif
@@ -376,6 +379,34 @@ void main() {
                     rgb += vec3(0.16, 0.18, 0.20) * rainRings(wp * 2.2, 1.3, m_Rain) * puddle;
                 }
             }
+        }
+    }
+#endif
+#ifdef HAS_SCARS
+    if (water <= 0.004) {
+        // Where men have fought: turf torn up and trodden into the earth, in
+        // winter the snow stamped through to it; and what they shed there.
+        vec4 scar = texture2D(m_ScarMap, texCoord);
+        if (scar.r + scar.a > 0.01) {
+            vec2 sp = worldPos.xz;
+            float torn = cnoise(sp * 1.9 + 23.0) * 0.55 + cnoise(sp * 5.7 + 2.0) * 0.45;
+            float lumS = dot(rgb, vec3(0.30, 0.59, 0.11));
+            float mud = smoothstep(0.16, 0.55, scar.r + (torn - 0.5) * 0.55 * min(1.0, scar.r * 5.0));
+            // Clods and the holes they came out of.
+            float clod = cnoise(sp * 4.3 + 9.0);
+            vec3 soil = vec3(0.43, 0.34, 0.23) * clamp(lumS * 1.7, 0.55, 1.05) * (0.80 + 0.42 * clod);
+            rgb = mix(rgb, soil, mud * 0.85);
+            if (m_Wet > 0.0) {
+                // Rain turns it to a mire, water standing in the footprints.
+                float print = smoothstep(0.58, 0.68, cnoise(sp * 2.7 + 5.0) * 0.7 + cnoise(sp * 7.0) * 0.3);
+                rgb *= 1.0 - 0.22 * mud * m_Wet;
+                rgb = mix(rgb, vec3(0.50, 0.55, 0.60), print * mud * smoothstep(0.25, 0.7, m_Wet) * 0.55);
+            }
+            // Blood soaks into earth and stands out on snow.
+            float red = smoothstep(0.14, 0.62, scar.a + (torn - 0.5) * 0.45 * min(1.0, scar.a * 5.0));
+            float white = smoothstep(0.45, 0.75, lumS) * m_Snow * (1.0 - mud);
+            vec3 stain = mix(vec3(0.20, 0.065, 0.045), vec3(0.52, 0.10, 0.09), white);
+            rgb = mix(rgb, stain, red * mix(0.62, 0.72, white));
         }
     }
 #endif

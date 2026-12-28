@@ -68,7 +68,11 @@ public final class Sfx {
         /** A horse's whinny. */
         NEIGH,
         /** The night watch: two bits of hard wood struck together, three times. */
-        CLAPPER
+        CLAPPER,
+        /** A spear shaft or a shield breaking. */
+        SNAP,
+        /** Shield and helmet falling to the ground. */
+        CLATTER
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -595,6 +599,8 @@ public final class Sfx {
             case TROT:
             case NEIGH:
             case CLAPPER:
+            case SNAP:
+            case CLATTER:
             case BARK:
             case THUD:
             case BLEAT:
@@ -698,6 +704,10 @@ public final class Sfx {
                 return 0.22f;
             case CLAPPER:
                 return 0.11f;
+            case SNAP:
+                return 0.24f;
+            case CLATTER:
+                return 0.17f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -847,6 +857,36 @@ public final class Sfx {
                     double f = 3900 + 1700 * r.nextDouble();
                     Synth.tone(s, 0.03 + 0.05 * k + 0.02 * r.nextDouble(), 0.12, f, 0.05, Synth.Wave.SINE, 0.001, 0.028);
                 }
+                return s;
+            }
+
+            case SNAP: {
+                // One sharp crack, the fibres tearing after it.
+                s = Synth.buffer(0.5);
+                knock(s, 0, 1450 + 200 * r.nextDouble(), 0.8, 0.007);
+                knock(s, 0.001, 420 + 60 * r.nextDouble(), 0.8, 0.026);
+                for (int k = 0; k < 9; k++) {
+                    float[] tear = Synth.buffer(0.03);
+                    Synth.tone(tear, 0, 0.02, 1, 0.8, Synth.Wave.NOISE, 0.0005, 0.004);
+                    Synth.bandPass(tear, 1500 + 2500 * r.nextDouble(), 1.2);
+                    Synth.mix(s, tear, 0.006 + 0.09 * r.nextDouble() * r.nextDouble(), 0.8 * (1 - k * 0.08));
+                }
+                Synth.lowPass(s, 6500);
+                return s;
+            }
+
+            case CLATTER: {
+                // Wood and iron on turf: a thud, a bounce, a roll to rest.
+                s = Synth.buffer(0.9);
+                double[] at = {0.0, 0.16, 0.27, 0.35, 0.40};
+                for (int k = 0; k < at.length; k++) {
+                    double when = at[k] * (0.9 + 0.2 * r.nextDouble()), a = 0.8 * Math.pow(0.66, k);
+                    knock(s, when, 230 + 90 * r.nextDouble(), a, 0.030);
+                    double f = 1250 + 900 * r.nextDouble();
+                    Synth.tone(s, when, 0.25, f, a * 0.22, Synth.Wave.SINE, 0.0008, 0.045);
+                    Synth.tone(s, when, 0.20, f * 2.31, a * 0.13, Synth.Wave.SINE, 0.0008, 0.028);
+                }
+                Synth.lowPass(s, 6000);
                 return s;
             }
 

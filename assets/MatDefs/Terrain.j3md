@@ -16,6 +16,8 @@ MaterialDef CnbTerrain {
         Texture2D WearMap
         Texture2D FloodMap
         Texture2D FlowMap
+        // Marks of fighting: luminance trodden turf, alpha blood (render.Battlefield).
+        Texture2D ScarMap
         Float Wet
         Float Rain
     }
@@ -34,6 +36,7 @@ MaterialDef CnbTerrain {
             HAS_WEAR : WearMap
             HAS_FLOOD : FloodMap
             HAS_FLOW : FlowMap
+            HAS_SCARS : ScarMap
         }
     }
 }

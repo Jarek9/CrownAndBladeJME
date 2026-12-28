@@ -1442,6 +1442,55 @@ public final class Structures {
     private static final Mat L_BARK = Mat.of(0x6A4A2E);
     private static final Mat L_CUT = Mat.of(0xD8B888);
 
+    private static final Mat L_PAINT = Mat.team(0.9);
+    private static final Mat L_RAW = Mat.of(0xC9A06A);
+
+    /** Gear broken in a fight: 0 half a shield, 1 a helmet, 2 a snapped shaft, 3 the stump of a sword. */
+    public static void litter(Raster r, int kind, int direction) {
+        V f = View.facing(direction);
+        V l = V.UP.cross(f).norm();
+        r.ink = 0.8;
+        switch (kind) {
+            case 0: {
+                // Split down the grain, the raw wood showing along the break.
+                for (int k = 0; k < 5; k++) {
+                    double x = 0.04 + k * 0.075, half = Math.sqrt(Math.max(0.01, 0.17 - x * x)) * (k == 0 ? 0.8 : 1);
+                    r.box(l.mul(x).add(V.UP, 0.05 + 0.03 * k).add(f, k == 0 ? 0.05 : 0), l.mul(0.036).add(V.UP, 0.012),
+                            V.UP.mul(0.02), f.mul(half), k == 0 ? L_RAW : L_PAINT);
+                }
+                r.sphere(l.mul(0.10).add(V.UP, 0.10), 0.07, L_STEEL);
+                r.box(l.mul(-0.24).add(V.UP, 0.03).add(f, 0.16), l.mul(0.03), V.UP.mul(0.015), f.mul(0.15).add(l, 0.05), L_RAW);
+                break;
+            }
+            case 1:
+                // On its side, the hollow of it to one way, dented.
+                r.ellipsoid(V.UP.mul(0.13), f.mul(0.17), V.UP.mul(0.13), l.mul(0.14), L_STEEL);
+                r.ellipsoid(V.UP.mul(0.12).add(f, -0.10), f.mul(0.085), V.UP.mul(0.10), l.mul(0.11), Mat.of(0x241C16));
+                r.capsule(V.UP.mul(0.25).add(f, -0.06), V.UP.mul(0.17).add(f, 0.15), 0.022, L_STEEL);
+                r.capsule(V.UP.mul(0.05).add(f, -0.14).add(l, 0.08), V.UP.mul(0.02).add(f, -0.32).add(l, 0.12), 0.014, L_LEATHER);
+                break;
+            case 2: {
+                V a = f.mul(-0.70).add(V.UP, 0.04), b = f.mul(-0.05).add(V.UP, 0.05);
+                r.capsule(a, b, 0.03, L_WOOD);
+                r.capsule(b, b.add(f, 0.12).add(V.UP, 0.05), 0.024, 0.005, L_RAW);
+                V c = f.mul(0.16).add(l, 0.18).add(V.UP, 0.04), d = f.mul(0.52).add(l, 0.42).add(V.UP, 0.04);
+                r.capsule(c, d, 0.03, L_WOOD);
+                r.capsule(c, c.add(f, -0.09).add(l, -0.05), 0.022, 0.005, L_RAW);
+                r.capsule(d, d.add(f, 0.16).add(l, 0.11), 0.055, 0.004, L_STEEL);
+                break;
+            }
+            default: {
+                V a = f.mul(-0.32).add(V.UP, 0.05);
+                r.capsule(a, a.add(f, 0.16), 0.034, L_LEATHER);
+                r.sphere(a, 0.045, L_GOLD);
+                r.capsule(a.add(f, 0.18).add(l, -0.13), a.add(f, 0.18).add(l, 0.13), 0.03, L_GOLD);
+                r.box(a.add(f, 0.34), f.mul(0.15), V.UP.mul(0.02), l.mul(0.055), L_STEEL);
+                r.box(a.add(f, 0.74).add(l, 0.14), f.mul(0.16).add(l, 0.05), V.UP.mul(0.018), l.mul(0.045), L_STEEL);
+                break;
+            }
+        }
+    }
+
     /**
      * Something lying in the grass: a dropped weapon, a sack of food, a
      * couple of logs. Drawn a touch larger than life and given a strong

@@ -158,6 +158,8 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.OrderMarker markers;
     private com.crownandblade.render.HealthBars healthBars;
     private com.crownandblade.render.Sparks sparks;
+    private com.crownandblade.render.Battlefield battlefield;
+    private float campTread;
     private com.crownandblade.render.Fireflies fireflies;
     /** Chips, clods, snow and spray knocked loose in a fight. */
     private com.crownandblade.render.Debris debris;
@@ -909,6 +911,8 @@ public class BattleState extends BaseAppState {
         Sfx.setListener(app.getListener());
         wildlife = new FaunaMesh(sprites, app.getAssetManager(), worldNode);
         remnantMesh = new RemnantMesh(sprites, app.getAssetManager(), worldNode);
+        battlefield = new com.crownandblade.render.Battlefield(sprites, app.getAssetManager(), worldNode, map);
+        terrain.getMaterial().setTexture("ScarMap", battlefield.texture());
         arrows = new ProjectileMesh(sprites, app.getAssetManager(), worldNode, map);
         treeFall = new com.crownandblade.render.TreeFall(sprites, app.getAssetManager(), worldNode, map);
         ripples = new com.crownandblade.render.Ripples(app.getAssetManager(), map);
@@ -1472,7 +1476,7 @@ public class BattleState extends BaseAppState {
         troubles.update(tpf, settlements, map, getApplication().getCamera());
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
-                focus.x, focus.z, zoom * 1.4f, clock.isPaused());
+                focus.x, focus.z, zoom * 1.4f, clock.isPaused(), wind);
         leaves.update(tpf, vegetation, clock.season(), wind,
                 focus.x, focus.z, zoom * 1.2f);
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
@@ -1507,6 +1511,7 @@ public class BattleState extends BaseAppState {
         beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);
+        marksOfWar(elapsed, tpf);
         trackTexture.update(tpf, map.tracks(), settlements, clock.isPaused());
         if (floodTexture != null) {
             com.crownandblade.world.Floods floods = regionState.floods();
@@ -2614,7 +2619,71 @@ public class BattleState extends BaseAppState {
 
     /** What flies up where something strikes the ground. */
     private com.crownandblade.render.Debris.Kind groundDebris(float x, float z) {
-        switch (groundUnder(x, z)) {
+        return groundDebris(groundUnder(x, z));
+    }
+
+    /** What flies up from under the feet of fighting men: dust off dry ground, mud off wet, snow off snow. */
+    private void churned(float x, float z, int n) {
+        com.crownandblade.audio.Ambience.Ground under = groundUnder(x, z);
+        if (under == com.crownandblade.audio.Ambience.Ground.GRASS && wetness < 0.25f
+                || under == com.crownandblade.audio.Ambience.Ground.STONE && wetness < 0.25f) {
+            dust.puff(x, z, n);
+        } else if (under == com.crownandblade.audio.Ambience.Ground.WATER) {
+            debris.burst(com.crownandblade.render.Debris.Kind.WATER, x, z, 0.1f, n * 2);
+        } else {
+            debris.burst(under == com.crownandblade.audio.Ambience.Ground.SNOW ? com.crownandblade.render.Debris.Kind.SNOW
+                    : com.crownandblade.render.Debris.Kind.MUD, x, z, 0.1f, n + 1);
+        }
+    }
+
+    /** Blood where a man was cut down, and what was broken with him. The starved leave neither. */
+    private void fallenGear(Conflict.Event e, float ear) {
+        if (!e.armed) {
+            return;
+        }
+        battlefield.trample(e.x, e.z, 1.8f, 0.25f);
+        battlefield.bleed(e.x, e.z, true);
+        boolean lord = e.kind == Conflict.EventKind.CAPTAIN_FELL;
+        int fell = 0;
+        if (e.mailed && fxRng.nextFloat() < (lord ? 1f : 0.35f)) {
+            battlefield.drop(com.crownandblade.render.Battlefield.HELMET, e.x, e.z, e.dirX, e.dirZ, e.faction);
+            fell++;
+        }
+        if (e.shielded && e.mailed && fxRng.nextFloat() < (lord ? 1f : 0.45f)) {
+            battlefield.drop(com.crownandblade.render.Battlefield.SHIELD, e.x, e.z, e.dirX, e.dirZ, e.faction);
+            fell++;
+        }
+        if (e.weapon == Settlement.Weapon.SPEAR && fxRng.nextFloat() < 0.35f) {
+            battlefield.drop(com.crownandblade.render.Battlefield.SHAFT, e.x, e.z, e.dirX, e.dirZ, e.faction);
+        } else if (e.weapon == Settlement.Weapon.SWORD && fxRng.nextFloat() < 0.15f) {
+            battlefield.drop(com.crownandblade.render.Battlefield.BLADE, e.x, e.z, e.dirX, e.dirZ, e.faction);
+        }
+        if (fell > 0 && ear > 0f) {
+            Sfx.play(Sfx.Cue.CLATTER, ear, panOf(e.x, e.z));
+        }
+    }
+
+    /** Lets the marks heal with the weather, and wears the ground round a camp fire. */
+    private void marksOfWar(float elapsed, float tpf) {
+        campTread += elapsed;
+        if (campTread > 0.4f) {
+            campTread = 0f;
+            for (Warband b : regionState.bands) {
+                if (b.alive() && b.isCamped()) {
+                    double a = fxRng.nextFloat() * Math.PI * 2;
+                    float r = 1.5f + fxRng.nextFloat() * 3f;
+                    battlefield.trample(b.rallyX + (float) Math.cos(a) * r, b.rallyZ + (float) Math.sin(a) * r, 1.6f, 0.06f);
+                }
+            }
+        }
+        float growing = clock.season() == GameClock.Season.WINTER ? 0f : clock.season() == GameClock.Season.AUTUMN ? 0.4f : 1f;
+        float falling = weather.isFalling() ? weather.intensity() : 0f;
+        boolean rain = weather.kind() == Weather.Kind.RAIN;
+        battlefield.update(elapsed, tpf, growing, rain ? falling : 0f, rain ? 0f : falling);
+    }
+
+    private com.crownandblade.render.Debris.Kind groundDebris(com.crownandblade.audio.Ambience.Ground under) {
+        switch (under) {
             case WATER:
                 return com.crownandblade.render.Debris.Kind.WATER;
             case SNOW:
@@ -2806,10 +2875,31 @@ public class BattleState extends BaseAppState {
                             }
                         }
                     }
+                    battlefield.trample(e.x, e.z, 1.5f, 0.07f);
                     if (ear > 0f && clashDust <= 0f) {
                         // Feet scuffing the ground where men close.
-                        dust.puff(e.x, e.z, 1);
-                        clashDust = 0.15f;
+                        churned(e.x, e.z, 2);
+                        clashDust = 0.13f;
+                    }
+                    if (e.armed && !e.parried) {
+                        if (fxRng.nextFloat() < 0.35f) {
+                            battlefield.bleed(e.x + e.dirX, e.z + e.dirZ, false);
+                        }
+                        if (ear > 0f && !e.mailed || ear > 0f && fxRng.nextFloat() < 0.4f) {
+                            debris.burst(com.crownandblade.render.Debris.Kind.BLOOD, e.x + e.dirX, e.z + e.dirZ, 1.5f, 3);
+                        }
+                    } else if (e.armed && fxRng.nextFloat() < 0.02f) {
+                        // Now and then wood has had enough: his shield, or the spear itself.
+                        boolean shaft = e.weapon == Settlement.Weapon.SPEAR && !(e.shielded && fxRng.nextBoolean());
+                        if (shaft || e.shielded) {
+                            battlefield.drop(shaft ? com.crownandblade.render.Battlefield.SHAFT
+                                    : com.crownandblade.render.Battlefield.SHIELD, e.x + e.dirX * 0.5f, e.z + e.dirZ * 0.5f,
+                                    e.dirX, e.dirZ, shaft || e.struck == null ? e.faction : e.struck);
+                            debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, e.x, e.z, 1.4f, 8);
+                            if (ear > 0f) {
+                                Sfx.play(Sfx.Cue.SNAP, ear, panOf(e.x, e.z));
+                            }
+                        }
                     }
                     if (e.armed && clashCooldown <= 0f && ear > 0f) {
                         // Heard as it is seen: a blow turned aside rings on
@@ -2839,8 +2929,9 @@ public class BattleState extends BaseAppState {
                     break;
                 case DEATH:
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
+                    fallenGear(e, ear);
                     if (ear > 0f) {
-                        dust.puff(e.x, e.z, 5);
+                        churned(e.x, e.z, 5);
                         // The ground takes the fall: clods, a spray of snow, a splash.
                         debris.burst(groundDebris(e.x, e.z), e.x, e.z, 0.2f, 6);
                     }
@@ -2946,6 +3037,7 @@ public class BattleState extends BaseAppState {
                     }
                     break;
                 case CAPTAIN_FELL:
+                    fallenGear(e, ear);
                     worldSprites.addSoul(e.x, map.elevationAt(e.x, e.z), e.z, realTime);
                     Sfx.play(Sfx.Cue.HORN);
                     if (e.faction != Faction.PLAYER) {

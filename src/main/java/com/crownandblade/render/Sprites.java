@@ -357,6 +357,11 @@ public final class Sprites {
         return sheets.get("stakes")[Math.floorMod(variant, Structures.STAKE_VARIANTS)];
     }
 
+    /** Broken gear on a battlefield, past picking up; kinds as in Battlefield. */
+    public Frame litter(int kind, int direction) {
+        return sheets.get("litter")[kind * 8 + (direction & 7)];
+    }
+
     /** Something lying on the ground to be picked up. */
     public Frame loot(int kind, int direction) {
         return sheets.get("loot")[kind * 8 + (direction & 7)];
@@ -479,7 +484,7 @@ public final class Sprites {
 
         /** People and beasts take the contour and the harder light. */
         boolean living() {
-            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog") || key.equals("horse") || key.equals("rider")
+            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog") || key.equals("litter") || key.equals("horse") || key.equals("rider")
                     || key.equals("mule") || key.equals("deer");
         }
 
@@ -790,6 +795,12 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 final int k = kind, d = dir;
                 jobs.add(new Job("loot", kind * 8 + dir, 1.3, 0.7, SCALE, r -> Structures.loot(r, k, d)));
+            }
+        }
+        for (int kind = 0; kind < Battlefield.KINDS; kind++) {
+            for (int dir = 0; dir < 8; dir++) {
+                final int k = kind, d = dir;
+                jobs.add(new Job("litter", kind * 8 + dir, 1.0, 0.7, SCALE, r -> Structures.litter(r, k, d)));
             }
         }
         for (int v = 0; v < Structures.REMNANT_VARIANTS; v++) {
