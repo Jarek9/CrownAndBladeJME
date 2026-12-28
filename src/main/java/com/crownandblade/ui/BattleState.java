@@ -3684,7 +3684,8 @@ public class BattleState extends BaseAppState {
     /** The villages' dogs: for show, and so not part of the saved world. */
     private final com.crownandblade.world.Dogs dogs = new com.crownandblade.world.Dogs();
     private final com.crownandblade.world.Mounts mounts = new com.crownandblade.world.Mounts(
-            com.crownandblade.render.WorldSprites.horseTicks(false), com.crownandblade.render.WorldSprites.horseTicks(true));
+            com.crownandblade.render.WorldSprites.horseTicks(false), com.crownandblade.render.WorldSprites.horseTicks(true),
+            com.crownandblade.render.WorldSprites.mountSide());
     private final com.crownandblade.audio.BeastSounds beastSounds = new com.crownandblade.audio.BeastSounds();
     private final com.crownandblade.audio.WorkSounds work = new com.crownandblade.audio.WorkSounds();
     private final com.crownandblade.audio.WorkSounds.Ear ear = new com.crownandblade.audio.WorkSounds.Ear() {

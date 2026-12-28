@@ -477,6 +477,11 @@ public final class Sprites {
                 + beast(anim.ordinal(), anim, direction, time)];
     }
 
+    /** The broad boat a lord crosses in with his horse; {@code front} its near side alone. */
+    public Frame barge(int direction, boolean front) {
+        return sheets.get(front ? "barge:front" : "barge:back")[direction & 7];
+    }
+
     /** A lord on his horse; {@code time} counts in ticks of the ride's cycle. */
     public Frame rider(Animals.Ride ride, int direction, float time, int coat) {
         int f = Math.floorMod((int) Math.floor(time * ride.frames / ride.cycle), ride.frames);
@@ -671,6 +676,8 @@ public final class Sprites {
     private static final Figure.Anim[] BOW_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.ATTACK, Figure.Anim.DEATH, Figure.Anim.SIT, Figure.Anim.HIT, Figure.Anim.DEATH_BACK};
 
+    /** Crossing water, everyone lays down his arms and rows. */
+    private static final Figure.Anim[] ROW_ONLY = {Figure.Anim.ROW};
     private static final Figure.Anim[] WORK_ONLY = {Figure.Anim.WORK};
 
     private void planFigures(List<Job> jobs) {
@@ -703,11 +710,15 @@ public final class Sprites {
             planFigure(jobs, Figure.Body.CLOAKED, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, FIGHT_ANIMS);
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
+            planFigure(jobs, body, Figure.Item.NONE, ROW_ONLY);
+        }
+        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, ROW_ONLY);
     }
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
         String key = body + ":" + item;
-        double reach = (item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
+        double reach = (anims == ROW_ONLY || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
         for (Figure.Anim anim : anims) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
@@ -895,6 +906,8 @@ public final class Sprites {
             final int d = dir;
             jobs.add(new Job("boat:back", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, false)));
             jobs.add(new Job("boat:front", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, true)));
+            jobs.add(new Job("barge:back", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, false)));
+            jobs.add(new Job("barge:front", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, true)));
         }
         for (Animals.Anim anim : Animals.Anim.values()) {
             for (int dir = 0; dir < 8; dir++) {

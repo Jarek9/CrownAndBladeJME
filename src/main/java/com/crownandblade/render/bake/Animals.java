@@ -579,7 +579,13 @@ public final class Animals {
         /** Standing: the horse looks about as in {@link Anim#IDLE}. */
         STAND(8, 8), TROT(16, 8), CANTER(12, 8),
         /** A cut down from the saddle, timed as Figure.Anim.ATTACK; and rocked by a blow. */
-        CUT(20, 8), HIT(8, 8);
+        CUT(20, 8), HIT(8, 8),
+        /** Getting up, from standing at the horse's near side to sitting; backwards, getting down. */
+        MOUNT(16, 16);
+
+        /** How far to the horse's left he stands in the first frame of {@link #MOUNT}. */
+        public static final double SIDE = 0.54;
+
 
         public static final int MAX_FRAMES = 20;
 
@@ -663,6 +669,10 @@ public final class Animals {
         // He rises to every other beat of the trot, and rides the canter from the hips.
         double rise = ride == Ride.TROT ? 0.035 * (1 + Math.cos(2 * Math.PI * (t - 0.2))) : 0;
         V seat = p.w(V.of(0, p.by + 0.36 + rise, -0.02));
+        if (ride == Ride.MOUNT) {
+            rein(r, p, Figure.mount(r, seat, frame / (double) (ride.frames - 1), direction));
+            return;
+        }
         rein(r, p, Figure.ride(r, seat, ride, t, direction));
     }
 

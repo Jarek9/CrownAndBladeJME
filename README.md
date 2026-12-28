@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update150** (2026-12-28)
+Ostatnia aktualizacja: **update151** (2026-12-28)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Wsiadanie na konia, koń na łodzi (update151)**
+
+- `Animals.Ride.MOUNT` i `Figure.mount`: 16 klatek wsiadania (stopa w strzemię, wybicie, noga nad zadem, siad). Odtworzone wstecz są zsiadaniem.
+- `world/Mounts.java`: wezwany koń podbiega galopem i staje po prawej stronie lorda, a lord wsiada w 0,85 s (szybciej, gdy gra biegnie szybciej). Gdy oddział zdążył ruszyć, dogania go. Po zejściu podchodzi pieszo na swoje miejsce. W walce siada od razu, bez animacji.
+- To nadal tylko obraz: położenie lorda w świecie się nie zmienia. `Captain.seenX/seenZ/raised` mówią, gdzie i jak wysoko go widać (figura, chorągiew, pasek zdrowia).
+- `Structures.barge`: szeroka łódź. Lord wiosłuje na rufie, koń stoi przed nim i rozgląda się (`WorldSprites.inBarge`).
+- Żołnierze i porucznicy przeprawiający się przez wodę wiosłują, zamiast siedzieć nieruchomo z bronią.
+- Dźwięk `Sfx.Cue.SADDLE`: skrzypnięcie siodła, strzemię, przestąpienie konia.
+
 **Pierwsze uruchomienie (update150)**
 
 - Rysowanie i pakowanie atlasu trwa na 2 rdzeniach 78 s zamiast 279 s. Atlas jest identyczny ze starym co do bajtu.
@@ -742,7 +751,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update147 | Noc: ogniska i stróże w wioskach, pochodnie wojska i obozów, świetliki. |
 | update148 | Ślady bitwy: stratowana ziemia, krew, połamany sprzęt; kurz, błoto i śnieg zależnie od pogody. |
 | update149 | Poranna mgła nad wodą, tęcza po deszczu, kałuże na polach, kapanie z drzew. |
-| **update150** | Pierwsze uruchomienie ok. 3,5 raza krótsze przy identycznym atlasie, pasek postępu w menu i na ekranie ładowania. |
+| update150 | Pierwsze uruchomienie ok. 3,5 raza krótsze przy identycznym atlasie, pasek postępu w menu i na ekranie ładowania. |
+| **update151** | Animacja wsiadania na konia i zsiadania, koń z lordem na łodzi, wiosłujący żołnierze, dźwięk siodła. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -850,9 +860,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Konie**: animacja wsiadania i zsiadania, koń na łodzi.
-2. **Rzemiosło i handel**: ruch na targu, wozy z towarem, więcej scen pracy.
-3. **Dźwięk regionu**: własne tło lasu, gór i wybrzeża, echo w dolinach.
+1. **Rzemiosło i handel**: ruch na targu, wozy z towarem, więcej scen pracy.
+2. **Dźwięk regionu**: własne tło lasu, gór i wybrzeża, echo w dolinach.
+3. **Obóz**: namioty, ludzie przy ogniu w różnych pozach, zwijanie obozu.
 
 ---
 

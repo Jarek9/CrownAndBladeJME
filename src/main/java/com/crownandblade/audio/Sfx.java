@@ -74,7 +74,9 @@ public final class Sfx {
         /** Shield and helmet falling to the ground. */
         CLATTER,
         /** A drop off a leaf into a puddle. */
-        DRIP
+        DRIP,
+        /** Up into the saddle or down out of it: leather taking a weight, a stirrup, a hoof set aside. */
+        SADDLE
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -535,6 +537,7 @@ public final class Sfx {
             case MOW:
             case HOOVES:
             case TROT:
+            case SADDLE:
                 return 0.08f;
             case MULE_BELL:
                 return 0.012f;
@@ -604,6 +607,7 @@ public final class Sfx {
             case SNAP:
             case CLATTER:
             case DRIP:
+            case SADDLE:
             case BARK:
             case THUD:
             case BLEAT:
@@ -713,6 +717,8 @@ public final class Sfx {
                 return 0.17f;
             case DRIP:
                 return 0.07f;
+            case SADDLE:
+                return 0.17f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -892,6 +898,31 @@ public final class Sfx {
                 }
                 knock(s, 0, 2300, 0.22, 0.004);
                 Synth.reverb(s, 0.5, 0.5, 0.20, false);
+                return s;
+            }
+
+            case SADDLE: {
+                s = Synth.buffer(1.15);
+                // Leather gives in small jerks, faster as the weight comes on it.
+                float[] creak = Synth.buffer(1.15);
+                double when = 0.05;
+                for (int k = 0; k < 26; k++) {
+                    double u = k / 25.0;
+                    Synth.tone(creak, when, 0.03, 1, 0.35 + 0.5 * Math.sin(Math.PI * u), Synth.Wave.NOISE, 0.0008, 0.006);
+                    Synth.tone(creak, when, 0.04, 310 + 120 * u + 30 * r.nextDouble(), 0.30, Synth.Wave.SINE, 0.001, 0.010);
+                    when += 0.036 - 0.018 * Math.sin(Math.PI * u) + 0.006 * r.nextDouble();
+                }
+                Synth.bandPass(creak, take == 0 ? 820 : 960, 1.4);
+                Synth.mix(s, creak, 0, 1.0);
+                // The stirrup and the buckles, then he is down in the seat and the horse shifts a foot.
+                for (int k = 0; k < 5; k++) {
+                    Synth.tone(s, (k < 2 ? 0.02 : 0.74) + 0.05 * r.nextDouble(), 0.14, 3100 + 2300 * r.nextDouble(), 0.05,
+                            Synth.Wave.SINE, 0.001, 0.030);
+                }
+                knock(s, 0.76, 150, 0.50, 0.040);
+                knock(s, 0.93 + 0.03 * r.nextDouble(), 112, 0.45, 0.030);
+                Synth.lowPass(s, 6500);
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

@@ -99,6 +99,9 @@ public final class BeastSounds {
             Sfx.play(canter ? Sfx.Cue.HOOVES : Sfx.Cue.TROT, best * (canter ? 1f : 0.8f), ear.pan(loudest.x, loudest.z));
             hoof = 0.13f;
         }
+        for (float[] at : mounts.drainSaddles()) {
+            play(Sfx.Cue.SADDLE, at[0], at[1], 1f, ear);
+        }
         for (float[] at : mounts.drainCries()) {
             if (play(Sfx.Cue.NEIGH, at[0], at[1], 1f, ear)) {
                 neigh = 20f + rng.nextFloat() * 30f;

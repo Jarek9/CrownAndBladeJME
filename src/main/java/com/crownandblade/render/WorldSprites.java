@@ -181,6 +181,14 @@ public final class WorldSprites {
         if (u instanceof Warband.Captain && ((Warband.Captain) u).mounted()) {
             return riding(u, ((Warband.Captain) u).mount);
         }
+        if (u instanceof Warband.Captain && u.alive() && ((Warband.Captain) u).mount != null) {
+            com.crownandblade.world.Mounts.Mount m = ((Warband.Captain) u).mount;
+            if (m.footX != 0f || m.footZ != 0f) {
+                // Just off his horse: the last steps to where he is going.
+                return sprites.figure(Figure.Body.CAPTAIN, Figure.Item.SWORD).frame(Figure.Anim.WALK,
+                        Unit.direction(-m.footX, -m.footZ), m.steps * Unit.FRAMES_PER_UNIT);
+            }
+        }
         Figure.Body body;
         Figure.Item item;
         if (u instanceof Settlement.Villager) {
@@ -226,6 +234,10 @@ public final class WorldSprites {
 
     /** A lord in the saddle: his blows as on foot, his legs the horse's. */
     private Frame riding(Unit u, com.crownandblade.world.Mounts.Mount m) {
+        if (m.climb < 1f) {
+            return sprites.rider(Animals.Ride.MOUNT, Unit.heading(m.turned, m.facing),
+                    m.climb * (Animals.Ride.MOUNT.frames - 0.01f), m.coat);
+        }
         int dir = Unit.heading(u.turned, u.facing);
         if (u.showsReaction()) {
             return sprites.rider(Animals.Ride.HIT, dir, 7.99f * (1f - u.reacting), m.coat);
@@ -251,6 +263,11 @@ public final class WorldSprites {
     /** Ticks of a lord's horse's leg cycle to a unit of ground. */
     public static float horseTicks(boolean canter) {
         return Animals.ticks(Animals.Beast.HORSE, canter, FIGURE_SCALE);
+    }
+
+    /** How far to the left of his horse a lord stands to mount, in world units. */
+    public static float mountSide() {
+        return (float) Animals.Ride.SIDE * FIGURE_SCALE;
     }
 
     public void setMounts(com.crownandblade.world.Mounts mounts) {
@@ -638,24 +655,29 @@ public final class WorldSprites {
                 }
                 ColorRGBA c = s.deserted ? Faction.NEUTRAL.colour() : colour;
                 if (sailing && s.alive() && SettlementMesh.afloat(map, s.x, s.z)) {
-                    inBoat(map, s.x, s.z, s, seated(s), c);
+                    inBoat(map, s.x, s.z, s, rowing(s), c);
                     continue;
                 }
                 figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f, b == outlined && !s.deserted);
             }
             if (b.captain.alive() && !b.captain.hidden && seen(b.captain.x, b.captain.z, 4f)) {
-                float g = groundOrHull(map, b.captain.x, b.captain.z, sailing);
+                float cx = b.captain.seenX(), cz = b.captain.seenZ();
+                float g = groundOrHull(map, cx, cz, sailing);
                 if (sailing && SettlementMesh.afloat(map, b.captain.x, b.captain.z)) {
-                    inBoat(map, b.captain.x, b.captain.z, b.captain, seated(b.captain), colour);
+                    if (b.captain.mount != null && b.captain.mount.aboard) {
+                        inBarge(map, b.captain, colour);
+                    } else {
+                        inBoat(map, b.captain.x, b.captain.z, b.captain, rowing(b.captain), colour);
+                    }
                     g = SettlementMesh.surface(map, b.captain.x, b.captain.z);
                 } else {
                     figure(b.captain, g, colour, 1f, b == outlined);
                 }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
-                float size = (b.captain.mounted() ? 0.95f : b.lieutenant ? 0.62f : 0.78f) * FIGURE_SCALE / 1.3f;
-                batch.add(sprites.banner((int) air.flap() + b.rank()), b.captain.x - 0.6f, g,
-                        b.captain.z - 0.6f, size, colour, LIFT_FIGURE - 0.2f);
+                float size = (b.lieutenant ? 0.62f : 0.78f + 0.17f * b.captain.raised()) * FIGURE_SCALE / 1.3f;
+                batch.add(sprites.banner((int) air.flap() + b.rank()), cx - 0.6f, g,
+                        cz - 0.6f, size, colour, LIFT_FIGURE - 0.2f);
             }
         }
 
@@ -876,12 +898,51 @@ public final class WorldSprites {
         batch.add(sprites.boat(who.facing, true), x, y, z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
     }
 
-    /** A fighting man's seated frame, for the crossing. */
-    private Frame seated(Unit u) {
+    /** Where in the broad boat the horse stands and its lord sits, along it from the middle. */
+    private static final float HORSE_AT = 0.42f, LORD_AT = -1.12f;
+
+    /**
+     * A lord crossing with his horse: he rows from the stern of a broad boat,
+     * and it stands before him with its head over the bow.
+     */
+    private void inBarge(BattleMap map, Warband.Captain c, ColorRGBA colour) {
+        float own = (c.hashCode() & 1023) * 0.0061f;
+        // Heavier than the others: slower on the swell, and it rolls less.
+        float swell = 0.6f + 1.1f * wind;
+        float y = SettlementMesh.surface(map, c.x, c.z) + 0.04f * swell * (float) Math.sin(lastRealTime * 1.4f + own);
+        float roll = 0.028f * swell * (float) (Math.sin(lastRealTime * 1.0f + own * 1.7f)
+                + 0.4 * Math.sin(lastRealTime * 2.3f + own));
+        com.crownandblade.world.Mounts.Mount m = c.mount;
+        c.turned = m.turned = Unit.turn(c.turned, c.facing, frameTime);
+        int dir = Unit.heading(c.turned, c.facing);
+        com.crownandblade.render.bake.V ahead = com.crownandblade.render.bake.View.facing(dir);
+        batch.add(sprites.barge(dir, false), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE - 0.45f, roll);
+        // Head up, looking about: in a boat there is nothing to graze.
+        Frame horse = sprites.horse(Animals.Anim.IDLE, dir, m.posture.show == Posture.Show.IDLE ? m.posture.at : 0f, m.coat);
+        aboard(horse, c, y, HORSE_AT * BOAT_SIZE, ahead, dir, colour, roll);
+        aboard(rowing(c), c, y + 0.02f, LORD_AT * BOAT_SIZE, ahead, dir, colour, roll);
+        batch.add(sprites.barge(dir, true), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
+    }
+
+    /** Someone standing off the middle of a boat: goes over with it, and stays between its two sides. */
+    private void aboard(Frame f, Warband.Captain c, float y, float off, com.crownandblade.render.bake.V ahead,
+                        int dir, ColorRGBA colour, float roll) {
+        float ox = (float) ahead.x * off, oz = (float) ahead.z * off;
+        float across = (float) ahead.dot(com.crownandblade.render.bake.View.RIGHT) * off;
+        float toward = (float) ahead.dot(com.crownandblade.render.bake.View.TOWARD) * off;
+        // The nearer of the two is a little before the other.
+        float order = 0.2f * Math.signum(toward) * Math.min(1f, Math.abs(toward) * 4f);
+        batch.add(f, c.x + ox, y - across * roll, c.z + oz, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f,
+                LIFT_FIGURE + order - toward, roll);
+    }
+
+    /** Someone at the oars for a crossing; they rest when he does. */
+    private Frame rowing(Unit u) {
         Figure.Body body = u instanceof Warband.Captain ? Figure.Body.CAPTAIN
                 : (u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak ? Figure.Body.CLOAKED : Figure.Body.SOLDIER);
-        Figure.Item item = u instanceof Warband.Captain ? Figure.Item.SWORD : itemOf(u.weapon);
-        return sprites.figure(body, item).frame(Figure.Anim.SIT, u.facing, 0);
+        Figure.Item item = u instanceof Warband.Captain ? Figure.Item.SWORD : Figure.Item.NONE;
+        return sprites.figure(body, item).frame(Figure.Anim.ROW, Unit.heading(u.turned, u.facing),
+                u.act == Unit.Act.WALK ? u.animTime * 0.5f : 0f);
     }
 
     /** The ground in view: what lies beyond it is not drawn at all. */
@@ -931,6 +992,14 @@ public final class WorldSprites {
         // throws him back as he falls. Drawing only: where he stands in the
         // fight does not move.
         float px = u.x, pz = u.z, py = ground;
+        if (u instanceof Warband.Captain) {
+            Warband.Captain c = (Warband.Captain) u;
+            px = c.seenX();
+            pz = c.seenZ();
+            if (c.mounted() && c.mount.climb < 1f) {
+                c.mount.turned = Unit.turn(c.mount.turned, c.mount.facing, frameTime);
+            }
+        }
         u.settle(frameTime);
         if (u.alive()) {
             u.turned = Unit.turn(u.turned, u.facing, frameTime);

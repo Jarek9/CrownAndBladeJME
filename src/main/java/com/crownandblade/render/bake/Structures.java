@@ -1354,6 +1354,18 @@ public final class Structures {
      *              the viewer and whoever sits inside, drawn over him
      */
     public static void boat(Raster r, int direction, boolean front) {
+        boat(r, direction, front, BOAT_HALF_LENGTH, 0.52, new double[]{0.05, -0.75});
+    }
+
+    /** Half the length of the broad boat a lord crosses in with his horse. */
+    public static final double BARGE_HALF_LENGTH = 2.05;
+
+    /** That boat: one bench in the stern, and room before it for the horse to stand. */
+    public static void barge(Raster r, int direction, boolean front) {
+        boat(r, direction, front, BARGE_HALF_LENGTH, 0.66, new double[]{-1.30});
+    }
+
+    private static void boat(Raster r, int direction, boolean front, double length, double width, double[] thwarts) {
         V fwd = View.facing(direction);
         V left = V.UP.cross(fwd).norm();
         r.ink = 0.5;
@@ -1365,9 +1377,9 @@ public final class Structures {
             double u = -1 + 2.0 * i / nz;
             double au = Math.abs(u);
             // Pointed bow, fuller stern; the sheer sweeps up at both ends.
-            double half = 0.52 * Math.pow(Math.max(0, 1 - Math.pow(au, u > 0 ? 1.7 : 2.6)), 0.65);
+            double half = width * Math.pow(Math.max(0, 1 - Math.pow(au, u > 0 ? 1.7 : 2.6)), 0.65);
             double sheer = 0.40 + 0.12 * u * u;
-            double z = u * BOAT_HALF_LENGTH;
+            double z = u * length;
             for (int j = 0; j <= nt; j++) {
                 double th = Math.PI * j / nt; // 0 = port rim, pi = starboard rim
                 double c = Math.cos(th), sn = Math.sin(th);
@@ -1408,11 +1420,11 @@ public final class Structures {
             }
         }
         if (!front) {
-            V stem = local(left, fwd, 0, 0.55, BOAT_HALF_LENGTH * 1.02);
-            r.capsule(local(left, fwd, 0, 0.1, BOAT_HALF_LENGTH * 0.98), stem, 0.04, GUNWALE);
+            V stem = local(left, fwd, 0, 0.55, length * 1.02);
+            r.capsule(local(left, fwd, 0, 0.1, length * 0.98), stem, 0.04, GUNWALE);
             // Two thwarts: the rower's bench amidships and one aft.
-            for (double tz : new double[]{0.05, -0.75}) {
-                double half = 0.52 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(tz / BOAT_HALF_LENGTH), 2.6)), 0.65);
+            for (double tz : thwarts) {
+                double half = width * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(tz / length), 2.6)), 0.65);
                 r.box(local(left, fwd, 0, 0.26, tz), left.mul(half - 0.04), V.UP.mul(0.025), fwd.mul(0.09), THWART);
             }
         }

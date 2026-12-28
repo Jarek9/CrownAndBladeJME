@@ -126,6 +126,20 @@ public final class Warband implements java.io.Serializable {
             return mount != null && mount.ridden && alive();
         }
 
+        /** How far he is up in the saddle, 0..1. */
+        public float raised() {
+            return mounted() ? mount.climb : 0f;
+        }
+
+        /** Where he is seen: getting up or down, or stepping aside, he is a little off his place. */
+        public float seenX() {
+            return mount == null || !alive() ? x : mount.ridden ? mount.x : x + mount.footX;
+        }
+
+        public float seenZ() {
+            return mount == null || !alive() ? z : mount.ridden ? mount.z : z + mount.footZ;
+        }
+
         Captain(Warband band) {
             this.band = band;
         }

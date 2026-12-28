@@ -158,9 +158,13 @@ public final class Figure {
     private double fallAngle;
 
     private Figure(Raster r, Body body, int direction) {
+        this(r, body, View.facing(direction));
+    }
+
+    private Figure(Raster r, Body body, V fwd) {
         this.r = r;
         this.s = body.scale;
-        this.fwd = View.facing(direction);
+        this.fwd = fwd;
         this.left = V.UP.cross(fwd).norm();
     }
 
@@ -226,6 +230,78 @@ public final class Figure {
         f.seat = at.add(V.UP, -(p.pelvis.y - 0.05) * f.s);
         f.render(Body.CAPTAIN, Item.SWORD, p, 0);
         return f.w(p.handL);
+    }
+
+    /** Where the parts of a man getting up on his horse are, and when; see {@link #mount}. */
+    private static final double[] WHEN = {0, 0.20, 0.45, 0.62, 0.80, 1};
+    private static final V[] HIPS = {V.of(Animals.Ride.SIDE, 0.96, -0.04), V.of(0.50, 0.95, -0.04),
+        V.of(0.36, 1.52, -0.06), V.of(0.18, 1.64, -0.05), V.of(0.03, 1.48, -0.03), V.of(0, 1.335, -0.02)};
+    private static final V[] NEAR_FOOT = {V.of(0.48, 0.06, 0.12), V.of(0.31, 0.70, 0.12),
+        V.of(0.30, 0.74, 0.13), V.of(0.30, 0.74, 0.14), V.of(0.31, 0.74, 0.14), V.of(0.31, 0.74, 0.14)};
+    private static final V[] FAR_FOOT = {V.of(0.60, 0.06, -0.10), V.of(0.60, 0.06, -0.10),
+        V.of(0.50, 0.78, -0.30), V.of(0.10, 1.48, -0.70), V.of(-0.36, 1.10, -0.28), V.of(-0.31, 0.74, 0.14)};
+    private static final V[] NEAR_HAND = {V.of(0.30, 0.92, 0.10), V.of(0.07, 1.46, 0.26),
+        V.of(0.05, 1.46, 0.26), V.of(0.05, 1.47, 0.26), V.of(0.06, 1.50, 0.28), V.of(0.10, 1.57, 0.33)};
+    private static final V[] FAR_HAND = {V.of(0.62, 0.88, -0.10), V.of(0.04, 1.36, -0.20),
+        V.of(0.03, 1.38, -0.18), V.of(-0.06, 1.44, 0.10), V.of(-0.16, 1.46, 0.16), V.of(-0.29, 1.43, 0.15)};
+    /** How far he is turned toward the horse, and how far he bends over it. */
+    private static final V[] TURN_LEAN = {V.of(1.15, 0.05, 0), V.of(1.15, 0.16, 0), V.of(0.85, 0.34, 0),
+        V.of(0.35, 0.36, 0), V.of(0.05, 0.16, 0), V.of(0, 0.03, 0)};
+
+    /** A smooth way through {@code at}, reached at the times {@link #WHEN}. */
+    private static V along(V[] at, double t) {
+        int i = 0;
+        while (i < WHEN.length - 2 && t > WHEN[i + 1]) {
+            i++;
+        }
+        double span = WHEN[i + 1] - WHEN[i], u = (t - WHEN[i]) / span;
+        V in = i == 0 ? V.ZERO : at[i + 1].sub(at[i - 1]).mul(span / (WHEN[i + 1] - WHEN[i - 1]));
+        V out = i + 2 >= at.length ? V.ZERO : at[i + 2].sub(at[i]).mul(span / (WHEN[i + 2] - WHEN[i]));
+        double u2 = u * u, u3 = u2 * u;
+        return at[i].mul(2 * u3 - 3 * u2 + 1).add(in, u3 - 2 * u2 + u)
+                .add(at[i + 1], 3 * u2 - 2 * u3).add(out, u3 - u2);
+    }
+
+    /**
+     * A lord getting up on his horse: near foot to the stirrup, a hand on the
+     * pommel and one on the cantle, up, the far leg over the quarters, and
+     * down into the saddle. The places are the horse's: to its left, up, and
+     * forward.
+     *
+     * @param t 0 standing beside it, 1 in the saddle
+     * @return his rein hand, in model space
+     */
+    static V mount(Raster r, V at, double t, int direction) {
+        V ahead = View.facing(direction), near = V.UP.cross(ahead).norm();
+        V bend = along(TURN_LEAN, t);
+        V fwd = ahead.mul(Math.cos(bend.x)).add(near, -Math.sin(bend.x));
+        Figure f = new Figure(r, Body.CAPTAIN, fwd);
+        Pose p = new Pose();
+        V hips = along(HIPS, t);
+        // The last of it is measured from the saddle itself.
+        double settle = Math.max(0, (t - 0.8) / 0.2);
+        V pelvis = near.mul(hips.x).add(V.UP, hips.y).add(ahead, hips.z)
+                .lerp(at.add(V.UP, 0.05 * f.s), settle * settle);
+        f.seat = pelvis.add(V.UP, -p.pelvis.y * f.s);
+        p.lean = bend.y;
+        p.headPitch = 0.10 * Math.sin(Math.PI * t);
+        p.astride = t > 0.5;
+        p.footL = f.rig(along(NEAR_FOOT, t), near, ahead);
+        p.footR = f.rig(along(FAR_FOOT, t), near, ahead);
+        p.handL = f.rig(along(NEAR_HAND, t), near, ahead);
+        p.handR = f.rig(along(FAR_HAND, t), near, ahead);
+        if (t > 0.9) {
+            p.itemBase = p.handR;
+            p.itemDir = V.of(-0.10, 0.96, -0.22).norm();
+        }
+        f.render(Body.CAPTAIN, Item.SWORD, p, 0);
+        return f.w(p.handL);
+    }
+
+    /** A place given by the horse, in this man's own measures. */
+    private V rig(V q, V near, V ahead) {
+        V at = near.mul(q.x).add(V.UP, q.y).add(ahead, q.z).sub(seat);
+        return V.of(at.dot(left) / s, at.y / s, at.dot(fwd) / s);
     }
 
     /** Local direction to model space (no translation). */
