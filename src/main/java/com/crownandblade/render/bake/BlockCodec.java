@@ -77,6 +77,11 @@ public final class BlockCodec {
 
     /** Packs a page of 0xAARRGGBB pixels with all its mip levels. Uses the common pool, or the one it runs in. */
     public static byte[] packColour(int[] argb, int w, int h) {
+        return packColour(argb, w, h, () -> { });
+    }
+
+    /** @param row run after each row of blocks of the finest level, h / 4 times, on any thread */
+    public static byte[] packColour(int[] argb, int w, int h, Runnable row) {
         int[] sizes = levelSizes(w, h);
         byte[] out = new byte[total(sizes)];
         int at = 0;
@@ -93,6 +98,9 @@ public final class BlockCodec {
                         c.px[i] = src[y * lw + x];
                     }
                     c.encode(out, base + (by * across + bx) * 16);
+                }
+                if (src == argb) {
+                    row.run();
                 }
             });
             at += sizes[l];
@@ -380,10 +388,10 @@ public final class BlockCodec {
                 int cut = cut(solid ? 3 : 4);
                 if (solid) {
                     line(0xFFFF & ~CUT[cut], 0, 3, 6, 2, W3, b);
-                    line(CUT[cut], 0, 3, 6, 2, W3, c);
+                    rest(b, best, CUT[cut], 0, 3, 6, 2, W3, c);
                 } else {
                     line(0xFFFF & ~CUT[cut], 0, 4, 5, 1, W2, b);
-                    line(CUT[cut], 0, 4, 5, 1, W2, c);
+                    rest(b, best, CUT[cut], 0, 4, 5, 1, W2, c);
                 }
                 if (b.error + c.error < best) {
                     best = b.error + c.error;
@@ -392,7 +400,7 @@ public final class BlockCodec {
                 }
                 if (!solid) {
                     line(0xFFFF, 0, 3, 7, 0, W2, d);
-                    line(0xFFFF, 3, 4, 8, 0, W2, e);
+                    rest(d, best, 0xFFFF, 3, 4, 8, 0, W2, e);
                     if (d.error + e.error < best) {
                         mode = 5;
                     }
@@ -438,6 +446,16 @@ public final class BlockCodec {
                 }
             }
             write(out, o);
+        }
+
+        /** The second line of a pair, unless the first alone is already no better than what there is. */
+        private void rest(Line first, float best, int mask, int from, int to, int bits, int extra, int[] steps,
+                          Line second) {
+            if (first.error >= best) {
+                second.error = Float.MAX_VALUE;
+            } else {
+                line(mask, from, to, bits, extra, steps, second);
+            }
         }
 
         private void write(byte[] out, int o) {
@@ -516,14 +534,14 @@ public final class BlockCodec {
                         part[k] += q[k];
                     }
                 }
-                float left = off(part);
+                float left = off(part, least);
                 if (left >= least) {
                     continue;
                 }
                 for (int k = 0; k < 15; k++) {
                     part[k] = whole[k] - part[k];
                 }
-                left += off(part);
+                left += off(part, least - left);
                 if (left < least) {
                     least = left;
                     best = s;
@@ -532,22 +550,34 @@ public final class BlockCodec {
             return best;
         }
 
-        /** How much of a group's spread is not along its longest axis. */
-        private float off(float[] s) {
+        /**
+         * How much of a group's spread is not along its longest axis; when
+         * that is sure to be more than {@code enough}, something above it.
+         */
+        private float off(float[] s, float enough) {
             if (s[4] <= 0f) {
                 return 0f;
             }
             float inv = 1f / s[4];
             int n = 5, m = 0;
-            float trace = 0f;
+            float trace = 0f, squares = 0f;
             for (int j = 0; j < 4; j++) {
                 for (int k = j; k < 4; k++) {
-                    cov[m] = s[n++] - s[j] * s[k] * inv;
+                    float v = s[n++] - s[j] * s[k] * inv;
+                    cov[m++] = v;
                     if (k == j) {
-                        trace += cov[m];
+                        trace += v;
+                        squares += v * v;
+                    } else {
+                        squares += 2f * v * v;
                     }
-                    m++;
                 }
+            }
+            // The longest axis holds no more than this, and it is much
+            // sooner worked out: most cuts are ruled out here.
+            float rest = trace * 0.99999f - (float) Math.sqrt(squares) * 1.00001f;
+            if (rest > enough) {
+                return rest;
             }
             return Math.max(0f, trace - longest(3));
         }

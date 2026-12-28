@@ -78,13 +78,50 @@ public final class Sprites {
     private static Future<Sprites> pending;
     private static Sprites ready;
 
+    /** Set while pictures are being drawn, not while they are read back from the last time. */
+    private static volatile boolean drawing;
+    /** Work done and in all, by the size of the canvases; see {@link #progress}. */
+    private static final java.util.concurrent.atomic.AtomicLong DONE = new java.util.concurrent.atomic.AtomicLong();
+    private static volatile long work = 1;
+    /** Share of the wait that goes on drawing, as measured; the rest is packing the pages. */
+    private static final float DRAWING = 0.60f;
+    private static volatile float packing;
+
+    /** True while the set is drawn anew: at the first launch, and after an update. */
+    public static boolean drawing() {
+        return drawing;
+    }
+
+    /** How far the drawing has got, 0..1. */
+    public static float progress() {
+        return DRAWING * Math.min(1f, DONE.get() / (float) work) + (1f - DRAWING) * packing;
+    }
+
+    /** The same in whole percents, never saying 100 before it is over. */
+    public static int percent() {
+        return Math.min(99, (int) (progress() * 100f));
+    }
+
+    /**
+     * All the cores, but each giving way to anything else: the title screen
+     * must stay smooth, and nothing else needs them while it is up.
+     */
+    private static ForkJoinPool pool() {
+        return new ForkJoinPool(Runtime.getRuntime().availableProcessors(), p -> {
+            java.util.concurrent.ForkJoinWorkerThread t =
+                    ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(p);
+            t.setName("sprites-" + t.getPoolIndex());
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        }, null, false);
+    }
+
     /** Starts baking in the background; cheap to call more than once. */
     public static synchronized void prepareAsync() {
         if (pending != null || ready != null) {
             return;
         }
-        int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
-        ForkJoinPool pool = new ForkJoinPool(threads);
+        ForkJoinPool pool = pool();
         pending = pool.submit(() -> {
             long t0 = System.nanoTime();
             File cache = new File(Main.dataDir(), "sprites.cache");
@@ -95,10 +132,23 @@ public final class Sprites {
                         new Object[]{s.frameCount, (System.nanoTime() - t0) / 1_000_000});
                 return s;
             }
-            s = new Sprites(pool);
+            drawing = true;
+            try {
+                s = new Sprites(pool);
+            } finally {
+                drawing = false;
+            }
             LOG.log(Level.INFO, "Baked {0} sprite frames on {1} pages in {2} ms",
                     new Object[]{s.frameCount, s.pages.size(), (System.nanoTime() - t0) / 1_000_000});
-            s.save(cache, key);
+            // Written on the side: the game can go on with what it has. The
+            // lists are copied, since the pages leave them for the card.
+            Sprites made = s;
+            List<byte[]> colour = new ArrayList<>(s.pages), aux = new ArrayList<>(s.auxPages);
+            Thread save = new Thread(() -> made.save(cache, key, colour, aux), "sprites-save");
+            // Not cut short when the game is closed: the next start needs it.
+            save.setDaemon(false);
+            save.setPriority(Thread.NORM_PRIORITY);
+            save.start();
             return s;
         });
     }
@@ -505,6 +555,20 @@ public final class Sprites {
             this.draw = draw;
         }
 
+        /** Lets the picture go, once it is on a page. */
+        void empty() {
+            argb = null;
+            team = null;
+            shadow = null;
+        }
+
+        /** Roughly how long it takes to draw, in no particular unit. */
+        long cost() {
+            long area = (long) (halfX * (halfX + maxY) * scale * scale);
+            // Walls and trees are many more pieces, and grained, than a man is.
+            return 2000 + (scale == SCALE ? area * 4 : area);
+        }
+
         void bake() {
             Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
             if (living()) {
@@ -577,7 +641,16 @@ public final class Sprites {
         List<Job> jobs = new ArrayList<>();
         planFigures(jobs);
         planStructures(jobs);
-        pool.submit(() -> jobs.parallelStream().forEach(Job::bake)).get();
+        long all = 0;
+        for (Job j : jobs) {
+            all += j.cost();
+        }
+        DONE.set(0);
+        work = all;
+        pool.submit(() -> jobs.parallelStream().forEach(j -> {
+            j.bake();
+            DONE.addAndGet(j.cost());
+        })).get();
         pack(jobs);
         publish(jobs);
         frameCount = jobs.size();
@@ -915,9 +988,29 @@ public final class Sprites {
         byte[] aux = null;
         // The same picture is kept once: a man lying dead looks alike in the
         // last frames of his fall, a barn alike in two of its forms. Equal
-        // ones have equal sizes, so the sort has brought them close together.
+        // ones have equal sizes, so the sort has brought them together, and
+        // with each new size the ones before can go: all the pictures at once
+        // take more memory than a small computer gives the game.
         Map<Long, List<Job>> kept = new HashMap<>();
+        int placed = 0;
+        // Laying out is quick and packing a page is not, so the progress is
+        // told by the area that has gone to each page as it is packed.
+        double all = 0, laid = 0;
         for (Job j : order) {
+            all += (double) j.w * j.h;
+        }
+        for (Job j : order) {
+            if (placed > 0 && (order.get(placed - 1).w != j.w || order.get(placed - 1).h != j.h)) {
+                for (List<Job> done : kept.values()) {
+                    for (Job o : done) {
+                        o.empty();
+                    }
+                }
+                kept.clear();
+            }
+            placed++;
+            double before = laid;
+            laid += (double) j.w * j.h;
             long print = 31L * java.util.Arrays.hashCode(j.argb) + java.util.Arrays.hashCode(j.team);
             List<Job> alike = kept.computeIfAbsent(print, k -> new ArrayList<>(1));
             Job twin = null;
@@ -930,9 +1023,7 @@ public final class Sprites {
             }
             if (twin != null) {
                 j.frame = twin.frame;
-                j.argb = null;
-                j.team = null;
-                j.shadow = null;
+                j.empty();
                 continue;
             }
             alike.add(j);
@@ -945,7 +1036,7 @@ public final class Sprites {
             }
             if (page < 0 || y + h > PAGE) {
                 if (page >= 0) {
-                    seal(colour, aux, Math.min(PAGE, y + shelf));
+                    seal(colour, aux, Math.min(PAGE, y + shelf), (float) (before / all));
                 }
                 colour = new int[PAGE * PAGE];
                 aux = new byte[PAGE * PAGE * 2];
@@ -969,15 +1060,17 @@ public final class Sprites {
             shelf = Math.max(shelf, h);
         }
         for (Job j : order) {
-            j.argb = null;
-            j.team = null;
-            j.shadow = null;
+            j.empty();
         }
-        seal(colour, aux, Math.min(PAGE, y + shelf));
+        seal(colour, aux, Math.min(PAGE, y + shelf), 1f);
     }
 
-    /** Packs a finished page for the card; the plain pixels are not kept. */
-    private void seal(int[] colour, byte[] aux, int height) {
+    /**
+     * Packs a finished page for the card; the plain pixels are not kept.
+     *
+     * @param share how much of the packing is over when this page is
+     */
+    private void seal(int[] colour, byte[] aux, int height, float share) {
         pageHeights.add(height);
         int h = textureHeight(pageHeights.size() - 1);
         // Image rows run bottom-up in GL; the page is flipped so that v = 1
@@ -988,7 +1081,11 @@ public final class Sprites {
             System.arraycopy(colour, row * PAGE, c, (h - 1 - row) * PAGE, PAGE);
             System.arraycopy(aux, row * PAGE * 2, a, (h - 1 - row) * PAGE * 2, PAGE * 2);
         }
-        pages.add(BlockCodec.packColour(c, PAGE, h));
+        float from = packing;
+        java.util.concurrent.atomic.AtomicInteger rows = new java.util.concurrent.atomic.AtomicInteger();
+        pages.add(BlockCodec.packColour(c, PAGE, h,
+                () -> packing = from + (share - from) * Math.min(1f, rows.incrementAndGet() * 4f / h)));
+        packing = share;
         auxPages.add(BlockCodec.packPair(a, PAGE, h));
     }
 
@@ -1070,7 +1167,7 @@ public final class Sprites {
         return h ^ Double.doubleToLongBits(SCALE);
     }
 
-    private void save(File file, long key) {
+    private void save(File file, long key, List<byte[]> pages, List<byte[]> auxPages) {
         if (key == 0L) {
             return;
         }

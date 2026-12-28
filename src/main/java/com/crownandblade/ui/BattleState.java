@@ -601,6 +601,8 @@ public class BattleState extends BaseAppState {
      * through it rather than stopping.
      */
     private static final float[] STAGE_WEIGHTS = {0.22f, 0.05f, 0.50f, 0.06f, 0.15f, 0.02f};
+    /** The stage that needs the sprites. */
+    private static final int SCENERY = 4;
 
     /** Rows of the ground's texture painted in one frame while loading. */
     private static final int PAINT_ROWS = 160;
@@ -756,6 +758,12 @@ public class BattleState extends BaseAppState {
     private boolean loadStep() {
         Application app = getApplication();
         boolean again = false;
+        if (loadStage == SCENERY && Sprites.drawing()) {
+            // The first launch, and the player was quick: the screen goes on
+            // moving and says how much is left, instead of standing still.
+            loader.progress(waited(before(SCENERY)), "load.sprites", Sprites.percent());
+            return true;
+        }
         if (loadStage >= 0) {
             switch (loadStage) {
                 case 0:
@@ -791,15 +799,33 @@ public class BattleState extends BaseAppState {
             }
             return false;
         }
-        float done = 0f;
-        for (int k = 0; k < loadStage; k++) {
-            done += STAGE_WEIGHTS[k];
-        }
+        float done = before(loadStage);
         if (loadStage == 2 && groundPainter != null) {
             done += STAGE_WEIGHTS[2] * groundPainter.progress();
         }
-        loader.progress(done, STAGES[loadStage]);
+        loader.progress(waited(done), STAGES[loadStage]);
         return true;
+    }
+
+    /** Set when the sprites were still being drawn as the loading began. */
+    private boolean firstLaunch;
+
+    /** The bar's place: the drawing of the sprites takes most of it when there is that to wait for. */
+    private float waited(float done) {
+        firstLaunch |= Sprites.drawing();
+        if (!firstLaunch) {
+            return done;
+        }
+        return 0.3f * done + 0.7f * (Sprites.drawing() ? Sprites.progress() : 1f);
+    }
+
+    /** The share of the wait that is over when a stage begins. */
+    private static float before(int stage) {
+        float done = 0f;
+        for (int k = 0; k < stage; k++) {
+            done += STAGE_WEIGHTS[k];
+        }
+        return done;
     }
 
     /** The map, the villages, the houses and the bands. */

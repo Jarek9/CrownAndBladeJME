@@ -151,7 +151,7 @@ final class LoadingScreen {
         tipBox.setLocalTranslation(width * 0.5f - tipWidth * 0.5f, tipY, 6f);
     }
 
-    private static Geometry quad(String name, float x, float y, float w, float h, ColorRGBA colour, float z) {
+    static Geometry quad(String name, float x, float y, float w, float h, ColorRGBA colour, float z) {
         Geometry g = new Geometry(name, new Quad(w, h));
         Material m = GuiGlobals.getInstance().createMaterial(colour, false).getMaterial();
         m.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
@@ -164,9 +164,9 @@ final class LoadingScreen {
      * How far the build has got, 0..1, and what it is doing now. Each step
      * blocks its frame, so the bar is set at once rather than eased.
      */
-    void progress(float done, String key) {
+    void progress(float done, String key, Object... args) {
         fill.setLocalScale(Math.max(0.001f, barWidth * Math.min(1f, done)), 1f, 1f);
-        String text = I18n.get(key);
+        String text = I18n.get(key, args);
         if (!text.equals(doing.getText())) {
             doing.setText(text);
             float w = doing.getPreferredSize().x;

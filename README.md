@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update149** (2026-12-28)
+Ostatnia aktualizacja: **update150** (2026-12-28)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Pierwsze uruchomienie (update150)**
+
+- Rysowanie i pakowanie atlasu trwa na 2 rdzeniach 78 s zamiast 279 s. Atlas jest identyczny ze starym co do bajtu.
+- `render/bake/Raster.java`: płótna są trzymane między klatkami (jedno na wątek), a wszystkie fazy przeglądają tylko narysowaną część. Kule kończyny są najpierw rozstrzygane głębią, potem kolorowane. Cienie kul, elipsoid i trójkątów są liczone wierszami, z zapasem jednej próbki i dokładnym testem na końcu.
+- `BlockCodec`: podziały bloku, które na pewno nie wygrają, odpadają na tanim oszacowaniu; druga linia pary nie jest liczona, gdy pierwsza sama jest za słaba.
+- `Sprites`: wszystkie rdzenie z najniższym priorytetem (dotąd o jeden mniej), zapis `sprites.cache` w tle po wejściu do gry, postęp w `drawing()`, `progress()` i `percent()`.
+- `ui/BakeBar.java`: pasek z procentami na ekranie tytułowym, tylko podczas rysowania. Menu działa cały czas.
+- Wejście do regionu przed końcem rysowania nie zatrzymuje już obrazu: ekran ładowania pokazuje ten sam postęp i zmienia porady.
+
 **Mgła nad wodą, tęcza, kałuże (update149)**
 
 - `render/Haze.java`: o świcie nad rzekami, jeziorami i mokradłami leżą pasma mgły. Płyną z wiatrem, rzedną nad suchym lądem i znikają w pierwszej godzinie dnia. Pora pochodzi z `Daylight.haze`, a siła zależy od pory roku, wiatru i deszczu.
@@ -732,7 +741,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update146 | Dowódcy jeżdżą konno: kłus, galop, walka z siodła, konie przy obozie i uciekające po śmierci pana. |
 | update147 | Noc: ogniska i stróże w wioskach, pochodnie wojska i obozów, świetliki. |
 | update148 | Ślady bitwy: stratowana ziemia, krew, połamany sprzęt; kurz, błoto i śnieg zależnie od pogody. |
-| **update149** | Poranna mgła nad wodą, tęcza po deszczu, kałuże na polach, kapanie z drzew. |
+| update149 | Poranna mgła nad wodą, tęcza po deszczu, kałuże na polach, kapanie z drzew. |
+| **update150** | Pierwsze uruchomienie ok. 3,5 raza krótsze przy identycznym atlasie, pasek postępu w menu i na ekranie ładowania. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -840,9 +850,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
-2. **Konie**: animacja wsiadania i zsiadania, koń na łodzi.
-3. **Rzemiosło i handel**: ruch na targu, wozy z towarem, więcej scen pracy.
+1. **Konie**: animacja wsiadania i zsiadania, koń na łodzi.
+2. **Rzemiosło i handel**: ruch na targu, wozy z towarem, więcej scen pracy.
+3. **Dźwięk regionu**: własne tło lasu, gór i wybrzeża, echo w dolinach.
 
 ---
 
