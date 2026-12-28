@@ -126,6 +126,8 @@ public final class Figure {
         boolean arrow;
         /** Knees bend up and out rather than forward: sitting. */
         boolean kneesUp;
+        /** In the saddle: the knees out round the horse, the cloak over its back. */
+        boolean astride;
         /** Oar blade tips, when rowing; null otherwise. */
         V oarL, oarR;
         /** Oarlocks the oars pivot in. */
@@ -175,7 +177,55 @@ public final class Figure {
             q = V.of(q.x, y * cy + z * sy, pz - y * sy + z * cy);
             q = V.of(q.x, Math.max(q.y, 0.0), q.z);
         }
-        return left.mul(q.x * s).add(V.UP, q.y * s).add(fwd, q.z * s);
+        V at = left.mul(q.x * s).add(V.UP, q.y * s).add(fwd, q.z * s);
+        return seat == null ? at : at.add(seat);
+    }
+
+    /** Where the origin of the rig is carried to: a rider is lifted onto his horse. */
+    private V seat;
+
+    /**
+     * A lord in the saddle; the horse is drawn by Animals.rider.
+     *
+     * @param at the seat of the saddle, in model space
+     * @return his rein hand, in model space
+     */
+    static V ride(Raster r, V at, Animals.Ride ride, double t, int direction) {
+        Figure f = new Figure(r, Body.CAPTAIN, direction);
+        Pose p;
+        double breath = Math.sin(t * 4 * Math.PI);
+        switch (ride) {
+            case CUT:
+                p = slash(Item.SWORD, t);
+                // Down and out to the side of the horse, over its shoulder.
+                double low = Math.max(0, 1 - Math.abs(t - 0.62) / 0.24);
+                p.lean += 0.16 * low;
+                p.handR = p.handR.add(V.of(-0.20 * low, -0.06 * low, 0));
+                p.itemBase = p.handR;
+                break;
+            case HIT:
+                p = hit(Item.SWORD, t);
+                break;
+            default:
+                p = idle(Item.SWORD, 0);
+                p.lean = ride == Animals.Ride.CANTER ? 0.20 + 0.05 * Math.sin(2 * Math.PI * (t + 0.1))
+                        : ride == Animals.Ride.TROT ? 0.09 : 0.03 + 0.008 * breath;
+                // Sword at the shoulder on the march.
+                p.handR = V.of(-0.27, 0.99, 0.17);
+                p.itemBase = p.handR;
+                p.itemDir = V.of(-0.10, 0.96, -0.22).norm();
+                break;
+        }
+        p.pelvis = V.of(0, 0.90, 0);
+        p.astride = true;
+        p.footL = V.of(0.29, 0.36, 0.13);
+        p.footR = V.of(-0.29, 0.36, 0.13);
+        // The reins held short over the pommel, giving with the horse's head.
+        double give = ride == Animals.Ride.CANTER ? 0.05 * Math.sin(2 * Math.PI * t) : 0;
+        p.handL = V.of(0.09, 1.12, 0.33 + give);
+        f.seat = at.add(V.UP, -(p.pelvis.y - 0.05) * f.s);
+        f.render(Body.CAPTAIN, Item.SWORD, p, 0);
+        return f.w(p.handL);
     }
 
     /** Local direction to model space (no translation). */
@@ -1142,8 +1192,10 @@ public final class Figure {
         double thigh = 0.43, shin = 0.42;
         V ankleL = clampReach(hipL, p.footL, thigh + shin);
         V ankleR = clampReach(hipR, p.footR, thigh + shin);
-        V kneeL = solve(hipL, ankleL, thigh, shin, p.kneesUp ? V.of(0.8, 1, 0.3) : V.of(0.15, 0, 1));
-        V kneeR = solve(hipR, ankleR, thigh, shin, p.kneesUp ? V.of(-0.8, 1, 0.3) : V.of(-0.15, 0, 1));
+        V kneeL = solve(hipL, ankleL, thigh, shin, p.kneesUp ? V.of(0.8, 1, 0.3)
+                : p.astride ? V.of(0.55, 0.3, 1) : V.of(0.15, 0, 1));
+        V kneeR = solve(hipR, ankleR, thigh, shin, p.kneesUp ? V.of(-0.8, 1, 0.3)
+                : p.astride ? V.of(-0.55, 0.3, 1) : V.of(-0.15, 0, 1));
         Mat legs = armoured ? TROUSERS.shade(0.8) : TROUSERS;
         Mat shins = armoured ? BOOTS : TROUSERS.shade(0.92);
         for (int sideIx = 0; sideIx < 2; sideIx++) {
@@ -1227,7 +1279,7 @@ public final class Figure {
         if (body == Body.CAPTAIN) {
             // Cloak: a broad fold hanging from the shoulders down the back.
             V top = neck.add(front.mul(-0.10));
-            V low = V.of(0, 0.40, -0.26);
+            V low = p.astride ? V.of(0, 0.78, -0.42) : V.of(0, 0.40, -0.26);
             V mid = top.lerp(low, 0.5).add(V.of(0, 0, -0.04));
             ell(mid, side.mul(0.24), top.sub(low).mul(0.5), front.mul(0.05), CLOAK);
             ell(top, side.mul(0.22), up.mul(0.05), front.mul(0.10), CLOAK);

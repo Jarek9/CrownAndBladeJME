@@ -894,6 +894,7 @@ public class BattleState extends BaseAppState {
     private void loadBand(Application app) {
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
         worldSprites.setDogs(dogs);
+        worldSprites.setMounts(mounts);
         com.crownandblade.render.Smoke smoke = new com.crownandblade.render.Smoke(app.getAssetManager());
         worldNode.attachChild(smoke.geometry());
         worldSprites.setSmoke(smoke);
@@ -1497,9 +1498,10 @@ public class BattleState extends BaseAppState {
         fauna.setFocus(focus.x, focus.z, zoom * 1.4f);
         settlements.advance(elapsed);
         dogs.advance(elapsed, tpf, settlements, fauna, map, focus.x, focus.z, zoom * 1.4f);
-        beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, ear);
         flyCouriers(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
+        mounts.advance(elapsed, tpf, regionState.bands, map);
+        beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);
         trackTexture.update(tpf, map.tracks(), settlements, clock.isPaused());
@@ -3551,6 +3553,8 @@ public class BattleState extends BaseAppState {
 
     /** The villages' dogs: for show, and so not part of the saved world. */
     private final com.crownandblade.world.Dogs dogs = new com.crownandblade.world.Dogs();
+    private final com.crownandblade.world.Mounts mounts = new com.crownandblade.world.Mounts(
+            com.crownandblade.render.WorldSprites.horseTicks(false), com.crownandblade.render.WorldSprites.horseTicks(true));
     private final com.crownandblade.audio.BeastSounds beastSounds = new com.crownandblade.audio.BeastSounds();
     private final com.crownandblade.audio.WorkSounds work = new com.crownandblade.audio.WorkSounds();
     private final com.crownandblade.audio.WorkSounds.Ear ear = new com.crownandblade.audio.WorkSounds.Ear() {

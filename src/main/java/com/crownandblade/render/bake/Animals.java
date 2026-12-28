@@ -178,12 +178,12 @@ public final class Animals {
     }
 
     /** Kinds of beast, for {@link #ticks}. */
-    public enum Beast { SHEEP, DEER, WOLF, DOG, MULE }
+    public enum Beast { SHEEP, DEER, WOLF, DOG, MULE, HORSE }
 
     /** Ticks of the leg cycle to a unit of ground for a beast drawn at the given size. */
     public static float ticks(Beast kind, boolean running, float size) {
         Build b = kind == Beast.SHEEP ? SHEEP : kind == Beast.DEER ? DEER : kind == Beast.WOLF ? WOLF
-                : kind == Beast.DOG ? DOG : MULE_BUILD;
+                : kind == Beast.DOG ? DOG : kind == Beast.HORSE ? HORSE_BUILD : MULE_BUILD;
         return (float) (Anim.WALK.cycle / (ground(b, running) * size));
     }
 
@@ -570,6 +570,163 @@ public final class Animals {
         }
         r.ellipsoid(p.w(V.of(roll, by + 0.33, -0.02)), p.d(0.15, 0, 0), p.d(0, 0.09, 0), p.d(0, 0, 0.20), BALE);
         r.capsule(p.w(V.of(0.2, by + 0.12, 0.10)), p.w(V.of(-0.2, by + 0.12, 0.10)), 0.02, STRAP);
+    }
+
+    // ---------------------------------------------------------------- horse
+
+    /** A lord's horse with him on it: what the two of them do together. */
+    public enum Ride {
+        /** Standing: the horse looks about as in {@link Anim#IDLE}. */
+        STAND(8, 8), TROT(16, 8), CANTER(12, 8),
+        /** A cut down from the saddle, timed as Figure.Anim.ATTACK; and rocked by a blow. */
+        CUT(20, 8), HIT(8, 8);
+
+        public static final int MAX_FRAMES = 20;
+
+        public final int frames;
+        public final int cycle;
+
+        Ride(int frames, int cycle) {
+            this.frames = frames;
+            this.cycle = cycle;
+        }
+    }
+
+    public static final int COATS = 2;
+
+    private static Mat coat(double red, double green, double blue, double mottle) {
+        return Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double belly = Math.max(0, -ny) * 0.10;
+            double k = 1 + mottle * Math.sin(x * 19 + z * 23) * Math.sin(y * 21 + z * 9) + belly;
+            // A sheen along the back and the quarters of a groomed horse.
+            k += 0.10 * Math.max(0, ny - 0.4);
+            out[0] = red * k;
+            out[1] = green * k;
+            out[2] = blue * k;
+        });
+    }
+
+    /** Bay, and grey; body, mane and tail, lower legs. */
+    private static final Mat[][] HORSE = {
+        {coat(0.44, 0.24, 0.13, 0.05), Mat.of(0x1E1612), Mat.of(0x241A15)},
+        {coat(0.80, 0.79, 0.77, 0.07), Mat.of(0x8C8A88), Mat.of(0x6E6C6C)}};
+    private static final Mat SADDLE = Mat.of(0x5A3218);
+    private static final Mat CLOTH = Mat.team(0.95);
+    private static final Mat CLOTH_EDGE = Mat.team(0.62);
+    private static final Mat REIN = Mat.of(0x2E1E14);
+
+    private static final Build HORSE_BUILD = new Build();
+
+    static {
+        Build b = HORSE_BUILD;
+        b.stand = 0.92;
+        b.lie = 0.16;
+        b.drop = 0.45;
+        b.foreX = b.hindX = 0.12;
+        b.foreZ = 0.34;
+        b.hindZ = -0.38;
+        b.step = 0.34;
+        b.down = 0.46;
+        b.lift = 0.17;
+        b.gait = TROTTING;
+        b.leap = 0.50;
+        b.leapDown = 0.34;
+        b.leapLift = 0.26;
+        b.bounce = 0.12;
+        b.rock = 0.10;
+        b.knee = 0.05;
+        b.hock = -0.09;
+        b.nod = 0.025;
+        b.neck = V.of(0, 0.18, 0.40);
+        b.carry = V.of(0, 0.62, 0.70);
+        b.feed = V.of(0, 0.19, 0.84);
+        b.sleep = V.of(0, 0.60, 0.80);
+        b.look = V.of(0, -0.60, 0.80).norm();
+        b.feedLook = V.of(0, -0.75, 0.66).norm();
+        b.sleepLook = V.of(0, -0.7, 0.7).norm();
+    }
+
+    /** A saddled riding horse with nobody on it. */
+    public static void horse(Raster r, Anim anim, int frame, int direction, int coat) {
+        Pose p = pose(HORSE_BUILD, anim, frame, direction);
+        saddled(r, p, coat);
+        // The reins knotted on its neck.
+        rein(r, p, p.w(V.of(0, p.by + 0.36, 0.34)));
+    }
+
+    /** A lord in the saddle, in his colours, the horse's cloth in them too. */
+    public static void rider(Raster r, Ride ride, int frame, int direction, int coat) {
+        Anim under = ride == Ride.TROT ? Anim.WALK : ride == Ride.CANTER ? Anim.RUN : Anim.IDLE;
+        Pose p = pose(HORSE_BUILD, under, ride == Ride.STAND || under != Anim.IDLE ? frame : 0, direction);
+        saddled(r, p, coat);
+        double t = frame / (double) ride.frames;
+        // He rises to every other beat of the trot, and rides the canter from the hips.
+        double rise = ride == Ride.TROT ? 0.035 * (1 + Math.cos(2 * Math.PI * (t - 0.2))) : 0;
+        V seat = p.w(V.of(0, p.by + 0.36 + rise, -0.02));
+        rein(r, p, Figure.ride(r, seat, ride, t, direction));
+    }
+
+    private static void rein(Raster r, Pose p, V hand) {
+        for (int e = -1; e <= 1; e += 2) {
+            V bit = p.onHead(e * 0.062, -0.015, 0.17), sag = bit.lerp(hand, 0.5).add(V.UP, -0.05);
+            r.capsule(bit, sag, 0.012, REIN);
+            r.capsule(sag, hand, 0.012, REIN);
+        }
+    }
+
+    private static void saddled(Raster r, Pose p, int coat) {
+        Mat hide = HORSE[coat][0], mane = HORSE[coat][1], shin = HORSE[coat][2];
+        double by = p.by, s = p.stretch;
+        for (int i = 0; i < 4; i++) {
+            boolean fore = i < 2;
+            r.capsule(p.g(p.hip[i]), p.g(p.joint[i]), fore ? 0.085 : 0.115, fore ? 0.050 : 0.055, hide);
+            r.capsule(p.g(p.joint[i]), p.g(p.foot[i].add(V.of(0, 0.05, 0))), 0.044, 0.034, shin);
+            r.capsule(p.g(p.foot[i].add(V.of(0, 0.04, -0.01))), p.g(p.foot[i].add(V.of(0, 0, 0.015))), 0.038, 0.046, HOOF);
+        }
+        // A deep chest, a round barrel, strong quarters.
+        r.ellipsoid(p.w(V.of(0, by + 0.09, -0.02)), p.d(0.205, 0, 0), p.d(0, 0.215, 0), p.d(0, 0, 0.47 * s), hide);
+        r.sphere(p.w(V.of(0, by + 0.10, 0.28 * s)), 0.205, hide);
+        r.sphere(p.w(V.of(0, by + 0.13, -0.34 * s)), 0.205, hide);
+        // An arched neck, thick at the root.
+        V crest = p.neck.lerp(p.head, 0.55).add(V.of(0, 0.05, -0.03));
+        r.capsule(p.w(p.neck.add(V.of(0, -0.02, -0.06))), p.w(crest), 0.165, 0.105, hide);
+        r.capsule(p.w(crest), p.w(p.head), 0.105, 0.078, hide);
+        // A long head, fine at the muzzle.
+        r.capsule(p.w(p.head), p.onHead(0, 0, 0.21), 0.080, 0.052, hide);
+        r.sphere(p.onHead(0, -0.005, 0.225), 0.050, shin);
+        r.capsule(p.onHead(0, 0.066, 0.02), p.onHead(0, 0.050, 0.17), 0.016, 0.012, coat == 0 ? SOCKS : hide);
+        for (int e = -1; e <= 1; e += 2) {
+            double f = (e > 0 ? p.flick : 0) + 0.7 * p.stream;
+            r.capsule(p.onHead(e * 0.04, 0.07, -0.05), p.onHead(e * (0.055 + 0.03 * f), 0.165 - 0.03 * f, -0.05 - 0.07 * f),
+                    0.026, 0.008, hide);
+            r.sphere(p.onHead(e * 0.066, 0.03, 0.05), 0.014, NOSE);
+        }
+        // The mane falls to the off side; a forelock between the ears.
+        for (int i = 0; i <= 6; i++) {
+            double u = i / 6.0;
+            V at = u < 0.6 ? p.neck.add(V.of(0, 0.12, -0.12)).lerp(crest.add(V.of(0, 0.09, -0.03)), u / 0.6)
+                    : crest.add(V.of(0, 0.09, -0.03)).lerp(p.head.add(V.of(0, 0.08, -0.05)), (u - 0.6) / 0.4);
+            r.capsule(p.w(at), p.w(at.add(V.of(-0.085, -0.13, -0.02 - 0.09 * p.stream))), 0.036, 0.022, mane);
+        }
+        r.capsule(p.onHead(0, 0.085, -0.04), p.onHead(0.01, 0.075, 0.06), 0.022, 0.010, mane);
+        // Tail: down and swinging, or streaming behind.
+        V dock = V.of(0, by + 0.22, -0.52 * s);
+        V fall = dock.add(V.of(0.05 * p.wag, -0.10 + 0.08 * p.stream, -0.11));
+        V end = dock.add(V.of(0.13 * p.wag, -0.60 + 0.40 * p.stream, -0.13 - 0.32 * p.stream));
+        r.capsule(p.w(dock), p.w(fall), 0.036, 0.052, mane);
+        r.capsule(p.w(fall), p.w(end), 0.056, 0.022, mane);
+        // The cloth in its lord's colours, with a dark hem; saddle and girth.
+        r.ellipsoid(p.w(V.of(0, by + 0.085, -0.05)), p.d(0.222, 0, 0), p.d(0, 0.225, 0), p.d(0, 0, 0.25), CLOTH_EDGE);
+        r.ellipsoid(p.w(V.of(0, by + 0.095, -0.05)), p.d(0.228, 0, 0), p.d(0, 0.224, 0), p.d(0, 0, 0.215), CLOTH);
+        r.ellipsoid(p.w(V.of(0, by + 0.29, -0.03)), p.d(0.125, 0, 0), p.d(0, 0.055, 0), p.d(0, 0, 0.17), SADDLE);
+        r.capsule(p.w(V.of(-0.09, by + 0.34, -0.19)), p.w(V.of(0.09, by + 0.34, -0.19)), 0.040, SADDLE);
+        r.capsule(p.w(V.of(0, by + 0.31, 0.12)), p.w(V.of(0, by + 0.38, 0.14)), 0.036, SADDLE);
+        // Breast strap and the straps of the bridle.
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(p.w(V.of(e * 0.20, by + 0.12, 0.16 * s)), p.w(V.of(e * 0.10, by + 0.06, 0.47 * s)), 0.018, REIN);
+            r.capsule(p.onHead(e * 0.070, 0.055, -0.01), p.onHead(e * 0.060, -0.01, 0.16), 0.010, REIN);
+        }
+        r.sphere(p.w(V.of(0, by + 0.04, 0.485 * s)), 0.030, BRASS);
     }
 
     // ------------------------------------------------------- wolf and dog

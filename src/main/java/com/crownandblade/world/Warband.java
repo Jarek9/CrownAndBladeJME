@@ -104,12 +104,27 @@ public final class Warband implements java.io.Serializable {
         }
     }
 
+    private boolean fleeingHurt() {
+        return captain.health < captain.maxHealth * 0.6f;
+    }
+
+    /** Whether the lord rides hard: on a forced march, or getting away wounded. */
+    public boolean spurred() {
+        return forced || fleeingHurt();
+    }
+
     public static final class Captain extends Unit implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
 
 
         public final Warband band;
         public String name = "";
+        /** His horse, or null for one who goes on foot; for show only (Mounts). */
+        public transient Mounts.Mount mount;
+
+        public boolean mounted() {
+            return mount != null && mount.ridden && alive();
+        }
 
         Captain(Warband band) {
             this.band = band;
@@ -1633,7 +1648,7 @@ public final class Warband implements java.io.Serializable {
                     boolean last = routeIndex >= route.size() - 1;
                     // A wounded captain spurs his horse: retreat has to be
                     // possible, or every lost skirmish ends the campaign.
-                    float spur = captain.health < captain.maxHealth * 0.6f ? 1.5f : 1f;
+                    float spur = fleeingHurt() ? 1.5f : 1f;
                     if (forced) {
                         spur = Math.max(spur, FORCED_PACE);
                     }

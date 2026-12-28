@@ -408,6 +408,22 @@ public final class Sprites {
         return sheets.get("dog")[beast(anim.ordinal(), anim, direction, time)];
     }
 
+    /** A lord's horse without him. */
+    public Frame horse(Animals.Anim anim, int direction, float time, int coat) {
+        return sheets.get("horse")[coat * Animals.Anim.values().length * 8 * Animals.Anim.MAX_FRAMES
+                + beast(anim.ordinal(), anim, direction, time)];
+    }
+
+    /** A lord on his horse; {@code time} counts in ticks of the ride's cycle. */
+    public Frame rider(Animals.Ride ride, int direction, float time, int coat) {
+        int f = Math.floorMod((int) Math.floor(time * ride.frames / ride.cycle), ride.frames);
+        return sheets.get("rider")[riderIndex(ride, direction, f, coat)];
+    }
+
+    private static int riderIndex(Animals.Ride ride, int direction, int frame, int coat) {
+        return ((coat * Animals.Ride.values().length + ride.ordinal()) * 8 + (direction & 7)) * Animals.Ride.MAX_FRAMES + frame;
+    }
+
     public Frame wolf(Animals.Anim anim, int direction, float time) {
         return sheets.get("wolf")[beast(anim.ordinal(), anim, direction, time)];
     }
@@ -455,7 +471,7 @@ public final class Sprites {
 
         /** People and beasts take the contour and the harder light. */
         boolean living() {
-            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog")
+            return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog") || key.equals("horse") || key.equals("rider")
                     || key.equals("mule") || key.equals("deer");
         }
 
@@ -830,6 +846,27 @@ public final class Sprites {
                 }
             }
         }
+        for (int coat = 0; coat < Animals.COATS; coat++) {
+            final int c = coat;
+            for (int dir = 0; dir < 8; dir++) {
+                final int d = dir;
+                for (Animals.Ride ride : Animals.Ride.values()) {
+                    for (int f = 0; f < ride.frames; f++) {
+                        final int fr = f;
+                        jobs.add(new Job("rider", riderIndex(ride, dir, f, coat), 1.9, 3.4, FIGURE_SCALE,
+                                r -> Animals.rider(r, ride, fr, d, c)));
+                    }
+                }
+                for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.RUN,
+                    Animals.Anim.GRAZE, Animals.Anim.IDLE}) {
+                    for (int f = 0; f < anim.frames; f++) {
+                        final int fr = f;
+                        jobs.add(new Job("horse", ((coat * Animals.Anim.values().length + anim.ordinal()) * 8 + dir)
+                                * Animals.Anim.MAX_FRAMES + f, 1.7, 2.2, FIGURE_SCALE, r -> Animals.horse(r, anim, fr, d, c)));
+                    }
+                }
+            }
+        }
         for (int stag = 0; stag < 2; stag++) {
             final boolean st = stag == 1;
             for (Animals.Anim anim : Animals.Anim.values()) {
@@ -991,7 +1028,7 @@ public final class Sprites {
     private static long bakeKey() {
         long h = 1469598103934665603L;
         Class<?>[] sources = {Sprites.class, Figure.Anim.class, Figure.Body.class, Animals.Anim.class, Raster.class, Figure.class, Structures.class,
-            Animals.class, Trees.class, Crops.class, BlockCodec.class, com.crownandblade.render.bake.Mat.class,
+            Animals.class, Animals.Ride.class, Trees.class, Crops.class, BlockCodec.class, com.crownandblade.render.bake.Mat.class,
             com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
         for (Class<?> c : sources) {
             String res = "/" + c.getName().replace('.', '/') + ".class";

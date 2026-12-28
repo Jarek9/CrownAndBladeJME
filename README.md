@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update145** (2026-12-26)
+Ostatnia aktualizacja: **update146** (2026-12-26)
 
 ---
 
@@ -456,6 +456,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Wierzchowce dowódców (update146)**
+
+- `Animals.rider` i `Animals.horse`: koń na szkielecie zwierząt, jeździec wypalony razem z nim w jednej klatce (`Animals.Ride`: postój, kłus, galop, cięcie, trafienie). Górę ciała daje `Figure.ride`, z tymi samymi momentami ciosu co pieszo.
+- `world/Mounts.java`: konno jeżdżą dowódcy band, poza porucznikami i bandytami. Koń gracza jest siwy, pozostałe gniade; czaprak ma barwy rodu. W obozie dowódca zsiada, a koń pasie się obok. Po śmierci dowódcy koń ucieka.
+- Galop oznacza marsz forsowny albo ucieczkę rannego (`Warband.spurred`). To tylko rysunek: prędkość, zasięg i obrażenia są jak dawniej, nic nie trafia do zapisu.
+- Dźwięki: kłus z brzękiem uzdy, galop, rżenie.
+
 **Pory dnia: światło, cienie, okna (update145)**
 
 - `render/Daylight.java`: światło ma własny rytm w czasie rzeczywistym (dzień 8 min, wieczór 100 s, noc 110 s, świt 80 s), bo doba gry trwa 8 sekund. Świat gry od niego nie zależy; pauza zatrzymuje je razem z grą.
@@ -478,7 +485,6 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - `Fauna.settleDown`: najedzone zwierzę po dojściu na miejsce może się położyć na 1-3 dni. Podczas odpoczynku nie zjada trawy i wolniej głodnieje, inaczej stada wymierały.
 - `world/Dogs.java`: pies w każdej wiosce od 4 mieszkańców. Chodzi z owczarzem, obiega stado, szczeka na wilka. Nie wpływa na świat i nie jest zapisywany.
 - `audio/BeastSounds.java`: dzwonek muła zgrany z krokiem, tętent uciekających jeleni i owiec, beczenie jagniąt i odpowiedź owcy, szczekanie z miejsca, w którym stoi pies.
-- W grze nie ma koni; pozostaje muł domokrążcy.
 
 **Jeden wiatr, mokre brzegi, dym w deszczu (update142)**
 
@@ -701,7 +707,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update142 | Wspólny wiatr z podmuchami dla chmur, roślin, dymu, opadów i dźwięku, mokre brzegi z falą, dym reagujący na deszcz. |
 | update143 | Nowe animacje zwierząt (chód, galop, skubanie, kładzenie się, sen), psy w wioskach i przy owczarzu, dźwięki zwierząt z ich miejsca. |
 | update144 | Atlas skompresowany do BC7 i RGTC2, dużo mniejsze zużycie pamięci karty, ostrzejsze budynki i drzewa. |
-| **update145** | Wieczór, księżycowa noc i świt, długie cienie, światło w oknach, dźwięki nocy i poranka. |
+| update145 | Wieczór, księżycowa noc i świt, długie cienie, światło w oknach, dźwięki nocy i poranka. |
+| **update146** | Dowódcy jeżdżą konno: kłus, galop, walka z siodła, konie przy obozie i uciekające po śmierci pana. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -809,9 +816,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Konie**: wierzchowce kapitanów, na szkielecie zwierząt z update143.
+1. **Noc w obozie i wiosce**: pochodnie wart, ludzie przy ogniskach, świetliki nad łąkami latem.
 2. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
-3. **Noc w obozie i wiosce**: pochodnie wart, ludzie przy ogniskach, świetliki nad łąkami latem.
+3. **Walka**: ślady bitwy na ziemi, połamana broń, kurz i krew zależne od pogody.
 
 ---
 

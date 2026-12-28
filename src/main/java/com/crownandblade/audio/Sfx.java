@@ -62,7 +62,11 @@ public final class Sfx {
         /** The cock on the dunghill, at first light. */
         COCK,
         /** A tawny owl: one long note, a wait, and the quavering one after. */
-        OWL
+        OWL,
+        /** Two hooves of a trotting horse on turf, and the jingle of its bit. */
+        TROT,
+        /** A horse's whinny. */
+        NEIGH
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -522,6 +526,7 @@ public final class Sfx {
             case SCRAPE:
             case MOW:
             case HOOVES:
+            case TROT:
                 return 0.08f;
             case MULE_BELL:
                 return 0.012f;
@@ -529,6 +534,7 @@ public final class Sfx {
             case COCK:
                 return 0.07f;
             case OWL:
+            case NEIGH:
                 return 0.04f;
             case ANVIL:
                 // A piece of iron rings at one pitch; only the blow differs.
@@ -584,6 +590,8 @@ public final class Sfx {
             case HOOVES:
             case COCK:
             case OWL:
+            case TROT:
+            case NEIGH:
             case BARK:
             case THUD:
             case BLEAT:
@@ -681,6 +689,10 @@ public final class Sfx {
                 return 0.16f;
             case OWL:
                 return 0.17f;
+            case TROT:
+                return 0.17f;
+            case NEIGH:
+                return 0.22f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -811,6 +823,49 @@ public final class Sfx {
                 Synth.mix(s, w, 0, 1.0);
                 Synth.lowPass(s, 5200);
                 Synth.reverb(s, 0.75, 0.45, 0.28, false);
+                return s;
+            }
+
+            case TROT: {
+                s = Synth.buffer(0.45);
+                for (int k = 0; k < 2; k++) {
+                    // A diagonal pair, not quite together.
+                    double when = k * (0.022 + 0.014 * r.nextDouble()), a = (k == 0 ? 0.9 : 0.65) * (0.85 + 0.3 * r.nextDouble());
+                    knock(s, when, 118 + 22 * r.nextDouble(), a, 0.028);
+                    float[] turf = Synth.buffer(0.10);
+                    Synth.tone(turf, 0, 0.07, 1, 0.5, Synth.Wave.NOISE, 0.001, 0.016);
+                    Synth.bandPass(turf, 1300 + 400 * r.nextDouble(), 0.8);
+                    Synth.mix(s, turf, when + 0.002, a * 0.45);
+                }
+                // Bit and buckles, faint and late.
+                for (int k = 0; k < 3; k++) {
+                    double f = 3900 + 1700 * r.nextDouble();
+                    Synth.tone(s, 0.03 + 0.05 * k + 0.02 * r.nextDouble(), 0.12, f, 0.05, Synth.Wave.SINE, 0.001, 0.028);
+                }
+                return s;
+            }
+
+            case NEIGH: {
+                // High and shaking at first, dropping as the breath goes, and
+                // a snort to end it.
+                double len = take == 0 ? 1.35 : 1.05;
+                s = Synth.buffer(len + 0.9);
+                float[] v = Synth.buffer(len + 0.9);
+                double[] rich = {1.0, 0.9, 0.75, 0.55, 0.4, 0.28, 0.18, 0.1};
+                double f = take == 0 ? 640 : 700;
+                Synth.voiced(v, 0.0, len, f, rich, 13.0, 0.055, 0.75, 1.5, 0.06, 0.45, 0.30, 0.9);
+                float[] w = Synth.formants(v, new double[]{950, 1750, 2900}, new double[]{1.0, 0.75, 0.35}, 2.2);
+                Synth.mix(s, w, 0, 1.0);
+                float[] snort = Synth.buffer(0.4);
+                Synth.tone(snort, 0, 0.32, 1, 0.8, Synth.Wave.NOISE, 0.02, 0.10);
+                for (int i = 0; i < snort.length; i++) {
+                    // The lips flutter.
+                    snort[i] *= (float) (0.55 + 0.45 * Math.sin(2 * Math.PI * 27 * i / Synth.RATE));
+                }
+                Synth.bandPass(snort, 620, 0.7);
+                Synth.mix(s, snort, len + 0.05, 0.7);
+                Synth.lowPass(s, 5200);
+                Synth.reverb(s, 0.6, 0.5, 0.18, false);
                 return s;
             }
 

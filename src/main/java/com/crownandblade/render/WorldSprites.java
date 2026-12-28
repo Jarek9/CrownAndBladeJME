@@ -178,6 +178,9 @@ public final class WorldSprites {
 
     /** The frame a unit shows right now. */
     public Frame frameOf(Unit u) {
+        if (u instanceof Warband.Captain && ((Warband.Captain) u).mounted()) {
+            return riding(u, ((Warband.Captain) u).mount);
+        }
         Figure.Body body;
         Figure.Item item;
         if (u instanceof Settlement.Villager) {
@@ -219,6 +222,55 @@ public final class WorldSprites {
         }
         return sheet.frame(ANIM[act.ordinal()],
                 Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
+    }
+
+    /** A lord in the saddle: his blows as on foot, his legs the horse's. */
+    private Frame riding(Unit u, com.crownandblade.world.Mounts.Mount m) {
+        int dir = Unit.heading(u.turned, u.facing);
+        if (u.showsReaction()) {
+            return sprites.rider(Animals.Ride.HIT, dir, 7.99f * (1f - u.reacting), m.coat);
+        }
+        Unit.Act act = u.shownAct == null ? u.act : u.shownAct;
+        if (act == Unit.Act.ATTACK) {
+            return sprites.rider(Animals.Ride.CUT, dir, u.shownAct == null ? u.animTime : u.shownTime, m.coat);
+        }
+        switch (m.posture.show) {
+            case WALK:
+                return sprites.rider(Animals.Ride.TROT, dir, m.posture.at, m.coat);
+            case RUN:
+                return sprites.rider(Animals.Ride.CANTER, dir, m.posture.at, m.coat);
+            case IDLE:
+                return sprites.rider(Animals.Ride.STAND, dir, m.posture.at, m.coat);
+            default:
+                return sprites.rider(Animals.Ride.STAND, dir, 0f, m.coat);
+        }
+    }
+
+    private com.crownandblade.world.Mounts mounts;
+
+    /** Ticks of a lord's horse's leg cycle to a unit of ground. */
+    public static float horseTicks(boolean canter) {
+        return Animals.ticks(Animals.Beast.HORSE, canter, FIGURE_SCALE);
+    }
+
+    public void setMounts(com.crownandblade.world.Mounts mounts) {
+        this.mounts = mounts;
+    }
+
+    /** Lords' horses with nobody on them: by the camp fire, or running from a lost fight. */
+    private void horses(BattleMap map) {
+        if (mounts == null) {
+            return;
+        }
+        for (com.crownandblade.world.Mounts.Mount m : mounts.all()) {
+            if (m.ridden || m.gone || m.fade <= 0f || !seen(m.x, m.z, 4f)) {
+                continue;
+            }
+            m.turned = Unit.turn(m.turned, m.facing, frameTime);
+            ColorRGBA c = m.faction.colour();
+            batch.add(sprites.horse(animOf(m.posture), Unit.heading(m.turned, m.facing), m.posture.at, m.coat),
+                    m.x, map.elevationAt(m.x, m.z), m.z, FIGURE_SCALE, c.r, c.g, c.b, m.fade, LIFT_FIGURE);
+        }
     }
 
     public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
@@ -595,7 +647,7 @@ public final class WorldSprites {
                 }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
-                float size = (b.lieutenant ? 0.62f : 0.78f) * FIGURE_SCALE / 1.3f;
+                float size = (b.captain.mounted() ? 0.95f : b.lieutenant ? 0.62f : 0.78f) * FIGURE_SCALE / 1.3f;
                 batch.add(sprites.banner((int) air.flap() + b.rank()), b.captain.x - 0.6f, g,
                         b.captain.z - 0.6f, size, colour, LIFT_FIGURE - 0.2f);
             }
@@ -671,6 +723,7 @@ public final class WorldSprites {
         }
 
         beasts(map, fauna);
+        horses(map);
 
         treeFires(map, realTime);
         for (float[] f : burning) {

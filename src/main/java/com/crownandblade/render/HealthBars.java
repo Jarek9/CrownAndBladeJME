@@ -105,7 +105,7 @@ public final class HealthBars {
         }
         float f = Math.max(0f, u.health / (float) u.maxHealth);
         float w = captain ? 0.85f : 0.6f, h = captain ? 0.13f : 0.10f;
-        float y = Math.max(map.elevationAt(u.x, u.z), 0f) + (captain ? 3.3f : 2.75f) * WorldSprites.FIGURE_SCALE / 1.3f;
+        float y = Math.max(map.elevationAt(u.x, u.z), 0f) + (captain ? ((Warband.Captain) u).mounted() ? 3.75f : 3.3f : 2.75f) * WorldSprites.FIGURE_SCALE / 1.3f;
         float x = u.x, z = u.z, yy = y;
         if (captain) {
             quad(x, yy, z, -w - 0.05f, w + 0.05f, -h - 0.05f, h + 0.05f, 0.85f, 0.68f, 0.25f, 0.9f);

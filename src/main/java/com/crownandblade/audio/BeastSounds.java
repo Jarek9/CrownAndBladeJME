@@ -2,6 +2,7 @@ package com.crownandblade.audio;
 
 import com.crownandblade.world.Dogs;
 import com.crownandblade.world.Fauna;
+import com.crownandblade.world.Mounts;
 import com.crownandblade.world.Pedlars;
 import com.crownandblade.world.Posture;
 import java.util.Random;
@@ -23,7 +24,8 @@ public final class BeastSounds {
     private float bleat = 4f, answer = -1f, bell, drum;
     private float callX, callZ;
 
-    public void update(float tpf, Fauna fauna, Iterable<Pedlars.Pedlar> pedlars, Dogs dogs, WorkSounds.Ear ear) {
+    public void update(float tpf, Fauna fauna, Iterable<Pedlars.Pedlar> pedlars, Dogs dogs, Mounts mounts, WorkSounds.Ear ear) {
+        riding(tpf, mounts, ear);
         bell -= tpf;
         drum -= tpf;
         for (float[] b : dogs.drainBarks()) {
@@ -65,6 +67,52 @@ public final class BeastSounds {
             drum = 0.22f;
         }
         bleating(tpf, fauna, ear);
+    }
+
+    private float hoof, neigh = 12f;
+
+    /** The lords' horses: two beats to the trot, a rolling three to the canter, and now and then a voice. */
+    private void riding(float tpf, Mounts mounts, WorkSounds.Ear ear) {
+        hoof -= tpf;
+        neigh -= tpf;
+        Mounts.Mount loudest = null;
+        float best = FAINT;
+        boolean canter = false;
+        for (Mounts.Mount m : mounts.all()) {
+            if (m.gone) {
+                continue;
+            }
+            Posture q = m.posture;
+            float before = q.heard;
+            q.heard = q.gait;
+            boolean run = q.show == Posture.Show.RUN;
+            if (q.striding() && passed(before, q.gait, 0f, run ? CYCLE : CYCLE / 2f)) {
+                float near = ear.near(m.x, m.z);
+                if (near > best) {
+                    best = near;
+                    loudest = m;
+                    canter = run;
+                }
+            }
+        }
+        if (loudest != null && hoof <= 0f) {
+            Sfx.play(canter ? Sfx.Cue.HOOVES : Sfx.Cue.TROT, best * (canter ? 1f : 0.8f), ear.pan(loudest.x, loudest.z));
+            hoof = 0.13f;
+        }
+        for (float[] at : mounts.drainCries()) {
+            if (play(Sfx.Cue.NEIGH, at[0], at[1], 1f, ear)) {
+                neigh = 20f + rng.nextFloat() * 30f;
+            }
+        }
+        if (neigh <= 0f) {
+            neigh = 25f + rng.nextFloat() * 40f;
+            for (Mounts.Mount m : mounts.all()) {
+                if (!m.gone && !m.posture.striding() && ear.near(m.x, m.z) > 0.2f) {
+                    play(Sfx.Cue.NEIGH, m.x, m.z, 0.6f, ear);
+                    break;
+                }
+            }
+        }
     }
 
     private void bleating(float tpf, Fauna fauna, WorkSounds.Ear ear) {
