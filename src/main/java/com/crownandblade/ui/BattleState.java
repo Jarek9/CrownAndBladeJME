@@ -2531,6 +2531,7 @@ public class BattleState extends BaseAppState {
     private void surveyEcho() {
         com.crownandblade.audio.Echoes.survey(map, focus.x, focus.z, echoProfile);
         Sfx.setEcho(echoProfile);
+        ambience.setWalls(echoProfile[1], echoProfile[2]);
     }
 
     /** Water at a point, the map's edge counting as more sea. */
@@ -2557,6 +2558,7 @@ public class BattleState extends BaseAppState {
         float shore = 0f, river = 0f, woods = 0f, fen = 0f;
         // Where across the screen each is, weighted, for the stereo image.
         float ps = 0f, pr = 0f, pw = 0f, pf = 0f;
+        float heights = 0f, ph = 0f, open = 0f, po = 0f, coast = 0f, rocky = 0f;
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++) {
                 float a = (i / (n - 1f)) * 2f - 1f, b = (j / (n - 1f)) * 2f - 1f;
@@ -2572,6 +2574,15 @@ public class BattleState extends BaseAppState {
                     if (!waterAt(x + r, z) || !waterAt(x - r, z) || !waterAt(x, z + r) || !waterAt(x, z - r)) {
                         shore += 1f;
                         ps += a;
+                        coast += 1f;
+                        // A cliff or a steep bank over it, not a beach.
+                        float over = 0f;
+                        for (int q = 0; q < 8; q++) {
+                            float cx = Math.max(0f, Math.min(BattleMap.VERTS - 1, x + (float) Math.cos(q * Math.PI / 4) * 10f));
+                            float cz = Math.max(0f, Math.min(BattleMap.VERTS - 1, z + (float) Math.sin(q * Math.PI / 4) * 10f));
+                            over = Math.max(over, map.groundAt(cx, cz) - map.waterLine());
+                        }
+                        rocky += Math.max(0f, Math.min(1f, (over - 4f) / 4f));
                     } else {
                         shore += 0.12f;
                         ps += a * 0.12f;
@@ -2588,6 +2599,17 @@ public class BattleState extends BaseAppState {
                 float wood = map.coverAt(x, z), bog = Math.min(1f, map.marshAt(x, z) * 1.5f);
                 woods += wood;
                 pw += a * wood;
+                float up = map.groundAt(x, z) - map.waterLine();
+                com.crownandblade.world.WorldMap.Terrain kind = map.terrain(Math.round(x), Math.round(z));
+                float bare = kind == com.crownandblade.world.WorldMap.Terrain.MOUNTAIN
+                        || kind == com.crownandblade.world.WorldMap.Terrain.SNOW ? 1f
+                        : Math.max(0f, Math.min(1f, (up - 17f) / 10f));
+                bare *= 1f - 0.7f * wood;
+                heights += bare;
+                ph += a * bare;
+                float field = Math.max(0f, 1f - wood * 2.5f - bog - bare);
+                open += field;
+                po += a * field;
                 fen += bog;
                 pf += a * bog;
             }
@@ -2595,6 +2617,7 @@ public class BattleState extends BaseAppState {
         if (total == 0) {
             ambience.setPlace(0f, 0f, 0f, 0f, 0f);
             ambience.setMarket(0f, 0f);
+            ambience.setLand(0f, 0f, 0f, 0f, 0f, 0f, 0f);
             return;
         }
         // A river is narrow: a few samples on it are the whole of it.
@@ -2634,6 +2657,10 @@ public class BattleState extends BaseAppState {
             }
         }
         Sfx.setForest(near == 0 ? 0f : Math.min(1f, under / near * 1.4f));
+        float conifers = vegetation.coniferShare(focus.x, focus.z, Math.max(20f, zoom * 1.2f));
+        float wooded = Math.min(1f, woods * k * 1.6f), woodSide = pw / Math.max(1e-3f, woods);
+        ambience.setLand(wooded * conifers, woodSide, Math.min(1f, heights * k * 1.5f), ph / Math.max(1e-3f, heights),
+                Math.min(1f, open * k * 1.3f), po / Math.max(1e-3f, open), coast == 0f ? 0f : rocky / coast);
         ambience.setPlacePans(ps / Math.max(1e-3f, shore), pr / Math.max(1e-3f, river),
                 pw / Math.max(1e-3f, woods), pf / Math.max(1e-3f, fen), pv);
         ambience.setPlace(Math.min(1f, shore * k * 3f), Math.min(1f, river * k * 6f), Math.min(1f, woods * k * 1.6f),

@@ -80,7 +80,19 @@ public final class Sfx {
         /** A loaded cart: the axle's dry squeal and the wheels knocking over the ruts. */
         CART,
         /** One pull and push of a saw through a log. */
-        SAW
+        SAW,
+        /** The voices of the country (Wildlife): a cuckoo, a woodpecker drumming, a lark climbing. */
+        CUCKOO, WOODPECKER, LARK,
+        /** Gulls; an eagle's mew; a raven. */
+        GULL, EAGLE, RAVEN,
+        /** Stones let go on a slope. */
+        SCREE,
+        /** Ducks in the reeds, and a bittern's boom. */
+        DUCK, BITTERN,
+        /** A stag in the rut. */
+        STAG,
+        /** A bough groaning in the wind. */
+        BOUGH
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -154,7 +166,8 @@ public final class Sfx {
      */
     public static void play(Cue cue, float gain, float pan) {
         com.jme3.audio.Listener ear = listener;
-        if (ear == null || Math.abs(pan) < 0.05f) {
+        // One in the middle is placed too: it has its echo like any other.
+        if (ear == null) {
             play(cue, gain);
             return;
         }
@@ -245,6 +258,18 @@ public final class Sfx {
             case BELL:
             case SHIELD:
             case TREE_FALL:
+            case ANVIL:
+            case NEIGH:
+            case COCK:
+            case CLAPPER:
+            case THUNDER:
+            case CUCKOO:
+            case WOODPECKER:
+            case GULL:
+            case EAGLE:
+            case RAVEN:
+            case SCREE:
+            case STAG:
                 return true;
             default:
                 return false;
@@ -545,6 +570,18 @@ public final class Sfx {
             case CART:
             case SAW:
                 return 0.08f;
+            case CUCKOO:
+            case WOODPECKER:
+            case LARK:
+            case GULL:
+            case EAGLE:
+            case RAVEN:
+            case SCREE:
+            case DUCK:
+            case BITTERN:
+            case STAG:
+            case BOUGH:
+                return 0.05f;
             case MULE_BELL:
                 return 0.012f;
             case LAMB:
@@ -615,6 +652,17 @@ public final class Sfx {
             case DRIP:
             case SADDLE:
             case CART:
+            case CUCKOO:
+            case WOODPECKER:
+            case LARK:
+            case GULL:
+            case EAGLE:
+            case RAVEN:
+            case SCREE:
+            case DUCK:
+            case BITTERN:
+            case STAG:
+            case BOUGH:
             case SAW:
             case BARK:
             case THUD:
@@ -731,6 +779,28 @@ public final class Sfx {
                 return 0.10f;
             case SAW:
                 return 0.12f;
+            case CUCKOO:
+                return 0.13f;
+            case WOODPECKER:
+                return 0.10f;
+            case LARK:
+                return 0.09f;
+            case GULL:
+                return 0.14f;
+            case EAGLE:
+                return 0.13f;
+            case RAVEN:
+                return 0.13f;
+            case SCREE:
+                return 0.13f;
+            case DUCK:
+                return 0.12f;
+            case BITTERN:
+                return 0.20f;
+            case STAG:
+                return 0.19f;
+            case BOUGH:
+                return 0.11f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -910,6 +980,226 @@ public final class Sfx {
                 }
                 knock(s, 0, 2300, 0.22, 0.004);
                 Synth.reverb(s, 0.5, 0.5, 0.20, false);
+                return s;
+            }
+
+            case CUCKOO: {
+                // Two flute notes, a third apart, from somewhere in the wood.
+                int calls = 3 + take;
+                s = Synth.buffer(calls * 1.15 + 0.6);
+                double f = 668 - take * 26;
+                double[] flute = {1.0, 0.13, 0.05};
+                for (int k = 0; k < calls; k++) {
+                    double at = k * 1.15, a = 0.85 + 0.15 * r.nextDouble();
+                    Synth.voiced(s, at, 0.17, f, flute, 0, 0, 0.03, 9, 0.18, 0.40, 0.03, a);
+                    Synth.voiced(s, at + 0.33, 0.27, f * 0.805, flute, 0, 0, 0.02, 9, 0.14, 0.50, 0.03, a * 0.85);
+                }
+                Synth.reverb(s, 0.85, 0.5, 0.38, false);
+                return s;
+            }
+
+            case WOODPECKER: {
+                // A drum roll on dead wood: sixteen blows in under a second, quickening and dying off.
+                s = Synth.buffer(1.3);
+                double at = 0.02;
+                int blows = 14 + take * 4;
+                for (int k = 0; k < blows; k++) {
+                    double u = k / (double) blows, a = Math.min(1, 0.5 + 2 * u) * (1 - 0.55 * u);
+                    Synth.tone(s, at, 0.05, (take == 0 ? 720 : 610) * (1 + 0.01 * r.nextDouble()), 0.55 * a,
+                            Synth.Wave.SINE, 0.0005, 0.010);
+                    Synth.tone(s, at, 0.03, 1, 0.35 * a, Synth.Wave.NOISE, 0.0003, 0.003);
+                    at += 0.056 - 0.012 * u;
+                }
+                Synth.bandPass(s, 1000, 0.6);
+                Synth.reverb(s, 0.8, 0.4, 0.30, false);
+                return s;
+            }
+
+            case LARK: {
+                // It climbs and never draws breath: little phrases, each said two or three times over.
+                double len = 4.6;
+                s = Synth.buffer(len + 0.4);
+                double at = 0;
+                while (at < len - 0.5) {
+                    int notes = 2 + r.nextInt(3), again = 2 + r.nextInt(3);
+                    double[] from = new double[notes], to = new double[notes];
+                    for (int k = 0; k < notes; k++) {
+                        from[k] = 2700 + r.nextDouble() * 1900;
+                        to[k] = from[k] * (0.82 + 0.40 * r.nextDouble());
+                    }
+                    for (int q = 0; q < again; q++) {
+                        for (int k = 0; k < notes && at < len; k++) {
+                            double size = 0.035 + 0.03 * ((k * 7 + notes) % 3) / 2.0;
+                            Synth.sweep(s, at, size, from[k], to[k], 0.30 * Math.sin(Math.PI * (at + 0.3) / (len + 0.6)),
+                                    Synth.Wave.SINE);
+                            at += size + 0.012;
+                        }
+                    }
+                    at += 0.02;
+                }
+                Synth.reverb(s, 0.6, 0.4, 0.15, false);
+                return s;
+            }
+
+            case GULL: {
+                // A long-drawn cry, then a run of shorter ones, each breaking downward.
+                int cries = 3 + take * 2;
+                s = Synth.buffer(cries * 0.42 + 1.2);
+                float[] v = Synth.buffer(cries * 0.42 + 1.2);
+                double[] reed = {0.8, 1.0, 0.75, 0.5, 0.35, 0.22, 0.14};
+                double at = 0;
+                for (int k = 0; k < cries; k++) {
+                    double size = k == 0 ? 0.62 : 0.27, f = (k == 0 ? 980 : 1080) * (1 - 0.025 * k) * (take == 0 ? 1 : 0.94);
+                    int n = (int) (size * Synth.RATE), from = (int) (at * Synth.RATE);
+                    double turn = 0;
+                    for (int i = 0; i < n && from + i < v.length; i++) {
+                        double u = i / (double) n;
+                        double bend = u < 0.2 ? 0.80 + u : 1.0 - 0.30 * (u - 0.2) * (u - 0.2) / 0.64;
+                        turn += 2 * Math.PI * f * bend / Synth.RATE;
+                        double env = Math.min(1, u / 0.08) * Math.pow(1 - u, 0.6) * (k == 0 ? 1 : 0.85 - 0.06 * k), x = 0;
+                        for (int h = 0; h < reed.length; h++) {
+                            x += reed[h] * Math.sin((h + 1) * turn);
+                        }
+                        v[from + i] += (float) (0.25 * env * x * (1 + 0.10 * (r.nextDouble() - 0.5)));
+                    }
+                    at += size + (k == 0 ? 0.14 : 0.10);
+                }
+                Synth.bandPass(v, 1900, 0.8);
+                Synth.mix(s, v, 0, 1.0);
+                Synth.lowPass(s, 5200);
+                Synth.reverb(s, 0.7, 0.5, 0.20, false);
+                return s;
+            }
+
+            case EAGLE: {
+                // Thin for so big a bird: a high mew that slides down, twice.
+                s = Synth.buffer(2.7);
+                float[] v = Synth.buffer(2.7);
+                for (int k = 0; k < 2; k++) {
+                    double size = 0.75 - 0.12 * k, from = 0.05 + k * 1.05, turn = 0, f = 2150 - take * 160 - k * 90;
+                    int n = (int) (size * Synth.RATE), start = (int) (from * Synth.RATE);
+                    for (int i = 0; i < n; i++) {
+                        double u = i / (double) n;
+                        double p = f * (u < 0.12 ? 0.86 + 1.17 * u : 1.0 - 0.27 * Math.pow((u - 0.12) / 0.88, 0.8));
+                        turn += 2 * Math.PI * p / Synth.RATE;
+                        double env = Math.min(1, u / 0.07) * Math.pow(1 - u, 0.9) * (1 - 0.3 * k);
+                        v[start + i] += (float) (0.4 * env * (Math.sin(turn) + 0.32 * Math.sin(2 * turn) + 0.10 * Math.sin(3 * turn)
+                                + 0.10 * (r.nextDouble() * 2 - 1)));
+                    }
+                }
+                Synth.mix(s, v, 0, 1.0);
+                Synth.reverb(s, 0.92, 0.35, 0.42, false);
+                return s;
+            }
+
+            case RAVEN: {
+                // Deeper and rounder than a crow: "prruk", from the chest, twice or three times.
+                int calls = 2 + take;
+                s = Synth.buffer(calls * 0.50 + 0.7);
+                for (int k = 0; k < calls; k++) {
+                    float[] buzz = Synth.buffer(0.30);
+                    Synth.voiced(buzz, 0, 0.26, 205 - 8 * k, new double[]{0.7, 1.0, 0.95, 0.75, 0.55, 0.42, 0.3, 0.2, 0.14},
+                            38.0, 0.045, 0.16, 12, 0.10, 0.45, 0.22, 1.0);
+                    Synth.mix(s, Synth.formants(buzz, new double[]{560, 1020, 2100}, new double[]{1.0, 0.7, 0.16}, 4.0),
+                            k * 0.48, 1.0 - 0.12 * k);
+                }
+                Synth.lowPass(s, 2600);
+                Synth.reverb(s, 0.85, 0.5, 0.34, false);
+                return s;
+            }
+
+            case SCREE: {
+                // One stone goes, takes a few with it, and they clack away down the slope.
+                s = Synth.buffer(2.4);
+                double at = 0.05;
+                for (int k = 0; k < 24 && at < 2.1; k++) {
+                    double u = at / 2.1, a = (0.3 + 0.7 * r.nextDouble()) * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.12));
+                    double f = 900 + 1700 * r.nextDouble();
+                    Synth.tone(s, at, 0.05, f, 0.32 * a, Synth.Wave.SINE, 0.0004, 0.006);
+                    Synth.tone(s, at, 0.05, f * 1.71, 0.18 * a, Synth.Wave.SINE, 0.0004, 0.004);
+                    Synth.tone(s, at, 0.03, 1, 0.30 * a, Synth.Wave.NOISE, 0.0004, 0.004);
+                    at += 0.02 + 0.13 * r.nextDouble() * (0.6 + u);
+                }
+                float[] grit = Synth.buffer(2.4);
+                Synth.tone(grit, 0.1, 1.7, 1, 0.30, Synth.Wave.NOISE, 0.4, 0.5);
+                Synth.bandPass(grit, 2400, 0.8);
+                Synth.mix(s, grit, 0, 0.5);
+                Synth.reverb(s, 0.8, 0.45, 0.25, false);
+                return s;
+            }
+
+            case DUCK: {
+                // Quacks: the first loudest, the rest hurrying after it.
+                int calls = 4 + take * 2;
+                s = Synth.buffer(calls * 0.24 + 0.6);
+                double at = 0;
+                for (int k = 0; k < calls; k++) {
+                    double size = 0.17 - 0.008 * k;
+                    float[] buzz = Synth.buffer(size + 0.02);
+                    Synth.voiced(buzz, 0, size, 262 - 5 * k, new double[]{0.5, 0.8, 1.0, 0.95, 0.85, 0.7, 0.55, 0.42, 0.3, 0.2},
+                            0, 0, 0.10, 12, 0.08, 0.35, 0.14, 1.0);
+                    Synth.mix(s, Synth.formants(buzz, new double[]{780, 1450, 2550}, new double[]{0.9, 1.0, 0.35}, 5.0),
+                            at, Math.pow(0.86, k));
+                    at += size + 0.07;
+                }
+                Synth.lowPass(s, 3800);
+                Synth.reverb(s, 0.5, 0.6, 0.12, false);
+                return s;
+            }
+
+            case BITTERN: {
+                // As of someone blowing across a great jar: a catch of breath and a boom, three times.
+                s = Synth.buffer(6.4);
+                double f = 158 + take * 9;
+                for (int k = 0; k < 3; k++) {
+                    double at = 0.1 + k * 1.85;
+                    Synth.voiced(s, at, 0.10, f * 0.92, new double[]{1.0, 0.2}, 0, 0, 0, 1, 0.3, 0.5, 0.25, 0.14);
+                    Synth.voiced(s, at + 0.26, 0.95, f, new double[]{1.0, 0.24, 0.09}, 0, 0, 0.05, 9, 0.14, 0.62, 0.05, 0.85);
+                }
+                Synth.reverb(s, 0.8, 0.6, 0.30, false);
+                return s;
+            }
+
+            case STAG: {
+                // A roar out of the chest that rises, breaks up and falls to grunts.
+                s = Synth.buffer(3.4);
+                double[] chest = {0.7, 1.0, 1.0, 0.9, 0.75, 0.6, 0.48, 0.38, 0.28, 0.2, 0.14};
+                float[] buzz = Synth.buffer(3.0);
+                double turn = 0, f0 = 112 - take * 9;
+                for (int i = 0; i < 1.7 * Synth.RATE; i++) {
+                    double u = i / (1.7 * Synth.RATE);
+                    double p = f0 * (1 + 0.30 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.03 * (r.nextDouble() - 0.5));
+                    turn += 2 * Math.PI * p / Synth.RATE;
+                    double x = 0, env = Math.min(1, u / 0.12) * Math.pow(1 - u, 0.7);
+                    for (int h = 0; h < chest.length; h++) {
+                        x += chest[h] * Math.sin((h + 1) * turn);
+                    }
+                    // Rough, as a throat is at full stretch.
+                    buzz[i] = (float) (0.16 * env * (x * (1 + 0.35 * Math.sin(turn * 0.5)) + 0.7 * (r.nextDouble() * 2 - 1)));
+                }
+                for (int k = 0; k < 3; k++) {
+                    Synth.voiced(buzz, 1.85 + k * 0.33, 0.20, f0 * 0.95, chest, 0, 0, 0.15, 12, 0.1, 0.5, 0.3, 0.42 - 0.08 * k);
+                }
+                Synth.mix(s, Synth.formants(buzz, new double[]{330, 720, 1500}, new double[]{1.0, 0.7, 0.22}, 3.0), 0, 1.0);
+                Synth.lowPass(s, 2300);
+                Synth.reverb(s, 0.9, 0.45, 0.36, false);
+                return s;
+            }
+
+            case BOUGH: {
+                // Stick and slip in the wood: a groan made of small ticks that hurry and slacken.
+                s = Synth.buffer(1.9);
+                double at = 0.05;
+                while (at < 1.6) {
+                    double u = at / 1.6, a = Math.sin(Math.PI * u);
+                    Synth.tone(s, at, 0.03, 1, 0.5 * a * (0.7 + 0.3 * r.nextDouble()), Synth.Wave.NOISE, 0.0005, 0.003);
+                    at += 1.0 / ((take == 0 ? 62 : 48) + 46 * Math.sin(Math.PI * u) + 8 * r.nextDouble());
+                }
+                float[] low = s.clone();
+                Synth.bandPass(s, 640, 5);
+                Synth.bandPass(low, 270, 4);
+                Synth.mix(s, low, 0, 1.1);
+                Synth.reverb(s, 0.7, 0.5, 0.25, false);
                 return s;
             }
 

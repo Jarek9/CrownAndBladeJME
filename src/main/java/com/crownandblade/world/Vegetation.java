@@ -417,6 +417,20 @@ public final class Vegetation implements java.io.Serializable {
      * How close the woods are at a point, 0 open ground .. 1 dense forest:
      * living trees in the bucket and round it. Shrubs and reeds give none.
      */
+    /** Of the trees within {@code reach} of a point, how many are conifers, 0..1. */
+    public float coniferShare(float x, float z, float reach) {
+        int trees = 0, conifers = 0;
+        for (Plant p : plants) {
+            if (p.species.woody() && Math.abs(p.x - x) < reach && Math.abs(p.z - z) < reach) {
+                trees++;
+                if (p.species == Species.CONIFER) {
+                    conifers++;
+                }
+            }
+        }
+        return trees == 0 ? 0f : conifers / (float) trees;
+    }
+
     public float coverAt(float x, float z) {
         float[] c = cover;
         if (c == null) {

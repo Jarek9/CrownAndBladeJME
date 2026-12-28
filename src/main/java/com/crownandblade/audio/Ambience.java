@@ -27,6 +27,8 @@ public final class Ambience {
     private float wingTimer = 9f;
 
     private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE, MARKET, CRICKETS,
+        /** Wind in conifers, wind over bare heights, a sea breaking on rock, a field in flower; a battle given back by the slopes. */
+        PINES, HEIGHTS, BREAKERS, MEADOW, BATTLE_ROLL,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -41,6 +43,29 @@ public final class Ambience {
     /** What the view takes in, each 0..1: surf on a shore, running river, woods, fen, a village. */
     private float shore, river, woods, fen, village, market;
     private float villageTimer = 6f;
+    private final Wildlife wildlife = new Wildlife(new Random());
+    private float rocks, walls;
+
+    /**
+     * The lie of the land in view, each a share 0..1 and a side -1..1:
+     * conifers, bare heights, open fields, and how much of the shore is rock.
+     */
+    public void setLand(float pines, float pinesPan, float heights, float heightsPan, float open, float openPan,
+                        float rocks) {
+        wildlife.place(Wildlife.PINE, pines, pinesPan);
+        wildlife.place(Wildlife.HEIGHT, heights, heightsPan);
+        wildlife.place(Wildlife.OPEN, open, openPan);
+        this.rocks = clamp(rocks);
+        panTargets[Bed.PINES.ordinal()] = pinesPan;
+        panTargets[Bed.HEIGHTS.ordinal()] = heightsPan * 0.6f;
+        panTargets[Bed.MEADOW.ordinal()] = openPan;
+    }
+
+    /** How strongly the land answers a sound just here, 0..1, and from which side (Echoes). */
+    public void setWalls(float gain, float pan) {
+        walls = clamp(gain);
+        panTargets[Bed.BATTLE_ROLL.ordinal()] = pan;
+    }
 
     /**
      * The place in view: how much of it is a shore with the sea breaking on
@@ -53,6 +78,10 @@ public final class Ambience {
      */
     public void setPlacePans(float shore, float river, float woods, float fen, float village) {
         panTargets[Bed.SURF.ordinal()] = shore;
+        panTargets[Bed.BREAKERS.ordinal()] = shore;
+        wildlife.place(Wildlife.SHORE, this.shore, shore);
+        wildlife.place(Wildlife.WOOD, this.woods, woods);
+        wildlife.place(Wildlife.FEN, this.fen, fen);
         panTargets[Bed.RIVER.ordinal()] = river;
         panTargets[Bed.LEAVES.ordinal()] = woods;
         panTargets[Bed.FROGS.ordinal()] = fen;
@@ -196,9 +225,20 @@ public final class Ambience {
         // The place: waves on the beach, the stream, leaves, frogs in the
         // reeds, the murmur of a village. Small places want a close view;
         // the sea is heard from higher up.
-        targets[Bed.SURF.ordinal()] = shore * (0.05f + 0.07f * closeness) * (1f + 0.4f * storm);
+        float sea = shore * (0.05f + 0.07f * closeness) * (1f + 0.4f * storm);
+        targets[Bed.SURF.ordinal()] = sea * (1f - 0.65f * rocks);
+        targets[Bed.BREAKERS.ordinal()] = sea * rocks * 1.1f;
         targets[Bed.RIVER.ordinal()] = river * (0.015f + 0.075f * closeness);
-        targets[Bed.LEAVES.ordinal()] = woods * (0.01f + 0.05f * closeness)
+        // Conifers sigh the year round, and most in a wind; the bare tops
+        // whistle; a field hums while there are flowers in it.
+        float pines = wildlife.share(Wildlife.PINE), heights = wildlife.share(Wildlife.HEIGHT);
+        targets[Bed.PINES.ordinal()] = pines * (0.012f + 0.045f * closeness) * (0.6f + 0.9f * windHere);
+        targets[Bed.HEIGHTS.ordinal()] = heights * (0.030f + 0.030f * closeness) * (0.55f + 0.9f * windHere)
+                * (season == GameClock.Season.WINTER ? 1.25f : 1f);
+        targets[Bed.MEADOW.ordinal()] = warm && !rain && !snow ? wildlife.share(Wildlife.OPEN)
+                * (0.004f + 0.030f * closeness) * (1f - night) * (1f - 0.8f * battle) : 0f;
+        targets[Bed.BATTLE_ROLL.ordinal()] = targets[Bed.BATTLE.ordinal()] * Math.min(0.7f, walls * 1.5f);
+        targets[Bed.LEAVES.ordinal()] = Math.max(0f, woods - 0.75f * pines) * (0.01f + 0.05f * closeness)
                 * (season == GameClock.Season.WINTER ? 0.5f : 1f) * (1f + 0.5f * storm);
         targets[Bed.FROGS.ordinal()] = warm && !snow ? fen * (0.01f + 0.06f * closeness) * (rain ? 1.3f : 1f) : 0f;
         targets[Bed.VILLAGE.ordinal()] = village * (0.01f + 0.05f * closeness) * (1f - 0.7f * battle);
@@ -206,7 +246,8 @@ public final class Ambience {
         if (altitude > 0f) {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
-            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP}) {
+            for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP,
+                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -252,7 +293,8 @@ public final class Ambience {
             if (beds[i] != null) {
                 pans[i] += (panTargets[i] - pans[i]) * Math.min(1f, tpf * 1.5f);
                 place(beds[i], pans[i]);
-                float shape = (b == Bed.BREEZE || b == Bed.STORM) ? gust
+                float shape = (b == Bed.BREEZE || b == Bed.STORM || b == Bed.HEIGHTS) ? gust
+                        : b == Bed.PINES ? 0.45f + 0.80f * gustHeard
                         : b == Bed.LEAVES ? 0.55f + 0.75f * gustHeard
                         : (b == Bed.RAIN ? 0.85f + 0.15f * gust : 1f);
                 beds[i].setVolume(levels[i] * master * shape);
@@ -271,14 +313,22 @@ public final class Ambience {
         birdTimer -= tpf;
         if (birdTimer <= 0f) {
             boolean song = season == GameClock.Season.SPRING || season == GameClock.Season.SUMMER;
-            if (song && !rain && !snow && night < 0.5f) {
-                Sfx.play(Sfx.Cue.CHIRP, near);
+            // Small birds keep to trees, hedges and gardens: few over bare rock or the sea.
+            float cover = Math.min(1f, 0.2f + woods + village * 0.7f + 0.5f * wildlife.share(Wildlife.OPEN));
+            if (song && !rain && !snow && night < 0.5f && rng.nextFloat() < cover) {
+                Sfx.play(Sfx.Cue.CHIRP, near * (0.5f + 0.5f * cover),
+                        panTargets[Bed.LEAVES.ordinal()] * 0.5f + rng.nextFloat() - 0.5f);
                 // Birds answer each other: sometimes a second call follows.
                 birdTimer = rng.nextFloat() < 0.35f + 0.4f * dawn ? 0.6f + rng.nextFloat()
                         : (3.5f + rng.nextFloat() * 6f) * (1f - 0.6f * dawn);
             } else {
                 birdTimer = 14f + rng.nextFloat() * 10f;
             }
+        }
+
+        float[] call = altitude > 0.3f ? null : wildlife.next(tpf, season, night, dawn, rain, snow, windHere, battle);
+        if (call != null) {
+            Sfx.play(Sfx.Cue.values()[(int) call[0]], call[1] * (0.4f + 0.6f * near), call[2]);
         }
 
         cockTimer -= tpf;
@@ -401,6 +451,16 @@ public final class Ambience {
                 return village();
             case MARKET:
                 return market();
+            case PINES:
+                return pines();
+            case HEIGHTS:
+                return heights();
+            case BREAKERS:
+                return breakers();
+            case MEADOW:
+                return meadow();
+            case BATTLE_ROLL:
+                return battleRoll();
             case MARCH_MUD:
                 return marchMud();
             case MARCH_STONE:
@@ -413,6 +473,149 @@ public final class Ambience {
             default:
                 return march();
         }
+    }
+
+    /**
+     * Wind in conifers: needles do not rustle, they sigh - one long breath
+     * of the whole wood, darker than leaves, brightening as it swells.
+     */
+    private static float[] pines() {
+        double len = 16.0;
+        float[] low = Synth.buffer(len), high = Synth.buffer(len);
+        Synth.tone(low, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 300);
+        System.arraycopy(low, 0, high, 0, low.length);
+        Synth.bandPass(low, 520, 0.7);
+        Synth.bandPass(high, 1350, 0.8);
+        double w = 2 * Math.PI / len;
+        for (int i = 0; i < low.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double breath = 0.5 + 0.32 * Math.sin(w * 2 * t + 0.5) + 0.18 * Math.sin(w * 5 * t + 2.2);
+            breath = Math.max(0.08, breath);
+            low[i] = (float) (low[i] * breath * 1.2 + high[i] * breath * breath * 0.9);
+        }
+        Synth.fadeEnds(low, 0.25);
+        Synth.normalize(low, 0.55f);
+        return low;
+    }
+
+    /** The bare tops: a hollow wind that finds two or three notes among the rocks, and never holds one. */
+    private static float[] heights() {
+        double len = 18.0;
+        float[] body = Synth.buffer(len);
+        Synth.tone(body, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 300);
+        double[] notes = {330, 495, 740};
+        float[][] sung = new float[notes.length][];
+        for (int k = 0; k < notes.length; k++) {
+            sung[k] = body.clone();
+            Synth.bandPass(sung[k], notes[k], 11);
+        }
+        Synth.lowPass(body, 420);
+        double w = 2 * Math.PI / len;
+        for (int i = 0; i < body.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double v = body[i] * (0.62 + 0.25 * Math.sin(w * 3 * t) + 0.13 * Math.sin(w * 7 * t + 1.1));
+            for (int k = 0; k < notes.length; k++) {
+                double up = Math.max(0, Math.sin(w * (2 + k) * t + k * 2.1) * Math.sin(w * (5 - k) * t + 0.7));
+                v += sung[k][i] * up * (2.6 - 0.5 * k);
+            }
+            body[i] = (float) v;
+        }
+        Synth.fadeEnds(body, 0.3);
+        Synth.normalize(body, 0.55f);
+        return body;
+    }
+
+    /**
+     * The sea on rock: a wave does not roll in here, it strikes - a boom in
+     * the hollows under the cliff, the spray going up, and water pouring
+     * back out of the cracks. The blows come unevenly.
+     */
+    private static float[] breakers() {
+        Random r = new Random(307);
+        double len = 19.0;
+        float[] out = Synth.buffer(len);
+        float[] wash = Synth.buffer(len);
+        Synth.tone(wash, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 300);
+        float[] spray = wash.clone(), under = wash.clone();
+        Synth.lowPass(under, 240);
+        Synth.bandPass(wash, 800, 0.5);
+        Synth.bandPass(spray, 3000, 0.6);
+        double[] blows = {1.0, 5.6, 9.1, 14.2};
+        double[] force = {1.0, 0.65, 0.85, 0.7};
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE, a = 0.10, b = 0, c = 0.35;
+            for (int k = 0; k < blows.length; k++) {
+                double since = t - blows[k];
+                if (since < 0) {
+                    // It draws back and gathers before each one.
+                    c += force[k] * 0.35 * Math.exp(since / 0.7);
+                    continue;
+                }
+                double hit = Math.min(1, since / 0.05);
+                a += force[k] * hit * Math.exp(-since / 1.5);
+                b += force[k] * Math.min(1, since / 0.14) * Math.exp(-since / 0.55);
+                c += force[k] * hit * Math.exp(-since / 0.6);
+            }
+            out[i] = (float) (under[i] * c * 2.4 + wash[i] * a * 0.9 + spray[i] * b * 0.6);
+        }
+        for (int k = 0; k < blows.length; k++) {
+            Synth.drum(out, blows[k], 46 + 8 * r.nextDouble(), 0.30 * force[k], 0.28, 0.5, r.nextLong());
+        }
+        Synth.reverb(out, 0.75, 0.6, 0.18, true);
+        Synth.fadeEnds(out, 0.2);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** A field in flower: bees going by, near and less near, and grasshoppers winding themselves up. */
+    private static float[] meadow() {
+        Random r = new Random(331);
+        double len = 17.0;
+        float[] out = Synth.buffer(len);
+        for (int bee = 0; bee < 6; bee++) {
+            double at = 0.4 + bee * 2.6 + r.nextDouble(), long_ = 1.6 + r.nextDouble() * 1.4, f = 185 + r.nextDouble() * 60;
+            float[] one = Synth.buffer(long_);
+            double turn = 0;
+            for (int i = 0; i < one.length; i++) {
+                double u = i / (double) one.length, t = i / (double) Synth.RATE;
+                // It passes: a little sharp coming, a little flat going.
+                double pitch = f * (1.03 - 0.06 / (1 + Math.exp(-(u - 0.5) * 14))) * (1 + 0.012 * Math.sin(2 * Math.PI * 9 * t));
+                turn += 2 * Math.PI * pitch / Synth.RATE;
+                double env = Math.pow(Math.sin(Math.PI * u), 3);
+                one[i] = (float) (env * (Math.sin(turn) + 0.7 * Math.sin(2 * turn) + 0.45 * Math.sin(3 * turn)
+                        + 0.25 * Math.sin(5 * turn)));
+            }
+            Synth.mix(out, one, Math.min(at, len - long_ - 0.1), 0.16 + 0.16 * r.nextDouble());
+        }
+        float[] legs = Synth.buffer(len);
+        for (int k = 0; k < 7; k++) {
+            double at = r.nextDouble() * (len - 2.0), size = 0.25 + 0.5 * r.nextDouble();
+            for (double t = 0; t < 1.3; t += 0.045) {
+                Synth.tone(legs, at + t, 0.03, 1, size * Math.sin(Math.PI * t / 1.3), Synth.Wave.NOISE, 0.003, 0.008);
+            }
+        }
+        Synth.bandPass(legs, 6200, 2.0);
+        Synth.mix(out, legs, 0, 0.8);
+        Synth.fadeEnds(out, 0.2);
+        Synth.normalize(out, 0.5f);
+        return out;
+    }
+
+    /** The din of a battle as a hillside gives it back: only its low roar, run together and late. */
+    private static float[] battleRoll() {
+        float[] out = battle();
+        // Out of step with the din itself, so that the two never add up to one.
+        float[] late = new float[out.length];
+        int by = (int) (0.62 * Synth.RATE);
+        for (int i = 0; i < out.length; i++) {
+            late[(i + by) % out.length] = out[i];
+        }
+        Synth.lowPass(late, 900);
+        Synth.lowPass(late, 1100);
+        Synth.reverb(late, 0.92, 0.6, 0.6, true);
+        Synth.fadeEnds(late, 0.2);
+        Synth.normalize(late, 0.6f);
+        return late;
     }
 
     /** Air moving over grass and through leaves: soft, wandering colour. */
