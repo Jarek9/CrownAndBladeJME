@@ -161,6 +161,10 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Battlefield battlefield;
     private float campTread;
     private com.crownandblade.render.Fireflies fireflies;
+    private com.crownandblade.render.Haze haze;
+    private com.crownandblade.render.Rainbow rainbow;
+    /** Standing water, which is seen for longer than a short game day of drying; and how hard it has rained. */
+    private float puddles, shower;
     /** Chips, clods, snow and spray knocked loose in a fight. */
     private com.crownandblade.render.Debris debris;
     /** Chance for the look of things only; nothing in the world depends on it. */
@@ -928,6 +932,10 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(sparks.geometry());
         fireflies = new com.crownandblade.render.Fireflies(app.getAssetManager(), map);
         worldNode.attachChild(fireflies.geometry());
+        haze = new com.crownandblade.render.Haze(app.getAssetManager(), map);
+        worldNode.attachChild(haze.geometry());
+        rainbow = new com.crownandblade.render.Rainbow(app.getAssetManager());
+        worldNode.attachChild(rainbow.geometry());
         debris = new com.crownandblade.render.Debris(app.getAssetManager(), map);
         worldNode.attachChild(debris.geometry());
         healthBars = new com.crownandblade.render.HealthBars(app.getAssetManager(), map);
@@ -3693,6 +3701,46 @@ public class BattleState extends BaseAppState {
         }
     };
 
+    /** Mist on the water, pools in the fields, and a bow when the sun breaks through. */
+    private void afterRain(float tpf) {
+        boolean falling = weather.isFalling(), raining = falling && weather.kind() == Weather.Kind.RAIN;
+        puddles = Math.max(clock.season() == GameClock.Season.WINTER ? 0f : wetness, puddles - tpf / 60f);
+        terrain.getMaterial().setFloat("Puddle", puddles);
+        float bySeason;
+        switch (clock.season()) {
+            case AUTUMN:
+                bySeason = 1f;
+                break;
+            case WINTER:
+                bySeason = 0.55f;
+                break;
+            case SPRING:
+                bySeason = 0.85f;
+                break;
+            default:
+                bySeason = 0.65f;
+                break;
+        }
+        // Wind scatters it and rain beats it down; a wet field steams a little.
+        float want = falling ? 0f : bySeason * Math.max(0f, 1.15f - 1.5f * wind.strength())
+                * Math.min(1f, daylight.haze() + 0.35f * puddles);
+        hazeNow += (want - hazeNow) * Math.min(1f, tpf * 0.4f);
+        haze.update(realTime, hazeNow, wind, focus.x, focus.z, zoom);
+        if (raining) {
+            shower = Math.max(shower, weather.intensity());
+        } else if (shower > 0f) {
+            if (!falling && shower > 0.35f && daylight.night() < 0.1f && daylight.lamps() < 0.1f
+                    && fxRng.nextFloat() < 0.7f) {
+                rainbow.rise(focus.x, Math.max(0f, map.elevationAt(focus.x, focus.z)), focus.z);
+            }
+            shower = 0f;
+        }
+        rainbow.update(tpf, raining ? 0f : 1f - Math.min(1f, daylight.night() * 3f), zoom);
+        ambience.setDrip(raining ? 0f : puddles);
+    }
+
+    private float hazeNow;
+
     private final com.crownandblade.render.Daylight daylight = new com.crownandblade.render.Daylight();
 
     /** Moves the light on and hands it to everything that shines, casts a shadow or sleeps. */
@@ -3706,6 +3754,7 @@ public class BattleState extends BaseAppState {
         float warm = clock.season() == GameClock.Season.SUMMER ? 1f : clock.season() == GameClock.Season.SPRING ? 0.3f : 0f;
         fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
                 focus.x, focus.z, zoom, blaze);
+        afterRain(tpf);
         for (float[] at : worldSprites.drainClaps()) {
             float near = ear.near(at[0], at[1]);
             if (near > 0.06f) {

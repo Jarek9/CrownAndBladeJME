@@ -101,6 +101,13 @@ public final class Ambience {
 
     private float windHere = 0.2f, gustHere = 0.5f, gustHeard = 0.5f;
 
+    private float drip, dripTimer;
+
+    /** How much water is still to come off the leaves after rain, 0..1. */
+    public void setDrip(float amount) {
+        drip = clamp(amount);
+    }
+
     private float night, dawn, cockTimer = 2f, owlTimer = 6f;
 
     /** 0 day .. 1 night, and 0..1..0 as the day breaks (render.Daylight). */
@@ -278,6 +285,16 @@ public final class Ambience {
         if (dawn > 0.4f && village > 0.1f && cockTimer <= 0f) {
             Sfx.play(Sfx.Cue.COCK, village * near, rng.nextFloat() * 0.8f - 0.4f);
             cockTimer = 5f + rng.nextFloat() * 9f;
+        }
+        dripTimer -= tpf;
+        if (drip > 0.15f && !rain && !snow && dripTimer <= 0f) {
+            // Leaves and eaves go on dripping when the rain is over.
+            float under = Math.max(woods, village * 0.8f);
+            if (under > 0.08f) {
+                Sfx.play(Sfx.Cue.DRIP, Math.min(1f, 0.3f + under) * near * (0.4f + 0.6f * rng.nextFloat()),
+                        rng.nextFloat() * 1.6f - 0.8f);
+            }
+            dripTimer = (0.25f + rng.nextFloat() * 1.3f) / Math.max(0.25f, drip);
         }
         owlTimer -= tpf;
         if (night > 0.7f && woods > 0.08f && !rain && owlTimer <= 0f) {

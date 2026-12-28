@@ -35,7 +35,7 @@ public final class Daylight {
 
     private final Vector3f light = new Vector3f(1f, 1f, 1f);
     private final Vector4f sun = new Vector4f(1f, 0f, 1f, 0f);
-    private float night, lamps, dawn;
+    private float night, lamps, dawn, haze;
 
     /** @param shown whether the picture is graded at all; if not it is noon, always */
     public void update(float tpf, boolean shown) {
@@ -55,6 +55,7 @@ public final class Daylight {
         night = 0f;
         lamps = 0f;
         dawn = 0f;
+        haze = 0f;
         if (!shown) {
             light.set(NOON);
             sun.set(1f, 0f, 1f, 0f);
@@ -63,6 +64,8 @@ public final class Daylight {
         float t = hour;
         if (t < DAY) {
             float k = t / DAY;
+            // The sun burns the morning mist off within the first hour.
+            haze = 1f - ease(k / 0.13f);
             // From low in the morning, over the top, to low in the evening.
             float low = Math.abs(k - 0.45f) / 0.55f;
             light.set(NOON);
@@ -87,6 +90,7 @@ public final class Daylight {
                 mix(BLUE, MOON, ease((k - 0.72f) / 0.28f));
             }
             night = ease((k - 0.5f) / 0.5f);
+            haze = 0.30f * ease((k - 0.6f) / 0.4f);
             lamps = ease((k - 0.30f) / 0.60f);
             sun.set(1.70f + 1.1f * Math.min(1f, k / 0.6f), 0.40f + 0.12f * k, 1f - ease((k - 0.35f) / 0.30f), 0f);
             return;
@@ -96,6 +100,7 @@ public final class Daylight {
             float k = t / NIGHT;
             light.set(MOON);
             night = 1f;
+            haze = 0.30f + 0.30f * k;
             // One after another they go to bed; a few sit up.
             lamps = 1f - 0.75f * ease((k - 0.25f) / 0.45f);
             // The moon crosses over, its shadows faint.
@@ -110,6 +115,7 @@ public final class Daylight {
             mix(BLUE, ROSE, ease((k - 0.45f) / 0.55f));
         }
         night = 1f - ease(k / 0.6f);
+        haze = 0.60f + 0.40f * ease(k / 0.5f);
         dawn = ease(k / 0.3f) * ease((1f - k) / 0.3f);
         // Up before the light to rake the hearth.
         lamps = 0.25f + 0.35f * ease(k / 0.35f) - 0.60f * ease((k - 0.5f) / 0.35f);
@@ -161,5 +167,10 @@ public final class Daylight {
     /** 0 .. 1 .. 0 as the day breaks: the hour of the cock and the first birds. */
     public float dawn() {
         return dawn;
+    }
+
+    /** How much mist lies on the water by the hour alone: most at sunrise, none by day. */
+    public float haze() {
+        return haze;
     }
 }

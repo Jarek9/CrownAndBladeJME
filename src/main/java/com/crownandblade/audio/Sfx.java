@@ -72,7 +72,9 @@ public final class Sfx {
         /** A spear shaft or a shield breaking. */
         SNAP,
         /** Shield and helmet falling to the ground. */
-        CLATTER
+        CLATTER,
+        /** A drop off a leaf into a puddle. */
+        DRIP
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -601,6 +603,7 @@ public final class Sfx {
             case CLAPPER:
             case SNAP:
             case CLATTER:
+            case DRIP:
             case BARK:
             case THUD:
             case BLEAT:
@@ -708,6 +711,8 @@ public final class Sfx {
                 return 0.24f;
             case CLATTER:
                 return 0.17f;
+            case DRIP:
+                return 0.07f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -872,6 +877,21 @@ public final class Sfx {
                     Synth.mix(s, tear, 0.006 + 0.09 * r.nextDouble() * r.nextDouble(), 0.8 * (1 - k * 0.08));
                 }
                 Synth.lowPass(s, 6500);
+                return s;
+            }
+
+            case DRIP: {
+                // The tap of the drop, then the bubble it traps ringing upward.
+                s = Synth.buffer(0.45);
+                double f = (take == 0 ? 1050 : 1420) * (0.95 + 0.1 * r.nextDouble()), turn = 0;
+                for (int i = 0; i < 0.16 * Synth.RATE; i++) {
+                    double t = i / (double) Synth.RATE;
+                    turn += 2 * Math.PI * f * (1 + 2.6 * t) / Synth.RATE;
+                    s[i + (int) (0.012 * Synth.RATE)] += (float) (Math.sin(turn) * 0.8
+                            * Math.min(1, t / 0.003) * Math.exp(-t / 0.026));
+                }
+                knock(s, 0, 2300, 0.22, 0.004);
+                Synth.reverb(s, 0.5, 0.5, 0.20, false);
                 return s;
             }
 

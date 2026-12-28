@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update148** (2026-12-28)
+Ostatnia aktualizacja: **update149** (2026-12-28)
 
 ---
 
@@ -456,6 +456,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Mgła nad wodą, tęcza, kałuże (update149)**
+
+- `render/Haze.java`: o świcie nad rzekami, jeziorami i mokradłami leżą pasma mgły. Płyną z wiatrem, rzedną nad suchym lądem i znikają w pierwszej godzinie dnia. Pora pochodzi z `Daylight.haze`, a siła zależy od pory roku, wiatru i deszczu.
+- `render/Rainbow.java`: po ustaniu deszczu, tylko w dzień i nie zawsze, na 48 s pojawia się tęcza. Stoi w jednym miejscu mapy.
+- `Terrain.frag` (`m_Puddle`): kałuże w zagłębieniach płaskiego terenu, z odbiciem nieba i kręgami od deszczu. Wysychają wolniej niż błoto, w ok. minutę czasu rzeczywistego.
+- Dźwięk: po deszczu kapie z drzew i okapów.
+
 **Ślady bitwy (update148)**
 
 - `render/Battlefield.java`: stratowana darń i krew jako tekstura 1024x1024 (`ScarMap` w `Terrain.frag`) oraz połamany sprzęt: tarcze, hełmy, drzewca, miecze. Ślady goją się z czasem: trawa wraca przez kilka tygodni gry, krew blednie, deszcz ją zmywa, a śnieg przykrywa wszystko.
@@ -724,7 +731,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update145 | Wieczór, księżycowa noc i świt, długie cienie, światło w oknach, dźwięki nocy i poranka. |
 | update146 | Dowódcy jeżdżą konno: kłus, galop, walka z siodła, konie przy obozie i uciekające po śmierci pana. |
 | update147 | Noc: ogniska i stróże w wioskach, pochodnie wojska i obozów, świetliki. |
-| **update148** | Ślady bitwy: stratowana ziemia, krew, połamany sprzęt; kurz, błoto i śnieg zależnie od pogody. |
+| update148 | Ślady bitwy: stratowana ziemia, krew, połamany sprzęt; kurz, błoto i śnieg zależnie od pogody. |
+| **update149** | Poranna mgła nad wodą, tęcza po deszczu, kałuże na polach, kapanie z drzew. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -832,9 +840,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Pogoda**: poranna mgła nad wodą, tęcza po deszczu, kałuże.
-2. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
-3. **Konie**: animacja wsiadania i zsiadania, koń na łodzi.
+1. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
+2. **Konie**: animacja wsiadania i zsiadania, koń na łodzi.
+3. **Rzemiosło i handel**: ruch na targu, wozy z towarem, więcej scen pracy.
 
 ---
 

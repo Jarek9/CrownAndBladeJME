@@ -19,6 +19,8 @@ MaterialDef CnbTerrain {
         // Marks of fighting: luminance trodden turf, alpha blood (render.Battlefield).
         Texture2D ScarMap
         Float Wet
+        // Standing water in the hollows, 0..1; it outlasts the mud.
+        Float Puddle
         Float Rain
     }
 
