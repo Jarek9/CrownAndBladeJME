@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update146** (2026-12-26)
+Ostatnia aktualizacja: **update147** (2026-12-28)
 
 ---
 
@@ -456,6 +456,12 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Noc w obozie i wiosce (update147)**
+
+- `render/NightWatch.java`: w wioskach od 5 mieszkańców wieczorem płonie ognisko, przy którym siadają starsi, a nocą stróż z pochodnią obchodzi domy i stuka kołatką. To dekoracja, jak kramarze na targu: nie liczą się do ludności.
+- `WorldSprites.torches`: nocą co czwarty żołnierz niesie pochodnię (bez łuczników i ukrytych), a wokół obozu stoją trzy wbite pochodnie. Najwyżej 44 pochodnie naraz.
+- `render/Fireflies.java`: świetliki nad łąkami w suche letnie noce, najgęściej na mokradłach, nieliczne wiosną. Ich położenie wynika z czasu, nic nie jest przechowywane.
+
 **Wierzchowce dowódców (update146)**
 
 - `Animals.rider` i `Animals.horse`: koń na szkielecie zwierząt, jeździec wypalony razem z nim w jednej klatce (`Animals.Ride`: postój, kłus, galop, cięcie, trafienie). Górę ciała daje `Figure.ride`, z tymi samymi momentami ciosu co pieszo.
@@ -708,7 +714,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update143 | Nowe animacje zwierząt (chód, galop, skubanie, kładzenie się, sen), psy w wioskach i przy owczarzu, dźwięki zwierząt z ich miejsca. |
 | update144 | Atlas skompresowany do BC7 i RGTC2, dużo mniejsze zużycie pamięci karty, ostrzejsze budynki i drzewa. |
 | update145 | Wieczór, księżycowa noc i świt, długie cienie, światło w oknach, dźwięki nocy i poranka. |
-| **update146** | Dowódcy jeżdżą konno: kłus, galop, walka z siodła, konie przy obozie i uciekające po śmierci pana. |
+| update146 | Dowódcy jeżdżą konno: kłus, galop, walka z siodła, konie przy obozie i uciekające po śmierci pana. |
+| **update147** | Noc: ogniska i stróże w wioskach, pochodnie wojska i obozów, świetliki. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -816,9 +823,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Noc w obozie i wiosce**: pochodnie wart, ludzie przy ogniskach, świetliki nad łąkami latem.
+1. **Walka**: ślady bitwy na ziemi, połamana broń, kurz i krew zależne od pogody.
 2. **Pierwsze uruchomienie**: krótsze wypalanie atlasu, pasek postępu.
-3. **Walka**: ślady bitwy na ziemi, połamana broń, kurz i krew zależne od pogody.
+3. **Pogoda**: poranna mgła nad wodą, tęcza po deszczu, kałuże.
 
 ---
 

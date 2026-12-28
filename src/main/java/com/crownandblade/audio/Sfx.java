@@ -66,7 +66,9 @@ public final class Sfx {
         /** Two hooves of a trotting horse on turf, and the jingle of its bit. */
         TROT,
         /** A horse's whinny. */
-        NEIGH
+        NEIGH,
+        /** The night watch: two bits of hard wood struck together, three times. */
+        CLAPPER
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -592,6 +594,7 @@ public final class Sfx {
             case OWL:
             case TROT:
             case NEIGH:
+            case CLAPPER:
             case BARK:
             case THUD:
             case BLEAT:
@@ -693,6 +696,8 @@ public final class Sfx {
                 return 0.17f;
             case NEIGH:
                 return 0.22f;
+            case CLAPPER:
+                return 0.11f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -842,6 +847,21 @@ public final class Sfx {
                     double f = 3900 + 1700 * r.nextDouble();
                     Synth.tone(s, 0.03 + 0.05 * k + 0.02 * r.nextDouble(), 0.12, f, 0.05, Synth.Wave.SINE, 0.001, 0.028);
                 }
+                return s;
+            }
+
+            case CLAPPER: {
+                s = Synth.buffer(1.7);
+                double[] at = {0.0, 0.34, 0.86};
+                for (int k = 0; k < at.length; k++) {
+                    double when = at[k] + 0.012 * r.nextDouble(), a = 0.85 + 0.2 * r.nextDouble();
+                    // Dry and hollow: two short bars, each with its own note.
+                    knock(s, when, 1180 + 25 * r.nextDouble(), a * 0.55, 0.018);
+                    knock(s, when, 1710 + 30 * r.nextDouble(), a * 0.40, 0.012);
+                    knock(s, when, 640, a * 0.30, 0.022);
+                }
+                Synth.lowPass(s, 4200);
+                Synth.reverb(s, 0.7, 0.45, 0.30, false);
                 return s;
             }
 

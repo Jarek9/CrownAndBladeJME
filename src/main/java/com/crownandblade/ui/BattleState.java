@@ -158,6 +158,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.OrderMarker markers;
     private com.crownandblade.render.HealthBars healthBars;
     private com.crownandblade.render.Sparks sparks;
+    private com.crownandblade.render.Fireflies fireflies;
     /** Chips, clods, snow and spray knocked loose in a fight. */
     private com.crownandblade.render.Debris debris;
     /** Chance for the look of things only; nothing in the world depends on it. */
@@ -921,6 +922,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(markers.geometry());
         sparks = new com.crownandblade.render.Sparks(app.getAssetManager(), map);
         worldNode.attachChild(sparks.geometry());
+        fireflies = new com.crownandblade.render.Fireflies(app.getAssetManager(), map);
+        worldNode.attachChild(fireflies.geometry());
         debris = new com.crownandblade.render.Debris(app.getAssetManager(), map);
         worldNode.attachChild(debris.geometry());
         healthBars = new com.crownandblade.render.HealthBars(app.getAssetManager(), map);
@@ -1863,6 +1866,7 @@ public class BattleState extends BaseAppState {
                 }
             }
         }
+        fireEar = Math.max(fireEar, worldSprites.greenFire(ear) * 0.8f);
         ambience.setCamp(Math.max(fireEar, alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f));
         ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f,
                 alive ? groundUnder(band.captain.x, band.captain.z) : com.crownandblade.audio.Ambience.Ground.GRASS);
@@ -3607,6 +3611,15 @@ public class BattleState extends BaseAppState {
         worldSprites.setBlaze(blaze);
         worldSprites.setHour(daylight.lamps(), daylight.night(), snowCover(), wetness);
         sparks.setBlaze(blaze);
+        float warm = clock.season() == GameClock.Season.SUMMER ? 1f : clock.season() == GameClock.Season.SPRING ? 0.3f : 0f;
+        fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
+                focus.x, focus.z, zoom, blaze);
+        for (float[] at : worldSprites.drainClaps()) {
+            float near = ear.near(at[0], at[1]);
+            if (near > 0.06f) {
+                Sfx.play(Sfx.Cue.CLAPPER, near, ear.pan(at[0], at[1]));
+            }
+        }
         healthBars.setBlaze(blaze);
         if (diorama != null) {
             diorama.setLight(daylight.light(), daylight.night());

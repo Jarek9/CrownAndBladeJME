@@ -1111,6 +1111,12 @@ public final class Structures {
         return ((h >>> 11) & 0x1FFFFFFFFFFFFFL) / (double) (1L << 53);
     }
 
+    /** A torch: a stick with pitched rag bound round its head; the flame is drawn over it. */
+    public static void torch(Raster r, double tall) {
+        r.capsule(V.of(0, 0, 0), V.of(0.02, tall, 0), 0.045, 0.055, Mat.of(0x6A4526));
+        r.capsule(V.of(0.02, tall - 0.22, 0), V.of(0.02, tall, 0), 0.095, 0.115, Mat.of(0x241A14));
+    }
+
     /** A boulder lying in the heather: a weathered lump of grey stone, lichened, half sunk. */
     public static void boulder(Raster r, int variant) {
         Structures s = new Structures(r, yaw(variant * 2 + 1));

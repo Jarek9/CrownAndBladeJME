@@ -500,6 +500,8 @@ public final class WorldSprites {
         frameTime = Math.max(0f, Math.min(0.1f, realTime - lastRealTime));
         lastRealTime = realTime;
         batch.clear();
+        torchesLit = 0;
+        greenLit = false;
         if (smoke != null) {
             smoke.begin(realTime);
         }
@@ -583,6 +585,9 @@ public final class WorldSprites {
                 }
             }
             ColorRGBA cloth = villagerCloth(s.owner);
+            if (near) {
+                afterDark(map, s, cloth, realTime);
+            }
             for (Settlement.Villager v : s.villagers) {
                 if (!seen(v.x, v.z, 3f)) {
                     continue;
@@ -626,6 +631,7 @@ public final class WorldSprites {
             }
             ColorRGBA colour = b.faction.colour();
             boolean sailing = b.canSail();
+            torches(map, b, realTime);
             for (Warband.Soldier s : b.soldiers()) {
                 if (s.hidden || !seen(s.x, s.z, 3f)) {
                     continue;
@@ -1060,6 +1066,151 @@ public final class WorldSprites {
         this.night = night;
         this.snowLies = snow;
         this.wetness = wet;
+    }
+
+    private final NightWatch watch = new NightWatch();
+    private int torchesLit;
+
+    /** Torches lit at once: past this many, the light of a host is light enough. */
+    private static final int MAX_TORCHES = 44;
+
+    /** How dark it has to be before torches are lit: 0 not yet .. 1 night. */
+    private float torchlight() {
+        return Math.max(0f, Math.min(1f, (night - 0.25f) / 0.35f));
+    }
+
+    /** Where watchmen struck their clappers since the last call: {x, z}. */
+    public List<float[]> drainClaps() {
+        return watch.drainClaps();
+    }
+
+    /** How near a point is to a fire burning on a village green, by the given ear. */
+    public float greenFire(com.crownandblade.audio.WorkSounds.Ear ear) {
+        return greenLit ? ear.near(greenX, greenZ) : 0f;
+    }
+
+    private boolean greenLit;
+    private float greenX, greenZ;
+
+    /** The fire on the green and those who sit round it; the watchman on his rounds. */
+    private void afterDark(BattleMap map, Settlement s, ColorRGBA cloth, float realTime) {
+        if (night <= 0f && lamps <= 0f) {
+            return;
+        }
+        NightWatch.Watch w = watch.of(s, map);
+        // They sit out from dusk until most of the lamps are out, unless it rains.
+        float evening = rain > 0.25f || lamps < 0.45f ? 0f : Math.min(1f, night * 2f);
+        watch.update(w, frameTime, evening, torchlight(), map);
+        if (w.fire > 0.02f) {
+            float gy = map.elevationAt(w.fireX, w.fireZ), k = w.fire;
+            int seed = (int) (w.fireX * 7);
+            if (flames != null) {
+                fire(w.fireX, gy, w.fireZ, 3, 0.5f + 0.2f * k, 0.5f + 0.9f * k, 0.25f, 0.45f + 0.4f * k, 0.3f, seed);
+                flames.embers(w.fireX, gy + 0.6f, w.fireZ, 6, 0.2f, 2.0f, (w.fireX * 0.05f) % 1f, realTime);
+                flames.hotAir(w.fireX, gy + 0.9f, w.fireZ, 0.8f, 0.6f * k);
+            } else {
+                batch.add(sprites.fire((int) (air.flap() * 1.2f)), w.fireX, gy, w.fireZ, 0.75f * k, ColorRGBA.White, 0.3f);
+            }
+            if (glow != null) {
+                glow.pool(w.fireX, gy, w.fireZ, 4.8f, 0.42f * k, realTime, (w.fireX * 0.05f) % 1f);
+            }
+            if (!greenLit || distance(w.fireX, w.fireZ) < distance(greenX, greenZ)) {
+                greenLit = true;
+                greenX = w.fireX;
+                greenZ = w.fireZ;
+            }
+            int folk = Math.min(5, 2 + s.population() / 6);
+            for (int i = 0; i < folk; i++) {
+                // Round the far side of it and the flanks, the near side left
+                // open to look in by; they come one after another.
+                double a = Math.PI * (0.62 + 1.26 * (i + 0.5) / folk);
+                float x = w.fireX + (float) Math.cos(a) * 1.9f, z = w.fireZ + (float) Math.sin(a) * 1.9f;
+                float here = Math.max(0f, Math.min(1f, k * (folk + 1) - i));
+                if (here <= 0f) {
+                    continue;
+                }
+                Figure.Body body = (i + seed & 1) == 0 ? Figure.Body.MAN : Figure.Body.WOMAN;
+                batch.add(sprites.figure(body, Figure.Item.NONE).frame(Figure.Anim.SIT,
+                                Unit.direction(w.fireX - x, w.fireZ - z), realTime * 1.1f + i * 1.3f),
+                        x, map.elevationAt(x, z), z, FIGURE_SCALE, fade(tint(cloth, (byte) (i * 5 + seed)), here), LIFT_FIGURE);
+            }
+        }
+        if (w.out > 0.02f && seen(w.x, w.z, 3f)) {
+            w.turned = Unit.turn(w.turned, w.facing, frameTime);
+            int dir = Unit.heading(w.turned, w.facing);
+            float gy = map.elevationAt(w.x, w.z);
+            Sprites.FigureSheet sheet = sprites.figure(Figure.Body.MAN, Figure.Item.SPEAR);
+            batch.add(w.walking ? sheet.frame(Figure.Anim.WALK, dir, w.walked * Unit.FRAMES_PER_UNIT)
+                            : sheet.frame(Figure.Anim.IDLE, dir, realTime * 1.6f),
+                    w.x, gy, w.z, FIGURE_SCALE, fade(cloth, w.out), LIFT_FIGURE);
+            carried(w.x, gy, w.z, dir, w.out, s.id, realTime);
+        }
+    }
+
+    private float distance(float x, float z) {
+        return (x - viewX) * (x - viewX) + (z - viewZ) * (z - viewZ);
+    }
+
+    private static ColorRGBA fade(ColorRGBA c, float alpha) {
+        return new ColorRGBA(c.r, c.g, c.b, alpha);
+    }
+
+    /**
+     * A band by night: every fourth man carries a torch, and a camp has
+     * three planted round it. Men lying in wait show no light.
+     */
+    private void torches(BattleMap map, Warband b, float realTime) {
+        float k = torchlight();
+        if (k <= 0f || !b.captain.alive()) {
+            return;
+        }
+        if (b.isCamped() && !b.captain.hidden && seen(b.rallyX, b.rallyZ, 8f)) {
+            for (int i = 0; i < 3; i++) {
+                double a = Math.PI * (0.25 + i * 2 / 3.0) + Math.PI / 3;
+                float x = b.rallyX + (float) Math.cos(a) * 6.5f, z = b.rallyZ + (float) Math.sin(a) * 6.5f;
+                if (torchesLit < MAX_TORCHES && !SettlementMesh.afloat(map, x, z)) {
+                    float gy = map.elevationAt(x, z);
+                    batch.add(sprites.torch(true), x, gy, z, 1f, fade(ColorRGBA.White, k), LIFT_FIGURE);
+                    alight(x, gy, z, Sprites.TORCH_STAKE, 0f, k, i + b.rallyX, realTime);
+                }
+            }
+        }
+        int i = 0;
+        for (Warband.Soldier s : b.soldiers()) {
+            if ((i++ & 3) != 1 || s.hidden || s.deserted || !s.alive() || s.act == Unit.Act.SIT || s.act == Unit.Act.ATTACK
+                    || s.weapon == Settlement.Weapon.BOW || !seen(s.x, s.z, 3f) || SettlementMesh.afloat(map, s.x, s.z)) {
+                continue;
+            }
+            carried(s.x, map.elevationAt(s.x, s.z), s.z, Unit.heading(s.turned, s.facing), k, i, realTime);
+        }
+    }
+
+    /** A torch held up in the left hand of someone facing {@code dir}. */
+    private void carried(float x, float ground, float z, int dir, float k, float seed, float realTime) {
+        if (torchesLit >= MAX_TORCHES) {
+            return;
+        }
+        double a = dir * Math.PI / 4;
+        float fx = (float) (Math.cos(a) + Math.sin(a)) * 0.70710678f, fz = (float) (Math.cos(a) - Math.sin(a)) * 0.70710678f;
+        float px = x + (fz * 0.36f + fx * 0.16f) * FIGURE_SCALE, pz = z + (-fx * 0.36f + fz * 0.16f) * FIGURE_SCALE;
+        float hold = 0.92f * FIGURE_SCALE;
+        batch.add(sprites.torch(false), px, ground + hold, pz, 1f, fade(ColorRGBA.White, k), LIFT_FIGURE);
+        alight(px, ground, pz, hold + 0.95f, 0.1f, k, seed, realTime);
+    }
+
+    /** The flame of a torch and the ring of light it goes about in. */
+    private void alight(float x, float ground, float z, float height, float lift, float k, float seed, float realTime) {
+        torchesLit++;
+        // Rain beats it down; wind tears at it.
+        float burn = k * (1f - 0.35f * rain);
+        if (flames != null) {
+            flames.tongue(x, ground + height - 0.12f, z, 0.42f * burn, 0.85f * burn, (seed * 0.271f) % 1f, 0.7f,
+                    LIFT_FIGURE + 0.15f + lift);
+            flames.embers(x, ground + height + 0.3f, z, 2, 0.08f, 1.5f, (seed * 0.37f) % 1f, realTime);
+        }
+        if (glow != null) {
+            glow.pool(x, ground, z, 2.9f, 0.24f * burn, realTime, (seed * 0.17f) % 1f);
+        }
     }
 
     /** Lamplight behind the shutters of the houses people live in. */

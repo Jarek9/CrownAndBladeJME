@@ -245,6 +245,14 @@ public final class Sprites {
         return sheets.get("mine")[0];
     }
 
+    /** Height of a torch on a stake, in world units. */
+    static final float TORCH_STAKE = 2.1f;
+
+    /** A torch: carried, or planted in the ground on a stake. */
+    public Frame torch(boolean staked) {
+        return sheets.get("torch")[staked ? 1 : 0];
+    }
+
     public Frame boulder(int variant) {
         return sheets.get("boulder")[variant & 3];
     }
@@ -610,7 +618,7 @@ public final class Sprites {
             planFigure(jobs, Figure.Body.WOMAN, item, TOOL_ANIMS);
         }
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE,
-                new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH});
+                new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.SIT});
         for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW,
             Figure.Item.SPEAR, Figure.Item.SWORD}) {
             planFigure(jobs, Figure.Body.SOLDIER, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
@@ -711,6 +719,10 @@ public final class Sprites {
             jobs.add(new Job("mill", o, 3.0, 3.6, SCALE, r -> Structures.mill(r, oo)));
         }
         jobs.add(new Job("fort", 0, 7.4, 5.4, SCALE, Structures::fort));
+        for (int k = 0; k < 2; k++) {
+            final double tall = k == 0 ? 0.95 : TORCH_STAKE;
+            jobs.add(new Job("torch", k, 0.4, 2.6, SCALE, r -> Structures.torch(r, tall)));
+        }
         for (int v = 0; v < 4; v++) {
             final int vv = v;
             jobs.add(new Job("boulder", v, 1.6, 1.4, SCALE, r -> Structures.boulder(r, vv)));
