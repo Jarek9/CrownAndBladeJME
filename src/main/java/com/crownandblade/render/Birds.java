@@ -93,11 +93,41 @@ public final class Birds {
     private float spawnTimer;
     private float cawTimer = 6f;
     private Flock crowFlock;
+    private final Fowl fowl;
+    private float focusX, focusZ, night, foul;
+    private com.crownandblade.world.Settlements settlements;
+
+    /**
+     * Where the player is looking, and what the gulls and ducks go by.
+     *
+     * @param foul rain or snow coming down, 0..1
+     */
+    public void setScene(float x, float z, float night, float foul, com.crownandblade.world.Settlements settlements) {
+        focusX = x;
+        focusZ = z;
+        this.night = night;
+        this.foul = foul;
+        this.settlements = settlements;
+    }
+
+    /** What {@link #drainCalls} says was heard. */
+    public static final int GULL = Fowl.GULL, DUCK = Fowl.DUCK, EAGLE = Fowl.EAGLE;
+
+    /** Voices of gulls, ducks and eagles since the last call: {who, x, z, how loud}. */
+    public List<float[]> drainCalls() {
+        return fowl.drainCalls();
+    }
+
+    /** Where they broke the water since the last call: {x, z, how hard}. */
+    public List<float[]> drainRings() {
+        return fowl.drainRings();
+    }
 
     public Birds(Sprites sprites, AssetManager assets, BattleMap map, long seed) {
         this.map = map;
         this.sprites = sprites;
         this.rng = new Random(seed ^ 0xB1AD5L);
+        fowl = new Fowl(map, seed);
         // The birds themselves are baked sprites like every other creature;
         // only the soft shadows of birds on the wing are drawn here, on the
         // ground far below them.
@@ -177,6 +207,11 @@ public final class Birds {
             spawnField();
         }
         tendCrows(corpses);
+        fowl.tick(tpf);
+        fowl.update(tpf, focusX, focusZ, season, night, foul, bands, settlements);
+        for (float[] at : fowl.drainRises()) {
+            rises.add(new Rise(at[0], at[1], false));
+        }
 
         for (int i = flocks.size() - 1; i >= 0; i--) {
             Flock f = flocks.get(i);
@@ -482,7 +517,7 @@ public final class Birds {
 
     private void rebuild() {
         batch.clear();
-        int flyingCount = 0;
+        int flyingCount = fowl.flying();
         for (Flock f : flocks) {
             if (f.state != State.RESTING) {
                 flyingCount += f.birds.size();
@@ -509,29 +544,33 @@ public final class Birds {
                     float beat = glide ? 0f : f.timer * 13f * bird.rate + bird.phase * 3f;
                     batch.add(sprites.bird(f.crows, true, dir, beat), bird.x, bird.y - flyY, bird.z,
                             BIRD_SIZE, PLAIN, 0.3f);
-                    float gy = Math.max(map.elevationAt(bird.x, bird.z), 0f) + 0.06f;
-                    float a = Math.max(0f, 0.30f - (bird.y - gy) * 0.022f);
-                    float rad = f.crows ? 0.32f : 0.26f;
-                    for (int k = 0; k < SHADOW_SEGMENTS; k++) {
-                        double a0 = k * Math.PI * 2 / SHADOW_SEGMENTS, a1 = (k + 1) * Math.PI * 2 / SHADOW_SEGMENTS;
-                        spos.put(bird.x).put(gy).put(bird.z);
-                        spos.put(bird.x + (float) Math.cos(a0) * rad).put(gy).put(bird.z + (float) Math.sin(a0) * rad * 0.8f);
-                        spos.put(bird.x + (float) Math.cos(a1) * rad).put(gy).put(bird.z + (float) Math.sin(a1) * rad * 0.8f);
-                        scol.put(0f).put(0f).put(0f).put(a);
-                        scol.put(0f).put(0f).put(0f).put(0f);
-                        scol.put(0f).put(0f).put(0f).put(0f);
-                    }
+                    shadow(bird.x, bird.y, bird.z, f.crows ? 0.32f : 0.26f);
                 } else {
                     batch.add(sprites.bird(f.crows, false, dir, bird.pose), bird.x, bird.y - 0.12f, bird.z,
                             BIRD_SIZE, PLAIN, 0.3f);
                 }
             }
         }
+        fowl.draw(sprites, batch, this::shadow);
         spos.flip();
         scol.flip();
         upload(shadows.getMesh(), spos, scol);
         shadows.updateModelBound();
         batch.flush();
+    }
+
+    private void shadow(float x, float y, float z, float rad) {
+        float gy = Math.max(map.elevationAt(x, z), 0f) + 0.06f;
+        float a = Math.max(0f, 0.30f - (y - gy) * 0.022f);
+        for (int k = 0; k < SHADOW_SEGMENTS; k++) {
+            double a0 = k * Math.PI * 2 / SHADOW_SEGMENTS, a1 = (k + 1) * Math.PI * 2 / SHADOW_SEGMENTS;
+            spos.put(x).put(gy).put(z);
+            spos.put(x + (float) Math.cos(a0) * rad).put(gy).put(z + (float) Math.sin(a0) * rad * 0.8f);
+            spos.put(x + (float) Math.cos(a1) * rad).put(gy).put(z + (float) Math.sin(a1) * rad * 0.8f);
+            scol.put(0f).put(0f).put(0f).put(a);
+            scol.put(0f).put(0f).put(0f).put(0f);
+            scol.put(0f).put(0f).put(0f).put(0f);
+        }
     }
 
     private static void upload(Mesh m, FloatBuffer p, FloatBuffer c) {

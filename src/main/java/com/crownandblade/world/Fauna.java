@@ -85,6 +85,8 @@ public final class Fauna implements java.io.Serializable {
         /** How it is seen to hold itself, and how much of its walk has been drawn. */
         public transient Posture posture;
         public transient float drawn;
+        /** Seconds of a roar still to go: a stag in the rut (audio.BeastSounds). */
+        public transient float roar;
         /** Game days it means to go on lying where it is. */
         public float resting;
 

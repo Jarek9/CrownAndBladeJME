@@ -451,6 +451,17 @@ public final class Sprites {
         return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * Animals.BIRD_STRIDE + f];
     }
 
+    /** A gull, a duck or an eagle; the frames are described in {@link Animals#fowl}. */
+    public Frame fowl(Animals.Fowl kind, int direction, int frame) {
+        return sheets.get("fowl")[(kind.ordinal() * 8 + (direction & 7)) * Animals.FOWL_FRAMES + frame];
+    }
+
+    /** A stag roaring, {@code t} 0..1 through it. */
+    public Frame roar(int direction, float t) {
+        return sheets.get("roar")[(direction & 7) * Animals.ROAR_FRAMES
+                + Math.max(0, Math.min(Animals.ROAR_FRAMES - 1, (int) (t * Animals.ROAR_FRAMES)))];
+    }
+
     /** A courier pigeon in flight. */
     public Frame pigeon(int direction, float time) {
         int f = Math.floorMod((int) Math.floor(time * Animals.BIRD_FLY_FRAMES / Animals.BIRD_FLY_CYCLE),
@@ -590,7 +601,7 @@ public final class Sprites {
         /** People and beasts take the contour and the harder light. */
         boolean living() {
             return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog") || key.equals("litter") || key.equals("horse") || key.equals("rider")
-                    || key.equals("mule") || key.equals("draught") || key.equals("cart") || key.equals("deer");
+                    || key.equals("mule") || key.equals("draught") || key.equals("cart") || key.equals("deer") || key.equals("roar");
         }
 
         /**
@@ -1021,6 +1032,21 @@ public final class Sprites {
                             r -> Animals.wolf(r, anim, fr, d)));
                 }
             }
+        }
+        for (Animals.Fowl kind : Animals.Fowl.values()) {
+            double reach = kind.reach() + 0.12;
+            for (int i = 0; i < 8 * Animals.FOWL_FRAMES; i++) {
+                final int dir = i / Animals.FOWL_FRAMES, fr = i % Animals.FOWL_FRAMES;
+                if (kind == Animals.Fowl.EAGLE && fr >= Animals.EAGLE_FRAMES) {
+                    continue;
+                }
+                jobs.add(new Job("fowl", kind.ordinal() * 8 * Animals.FOWL_FRAMES + i, reach, 1.3 + reach * 0.4, SCALE,
+                        r -> Animals.fowl(r, kind, fr, dir)));
+            }
+        }
+        for (int i = 0; i < 8 * Animals.ROAR_FRAMES; i++) {
+            final int dir = i / Animals.ROAR_FRAMES, fr = i % Animals.ROAR_FRAMES;
+            jobs.add(new Job("roar", i, 1.6, 2.6, FIGURE_SCALE, r -> Animals.roar(r, fr, dir)));
         }
         for (int kind = 0; kind < 6; kind++) {
             // Starlings, crows, and the white pigeon, which is only ever seen on the wing.

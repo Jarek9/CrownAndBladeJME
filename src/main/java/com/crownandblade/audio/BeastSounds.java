@@ -67,6 +67,90 @@ public final class BeastSounds {
             drum = 0.22f;
         }
         bleating(tpf, fauna, ear);
+        roaring(tpf, fauna, ear);
+    }
+
+    /** Seconds a stag stands roaring. */
+    public static final float ROAR = 2.6f;
+    /** How far off another will take it up, and how much it carries: well past the edge of the view. */
+    private static final float RIVAL = 120f;
+
+    private float rut, roar = 6f, reply = -1f;
+    private Fauna.Sheep roared;
+    private final java.util.List<Fauna.Sheep> roars = new java.util.ArrayList<>();
+
+    /** How much the stags have a mind to roar, 0..1: in autumn, most of all at night and at daybreak. */
+    public void setRut(float mood) {
+        rut = mood;
+    }
+
+    /** Stags that have begun to roar since the last call. */
+    public java.util.List<Fauna.Sheep> drainRoars() {
+        java.util.List<Fauna.Sheep> out = new java.util.ArrayList<>(roars);
+        roars.clear();
+        return out;
+    }
+
+    private void roaring(float tpf, Fauna fauna, WorkSounds.Ear ear) {
+        for (Fauna.Sheep s : fauna.sheep()) {
+            if (s.roar > 0f) {
+                s.roar = s.moving ? 0f : s.roar - tpf;
+            }
+        }
+        if (rut <= 0f) {
+            return;
+        }
+        if (reply > 0f) {
+            reply -= tpf;
+            if (reply <= 0f && roared != null) {
+                Fauna.Sheep other = null;
+                float best = RIVAL;
+                for (Fauna.Sheep s : fauna.sheep()) {
+                    float d = (float) Math.hypot(s.x - roared.x, s.z - roared.z);
+                    if (s != roared && ready(s) && d < best) {
+                        best = d;
+                        other = s;
+                    }
+                }
+                roar(other, ear);
+            }
+        }
+        roar -= tpf * rut;
+        if (roar > 0f) {
+            return;
+        }
+        // One of those in or near the view.
+        Fauna.Sheep who = null;
+        int heard = 0;
+        for (Fauna.Sheep s : fauna.sheep()) {
+            if (ready(s) && ear.near(s.x, s.z) > 0f && rng.nextInt(++heard) == 0) {
+                who = s;
+            }
+        }
+        if (who == null) {
+            roar = 1.5f;
+            return;
+        }
+        roar(who, ear);
+        roared = who;
+        reply = 3.5f + rng.nextFloat() * 3f;
+        roar = 14f + rng.nextFloat() * 18f;
+    }
+
+    /** On its feet and at leisure. */
+    private static boolean ready(Fauna.Sheep s) {
+        return s.stag() && !s.moving && !s.hunted && s.fleeing <= 0f && s.roar <= 0f && s.posture != null
+                && s.posture.standing() && !s.posture.striding();
+    }
+
+    private void roar(Fauna.Sheep s, WorkSounds.Ear ear) {
+        if (s == null) {
+            return;
+        }
+        s.roar = ROAR;
+        roars.add(s);
+        // It carries: even at the edge of the view it is no whisper.
+        Sfx.play(Sfx.Cue.STAG, 0.22f + 0.78f * (float) Math.sqrt(ear.near(s.x, s.z)), ear.pan(s.x, s.z));
     }
 
     private float hoof, neigh = 12f;

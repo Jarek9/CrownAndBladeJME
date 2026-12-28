@@ -1571,6 +1571,7 @@ public class BattleState extends BaseAppState {
         fauna.setThreats(threats);
         fauna.advance(elapsed);
         fauna.advanceVisuals(tpf, focus.x, focus.z);
+        birds.setScene(focus.x, focus.z, daylight.night(), weather.isFalling() ? weather.intensity() : 0f, settlements);
         birds.update(tpf, regionState.bands, regionState.conflict.corpses(), fauna, clock.season());
         markers.update(tpf);
         sparks.update(tpf);
@@ -1587,12 +1588,34 @@ public class BattleState extends BaseAppState {
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused(), wind);
         breathe(tpf);
+        for (com.crownandblade.world.Fauna.Sheep s : beastSounds.drainRoars()) {
+            // Its breath steams in the autumn cold.
+            float[] way = com.crownandblade.render.WorldSprites.ahead(s.facing);
+            for (int i = 0; i < 3 && zoom < 62f; i++) {
+                dust.breathe(s.x + way[0] * (1.1f + 0.2f * i), map.elevationAt(s.x, s.z) + 1.85f, s.z + way[1] * (1.1f + 0.2f * i),
+                        way[0], way[1], 1.5f, 0.35f + 0.65f * Math.max(daylight.night(), daylight.dawn()));
+            }
+        }
         leaves.update(tpf, vegetation, clock.season(), wind,
                 focus.x, focus.z, zoom * 1.2f);
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
             float near = earshot(r.x, r.z);
             if (near > 0.05f) {
                 Sfx.play(Sfx.Cue.WING, near * 0.9f, panOf(r.x, r.z));
+            }
+        }
+        for (float[] call : birds.drainCalls()) {
+            float near = earshot(call[1], call[2]);
+            if (near > 0.01f) {
+                // High, clear voices: they carry further than most.
+                Sfx.play(call[0] == com.crownandblade.render.Birds.GULL ? Sfx.Cue.GULL
+                        : call[0] == com.crownandblade.render.Birds.DUCK ? Sfx.Cue.DUCK : Sfx.Cue.EAGLE,
+                        call[3] * (0.15f + 0.85f * (float) Math.sqrt(near)), panOf(call[1], call[2]));
+            }
+        }
+        for (float[] at : birds.drainRings()) {
+            if (earshot(at[0], at[1]) > 0f) {
+                ripples.splash(at[0], at[1], at[2]);
             }
         }
         float[] caw = birds.caw(tpf);
@@ -1625,6 +1648,8 @@ public class BattleState extends BaseAppState {
         footprints.update(tpf, elapsed, snowCover(), falls, settlements, regionState.bands, fauna, dogs, mounts, carts,
                 // From far up a print is less than a pixel, and an army's would crowd out the rest.
                 focus.x, focus.z, Math.min(70f, zoom * 1.4f));
+        beastSounds.setRut(clock.season() == GameClock.Season.AUTUMN && !clock.isPaused()
+                ? 0.45f + 0.55f * Math.max(daylight.night(), daylight.dawn()) : 0f);
         beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);

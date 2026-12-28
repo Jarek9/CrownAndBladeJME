@@ -595,6 +595,9 @@ public final class WorldSprites {
         int dir = Unit.heading(s.turned, s.facing);
         Animals.Anim anim = s.posture == null ? Animals.Anim.IDLE : animOf(s.posture);
         float at = s.posture == null ? 0f : s.posture.at;
+        if (s.roar > 0f && s.stag()) {
+            return sprites.roar(dir, 1f - s.roar / com.crownandblade.audio.BeastSounds.ROAR);
+        }
         return s.wolf ? sprites.wolf(anim, dir, at) : s.deer ? sprites.deer(anim, dir, at, s.stag())
                 : sprites.sheep(anim, dir, at);
     }

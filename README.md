@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update157** (2026-12-28)
+Ostatnia aktualizacja: **update158** (2026-12-28)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Ptaki i zwierzyna (update158)**
+
+- **Mewy, kaczki i orły** (`render/Fowl.java`, rysunek `Animals.fowl`): każde trzymają się swojej okolicy i odzywają się stamtąd, gdzie są. Tylko dla oprawy, nie są zapisywane.
+  - Mewy krążą nad brzegiem morza, lecą za łodzią rybacką i siadają na wodzie albo na plaży.
+  - Kaczki pływają po jeziorach i spokojnych odcinkach rzek, nurkują ogonem do góry, zrywają się, gdy ktoś podejdzie, a na zimę odlatują.
+  - Orzeł szybuje nad wzgórzami za dnia i przy dobrej pogodzie.
+- **Ryk jelenia** (`Animals.roar`, `BeastSounds.roaring`): jesienią ryczy konkretny byk na mapie, z wyciągniętą szyją i parą z pyska, a po kilku sekundach odpowiada mu najbliższy rywal. Najczęściej w nocy i o świcie.
+- Głosy mewy, kaczki, orła i jelenia zniknęły z `audio/Wildlife.java`, które odtwarzało je bez zwierzęcia. Kukułka, dzięcioł, skowronek, kruk i bąk nadal są tylko słyszane.
+
 **Zima (update157)**
 
 - **Ślady na śniegu** (`render/Footprints.java`, `Shaders/Print.*`): buty, kopyta, łapy i koleiny wozów. Zacienienie zagłębienia liczy karta, od strony słońca. Ślad zasypuje się w ok. 7 dni gry, w śnieżycy do 9 razy szybciej, a z odwilżą znika. Pierścień mieści 7000 śladów, najstarsze bledną, zanim zostaną nadpisane. Nie ma ich na wodzie, mostach i na wydeptanych drogach, gdzie leży błoto pośniegowe. Nie są zapisywane.
@@ -490,7 +499,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 **Dźwięk regionu (update153)**
 
 - Nowe tła w `audio/Ambience.java`: PINES (wiatr w iglakach), HEIGHTS (gwizd wiatru na szczytach), BREAKERS (morze bijące o skały zamiast plaży), MEADOW (pszczoły i koniki polne wiosną i latem, za dnia).
-- `audio/Wildlife.java`: głosy zależne od krainy, pory roku, dnia i pogody: kukułka, dzięcioł, skowronek, mewy, orzeł, kruk, osypujące się kamienie, kaczki, bąk, jeleń na rykowisku, skrzypiący konar. Dochodzą z tej strony ekranu, po której leży dana kraina, i milkną w pobliżu bitwy. To tylko dźwięk: ptaków tych nie widać, a ryk jelenia nie pochodzi od konkretnego jelenia na mapie.
+- `audio/Wildlife.java`: głosy zależne od krainy, pory roku, dnia i pogody: kukułka, dzięcioł, skowronek, kruk, osypujące się kamienie, bąk, skrzypiący konar (mewy, orzeł, kaczki i jeleń od update158 mają własne zwierzęta). Dochodzą z tej strony ekranu, po której leży dana kraina, i milkną w pobliżu bitwy. To tylko dźwięk: ptaków tych nie widać, a ryk jelenia nie pochodzi od konkretnego jelenia na mapie.
 - `BattleState.surveyPlace` rozpoznaje w widoku iglaki (`Vegetation.coniferShare`), wysokości, otwarte pola i skalisty brzeg.
 - Echo: zgiełk bitwy wraca od zboczy (tło BATTLE_ROLL). Odbijają się też dźwięki ze środka ekranu, które dotąd echa nie miały, oraz kowadło, rżenie, kogut, kołatka, grzmot i większość nowych głosów. Echo nadal słychać tylko tam, gdzie w pobliżu są strome ściany.
 
@@ -805,7 +814,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update154 | Namioty, pawilon lorda, stos broni i kocioł w obozie, pięć nowych póz przy ogniu, siadanie i wstawanie, zwijanie obozu. |
 | update155 | Taran, drabiny i wspinaczka przy szturmie, wyłomy w palisadzie, brama, wyższe pale ustawione wzdłuż muru. |
 | update156 | Wspólny temat muzyczny, muzyka nocy i niepokoju, płynne przejścia między spokojem a bitwą, pauzy, pętle bez ucięć. |
-| **update157** | Zima: ślady butów, kopyt i kół na śniegu, para z ust, śnieg na namiotach i wozach. |
+| update157 | Zima: ślady butów, kopyt i kół na śniegu, para z ust, śnieg na namiotach i wozach. |
+| **update158** | Widoczne mewy, kaczki i orły z własnymi głosami, ryk konkretnego jelenia na jesieni. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -913,9 +923,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Ptaki i zwierzyna**: widoczne mewy i kaczki, które dotąd tylko słychać, ryk od jelenia, który jest na mapie.
-2. **Praca w wiosce**: płynniejsze przejścia między czynnościami, więcej wariantów ruchu przy tym samym zajęciu.
-3. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
+1. **Praca w wiosce**: płynniejsze przejścia między czynnościami, więcej wariantów ruchu przy tym samym zajęciu.
+2. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
 
 ---
 

@@ -447,7 +447,26 @@ public final class Animals {
      * runs in bounds, all four feet off the ground at the top.
      */
     public static void deer(Raster r, Anim anim, int frame, int direction, boolean stag) {
-        Pose p = pose(DEER, anim, frame, direction);
+        deer(r, pose(DEER, anim, frame, direction), stag, 0);
+    }
+
+    /** Frames of a stag's roar: the head going up and out, three of the call itself, and down again. */
+    public static final int ROAR_FRAMES = 8;
+
+    /** A stag in the rut, neck stretched and mouth open. */
+    public static void roar(Raster r, int frame, int direction) {
+        Pose p = pose(DEER, Anim.IDLE, 0, direction);
+        double k = ease(Math.min((frame + 1) / 3.0, (ROAR_FRAMES - frame) / 3.0));
+        double shake = k >= 1 ? 0.018 * Math.cos(frame * Math.PI) : 0;
+        p.head = p.head.lerp(V.of(0, p.by + 0.52 + shake, 0.80), k);
+        p.look = p.look.lerp(V.of(0, 0.52 + shake * 3, 0.85), k).norm();
+        p.side = V.UP.cross(p.look).norm();
+        p.crown = p.look.cross(p.side).norm();
+        deer(r, p, true, k);
+    }
+
+    /** @param open how wide its mouth is, 0..1 */
+    private static void deer(Raster r, Pose p, boolean stag, double open) {
         // The hind leg's zig-zag is what reads as a deer and not a horse.
         legs(r, p, 0.05, 0.07, 0.03, 0.021, HIDE, HOOF);
         // Body: deep chest, tucked waist.
@@ -462,6 +481,11 @@ public final class Animals {
         r.capsule(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.08)), 0.10, 0.055, HIDE);
         r.ellipsoid(p.w(p.head), p.headAxis(0.06, 0, 0), p.headAxis(0, 0.07, 0), p.headAxis(0, 0, 0.14), HIDE);
         r.sphere(p.onHead(0, 0, 0.13), 0.035, MUZZLE);
+        if (open > 0) {
+            // The jaw dropped, and the rough mane of the season under the throat.
+            r.capsule(p.onHead(0, -0.04, 0.02), p.onHead(0, -0.05 - 0.07 * open, 0.13), 0.032, 0.024, MUZZLE);
+            r.capsule(p.w(p.neck.add(V.of(0, -0.07, 0.03))), p.w(p.head.lerp(p.neck, 0.35).add(V.of(0, -0.05, 0))), 0.09, 0.07, HIDE);
+        }
         for (int e = -1; e <= 1; e += 2) {
             double f = e > 0 ? p.flick : 0;
             r.capsule(p.onHead(e * 0.05, 0.06, -0.06), p.onHead(e * (0.15 - 0.05 * f), 0.12, -0.09 + 0.10 * f),
@@ -1090,5 +1114,167 @@ public final class Animals {
         V bill = peck ? V.of(0, 0.015, 0.2) : head.add(V.of(0, -0.01, crow ? 0.1 : 0.08));
         r.capsule(w.apply(head.add(V.of(0, 0, 0.03))), w.apply(bill), 0.018 * k, 0.005 * k,
                 crow ? BILL_BLACK : BILL_YELLOW);
+    }
+
+    // ----------------------------------------------------- gulls, ducks, eagles
+
+    /** The bigger birds, each a creature of its own country. */
+    public enum Fowl {
+        GULL, DRAKE, DUCK, EAGLE;
+
+        /** Half the span of its wings, in world units; the measure of its canvas. */
+        public double reach() {
+            return this == EAGLE ? 1.30 : this == GULL ? 0.78 : 0.56;
+        }
+    }
+
+    /** Frames of a fowl: the beat, a glide, and what it does when it is down; an eagle leans to either side instead. */
+    public static final int FOWL_BEAT = 10, FOWL_GLIDE = 10, FOWL_AFLOAT = 11, FOWL_LOOKS = 12, FOWL_STANDS = 13,
+            FOWL_PREENS = 14, FOWL_CALLS = 15, FOWL_FRAMES = 16;
+    /** A duck feeding with its tail in the air, its feet paddling. */
+    public static final int FOWL_DABBLES = 13;
+    public static final int EAGLE_LEFT = 11, EAGLE_RIGHT = 12, EAGLE_FRAMES = 13;
+
+    private static final Mat GULL_WHITE = Mat.of(0xEDEEF0), GULL_GREY = Mat.of(0x9AA6B2), GULL_TIP = Mat.of(0x24262C);
+    private static final Mat GULL_BILL = Mat.of(0xD8A828), GULL_LEG = Mat.of(0xC98A70), FOWL_EYE = Mat.of(0x101014);
+    private static final Mat DRAKE_BODY = Mat.of(0xA8A49C), DRAKE_WING = Mat.of(0x7E7468), DRAKE_HEAD = Mat.of(0x1E5A3C);
+    private static final Mat DRAKE_BREAST = Mat.of(0x5E3626), DUCK_BILL = Mat.of(0xB8A040), SPECULUM = Mat.of(0x3A56A0);
+    private static final Mat DUCK_BROWN = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double k = 1.0 + 0.28 * Math.sin(x * 61 + Math.sin(z * 47) * 2) * Math.sin(z * 53 + y * 31);
+        out[0] = 0.47 * k;
+        out[1] = 0.35 * k;
+        out[2] = 0.23 * k;
+    });
+    private static final Mat DUCK_WING = Mat.of(0x5E4834);
+    private static final Mat EAGLE_BROWN = Mat.of(0x4E3622), EAGLE_WING = Mat.of(0x3C2A1C), EAGLE_TIP = Mat.of(0x1E1712);
+    private static final Mat EAGLE_NAPE = Mat.of(0xA87C42), EAGLE_BILL = Mat.of(0xC8A440);
+
+    /** One of the {@link Fowl}, in the air (drawn {@link #BIRD_FLY_Y} over its anchor), afloat or on its feet. */
+    public static void fowl(Raster r, Fowl kind, int frame, int direction) {
+        V fwd = View.facing(direction), left = V.UP.cross(fwd).norm();
+        java.util.function.Function<V, V> w = p -> left.mul(p.x).add(V.UP, p.y).add(fwd, p.z);
+        boolean gull = kind == Fowl.GULL, eagle = kind == Fowl.EAGLE, drake = kind == Fowl.DRAKE;
+        Mat body = gull ? GULL_WHITE : eagle ? EAGLE_BROWN : drake ? DRAKE_BODY : DUCK_BROWN;
+        Mat wing = gull ? GULL_GREY : eagle ? EAGLE_WING : drake ? DRAKE_WING : DUCK_WING;
+        Mat head = gull ? GULL_WHITE : eagle ? EAGLE_NAPE : drake ? DRAKE_HEAD : DUCK_BROWN;
+        Mat bill = gull ? GULL_BILL : eagle ? EAGLE_BILL : DUCK_BILL;
+        double big = eagle ? 1.55 : gull ? 1.0 : 0.95;
+        r.castShadow = false;
+        if (frame <= FOWL_GLIDE || eagle) {
+            aloft(r, w, kind, frame, body, wing, head, bill, big);
+            r.castShadow = true;
+            return;
+        }
+        if (!gull && frame >= FOWL_DABBLES) {
+            // Tail up, head under: only the after half shows, tipping as it paddles.
+            double tip = 0.05 * (frame - FOWL_DABBLES - 1);
+            V rump = V.of(0, 0.27, -0.04 + tip), root = V.of(0, 0.02, 0.05);
+            r.capsule(w.apply(root), w.apply(root.lerp(rump, 0.6)), 0.115, 0.085, body);
+            r.capsule(w.apply(root.lerp(rump, 0.6)), w.apply(rump), 0.085, 0.02, drake ? GULL_TIP : wing);
+            for (int e = -1; e <= 1; e += 2) {
+                double kick = 0.03 * Math.cos((frame + (e > 0 ? 1 : 0)) * Math.PI);
+                r.capsule(w.apply(V.of(e * 0.06, 0.12, -0.10)), w.apply(V.of(e * 0.08, 0.10 + kick, -0.20)), 0.012, 0.020, BILL_YELLOW);
+            }
+            r.castShadow = true;
+            return;
+        }
+        boolean stands = gull && frame >= FOWL_STANDS;
+        double y = stands ? 0.27 : 0.08;
+        if (stands) {
+            for (int e = -1; e <= 1; e += 2) {
+                r.capsule(w.apply(V.of(e * 0.045, y - 0.05, 0)), w.apply(V.of(e * 0.05, 0.01, 0.02)), 0.012, 0.012, GULL_LEG);
+            }
+        }
+        r.ellipsoid(w.apply(V.of(0, y + 0.03, 0)), w.apply(V.of(0.115, 0, 0)), w.apply(V.of(0, 0.105, 0.01)),
+                w.apply(V.of(0, 0.03, 0.27)), body);
+        if (drake) {
+            r.sphere(w.apply(V.of(0, y + 0.04, 0.17)), 0.095, DRAKE_BREAST);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(w.apply(V.of(e * 0.075, y + 0.075, -0.06)), w.apply(V.of(0.045, 0, 0)), w.apply(V.of(0, 0.065, 0)),
+                    w.apply(V.of(0, 0.015, 0.22)), wing);
+            if (gull) {
+                r.capsule(w.apply(V.of(e * 0.045, y + 0.09, -0.24)), w.apply(V.of(e * 0.02, y + 0.10, -0.37)), 0.028, 0.008, GULL_TIP);
+            } else {
+                r.sphere(w.apply(V.of(e * 0.108, y + 0.07, -0.13)), 0.030, SPECULUM);
+            }
+        }
+        r.capsule(w.apply(V.of(0, y + 0.07, -0.22)), w.apply(V.of(0, y + 0.10, -0.34)), 0.05, 0.02, gull ? GULL_WHITE : drake ? GULL_TIP : wing);
+        // The head: level, turned aside, down in the back feathers, or thrown up to cry.
+        double turn = frame == FOWL_LOOKS ? 0.9 : frame == FOWL_PREENS ? 2.4 : 0;
+        V neck = V.of(0, y + 0.10, 0.17);
+        V at = frame == FOWL_PREENS ? V.of(0.05, y + 0.18, 0.10) : frame == FOWL_CALLS ? V.of(0, y + 0.27, 0.27)
+                : V.of(0, y + (gull ? 0.23 : 0.25), 0.22);
+        V look = V.of(Math.sin(turn), frame == FOWL_CALLS ? 0.75 : -0.12, Math.cos(turn)).norm();
+        r.capsule(w.apply(neck), w.apply(at), 0.065, 0.050, head);
+        if (drake) {
+            r.sphere(w.apply(neck.lerp(at, 0.30)), 0.068, GULL_WHITE);
+        }
+        r.sphere(w.apply(at), 0.066, head);
+        r.capsule(w.apply(at.add(look, 0.04)), w.apply(at.add(look, gull ? 0.155 : 0.17)), gull ? 0.022 : 0.030, gull ? 0.010 : 0.026, bill);
+        V side = V.UP.cross(look).norm();
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(w.apply(at.add(look, 0.035).add(side, e * 0.05).add(V.UP, 0.018)), 0.013, FOWL_EYE);
+        }
+        r.castShadow = true;
+    }
+
+    private static void aloft(Raster r, java.util.function.Function<V, V> w, Fowl kind, int frame, Mat body, Mat wing,
+                              Mat head, Mat bill, double big) {
+        boolean gull = kind == Fowl.GULL, eagle = kind == Fowl.EAGLE;
+        boolean beats = frame < FOWL_BEAT;
+        double ph = frame / (double) FOWL_BEAT * 2 * Math.PI;
+        double y = BIRD_FLY_Y - (beats ? 0.03 * big * Math.sin(ph) : 0);
+        double lean = eagle && frame == EAGLE_LEFT ? -0.42 : eagle && frame == EAGLE_RIGHT ? 0.42 : 0;
+        r.ellipsoid(w.apply(V.of(0, y, 0)), w.apply(V.of(0.085 * big, 0, 0)), w.apply(V.of(0, 0.075 * big, 0)),
+                w.apply(V.of(0, 0, 0.24 * big)), body);
+        // A duck flies with its neck stretched out before it.
+        double reach = gull ? 0.25 : eagle ? 0.24 * big : 0.36;
+        r.capsule(w.apply(V.of(0, y, 0.14 * big)), w.apply(V.of(0, y + 0.02, reach)), 0.055 * big, 0.045 * big, head);
+        r.sphere(w.apply(V.of(0, y + 0.02, reach)), 0.055 * big, head);
+        r.capsule(w.apply(V.of(0, y + 0.015, reach + 0.04 * big)), w.apply(V.of(0, y - (eagle ? 0.03 : 0), reach + 0.12 * big)),
+                0.022 * big, 0.010 * big, bill);
+        // The tail, a fan; an eagle's broad and long.
+        double fan = eagle ? 0.17 : gull ? 0.09 : 0.06, back = eagle ? 0.62 : 0.36;
+        V root = V.of(0, y, -0.18 * big);
+        blade(r, w, root, V.of(-fan, y, -back), V.of(fan, y, -back), eagle ? EAGLE_TIP : gull ? GULL_WHITE : wing);
+        for (int e = -1; e <= 1; e += 2) {
+            double a1, a2;
+            if (beats) {
+                a1 = 0.10 + (eagle ? 0.50 : gull ? 0.58 : 0.72) * Math.sin(ph);
+                a2 = a1 + (gull ? 0.62 : 0.45) * Math.sin(ph - 1.0) - (gull ? 0.10 : 0);
+            } else {
+                // Gulls sail on wings arched like a bow, eagles on a shallow V.
+                a1 = gull ? 0.26 : 0.13;
+                a2 = gull ? -0.14 : eagle ? 0.20 : 0.05;
+            }
+            a1 += e * lean;
+            a2 += e * lean;
+            double span1 = kind.reach() * (gull ? 0.40 : 0.48), span2 = kind.reach() * (gull ? 0.52 : 0.44);
+            double chord = eagle ? 0.40 : gull ? 0.17 : 0.18, sweep = gull ? 0.10 : 0.03;
+            V sf = V.of(e * 0.05 * big, y + 0.03, chord * 0.55), sb = V.of(e * 0.05 * big, y + 0.02, -chord * 0.45);
+            V in = V.of(e * Math.cos(a1), Math.sin(a1), 0).mul(span1), out = V.of(e * Math.cos(a2), Math.sin(a2), 0).mul(span2);
+            V ef = sf.add(in).add(V.of(0, 0, gull ? 0.05 : 0.01)), eb = sb.add(in).add(V.of(0, 0, gull ? 0.03 : 0));
+            V tf = ef.add(out).add(V.of(0, 0, -sweep * 1.7)), tb = eb.add(out).add(V.of(0, 0, gull ? -0.10 : 0.02));
+            // The outer hand: dark at the end in gulls and eagles.
+            double dark = gull ? 0.66 : eagle ? 0.45 : 1;
+            V mf = ef.lerp(tf, dark), mb = eb.lerp(tb, dark);
+            blade(r, w, sf, ef, eb, wing);
+            blade(r, w, sf, eb, sb, wing);
+            blade(r, w, ef, mf, mb, wing);
+            blade(r, w, ef, mb, eb, wing);
+            if (gull) {
+                blade(r, w, mf, tf, mb, GULL_TIP);
+            } else if (eagle) {
+                // Spread fingers.
+                for (int i = 0; i < 5; i++) {
+                    V a = mf.lerp(mb, i / 5.0), b = mf.lerp(mb, (i + 0.9) / 5.0);
+                    V tip = tf.lerp(tb, i / 4.0).add(V.of(0, 0.03, 0.05 - 0.05 * i));
+                    blade(r, w, a, tip, b, EAGLE_TIP);
+                }
+            } else {
+                blade(r, w, eb.lerp(sb, 0.6), eb, eb.lerp(ef, 0.3), SPECULUM);
+            }
+        }
     }
 }

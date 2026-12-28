@@ -4,14 +4,14 @@ import com.crownandblade.core.GameClock;
 import java.util.Random;
 
 /**
- * The voices that belong to a kind of country: gulls on a shore, a cuckoo and
- * a woodpecker in a wood, a lark over the fields, an eagle and a rattle of
- * stones up on the heights, ducks and a bittern in a fen, a stag in autumn.
+ * The voices that belong to a kind of country: a cuckoo and a woodpecker in a
+ * wood, a lark over the fields, a rattle of stones up on the heights, a
+ * bittern in a fen.
  *
  * Each is heard only where its country is in view, in its own season and
  * hour, from the side of the screen where that country lies. They are not
  * creatures of the world, only what the ear expects of the place; the sheep,
- * the wolves and the crows that are there sound for themselves.
+ * the stags, the crows, the gulls and ducks that are there sound for themselves.
  */
 final class Wildlife {
 
@@ -25,13 +25,9 @@ final class Wildlife {
         CUCKOO(Sfx.Cue.CUCKOO, WOOD, 11f, 26f),
         WOODPECKER(Sfx.Cue.WOODPECKER, WOOD, 12f, 30f),
         LARK(Sfx.Cue.LARK, OPEN, 13f, 28f),
-        GULL(Sfx.Cue.GULL, SHORE, 5f, 14f),
-        EAGLE(Sfx.Cue.EAGLE, HEIGHT, 15f, 34f),
         RAVEN(Sfx.Cue.RAVEN, PINE, 14f, 34f),
         SCREE(Sfx.Cue.SCREE, HEIGHT, 20f, 46f),
-        DUCK(Sfx.Cue.DUCK, FEN, 9f, 22f),
         BITTERN(Sfx.Cue.BITTERN, FEN, 13f, 28f),
-        STAG(Sfx.Cue.STAG, WOOD, 18f, 40f),
         CREAK(Sfx.Cue.BOUGH, PINE, 10f, 26f);
 
         final Sfx.Cue cue;
@@ -99,7 +95,7 @@ final class Wildlife {
     private static float mood(Voice v, GameClock.Season season, float night, float dawn, boolean rain, boolean snow,
                               float wind) {
         boolean spring = season == GameClock.Season.SPRING, summer = season == GameClock.Season.SUMMER;
-        boolean autumn = season == GameClock.Season.AUTUMN, winter = season == GameClock.Season.WINTER;
+        boolean winter = season == GameClock.Season.WINTER;
         float day = 1f - night, fair = rain || snow ? 0f : 1f;
         switch (v) {
             case CUCKOO:
@@ -108,20 +104,12 @@ final class Wildlife {
                 return fair * day * (spring ? 1f : winter ? 0.45f : 0.3f);
             case LARK:
                 return fair * Math.max(day * (spring ? 1f : summer ? 0.6f : 0f), spring || summer ? dawn : 0f);
-            case GULL:
-                return Math.max(0.1f, day) * (snow ? 0.3f : 1f);
-            case EAGLE:
-                return fair * day * (winter ? 0.4f : 1f);
             case RAVEN:
                 return day * (rain ? 0.4f : winter ? 1f : 0.6f);
             case SCREE:
                 return snow ? 0.2f : 0.6f + (rain ? 0.4f : 0f);
-            case DUCK:
-                return winter ? 0.2f : 0.3f + 0.7f * day;
             case BITTERN:
                 return spring || summer ? Math.max(dawn, Math.max(0.15f, night) * fair) : 0f;
-            case STAG:
-                return autumn ? 0.45f + 0.55f * Math.max(night, dawn) : 0f;
             case CREAK:
             default:
                 return Math.max(0f, Math.min(1f, (wind - 0.25f) * 1.8f)) + (snow ? 0.4f : 0f);
