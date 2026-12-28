@@ -3842,6 +3842,16 @@ public class BattleState extends BaseAppState {
         if (loudest(Sfx.Cue.SAW, worldSprites.drainStrokes(), strokeGap)) {
             strokeGap = 0.4f;
         }
+        for (float[] at : worldSprites.drainWalls()) {
+            float near = ear.near(at[0], at[1]);
+            if (at[2] == 2f) {
+                Sfx.play(Sfx.Cue.THUD, near * 0.5f, ear.pan(at[0], at[1]));
+                continue;
+            }
+            Sfx.play(at[2] == 0f ? Sfx.Cue.RAM : Sfx.Cue.SNAP, near, ear.pan(at[0], at[1]));
+            debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, at[0], at[1], 1.3f, at[2] == 0f ? 7 : 22);
+            dust.puff(at[0], at[1], at[2] == 0f ? 5 : 12);
+        }
         if (loudest(Sfx.Cue.CANVAS, worldSprites.drainCampWork(), canvasGap)) {
             canvasGap = 0.5f;
         }

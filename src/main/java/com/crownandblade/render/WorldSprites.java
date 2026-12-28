@@ -679,6 +679,8 @@ public final class WorldSprites {
             glow.begin(viewX, viewZ);
         }
 
+        walls.update(settlements, bands, map, Math.min(0.25f, gameSeconds));
+        gameSeconds = 0f;
         for (float[] d : settlements.deposits()) {
             if (!seen(d[0], d[1], 4f)) {
                 continue;
@@ -1010,22 +1012,44 @@ public final class WorldSprites {
         return t * t * (3f - 2f * t);
     }
 
+    private final Walls walls = new Walls();
+    private float gameSeconds;
+
+    /** What was heard at the palisades since the last call: {x, z, kind}, see Walls. */
+    public List<float[]> drainWalls() {
+        return walls.drain();
+    }
+
     private void palisade(BattleMap map, Settlement s) {
-        if (s.palisade <= 0f) {
+        Walls.Ring w = walls.of(s);
+        if (w == null) {
             return;
         }
-        float r = s.radius + 3.5f;
-        int total = Math.max(12, Math.round((float) (Math.PI * 2 * r) / 1.25f));
-        int built = Math.round(total * s.palisade);
-        double gate = s.id * 2.3;
-        for (int i = 0; i < built; i++) {
-            double a = gate + Math.PI * 2 * (i + 2) / (total + 2);
-            float x = s.x + (float) Math.cos(a) * r;
-            float z = s.z + (float) Math.sin(a) * r;
-            if (map.isWater(Math.round(x), Math.round(z))) {
+        for (int i = 0; i < w.state.length; i++) {
+            if (w.state[i] == Walls.OPEN) {
                 continue;
             }
-            batch.add(sprites.stakes(i + s.id), x, map.elevationAt(x, z), z, 1f, Sprites.SCENERY, LIFT_SMALL);
+            double a = w.angle(i);
+            float x = s.x + (float) Math.cos(a) * w.r, z = s.z + (float) Math.sin(a) * w.r;
+            batch.add(sprites.stakes(i + s.id, Unit.direction((float) -Math.sin(a), (float) Math.cos(a)), w.state[i] == Walls.BROKEN),
+                    x, map.elevationAt(x, z), z, 1f, Sprites.SCENERY, LIFT_SMALL);
+        }
+        if (s.palisade >= 0.5f) {
+            double a = w.gate();
+            float x = s.x + (float) Math.cos(a) * w.r, z = s.z + (float) Math.sin(a) * w.r;
+            if (!map.isWater(Math.round(x), Math.round(z))) {
+                batch.add(sprites.palisadeGate(Unit.direction((float) -Math.sin(a), (float) Math.cos(a)), w.shut()),
+                        x, map.elevationAt(x, z), z, 1f, Sprites.SCENERY, LIFT_SMALL);
+            }
+        }
+        for (Walls.Ladder l : w.ladders) {
+            batch.add(sprites.ladder(l.dir), l.x, map.elevationAt(l.x, l.z), l.z, 0.75f + 0.25f * l.seen,
+                    1f, 1f, 1f, Math.max(0f, l.seen), LIFT_SMALL + 0.1f);
+        }
+        if (w.ram != null) {
+            Walls.Ram m = w.ram;
+            batch.add(sprites.ram(m.dir, m.striking ? m.swing : -1f, m.rolled / 0.66f), m.x, map.elevationAt(m.x, m.z), m.z,
+                    1.15f, 1f, 1f, 1f, Math.max(0f, m.seen), LIFT_FIGURE);
         }
     }
 
@@ -1185,6 +1209,8 @@ public final class WorldSprites {
     /** Whether the game stands still, and how fast it goes: camps are pitched by its clock when that is fast. */
     public void setPace(float gameDays, float seconds) {
         halted = gameDays <= 0f;
+        // A day is eight seconds at the slowest pace.
+        gameSeconds = Math.max(0f, gameDays * 8f);
         pace = seconds <= 0f ? 1f : Math.max(1f, gameDays * 8f / seconds);
     }
 
@@ -1284,7 +1310,20 @@ public final class WorldSprites {
             }
             u.flash = Math.max(0f, u.flash - 0.18f);
         }
-        batch.add(frameOf(u), px, py, pz, FIGURE_SCALE,
+        Frame shown = null;
+        Walls.Over over = u.alive() && !(u instanceof Warband.Captain) ? walls.of(u) : null;
+        if (over != null) {
+            px += over.dx;
+            pz += over.dz;
+            py += over.up;
+            if (over.over >= 0f && !u.showsReaction()) {
+                Figure.Body body = u instanceof Settlement.Villager ? Figure.Body.MAN
+                        : u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak ? Figure.Body.CLOAKED : Figure.Body.SOLDIER;
+                shown = sprites.figure(body, Figure.Item.NONE).frame(Figure.Anim.CLIMB, Unit.heading(u.turned, u.facing),
+                        over.over * Figure.Anim.CLIMB.frames);
+            }
+        }
+        batch.add(shown != null ? shown : frameOf(u), px, py, pz, FIGURE_SCALE,
                 colour.r, colour.g, colour.b, a, LIFT_FIGURE);
     }
 

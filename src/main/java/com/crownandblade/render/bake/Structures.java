@@ -1863,30 +1863,145 @@ public final class Structures {
     private static final Mat LASHING = Mat.of(0x6A5434);
 
     /** Number of stake clusters baked; drawn in turn round a village. */
-    public static final int STAKE_VARIANTS = 4;
+    public static final int STAKE_VARIANTS = 3;
+    /** Ways a run of stakes can lie, an eighth of a turn apart. */
+    public static final int STAKE_WAYS = 4;
 
     /**
      * A short run of palisade: four sharpened logs side by side, lashed
      * together near the top, a little uneven. Drawn every couple of strides
-     * round a village they read as one wall.
+     * round a village, each turned along the ring, they read as one wall.
+     *
+     * @param broken snapped off low, the tops lying about
      */
-    public static void stakes(Raster r, int variant) {
+    public static void stakes(Raster r, int variant, int way, boolean broken) {
         r.ink = 0.6;
         java.util.Random rng = new java.util.Random(variant * 7919L + 3);
-        V across = View.RIGHT;
+        V across = View.facing(way), out = V.UP.cross(across).norm();
         for (int i = 0; i < 4; i++) {
-            double off = (i - 1.5) * 0.30;
-            double h = 1.7 + rng.nextDouble() * 0.35;
-            double lean = (rng.nextDouble() - 0.5) * 0.08;
+            double off = (i - 1.5) * 0.31;
+            double h = 2.15 + rng.nextDouble() * 0.35;
+            double lean = (rng.nextDouble() - 0.5) * 0.10;
             V base = across.mul(off);
+            if (broken) {
+                double left = 0.25 + 0.45 * rng.nextDouble();
+                V stub = base.add(V.UP, left).add(out, 0.12 * (rng.nextDouble() - 0.5));
+                r.capsule(base, stub, 0.155, 0.14, STAKE);
+                r.capsule(stub, stub.add(V.UP, 0.16).add(across, 0.05), 0.09, 0.01, STAKE_TIP);
+                V lies = base.add(out, 0.55 + 0.35 * i * (i % 2 == 0 ? 1 : -1)).add(V.UP, 0.13);
+                V end = lies.add(out, (i % 2 == 0 ? 1 : -1) * 1.0).add(across, 0.7 * (rng.nextDouble() - 0.5));
+                r.capsule(lies, end, 0.13, 0.12, STAKE);
+                r.capsule(end, end.add(end.sub(lies).norm(), 0.26), 0.12, 0.01, STAKE_TIP);
+                continue;
+            }
             V top = base.add(V.UP, h).add(across, lean);
-            r.capsule(base, top, 0.14, 0.12, STAKE);
-            r.capsule(top, top.add(V.UP, 0.28), 0.12, 0.01, STAKE_TIP);
+            r.capsule(base, top, 0.155, 0.135, STAKE);
+            r.capsule(top, top.add(V.UP, 0.30), 0.135, 0.01, STAKE_TIP);
         }
-        V a = across.mul(-0.55).add(V.UP, 1.35);
-        V b = across.mul(0.55).add(V.UP, 1.35);
-        r.capsule(a, b, 0.04, LASHING);
-        r.capsule(a.add(V.UP, -0.9), b.add(V.UP, -0.9), 0.04, LASHING);
+        if (!broken) {
+            for (int e = -1; e <= 1; e += 2) {
+                V a = across.mul(-0.62).add(out, e * 0.13), b = across.mul(0.62).add(out, e * 0.13);
+                r.capsule(a.add(V.UP, 1.75), b.add(V.UP, 1.75), 0.045, LASHING);
+                r.capsule(a.add(V.UP, 0.65), b.add(V.UP, 0.65), 0.045, LASHING);
+            }
+        }
+    }
+
+    /** The gate in a palisade: two stout posts, a beam over them, and its leaves shut or folded back. */
+    public static void palisadeGate(Raster r, int way, boolean shut) {
+        r.ink = 0.6;
+        V across = View.facing(way), out = V.UP.cross(across).norm();
+        Mat plank = planks(0x8A6440, 0.16);
+        for (int e = -1; e <= 1; e += 2) {
+            V foot = across.mul(e * 1.45);
+            r.capsule(foot, foot.add(V.UP, 3.35), 0.20, 0.18, STAKE);
+            r.capsule(foot.add(V.UP, 3.35), foot.add(V.UP, 3.70), 0.18, 0.02, STAKE_TIP);
+            V mid = shut ? across.mul(e * 0.66).add(V.UP, 1.12) : across.mul(e * 1.40).add(out, 0.62).add(V.UP, 1.12);
+            V wide = shut ? across.mul(0.62) : out.mul(0.62), thick = shut ? out.mul(0.06) : across.mul(0.06);
+            r.box(mid, wide, V.UP.mul(1.02), thick, plank);
+            for (int k = -1; k <= 1; k += 2) {
+                V bar = mid.add(V.UP, k * 0.62);
+                r.box(bar, wide.mul(0.98), V.UP.mul(0.075), thick.mul(1.9), LASHING);
+            }
+        }
+        V a = across.mul(-1.6).add(V.UP, 2.95), b = across.mul(1.6).add(V.UP, 2.95);
+        r.capsule(a, b, 0.14, STAKE);
+        r.capsule(a.add(V.UP, 0.26), b.add(V.UP, 0.26), 0.11, STAKE);
+    }
+
+    /** A scaling ladder: its foot at the origin, leaning the way it faces against stakes a stride and a half off. */
+    public static void ladder(Raster r, int direction) {
+        r.ink = 0.5;
+        V f = View.facing(direction), l = V.UP.cross(f).norm();
+        Mat pole = Mat.of(0xA07C4C), rung = Mat.of(0x86643A);
+        V top = f.mul(1.42).add(V.UP, 3.05);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(l.mul(e * 0.30), top.add(l, e * 0.24), 0.050, 0.042, pole);
+        }
+        for (int i = 1; i < 9; i++) {
+            V mid = top.mul(i / 9.0);
+            double w = 0.31 - 0.06 * i / 9.0;
+            r.capsule(mid.add(l, -w), mid.add(l, w), 0.032, rung);
+        }
+    }
+
+    /** Pictures of a ram: its wheels from spoke to spoke, then one swing of the log. */
+    public static final int RAM_ROLL = 3, RAM_SWING = 9;
+
+    /**
+     * A ram: an iron-shod trunk slung from ropes under a roof of raw hides on
+     * four solid wheels. Its men are inside, and only their feet are seen.
+     */
+    public static void ram(Raster r, int frame, int direction) {
+        r.ink = 0.55;
+        V f = View.facing(direction), l = V.UP.cross(f).norm();
+        boolean rolling = frame < RAM_ROLL;
+        double t = rolling ? 0 : (frame - RAM_ROLL) / (double) RAM_SWING;
+        // Drawn slowly back, let go, and home at two thirds.
+        double swing = rolling ? 0 : t < 0.45 ? -0.62 * Math.sin(t / 0.45 * Math.PI / 2)
+                : t < 0.66 ? -0.62 + 1.12 * Math.pow((t - 0.45) / 0.21, 1.6) : 0.50 * (1 - (t - 0.66) / 0.34);
+        Mat beam = Mat.of(0x6E4E30), hide = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double k = 0.88 + 0.12 * Math.sin(x * 3.1 + y * 2.2) * Math.sin(z * 2.7 - y * 1.3);
+            double patch = Math.sin(x * 1.7 + 2) * Math.sin(z * 1.9 + 1) > 0.1 ? 1 : 0.80;
+            out[0] = 0.56 * k * patch;
+            out[1] = 0.41 * k * patch;
+            out[2] = 0.27 * k * patch;
+        });
+        double turn = rolling ? frame / (double) RAM_ROLL : 0;
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = -1; k <= 1; k += 2) {
+                V hub = local(l, f, e * 0.98, 0.42, k * 1.05);
+                r.ellipsoid(hub, l.mul(0.09), V.UP.mul(0.42), f.mul(0.42), beam.shade(1.15));
+                r.ellipsoid(hub.add(l, e * 0.05), l.mul(0.08), V.UP.mul(0.13), f.mul(0.13), Mat.of(0x3A3430));
+                for (int q = 0; q < 2; q++) {
+                    double a = (turn + q) * Math.PI / 2 + 0.4;
+                    V arm = V.UP.mul(Math.cos(a) * 0.36).add(f, Math.sin(a) * 0.36);
+                    r.capsule(hub.add(l, e * 0.08).sub(arm), hub.add(l, e * 0.08).add(arm), 0.045, beam.shade(0.7));
+                }
+                r.capsule(local(l, f, e * 0.82, 0.5, k * 1.25), local(l, f, e * 0.74, 1.75, k * 1.20), 0.075, beam);
+                // Feet, stepping as it rolls and braced as it strikes.
+                double step = rolling ? 0.22 * Math.sin((turn + (e * k + 1) / 4.0) * Math.PI * 2) : 0.14 * k;
+                r.capsule(local(l, f, e * 0.45, 0.10, k * 0.5 + step), local(l, f, e * 0.45, 0.85, k * 0.5), 0.09, Mat.of(0x4A3C30));
+                r.capsule(local(l, f, e * 0.45, 0.07, k * 0.5 + step), local(l, f, e * 0.45, 0.06, k * 0.5 + step + 0.22), 0.075, Mat.of(0x2E2620));
+            }
+            r.capsule(local(l, f, e * 0.84, 0.50, -1.45), local(l, f, e * 0.84, 0.50, 1.45), 0.085, beam);
+        }
+        for (int i = 0; i < 6; i++) {
+            double z0 = -1.55 + i * 3.1 / 6, z1 = z0 + 3.1 / 6 + 0.02;
+            for (int e = -1; e <= 1; e += 2) {
+                double sag = 0.05 * (i % 2);
+                V a0 = local(l, f, 0, 2.55, z0), a1 = local(l, f, 0, 2.55, z1);
+                V b0 = local(l, f, e * 1.18, 1.38 - sag, z0), b1 = local(l, f, e * 1.18, 1.38 - sag, z1);
+                r.quad(a0, a1, b1, b0, i % 2 == 0 ? hide : hide.shade(0.9));
+            }
+        }
+        r.capsule(local(l, f, 0, 2.57, -1.62), local(l, f, 0, 2.57, 1.62), 0.06, beam);
+        double y = 0.98 + 0.10 * swing * swing;
+        r.capsule(local(l, f, 0, y, -1.7 + swing), local(l, f, 0, y, 2.0 + swing), 0.21, 0.19, Mat.of(0x7A5A3A));
+        r.capsule(local(l, f, 0, y, 1.80 + swing), local(l, f, 0, y, 2.18 + swing), 0.24, 0.17, Mat.metal(0x5A5E64));
+        for (int k = -1; k <= 1; k += 2) {
+            r.capsule(local(l, f, 0, 2.45, k * 0.95), local(l, f, 0, y + 0.2, k * 0.95 + swing), 0.028, ROPE);
+        }
     }
 
     // ------------------------------------------------- what is left behind

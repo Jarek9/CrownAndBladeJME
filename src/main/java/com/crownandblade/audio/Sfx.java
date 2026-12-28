@@ -94,7 +94,9 @@ public final class Sfx {
         /** A bough groaning in the wind. */
         BOUGH,
         /** Canvas shaken out and drawn tight, and a mallet on a peg. */
-        CANVAS
+        CANVAS,
+        /** A ram against a palisade: the boom of the trunk, and the stakes jumping in their holes. */
+        RAM
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -260,6 +262,7 @@ public final class Sfx {
             case BELL:
             case SHIELD:
             case TREE_FALL:
+            case RAM:
             case ANVIL:
             case NEIGH:
             case COCK:
@@ -584,6 +587,7 @@ public final class Sfx {
             case STAG:
             case BOUGH:
             case CANVAS:
+            case RAM:
                 return 0.05f;
             case MULE_BELL:
                 return 0.012f;
@@ -667,6 +671,7 @@ public final class Sfx {
             case STAG:
             case BOUGH:
             case CANVAS:
+            case RAM:
             case SAW:
             case BARK:
             case THUD:
@@ -807,6 +812,8 @@ public final class Sfx {
                 return 0.11f;
             case CANVAS:
                 return 0.15f;
+            case RAM:
+                return 0.46f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -1206,6 +1213,21 @@ public final class Sfx {
                 Synth.bandPass(low, 270, 4);
                 Synth.mix(s, low, 0, 1.1);
                 Synth.reverb(s, 0.7, 0.5, 0.25, false);
+                return s;
+            }
+
+            case RAM: {
+                s = Synth.buffer(1.3);
+                Synth.drum(s, 0.0, 58 + 6 * take, 0.95, 0.16, 0.8, 41 + take);
+                knock(s, 0.004, 128 + 10 * take, 0.85, 0.060);
+                knock(s, 0.010, 262, 0.40, 0.030);
+                Synth.tone(s, 0.0, 0.10, 1, 0.45, Synth.Wave.NOISE, 0.0005, 0.012);
+                // The stakes jump and settle, one after another.
+                for (int k = 0; k < 7; k++) {
+                    knock(s, 0.07 + 0.055 * k + 0.02 * r.nextDouble(), 190 + 130 * r.nextDouble(), 0.30 * Math.pow(0.80, k), 0.018);
+                }
+                Synth.lowPass(s, 3000);
+                Synth.reverb(s, 0.6, 0.6, 0.16, false);
                 return s;
             }
 

@@ -403,8 +403,26 @@ public final class Sprites {
         return sheets.get("sheep")[beast(anim.ordinal(), anim, direction, time)];
     }
 
-    public Frame stakes(int variant) {
-        return sheets.get("stakes")[Math.floorMod(variant, Structures.STAKE_VARIANTS)];
+    /** A run of palisade lying along {@code direction}, whole or broken down. */
+    public Frame stakes(int variant, int direction, boolean broken) {
+        return sheets.get("stakes")[((broken ? 1 : 0) * Structures.STAKE_WAYS + (direction & 3)) * Structures.STAKE_VARIANTS
+                + Math.floorMod(variant, Structures.STAKE_VARIANTS)];
+    }
+
+    /** The gate in it. */
+    public Frame palisadeGate(int direction, boolean shut) {
+        return sheets.get("gate")[(shut ? 1 : 0) * Structures.STAKE_WAYS + (direction & 3)];
+    }
+
+    public Frame ladder(int direction) {
+        return sheets.get("ladder")[direction & 7];
+    }
+
+    /** A ram: {@code swing} counts its blows while it strikes, below 0 it rolls and {@code rolled} counts quarter turns. */
+    public Frame ram(int direction, float swing, float rolled) {
+        int f = swing < 0f ? Math.floorMod((int) Math.floor(rolled * Structures.RAM_ROLL), Structures.RAM_ROLL)
+                : Structures.RAM_ROLL + (int) ((swing - Math.floor(swing)) * Structures.RAM_SWING);
+        return sheets.get("ram")[(direction & 7) * (Structures.RAM_ROLL + Structures.RAM_SWING) + f];
     }
 
     /** Broken gear on a battlefield, past picking up; kinds as in Battlefield. */
@@ -540,7 +558,7 @@ public final class Sprites {
 
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
             "styled", "hall", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
-            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "stump", "bones", "stubble", "stook"));
+            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook"));
 
     /**
      * The instance colour of whatever gathers snow: a red below zero, which
@@ -704,6 +722,7 @@ public final class Sprites {
     /** Round a camp fire. */
     private static final Figure.Anim[] REST_ANIMS = {Figure.Anim.WARM, Figure.Anim.EAT, Figure.Anim.LOUNGE,
         Figure.Anim.HONE, Figure.Anim.SLEEP};
+    private static final Figure.Anim[] CLIMB_ONLY = {Figure.Anim.CLIMB};
     private static final Figure.Anim[] RISE_ONLY = {Figure.Anim.RISE};
     /** At the stalls and beside the craftsmen. */
     private static final Figure.Anim[] BENCH_ANIMS = {Figure.Anim.OFFER, Figure.Anim.SAW, Figure.Anim.PUMP, Figure.Anim.MEND};
@@ -746,11 +765,13 @@ public final class Sprites {
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, ROW_ONLY);
         for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
             planFigure(jobs, body, Figure.Item.NONE, REST_ANIMS);
+            planFigure(jobs, body, Figure.Item.NONE, CLIMB_ONLY);
             for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
                 planFigure(jobs, body, item, RISE_ONLY);
             }
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, RISE_ONLY);
+        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, CLIMB_ONLY);
         planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, BENCH_ANIMS);
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
     }
@@ -824,6 +845,20 @@ public final class Sprites {
                 final int state = st, vv = v;
                 jobs.add(new Job("fruit", st * Trees.FRUIT_VARIANTS + v, 1.8, 3.6, SCALE,
                         r -> Trees.fruit(r, state, vv)));
+            }
+        }
+        for (int k = 0; k < Structures.STAKE_WAYS * 2; k++) {
+            final int way = k % Structures.STAKE_WAYS;
+            final boolean shut = k >= Structures.STAKE_WAYS;
+            jobs.add(new Job("gate", k, 2.6, 4.2, SCALE, r -> Structures.palisadeGate(r, way, shut)));
+        }
+        for (int d = 0; d < 8; d++) {
+            final int dir = d;
+            jobs.add(new Job("ladder", d, 2.0, 3.6, SCALE, r -> Structures.ladder(r, dir)));
+            for (int f = 0; f < Structures.RAM_ROLL + Structures.RAM_SWING; f++) {
+                final int fr = f;
+                jobs.add(new Job("ram", d * (Structures.RAM_ROLL + Structures.RAM_SWING) + f, 3.4, 3.2, FIGURE_SCALE,
+                        r -> Structures.ram(r, fr, dir)));
             }
         }
         for (int st = 0; st < Structures.TENT_STAGES; st++) {
@@ -919,7 +954,12 @@ public final class Sprites {
         }
         for (int v = 0; v < Structures.STAKE_VARIANTS; v++) {
             final int vv = v;
-            jobs.add(new Job("stakes", v, 1.0, 2.3, SCALE, r -> Structures.stakes(r, vv)));
+            for (int k = 0; k < Structures.STAKE_WAYS * 2; k++) {
+                final int way = k % Structures.STAKE_WAYS;
+                final boolean broken = k >= Structures.STAKE_WAYS;
+                jobs.add(new Job("stakes", k * Structures.STAKE_VARIANTS + v, 2.4, 3.2, SCALE,
+                        r -> Structures.stakes(r, vv, way, broken)));
+            }
         }
         for (int kind = 0; kind < 5; kind++) {
             for (int dir = 0; dir < 8; dir++) {

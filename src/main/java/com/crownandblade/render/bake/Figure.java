@@ -55,7 +55,9 @@ public final class Figure {
         /** At the camp fire: hands held to it, a bowl of pottage, leaning back, putting an edge on a blade, asleep. */
         WARM(12, 8), EAT(18, 8), LOUNGE(8, 4), HONE(14, 8), SLEEP(8, 4),
         /** From sitting on the ground to standing, his weapon taken up; backwards, sitting down. */
-        RISE(9, 9);
+        RISE(9, 9),
+        /** Up a ladder hand over hand, a leg over the stakes, and down with a jump on the other side. */
+        CLIMB(14, 14);
 
 
         /** Most frames any animation has; the sheet's index stride. */
@@ -477,6 +479,36 @@ public final class Figure {
         return p;
     }
 
+    private static Pose climb(double t) {
+        Pose p = new Pose();
+        double step = Math.sin(t / 0.68 * Math.PI * 4), leg = -step;
+        p.pelvis = V.of(0.02 * step, 0.88, -0.02);
+        p.lean = 0.16;
+        p.headPitch = -0.22;
+        p.handL = V.of(0.17, 1.52 + 0.20 * step, 0.40);
+        p.handR = V.of(-0.17, 1.52 - 0.20 * step, 0.40);
+        p.footL = V.of(0.13, 0.24 + 0.17 * leg, 0.24);
+        p.footR = V.of(-0.13, 0.24 - 0.17 * leg, 0.24);
+        // Over the top: down on one hand, his knees drawn up under him.
+        double over = ease((t - 0.58) / 0.14);
+        p.pelvis = p.pelvis.lerp(V.of(0, 0.78, 0.02), over);
+        p.lean += (0.62 - p.lean) * over;
+        p.headPitch += (0.05 - p.headPitch) * over;
+        p.handL = p.handL.lerp(V.of(0.24, 0.52, 0.34), over);
+        p.handR = p.handR.lerp(V.of(-0.42, 1.30, 0.20), over);
+        p.footL = p.footL.lerp(V.of(0.16, 0.34, 0.34), over);
+        p.footR = p.footR.lerp(V.of(-0.15, 0.40, -0.12), over);
+        // And down: arms up, legs reaching for the ground, then giving under him.
+        double drop = ease((t - 0.76) / 0.14), land = ease((t - 0.93) / 0.07);
+        p.pelvis = p.pelvis.lerp(V.of(0, 0.90 - 0.18 * land, 0), drop);
+        p.lean += (0.10 + 0.30 * land - p.lean) * drop;
+        p.handL = p.handL.lerp(V.of(0.46, 1.45 - 0.55 * land, 0.10), drop);
+        p.handR = p.handR.lerp(V.of(-0.46, 1.50 - 0.60 * land, 0.10), drop);
+        p.footL = p.footL.lerp(V.of(0.14, 0.10, 0.16), drop);
+        p.footR = p.footR.lerp(V.of(-0.14, 0.12, -0.04), drop);
+        return p;
+    }
+
     private static final Mat POTTAGE = Mat.of(0xB88A48);
 
     // ------------------------------------------------- work with its bench
@@ -646,6 +678,8 @@ public final class Figure {
                 return hone(t);
             case SLEEP:
                 return sleep(t);
+            case CLIMB:
+                return climb(t);
             case RISE:
                 return rise(item, t * Anim.RISE.frames / (Anim.RISE.frames - 1.0));
             case IDLE:
