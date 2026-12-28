@@ -1111,6 +1111,97 @@ public final class Structures {
         return ((h >>> 11) & 0x1FFFFFFFFFFFFFL) / (double) (1L << 53);
     }
 
+    /** Of a cart, in its own measures: from the axle to the middle of the mule, and the wheel's radius. */
+    public static final double CART_SHAFTS = 1.17, CART_WHEEL = 0.33;
+    /** Loads as world.Carts counts them; and the pictures of a wheel from one spoke to the next. */
+    public static final int CART_LOADS = 5, CART_TURNS = 4;
+    private static final int SPOKES = 6;
+
+    /** A trader's two-wheeled cart, its shafts reaching forward to the mule; the origin is under the axle. */
+    public static void cart(Raster r, int load, int turn, int direction) {
+        V f = View.facing(direction), l = V.UP.cross(f).norm();
+        Mat wood = Mat.of(0x8A6038), dark = Mat.of(0x5C3E24), board = planks(0x9A7046, 0.09), tyre = Mat.of(0x4A4038);
+        double hub = CART_WHEEL;
+        for (int e = -1; e <= 1; e += 2) {
+            double x = e * 0.35;
+            V prev = null;
+            for (int i = 0; i <= 18; i++) {
+                double a = i * Math.PI / 9;
+                V at = local(l, f, x, hub + Math.cos(a) * (hub - 0.022), Math.sin(a) * (hub - 0.022));
+                if (prev != null) {
+                    r.capsule(prev, at, 0.026, tyre);
+                }
+                prev = at;
+            }
+            for (int i = 0; i < SPOKES; i++) {
+                double a = (i + turn / (double) CART_TURNS) * 2 * Math.PI / SPOKES;
+                r.capsule(local(l, f, x, hub, 0), local(l, f, x, hub + Math.cos(a) * 0.30, Math.sin(a) * 0.30), 0.017, wood);
+            }
+            r.capsule(local(l, f, x - 0.03, hub, 0), local(l, f, x + 0.05 * e, hub, 0), 0.052, dark);
+        }
+        r.capsule(local(l, f, -0.35, hub, 0), local(l, f, 0.35, hub, 0), 0.028, dark);
+        // The bed, railed at the sides, a board at the head.
+        r.box(local(l, f, 0, 0.42, -0.04), l.mul(0.27), V.UP.mul(0.022), f.mul(0.52), board);
+        for (int e = -1; e <= 1; e += 2) {
+            r.box(local(l, f, e * 0.27, 0.51, -0.04), l.mul(0.016), V.UP.mul(0.055), f.mul(0.52), board);
+            for (int i = 0; i < 3; i++) {
+                r.capsule(local(l, f, e * 0.285, 0.40, -0.50 + i * 0.46), local(l, f, e * 0.30, 0.66, -0.50 + i * 0.46), 0.020, dark);
+            }
+            r.capsule(local(l, f, e * 0.24, 0.41, 0.30), local(l, f, e * 0.22, 0.50, CART_SHAFTS + 0.16), 0.024, wood);
+        }
+        r.box(local(l, f, 0, 0.53, 0.48), l.mul(0.27), V.UP.mul(0.09), f.mul(0.016), board);
+        switch (load) {
+            case 1: {
+                Mat sack = Mat.of(0xC8B282), tie = Mat.of(0x6E5636);
+                double[][] at = {{-0.13, 0.55, 0.28}, {0.13, 0.55, 0.27}, {-0.13, 0.55, -0.06}, {0.13, 0.55, -0.08},
+                    {0.0, 0.55, -0.38}, {0.02, 0.73, 0.10}};
+                for (int i = 0; i < at.length; i++) {
+                    r.ellipsoid(local(l, f, at[i][0], at[i][1], at[i][2]), l.mul(0.135), V.UP.mul(0.105), f.mul(0.175),
+                            i % 2 == 0 ? sack : sack.shade(0.9));
+                    r.sphere(local(l, f, at[i][0] * 1.1, at[i][1] + 0.05, at[i][2] - 0.17), 0.036, tie);
+                }
+                break;
+            }
+            case 2: {
+                Mat bark = Mat.of(0x5E4630), cut = Mat.of(0xD8AE70);
+                double[][] at = {{-0.17, 0.53}, {0.0, 0.53}, {0.17, 0.53}, {-0.085, 0.67}, {0.085, 0.67}};
+                for (int i = 0; i < at.length; i++) {
+                    double back = -0.74 + 0.06 * (i % 3), front = 0.42 + 0.03 * (i % 2);
+                    r.capsule(local(l, f, at[i][0], at[i][1], back), local(l, f, at[i][0], at[i][1], front), 0.082, bark);
+                    r.ellipsoid(local(l, f, at[i][0], at[i][1], back - 0.055), l.mul(0.070), V.UP.mul(0.070), f.mul(0.045), cut);
+                }
+                r.capsule(local(l, f, -0.27, 0.60, -0.2), local(l, f, 0, 0.765, -0.2), 0.016, ROPE);
+                r.capsule(local(l, f, 0, 0.765, -0.2), local(l, f, 0.27, 0.60, -0.2), 0.016, ROPE);
+                break;
+            }
+            case 3: {
+                Mat basket = Mat.of(0x9A7A4A);
+                for (int i = 0; i < 2; i++) {
+                    double z = 0.22 - i * 0.48;
+                    r.capsule(local(l, f, 0, 0.53, z), local(l, f, 0, 0.60, z), 0.20, 0.215, basket);
+                    for (int k = 0; k < 9; k++) {
+                        double a = k * 2.399, d = 0.055 * Math.sqrt(k);
+                        r.sphere(local(l, f, Math.cos(a) * d, 0.80 - 0.012 * k, z + Math.sin(a) * d), 0.062,
+                                Mat.of(k % 3 == 0 ? 0x8A4E34 : k % 3 == 1 ? 0x5A5658 : 0x6E3E2C));
+                    }
+                }
+                break;
+            }
+            case 4: {
+                Mat fleece = Mat.of(0xE8E0CC);
+                for (int i = 0; i < 8; i++) {
+                    double x = (i % 2 == 0 ? -0.12 : 0.12) * (i < 6 ? 1 : 0.4), z = 0.30 - (i / 2) * 0.30 + (i < 6 ? 0 : 0.42);
+                    r.sphere(local(l, f, x, i < 6 ? 0.56 : 0.72, z), 0.155, i % 3 == 0 ? fleece.shade(0.9) : fleece);
+                }
+                break;
+            }
+            default:
+                // A halter and an empty sack thrown in the bottom.
+                r.ellipsoid(local(l, f, 0.08, 0.46, 0.22), l.mul(0.14), V.UP.mul(0.03), f.mul(0.16), Mat.of(0xB49E70));
+                break;
+        }
+    }
+
     /** A torch: a stick with pitched rag bound round its head; the flame is drawn over it. */
     public static void torch(Raster r, double tall) {
         r.capsule(V.of(0, 0, 0), V.of(0.02, tall, 0), 0.045, 0.055, Mat.of(0x6A4526));

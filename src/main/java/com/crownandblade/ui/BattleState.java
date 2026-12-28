@@ -928,6 +928,7 @@ public class BattleState extends BaseAppState {
         worldSprites = new WorldSprites(sprites, app.getAssetManager(), worldNode);
         worldSprites.setDogs(dogs);
         worldSprites.setMounts(mounts);
+        worldSprites.setCarts(carts);
         com.crownandblade.render.Smoke smoke = new com.crownandblade.render.Smoke(app.getAssetManager());
         worldNode.attachChild(smoke.geometry());
         worldSprites.setSmoke(smoke);
@@ -1542,6 +1543,7 @@ public class BattleState extends BaseAppState {
         flyCouriers(elapsed);
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
         mounts.advance(elapsed, tpf, regionState.bands, map);
+        carts.advance(elapsed, tpf, settlements);
         beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);
@@ -3683,6 +3685,28 @@ public class BattleState extends BaseAppState {
 
     /** The villages' dogs: for show, and so not part of the saved world. */
     private final com.crownandblade.world.Dogs dogs = new com.crownandblade.world.Dogs();
+    private final com.crownandblade.world.Carts carts = com.crownandblade.render.WorldSprites.newCarts();
+    /** Seconds before another creak or stroke of a saw may be heard. */
+    private float creakGap, strokeGap;
+
+    /** The loudest of a few like sounds, not oftener than it can be told apart. */
+    private boolean loudest(Sfx.Cue cue, java.util.List<float[]> at, float gap) {
+        float[] best = null;
+        float near = 0.08f;
+        for (float[] p : at) {
+            float n = ear.near(p[0], p[1]);
+            if (n > near) {
+                near = n;
+                best = p;
+            }
+        }
+        if (best == null || gap > 0f) {
+            return false;
+        }
+        Sfx.play(cue, near, ear.pan(best[0], best[1]));
+        return true;
+    }
+
     private final com.crownandblade.world.Mounts mounts = new com.crownandblade.world.Mounts(
             com.crownandblade.render.WorldSprites.horseTicks(false), com.crownandblade.render.WorldSprites.horseTicks(true),
             com.crownandblade.render.WorldSprites.mountSide());
@@ -3782,6 +3806,14 @@ public class BattleState extends BaseAppState {
         fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
                 focus.x, focus.z, zoom, blaze);
         afterRain(tpf);
+        creakGap -= tpf;
+        strokeGap -= tpf;
+        if (loudest(Sfx.Cue.CART, carts.drainCreaks(), creakGap)) {
+            creakGap = 0.45f;
+        }
+        if (loudest(Sfx.Cue.SAW, worldSprites.drainStrokes(), strokeGap)) {
+            strokeGap = 0.4f;
+        }
         for (float[] at : worldSprites.drainClaps()) {
             float near = ear.near(at[0], at[1]);
             if (near > 0.06f) {

@@ -271,6 +271,8 @@ public final class Settlement implements java.io.Serializable {
         /** The square of the traffic count he was last in. */
         int lastSquare;
         private float[] shun;
+        /** The cart he has with him, for show only (Carts). */
+        public transient Carts.Cart cart;
 
         /** Sends him round a crossing, or by any way with null. */
         void shun(float[] crossing) {

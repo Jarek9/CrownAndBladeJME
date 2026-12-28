@@ -76,7 +76,11 @@ public final class Sfx {
         /** A drop off a leaf into a puddle. */
         DRIP,
         /** Up into the saddle or down out of it: leather taking a weight, a stirrup, a hoof set aside. */
-        SADDLE
+        SADDLE,
+        /** A loaded cart: the axle's dry squeal and the wheels knocking over the ruts. */
+        CART,
+        /** One pull and push of a saw through a log. */
+        SAW
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -538,6 +542,8 @@ public final class Sfx {
             case HOOVES:
             case TROT:
             case SADDLE:
+            case CART:
+            case SAW:
                 return 0.08f;
             case MULE_BELL:
                 return 0.012f;
@@ -608,6 +614,8 @@ public final class Sfx {
             case CLATTER:
             case DRIP:
             case SADDLE:
+            case CART:
+            case SAW:
             case BARK:
             case THUD:
             case BLEAT:
@@ -719,6 +727,10 @@ public final class Sfx {
                 return 0.07f;
             case SADDLE:
                 return 0.17f;
+            case CART:
+                return 0.10f;
+            case SAW:
+                return 0.12f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -898,6 +910,51 @@ public final class Sfx {
                 }
                 knock(s, 0, 2300, 0.22, 0.004);
                 Synth.reverb(s, 0.5, 0.5, 0.20, false);
+                return s;
+            }
+
+            case CART: {
+                s = Synth.buffer(0.95);
+                // Wood turning in wood: a squeal that slides up, sticks and slides back.
+                double turn = 0, f0 = take == 0 ? 640 : 760;
+                for (int i = 0; i < 0.5 * Synth.RATE; i++) {
+                    double t = i / (double) Synth.RATE, u = t / 0.5;
+                    double f = f0 * (1 + 0.16 * Math.sin(Math.PI * u) + 0.012 * Math.sin(2 * Math.PI * 31 * t));
+                    turn += 2 * Math.PI * f / Synth.RATE;
+                    double a = Math.sin(Math.PI * u) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 23 * t));
+                    s[i] += (float) (0.30 * a * (Math.sin(turn) + 0.45 * Math.sin(2 * turn) + 0.22 * Math.sin(3 * turn)));
+                }
+                double[] at = {0.08, 0.31, 0.56, 0.70};
+                for (int k = 0; k < at.length; k++) {
+                    knock(s, at[k] + 0.04 * r.nextDouble(), 105 + 45 * r.nextDouble(), 0.55 + 0.35 * r.nextDouble(), 0.035);
+                }
+                float[] rumble = Synth.buffer(0.95);
+                Synth.tone(rumble, 0, 0.9, 1, 0.5, Synth.Wave.NOISE, 0.15, 0.5);
+                Synth.bandPass(rumble, 210, 0.9);
+                Synth.mix(s, rumble, 0, 0.8);
+                Synth.lowPass(s, 3200);
+                Synth.fadeEnds(s, 0.03);
+                return s;
+            }
+
+            case SAW: {
+                // Teeth through wood: harder on the push, lighter on the way back.
+                s = Synth.buffer(0.95);
+                for (int k = 0; k < 2; k++) {
+                    float[] rasp = Synth.buffer(0.95);
+                    double from = k * 0.46, len = k == 0 ? 0.40 : 0.34;
+                    int n = (int) (len * Synth.RATE), start = (int) (from * Synth.RATE);
+                    for (int i = 0; i < n; i++) {
+                        double u = i / (double) n, speed = Math.sin(Math.PI * u);
+                        // The grain of the teeth goes by faster in the middle of the stroke.
+                        double teeth = 0.55 + 0.45 * Math.sin(2 * Math.PI * (90 * len) * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI)));
+                        rasp[start + i] = (float) ((r.nextDouble() * 2 - 1) * speed * teeth);
+                    }
+                    Synth.bandPass(rasp, (k == 0 ? 1500 : 2100) + take * 160, 0.9);
+                    Synth.mix(s, rasp, 0, k == 0 ? 1.0 : 0.55);
+                }
+                Synth.lowPass(s, 6000);
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

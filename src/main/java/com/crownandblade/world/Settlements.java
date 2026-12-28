@@ -168,7 +168,7 @@ public final class Settlements implements java.io.Serializable {
     private static final float WOOL_KEEP = 10f;
 
     /** Cargo of a food carrier turned back before he sold it. */
-    private static final int UNSOLD_FOOD = -3;
+    static final int UNSOLD_FOOD = -3;
     /** Timber a woodcutters' village keeps for itself before it sells. */
     private static final float TIMBER_KEEP = 14f;
     /** Iron a mining village keeps for its own smith. */

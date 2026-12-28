@@ -195,6 +195,8 @@ public final class WorldSprites {
             Settlement.Villager v = (Settlement.Villager) u;
             body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
             item = v.militia ? itemOf(v.weapon)
+                    // Empty-handed: his load is in the cart.
+                    : v.cart != null ? Figure.Item.NONE
                     : v.crafting && v.working && atWork(v) ? benchTool(v.home)
                     // Stooping for apples, then home with a basket.
                     : v.picking ? v.working ? Figure.Item.KNIFE : Figure.Item.HOE
@@ -255,6 +257,35 @@ public final class WorldSprites {
                 return sprites.rider(Animals.Ride.STAND, dir, m.posture.at, m.coat);
             default:
                 return sprites.rider(Animals.Ride.STAND, dir, 0f, m.coat);
+        }
+    }
+
+    private com.crownandblade.world.Carts carts;
+
+    public void setCarts(com.crownandblade.world.Carts carts) {
+        this.carts = carts;
+    }
+
+    /** Traders' carts and mules, sized as they are drawn here. */
+    public static com.crownandblade.world.Carts newCarts() {
+        return new com.crownandblade.world.Carts((float) Structures.CART_SHAFTS * MULE_SCALE,
+                Animals.ticks(Animals.Beast.MULE, false, MULE_SCALE), WHEEL_ROUND);
+    }
+
+    private void carts(BattleMap map) {
+        if (carts == null) {
+            return;
+        }
+        for (com.crownandblade.world.Carts.Cart c : carts.all()) {
+            if (c.seen <= 0f || !seen(c.x, c.z, 5f)) {
+                continue;
+            }
+            c.turned = Unit.turn(c.turned, c.facing, frameTime * 0.5f);
+            c.muleTurned = Unit.turn(c.muleTurned, c.muleFacing, frameTime * 0.5f);
+            batch.add(sprites.cart(c.load, Unit.heading(c.turned, c.facing), c.rolled / WHEEL_ROUND * 6f),
+                    c.x, map.elevationAt(c.x, c.z), c.z, MULE_SCALE, 1f, 1f, 1f, c.seen, LIFT_FIGURE);
+            batch.add(sprites.draught(animOf(c.posture), Unit.heading(c.muleTurned, c.muleFacing), c.posture.at),
+                    c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, MULE_SCALE, 1f, 1f, 1f, c.seen, LIFT_FIGURE);
         }
     }
 
@@ -345,17 +376,121 @@ public final class WorldSprites {
         }
     }
 
-    /** Behind and before the stalls: a woman selling and a man looking the goods over. */
-    private void marketFolk(com.crownandblade.world.Landmarks.Site l, BattleMap map, float realTime) {
-        ColorRGBA cloth = villagerCloth(l.owner);
-        float[][] at = {{-1.5f, -1.9f, 0f}, {2.3f, 0.6f, 5f}, {0.7f, 2.5f, 4f}};
-        for (int k = 0; k < at.length; k++) {
-            float x = l.x + at[k][0], z = l.z + at[k][1];
-            batch.add(sprites.figure(k == 1 ? Figure.Body.MAN : Figure.Body.WOMAN, Figure.Item.NONE)
-                            .frame(Figure.Anim.IDLE, (int) at[k][2], realTime * 1.6f + k * 1.3f),
-                    x, map.elevationAt(x, z), z, FIGURE_SCALE, tint(cloth, (byte) (k * 3 + 1)), LIFT_FIGURE);
+    private final Bazaar bazaar = new Bazaar();
+
+    /** Sellers behind the stalls and whoever has come to buy; nobody in the dark or in a downpour. */
+    private void stallFolk(Bazaar.Crowd c, int most, ColorRGBA dress, BattleMap map, float realTime) {
+        ColorRGBA cloth = dress.clone();
+        float there = Math.max(0f, Math.min(1f, 1.6f - night * 3f));
+        bazaar.update(c, frameTime, there < 0.6f || rain > 0.6f ? 0 : most, map);
+        for (int k = 0; k < c.stalls.length && there > 0f; k++) {
+            Bazaar.Stall s = c.stalls[k];
+            Sprites.FigureSheet sheet = sprites.figure(k == 0 ? Figure.Body.WOMAN : Figure.Body.MAN, Figure.Item.NONE);
+            batch.add(sheet.frame(s.served > 0 ? Figure.Anim.OFFER : Figure.Anim.IDLE, Unit.direction(1f, 0f),
+                            s.served > 0 ? realTime * 2.6f + k * 3f : realTime * 1.6f + k * 1.3f),
+                    s.sellerX, map.elevationAt(s.sellerX, s.sellerZ), s.sellerZ, FIGURE_SCALE,
+                    fade(tint(cloth, k * 3 + 1), there), LIFT_FIGURE);
+        }
+        for (Bazaar.Buyer b : c.buyers) {
+            if (b.seen <= 0f) {
+                continue;
+            }
+            b.turned = Unit.turn(b.turned, b.facing, frameTime);
+            int dir = Unit.heading(b.turned, b.facing);
+            Figure.Body body = b.female ? Figure.Body.WOMAN : Figure.Body.MAN;
+            Frame f = b.walking
+                    // Home with a full basket, if they agreed on the price.
+                    ? sprites.figure(body, b.bought ? Figure.Item.HOE : Figure.Item.NONE)
+                            .frame(b.bought ? Figure.Anim.CARRY : Figure.Anim.WALK, dir, b.walked * Unit.FRAMES_PER_UNIT)
+                    : sprites.figure(body, Figure.Item.NONE).frame(((int) (b.wait / 3.1f) & 1) == 0 ? Figure.Anim.IDLE
+                            : Figure.Anim.OFFER, dir, realTime * 2.2f + b.look);
+            batch.add(f, b.x, map.elevationAt(b.x, b.z), b.z, FIGURE_SCALE, fade(tint(cloth, b.look), b.seen), LIFT_FIGURE);
         }
     }
+
+    /** Strokes of a saw since the last call: {x, z}. */
+    private final List<float[]> strokes = new java.util.ArrayList<>();
+
+    public List<float[]> drainStrokes() {
+        if (strokes.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new java.util.ArrayList<>(strokes);
+        strokes.clear();
+        return out;
+    }
+
+    /** How much of a craftsman's helper is there, 0..1, and how long he has been at it. */
+    private final java.util.Map<Settlement, float[]> helpers = new java.util.IdentityHashMap<>();
+    private final float[] aside = new float[3];
+
+    /**
+     * While someone works at the trade house he has a hand with him: a man
+     * sawing logs, one at the smith's bellows, an old fisher mending a net,
+     * a woman gathering up behind the flail.
+     */
+    private void helper(Settlement s, Settlement.House h, BattleMap map, float realTime, float seed) {
+        float[] k = helpers.computeIfAbsent(s, x -> new float[2]);
+        boolean on = s.craftsman() != null && h.trade != Settlement.Craft.HUNTING;
+        k[0] = Math.max(0f, Math.min(1f, k[0] + (on ? frameTime : -frameTime) * 0.9f));
+        if (k[0] <= 0f) {
+            return;
+        }
+        double[] at;
+        double[] look;
+        Figure.Body body = Figure.Body.MAN;
+        Figure.Item item = Figure.Item.NONE;
+        Figure.Anim anim;
+        float time, before = k[1];
+        k[1] += frameTime;
+        switch (h.trade) {
+            case TIMBER:
+                at = SAW_AT;
+                look = SAW_LOOK;
+                anim = Figure.Anim.SAW;
+                time = k[1] * 8.5f;
+                break;
+            case MINING:
+                at = PUMP_AT;
+                look = PUMP_LOOK;
+                anim = Figure.Anim.PUMP;
+                // In time with the fire: see atWork.
+                time = (realTime * 2.4f + seed * 6f) / 6.2832f * 8f;
+                break;
+            case FISHING:
+                at = MEND_AT;
+                look = MEND_LOOK;
+                anim = Figure.Anim.MEND;
+                time = k[1] * 3.4f;
+                break;
+            default:
+                at = GLEAN_AT;
+                look = GLEAN_LOOK;
+                body = Figure.Body.WOMAN;
+                item = Figure.Item.KNIFE;
+                anim = Figure.Anim.WORK;
+                time = k[1] * 4.5f;
+                break;
+        }
+        place(s, h, look, aside);
+        int dir = Unit.direction(aside[0], aside[2]);
+        place(s, h, at, aside);
+        float x = h.x + aside[0], z = h.z + aside[2];
+        if (map.isWater(Math.round(x), Math.round(z))) {
+            return;
+        }
+        if (anim == Figure.Anim.SAW && Math.floor(before * 8.5f / 8f) != Math.floor(time / 8f)) {
+            strokes.add(new float[]{x, z});
+        }
+        batch.add(sprites.figure(body, item).frame(anim, dir, time), x, map.elevationAt(x, z), z, FIGURE_SCALE,
+                fade(tint(villagerCloth(s.owner), s.id + 2), k[0]), LIFT_FIGURE);
+    }
+
+    /** Where the helpers stand and which way they look, in the house's own axes: across, up, out to the front. */
+    private static final double[] SAW_AT = {-0.7, 0, 3.7}, SAW_LOOK = {1, 0, 0},
+            PUMP_AT = {3.4, 0, 1.7}, PUMP_LOOK = {-1, 0, 0},
+            MEND_AT = {-2.2, 0, 3.0}, MEND_LOOK = {0.5, 0, 1},
+            GLEAN_AT = {-2.9, 0, 3.4}, GLEAN_LOOK = {1, 0, -0.4};
 
     /** Marker posts at the fords, as {x, z}; worked out once a map. */
     private List<float[]> posts;
@@ -466,6 +601,8 @@ public final class WorldSprites {
     private static final float SHEEP_FEEDS = 0.75f, DEER_FEEDS = 0.5f, WOLF_SNIFFS = 0.25f, MULE_FEEDS = 0.6f;
     /** A dog stands as high as a man's knee. */
     private static final float DOG_SCALE = 1.2f, MULE_SCALE = FIGURE_SCALE * 1.1f;
+    /** Ground covered in one turn of a cart's wheel. */
+    private static final float WHEEL_ROUND = (float) (2 * Math.PI * Structures.CART_WHEEL) * MULE_SCALE;
     private static final ColorRGBA[] COATS = {new ColorRGBA(0.16f, 0.15f, 0.16f, 1f), new ColorRGBA(0.44f, 0.27f, 0.15f, 1f),
         new ColorRGBA(0.62f, 0.46f, 0.27f, 1f), new ColorRGBA(0.40f, 0.40f, 0.42f, 1f)};
     private com.crownandblade.world.Dogs dogs;
@@ -561,7 +698,7 @@ public final class WorldSprites {
                         l.owner.colour(), LIFT_HOUSE + 0.5f);
             }
             if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
-                marketFolk(l, map, realTime);
+                stallFolk(bazaar.market(l, l.x, l.z), 1 + Math.min(3, (int) (l.work / 2f)), villagerCloth(l.owner), map, realTime);
             }
             batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
                     LIFT_HOUSE);
@@ -751,6 +888,7 @@ public final class WorldSprites {
         }
 
         beasts(map, fauna);
+        carts(map);
         horses(map);
 
         treeFires(map, realTime);
@@ -1089,6 +1227,7 @@ public final class WorldSprites {
             // A village doing well by its market has a stall on its own square.
             float sx = s.x - 4.4f, sz = s.z + 0.6f;
             batch.add(sprites.stall(), sx, map.elevationAt(sx, sz), sz, 1f, Sprites.SCENERY, LIFT_SMALL);
+            stallFolk(bazaar.square(s, sx, sz), s.prosperity > 0.7f ? 2 : 1, villagerCloth(s.owner), map, realTime);
         }
 
         for (Settlement.House h : s.houses) {
@@ -1100,7 +1239,7 @@ public final class WorldSprites {
             if (up > 0.02f) {
                 flames(h, ground, realTime, up);
             } else if (h.kind == Settlement.HouseKind.HALL) {
-                atWork(s, h, ground, realTime);
+                atWork(s, h, ground, realTime, map);
             } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE && smoke != null) {
                 // Hearth smoke from the chimney itself: a thin wisp on a
                 // summer noon, a thick column over every roof in winter,
@@ -1448,11 +1587,12 @@ public final class WorldSprites {
      * the way the house faces.
      */
     /** Life about a trade house: the smith's fire and black smoke, the pale smoke of the fish house. */
-    private void atWork(Settlement s, Settlement.House h, float ground, float realTime) {
+    private void atWork(Settlement s, Settlement.House h, float ground, float realTime, BattleMap map) {
         if (h.ruined || h.trade == null || s.population() == 0 || s.alarm > 0f) {
             return;
         }
         float seed = (s.id * 0.17f + h.x * 0.01f) % 1f;
+        helper(s, h, map, realTime, seed);
         if (h.trade == Settlement.Craft.MINING) {
             if (smoke != null) {
                 place(s, h, Structures.FLUE, vent);

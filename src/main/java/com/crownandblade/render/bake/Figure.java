@@ -49,7 +49,9 @@ public final class Figure {
         /** Staggered by a blow, and turning one aside; both begin and end on guard. */
         HIT(8, 8), PARRY(8, 8),
         /** Knocked over on his back; DEATH goes down on the face. */
-        DEATH_BACK(16, 8);
+        DEATH_BACK(16, 8),
+        /** Seen only at one place each, with what they work at: haggling, at a sawhorse, at the bellows, mending a net. */
+        OFFER(16, 8), SAW(14, 8), PUMP(16, 8), MEND(14, 8);
 
         /** Most frames any animation has; the sheet's index stride. */
         public static final int MAX_FRAMES = 20;
@@ -348,7 +350,135 @@ public final class Figure {
         Pose p = pose(body, item, anim, t);
         f.fallAngle = p.back ? p.fall : -p.fall;
         f.render(body, item, p, variant);
+        if (anim == Anim.SAW) {
+            f.sawhorse(p);
+        } else if (anim == Anim.PUMP) {
+            f.bellows(p, t);
+        } else if (anim == Anim.MEND) {
+            f.net(p);
+        }
     }
+
+    // ------------------------------------------------- work with its bench
+
+    /** A hand held out over the goods, drawn back, and a nod. */
+    private static Pose offer(double t) {
+        Pose p = idle(Item.NONE, t);
+        double out = ease(Math.min(1, t / 0.25)) * (1 - ease((t - 0.62) / 0.25));
+        double beat = out * Math.sin(t * Math.PI * 8);
+        p.lean = 0.05 + 0.13 * out;
+        p.twist = 0.18 * out;
+        p.headPitch = 0.05 + 0.10 * Math.max(0, Math.sin((t - 0.7) / 0.3 * Math.PI)) * (t > 0.7 ? 1 : 0);
+        p.handR = V.of(-0.24, 0.82, 0.12).lerp(V.of(-0.14, 1.10 + 0.05 * beat, 0.46), out);
+        p.handL = V.of(0.20, 0.92, 0.26);
+        return p;
+    }
+
+    private static final double LOG_Y = 0.68, LOG_Z = 0.62;
+
+    /** Both hands on a frame saw, the weight going to and fro with it. */
+    private static Pose saw(double t) {
+        Pose p = new Pose();
+        double go = -Math.cos(t * Math.PI * 2);
+        p.pelvis = V.of(0, 0.85, 0.03 * go);
+        p.lean = 0.36 + 0.07 * go;
+        p.footL = V.of(0.15, 0.06, 0.22);
+        p.footR = V.of(-0.15, 0.06, -0.26);
+        double z = 0.34 + 0.11 * go;
+        p.handR = V.of(-0.05, 0.84, z);
+        p.handL = V.of(0.07, 0.95, z + 0.03);
+        return p;
+    }
+
+    /** A log across a pair of crossed legs, and the saw in it. */
+    private void sawhorse(Pose p) {
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = -1; k <= 1; k += 2) {
+                cap(V.of(e * 0.42, 0.02, LOG_Z - k * 0.24), V.of(e * 0.42, 0.84, LOG_Z + k * 0.13), 0.030, 0.026, WOOD_DARK);
+            }
+        }
+        cap(V.of(-0.68, LOG_Y, LOG_Z), V.of(0.62, LOG_Y, LOG_Z), 0.095, 0.095, WOOD_DARK);
+        ell(V.of(-0.75, LOG_Y, LOG_Z), V.of(0.05, 0, 0), V.of(0, 0.078, 0), V.of(0, 0, 0.078), WOOD);
+        ell(V.of(0.69, LOG_Y, LOG_Z), V.of(0.05, 0, 0), V.of(0, 0.078, 0), V.of(0, 0, 0.078), WOOD);
+        ell(V.of(0, 0.01, LOG_Z + 0.02), V.of(0.26, 0, 0), V.of(0, 0.035, 0), V.of(0, 0, 0.19), SAWDUST);
+        double z = p.handR.z;
+        V heel = V.of(0, 0.80, z), toe = V.of(0, 0.76, z + 0.78);
+        box(heel.lerp(toe, 0.5).add(V.of(0, -0.03, 0)), V.of(0.007, 0, 0), V.of(0, 0.035, 0), toe.sub(heel).mul(0.5), STEEL);
+        cap(V.of(0, 0.74, z), V.of(0, 1.02, z + 0.02), 0.022, 0.018, WOOD);
+        cap(V.of(0, 0.70, z + 0.78), V.of(0, 0.96, z + 0.76), 0.020, 0.018, WOOD);
+        cap(V.of(0, 0.99, z + 0.02), V.of(0, 0.94, z + 0.76), 0.013, 0.013, WOOD);
+    }
+
+    /** Leaning on the pole of the smith's bellows; it blows as he bears down. */
+    private static Pose pump(double t) {
+        Pose p = new Pose();
+        double down = Math.sin(t * Math.PI * 2);
+        p.pelvis = V.of(0, 0.89 - 0.03 * down, 0.01);
+        p.lean = 0.12 + 0.11 * down;
+        p.footL = V.of(0.12, 0.06, 0.14);
+        p.footR = V.of(-0.13, 0.06, -0.14);
+        V grip = V.of(0, 1.06 - 0.17 * down, 0.36);
+        p.handL = grip.add(V.of(0.05, 0, 0.04));
+        p.handR = grip.add(V.of(-0.05, 0.01, -0.03));
+        return p;
+    }
+
+    private void bellows(Pose p, double t) {
+        double down = Math.sin(t * Math.PI * 2);
+        V grip = p.handL.lerp(p.handR, 0.5), pivot = V.of(0, 1.10, 0.86);
+        V far = pivot.add(pivot.sub(grip).mul(0.45));
+        cap(grip.add(grip.sub(pivot).norm(), 0.10), far, 0.026, 0.022, WOOD);
+        cap(V.of(-0.13, 0, 0.86), pivot, 0.030, 0.026, WOOD_DARK);
+        cap(V.of(0.13, 0, 0.86), pivot, 0.030, 0.026, WOOD_DARK);
+        // The bag between its two boards, full as the pole comes up.
+        double full = 0.10 + 0.045 * (1 - down);
+        ell(V.of(0, 0.44 + full, 1.02), V.of(0.19, 0, 0), V.of(0, full, 0), V.of(0, 0, 0.27), LEATHER);
+        ell(V.of(0, 0.44, 1.02), V.of(0.20, 0, 0), V.of(0, 0.025, 0), V.of(0, 0, 0.29), WOOD);
+        ell(V.of(0, 0.44 + 2 * full, 1.02), V.of(0.18, 0, 0), V.of(0, 0.022, 0), V.of(0, 0, 0.26), WOOD);
+        cap(V.of(0, 0.45 + 2 * full, 1.05), far, 0.010, 0.010, LEATHER);
+        cap(V.of(0, 0.46, 1.27), V.of(0, 0.50, 1.46), 0.045, 0.022, IRON);
+        cap(V.of(-0.14, 0, 0.94), V.of(-0.14, 0.42, 0.94), 0.026, 0.026, WOOD_DARK);
+        cap(V.of(0.14, 0, 1.14), V.of(0.14, 0.42, 1.14), 0.026, 0.026, WOOD_DARK);
+    }
+
+    /** Sitting with a net over the knees: the needle goes through and is drawn out to arm's length. */
+    private static Pose mend(double t) {
+        Pose p = sit(Item.NONE, t);
+        double out = t < 0.45 ? ease(t / 0.45) : 1 - ease((t - 0.45) / 0.55);
+        p.lean = 0.24 - 0.05 * out;
+        p.headPitch = 0.16;
+        p.handL = V.of(0.10, 0.52, 0.34);
+        p.handR = V.of(0.02, 0.54, 0.38).lerp(V.of(-0.34, 0.76, 0.28), out);
+        return p;
+    }
+
+    private void net(Pose p) {
+        // From the knees down over the feet and out along the ground.
+        V[][] knot = new V[8][7];
+        for (int i = 0; i < 8; i++) {
+            for (int k = 0; k < 7; k++) {
+                double u = k / 6.0, x = (i - 3.5) * (0.085 + 0.030 * u);
+                double y = u < 0.55 ? 0.50 - 0.80 * u + 0.02 * Math.cos(i * 2.1) : 0.055 + 0.012 * Math.sin(i * 1.7 + k);
+                knot[i][k] = V.of(x, Math.max(0.03, y), 0.30 + 0.62 * u);
+            }
+        }
+        for (int i = 0; i < 8; i++) {
+            for (int k = 0; k < 7; k++) {
+                if (k < 6 && i + (k & 1) < 8) {
+                    cap(knot[i][k], knot[Math.min(7, i + (k & 1))][k + 1], 0.011, 0.011, TWINE);
+                }
+                if (k < 6 && i > 0) {
+                    cap(knot[i][k], knot[i - 1 + (k & 1)][k + 1], 0.011, 0.011, TWINE);
+                }
+            }
+            if (i % 2 == 0) {
+                ball(knot[i][6], 0.030, WOOD);
+            }
+        }
+        cap(p.handR, p.handL.add(V.of(-0.03, 0, 0.03)), 0.007, 0.007, TWINE);
+    }
+
+    private static final Mat SAWDUST = Mat.of(0xD8B880), TWINE = Mat.of(0xC2B08A);
 
     // ---------------------------------------------------------- animation
 
@@ -378,6 +508,14 @@ public final class Figure {
                 return row(t);
             case ANGLE:
                 return angle(t);
+            case OFFER:
+                return offer(t);
+            case SAW:
+                return saw(t);
+            case PUMP:
+                return pump(t);
+            case MEND:
+                return mend(t);
             case IDLE:
             default:
                 return idle(item, t);

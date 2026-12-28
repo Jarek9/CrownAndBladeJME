@@ -467,6 +467,17 @@ public final class Sprites {
         return sheets.get("mule")[beast(anim.ordinal(), anim, direction, time)];
     }
 
+    /** A mule in harness. */
+    public Frame draught(Animals.Anim anim, int direction, float time) {
+        return sheets.get("draught")[beast(anim.ordinal(), anim, direction, time)];
+    }
+
+    /** A trader's cart; {@code spokes} counts how many have come round. */
+    public Frame cart(int load, int direction, float spokes) {
+        int turn = Math.floorMod((int) Math.floor(spokes * Structures.CART_TURNS), Structures.CART_TURNS);
+        return sheets.get("cart")[(load * 8 + (direction & 7)) * Structures.CART_TURNS + turn];
+    }
+
     public Frame dog(Animals.Anim anim, int direction, float time) {
         return sheets.get("dog")[beast(anim.ordinal(), anim, direction, time)];
     }
@@ -540,7 +551,7 @@ public final class Sprites {
         /** People and beasts take the contour and the harder light. */
         boolean living() {
             return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog") || key.equals("litter") || key.equals("horse") || key.equals("rider")
-                    || key.equals("mule") || key.equals("deer");
+                    || key.equals("mule") || key.equals("draught") || key.equals("cart") || key.equals("deer");
         }
 
         /**
@@ -678,6 +689,9 @@ public final class Sprites {
 
     /** Crossing water, everyone lays down his arms and rows. */
     private static final Figure.Anim[] ROW_ONLY = {Figure.Anim.ROW};
+    /** At the stalls and beside the craftsmen. */
+    private static final Figure.Anim[] BENCH_ANIMS = {Figure.Anim.OFFER, Figure.Anim.SAW, Figure.Anim.PUMP, Figure.Anim.MEND};
+    private static final Figure.Anim[] OFFER_ONLY = {Figure.Anim.OFFER};
     private static final Figure.Anim[] WORK_ONLY = {Figure.Anim.WORK};
 
     private void planFigures(List<Job> jobs) {
@@ -714,11 +728,13 @@ public final class Sprites {
             planFigure(jobs, body, Figure.Item.NONE, ROW_ONLY);
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, ROW_ONLY);
+        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, BENCH_ANIMS);
+        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
     }
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
         String key = body + ":" + item;
-        double reach = (anims == ROW_ONLY || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
+        double reach = (anims == ROW_ONLY || anims == BENCH_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
         for (Figure.Anim anim : anims) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
@@ -952,8 +968,15 @@ public final class Sprites {
                     final int d = dir, fr = f;
                     jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
                             r -> Animals.mule(r, anim, fr, d)));
+                    jobs.add(new Job("draught", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
+                            r -> Animals.mule(r, anim, fr, d, true)));
                 }
             }
+        }
+        for (int i = 0; i < Structures.CART_LOADS * 8 * Structures.CART_TURNS; i++) {
+            final int turn = i % Structures.CART_TURNS, dir = i / Structures.CART_TURNS % 8,
+                    load = i / Structures.CART_TURNS / 8;
+            jobs.add(new Job("cart", i, 1.6, 1.3, FIGURE_SCALE, r -> Structures.cart(r, load, turn, dir)));
         }
         for (int coat = 0; coat < Animals.COATS; coat++) {
             final int c = coat;

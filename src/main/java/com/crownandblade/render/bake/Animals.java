@@ -544,6 +544,11 @@ public final class Animals {
      * top. It plods on four beats, nodding, and its load rolls with it.
      */
     public static void mule(Raster r, Anim anim, int frame, int direction) {
+        mule(r, anim, frame, direction, false);
+    }
+
+    /** @param harness a collar and traces, for a cart, in place of the packs */
+    public static void mule(Raster r, Anim anim, int frame, int direction, boolean harness) {
         Pose p = pose(MULE_BUILD, anim, frame, direction);
         double by = p.by;
         legs(r, p, 0.058, 0.066, 0.042, 0.032, MULE, HOOF);
@@ -562,6 +567,19 @@ public final class Animals {
         V throat = p.neck.lerp(p.head, 0.55).add(V.of(0, -0.13, 0.02));
         r.sphere(p.w(throat), 0.035, BRASS);
         r.capsule(p.w(V.of(0, by + 0.12, -0.42)), p.w(V.of(0.11 * p.wag, by - 0.18, -0.50)), 0.025, 0.04, MUZZLE);
+        if (harness) {
+            for (int i = 0; i < 12; i++) {
+                double a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6;
+                r.capsule(p.w(V.of(Math.cos(a0) * 0.165, by + 0.12 + Math.sin(a0) * 0.20, 0.30 + 0.05 * Math.sin(a0))),
+                        p.w(V.of(Math.cos(a1) * 0.165, by + 0.12 + Math.sin(a1) * 0.20, 0.30 + 0.05 * Math.sin(a1))), 0.034, STRAP);
+            }
+            for (int e = -1; e <= 1; e += 2) {
+                r.capsule(p.w(V.of(e * 0.18, by + 0.06, 0.29)), p.w(V.of(e * 0.215, by + 0.03, -0.40)), 0.016, STRAP);
+            }
+            // The back band that carries the shafts.
+            r.ellipsoid(p.w(V.of(0, by + 0.105, -0.02)), p.d(0.198, 0, 0), p.d(0, 0.198, 0), p.d(0, 0, 0.055), STRAP);
+            return;
+        }
         // Panniers either side, the bale between them, a strap round the girth.
         double roll = anim == Anim.WALK ? 0.018 * p.wag : 0;
         for (int e = -1; e <= 1; e += 2) {
