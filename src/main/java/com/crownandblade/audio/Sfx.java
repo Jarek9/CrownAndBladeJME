@@ -92,7 +92,9 @@ public final class Sfx {
         /** A stag in the rut. */
         STAG,
         /** A bough groaning in the wind. */
-        BOUGH
+        BOUGH,
+        /** Canvas shaken out and drawn tight, and a mallet on a peg. */
+        CANVAS
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -581,6 +583,7 @@ public final class Sfx {
             case BITTERN:
             case STAG:
             case BOUGH:
+            case CANVAS:
                 return 0.05f;
             case MULE_BELL:
                 return 0.012f;
@@ -663,6 +666,7 @@ public final class Sfx {
             case BITTERN:
             case STAG:
             case BOUGH:
+            case CANVAS:
             case SAW:
             case BARK:
             case THUD:
@@ -801,6 +805,8 @@ public final class Sfx {
                 return 0.19f;
             case BOUGH:
                 return 0.11f;
+            case CANVAS:
+                return 0.15f;
             case ARROW_HIT:
                 return 0.24f;
             case TREE_FALL:
@@ -1200,6 +1206,34 @@ public final class Sfx {
                 Synth.bandPass(low, 270, 4);
                 Synth.mix(s, low, 0, 1.1);
                 Synth.reverb(s, 0.7, 0.5, 0.25, false);
+                return s;
+            }
+
+            case CANVAS: {
+                s = Synth.buffer(1.5);
+                // Two flaps of heavy cloth, each a slap of air with a flutter after it.
+                for (int k = 0; k < 2; k++) {
+                    double at = 0.02 + k * (0.27 + 0.04 * take);
+                    float[] flap = Synth.buffer(0.5);
+                    Synth.tone(flap, 0, 0.45, 1, 1.0, Synth.Wave.NOISE, 0.006, 0.075);
+                    for (int i = 0; i < flap.length; i++) {
+                        double t = i / (double) Synth.RATE;
+                        flap[i] *= (float) (0.65 + 0.35 * Math.cos(2 * Math.PI * (34 - 26 * t) * t));
+                    }
+                    float[] low = flap.clone();
+                    Synth.bandPass(flap, 950 + 150 * take, 0.7);
+                    Synth.lowPass(low, 190);
+                    Synth.mix(s, flap, at, 0.8 - 0.2 * k);
+                    Synth.mix(s, low, at, 1.2 - 0.3 * k);
+                }
+                for (int k = 0; k < 3; k++) {
+                    // The peg rings higher as it goes in.
+                    double at = 0.78 + k * 0.21;
+                    knock(s, at, 330 + 55 * k, 0.55, 0.022);
+                    Synth.tone(s, at, 0.05, 1250 + 160 * k, 0.12, Synth.Wave.SINE, 0.0005, 0.012);
+                }
+                Synth.lowPass(s, 4200);
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

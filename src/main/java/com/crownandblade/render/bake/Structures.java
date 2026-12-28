@@ -1111,6 +1111,198 @@ public final class Structures {
         return ((h >>> 11) & 0x1FFFFFFFFFFFFFL) / (double) (1L << 53);
     }
 
+    /** Pictures of a tent from a bundle on the ground to standing. */
+    public static final int TENT_STAGES = 5;
+    private static final Mat LINEN = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double k = 0.93 + 0.05 * Math.sin(x * 5.1 + z * 3.3) * Math.sin(y * 4.3) + 0.03 * Math.sin(y * 17 + x * 2);
+        out[0] = 0.84 * k;
+        out[1] = 0.79 * k;
+        out[2] = 0.66 * k;
+    });
+
+    /** Canvas not yet up: a heap with its poles beside it, or the bare poles. */
+    private boolean raising(int stage, double tall, double half, Mat canvas) {
+        if (stage == 0) {
+            r.ellipsoid(w(0, 0.14, 0), wd(0.95, 0, 0), wd(0, 0.24, 0), wd(0, 0, 0.55), canvas);
+            r.ellipsoid(w(0.35, 0.30, 0.1), wd(0.5, 0, 0), wd(0, 0.17, 0), wd(0, 0, 0.38), canvas);
+            r.capsule(w(-1.2, 0.06, 0.75), w(1.2, 0.06, 0.85), 0.045, POLE);
+            r.capsule(w(-1.1, 0.06, 0.95), w(1.3, 0.06, 0.98), 0.045, POLE);
+            return true;
+        }
+        if (stage == 1) {
+            r.capsule(w(0, 0, half), w(0, tall, half), 0.05, POLE);
+            r.capsule(w(0, 0, -half), w(0, tall, -half), 0.05, POLE);
+            r.capsule(w(0, tall, half), w(0, tall, -half), 0.04, POLE);
+            r.ellipsoid(w(0.4, 0.10, 0), wd(1.1, 0, 0), wd(0, 0.16, 0), wd(0, 0, 0.9), canvas);
+            return true;
+        }
+        return false;
+    }
+
+    /** A soldiers' ridge tent, its open end to the front; the ridge and the hem in the lord's colour. */
+    public static void tent(Raster r, int stage, int orientation) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.5;
+        double tall = 2.35, half = 1.75, wide = 1.45;
+        if (s.raising(stage, tall, half, LINEN)) {
+            return;
+        }
+        // It hangs slack until the ropes are drawn.
+        double h = stage == 2 ? 1.45 : stage == 3 ? 2.15 : tall, slack = stage == 2 ? 0.30 : stage == 3 ? 0.13 : 0.06;
+        Mat band = Mat.team(1.05);
+        for (int e = -1; e <= 1; e += 2) {
+            int strips = 7;
+            for (int i = 0; i < strips; i++) {
+                double z0 = -half + 2 * half * i / strips, z1 = -half + 2 * half * (i + 1) / strips;
+                double sag0 = slack * Math.sin(Math.PI * i / strips), sag1 = slack * Math.sin(Math.PI * (i + 1) / strips);
+                V a0 = V.of(0, h - sag0, z0), a1 = V.of(0, h - sag1, z1);
+                V b0 = V.of(e * wide * 0.16, h * 0.86 - sag0, z0), b1 = V.of(e * wide * 0.16, h * 0.86 - sag1, z1);
+                V c0 = V.of(e * wide * 0.92, 0.18, z0), c1 = V.of(e * wide * 0.92, 0.18, z1);
+                V d0 = V.of(e * wide, 0, z0), d1 = V.of(e * wide, 0, z1);
+                s.quad(a0, a1, b1, b0, band);
+                s.quad(b0, b1, c1, c0, LINEN);
+                s.quad(c0, c1, d1, d0, band);
+            }
+            // The far end is closed; at the near one the flaps are tied back.
+            s.quad(V.of(0, h, -half), V.of(e * wide, 0, -half), V.of(0, 0, -half), V.of(0, h * 0.5, -half), LINEN);
+            s.quad(V.of(0, h, half), V.of(e * wide, 0, half), V.of(e * wide * 0.60, 0, half + 0.05), V.of(e * 0.04, h * 0.82, half + 0.02), LINEN);
+            r.capsule(s.w(e * wide * 0.8, 0.45, half * 0.95), s.w(e * (wide + 0.45), 0, half + 0.25), 0.014, ROPE);
+            r.capsule(s.w(e * wide * 0.8, 0.45, -half * 0.95), s.w(e * (wide + 0.45), 0, -half - 0.25), 0.014, ROPE);
+        }
+        s.quad(V.of(-wide * 0.6, 0, half - 0.12), V.of(wide * 0.6, 0, half - 0.12), V.of(0.03, h * 0.82, half - 0.10), V.of(-0.03, h * 0.82, half - 0.10), DARK);
+        r.capsule(s.w(0, 0, half), s.w(0, h + 0.16, half), 0.05, POLE);
+        r.capsule(s.w(0, h, half), s.w(0, 0, half + 0.95), 0.014, ROPE);
+        if (stage == 4) {
+            // A bedroll by the door.
+            r.capsule(s.w(-1.0, 0.13, half + 0.42), s.w(-0.45, 0.13, half + 0.52), 0.13, Mat.of(0x7A6848));
+        }
+    }
+
+    /** A lord's round pavilion, panelled in his colour, a pennon at the top. */
+    public static void pavilion(Raster r, int stage) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.5;
+        double tall = 3.9, eaves = 1.75, wide = 1.95;
+        if (s.raising(stage, 2.9, 0.9, LINEN)) {
+            return;
+        }
+        double k = stage == 2 ? 0.55 : stage == 3 ? 0.88 : 1;
+        Mat dyed = Mat.team(1.05);
+        int panels = 16;
+        for (int i = 0; i < panels; i++) {
+            double a0 = i * 2 * Math.PI / panels, a1 = (i + 1) * 2 * Math.PI / panels, mid = (a0 + a1) / 2;
+            Mat m = i % 2 == 0 ? dyed : LINEN;
+            V low0 = V.of(Math.cos(a0) * wide, 0, Math.sin(a0) * wide), low1 = V.of(Math.cos(a1) * wide, 0, Math.sin(a1) * wide);
+            V e0 = V.of(Math.cos(a0) * wide * 0.94, eaves * k, Math.sin(a0) * wide * 0.94);
+            V e1 = V.of(Math.cos(a1) * wide * 0.94, eaves * k, Math.sin(a1) * wide * 0.94);
+            // The door faces the fire, one panel looped aside.
+            boolean door = i == 3 || i == 4;
+            if (!door) {
+                s.quad(low0, low1, e1, e0, m);
+            } else {
+                s.quad(low0.mul(0.90), low1.mul(0.90), e1.mul(0.95), e0.mul(0.95), DARK);
+            }
+            V o0 = V.of(Math.cos(a0) * wide * 1.08, eaves * k + 0.02, Math.sin(a0) * wide * 1.08);
+            V o1 = V.of(Math.cos(a1) * wide * 1.08, eaves * k + 0.02, Math.sin(a1) * wide * 1.08);
+            // The roof hollows a little between the wall and the pole.
+            V c0 = V.of(Math.cos(a0) * wide * 0.44, (eaves + (tall - eaves) * 0.46) * k, Math.sin(a0) * wide * 0.44);
+            V c1 = V.of(Math.cos(a1) * wide * 0.44, (eaves + (tall - eaves) * 0.46) * k, Math.sin(a1) * wide * 0.44);
+            V top = V.of(0, tall * k, 0);
+            s.quad(o0, o1, c1, c0, m);
+            s.quad(c0, c1, top, top, m);
+            V drop = V.of(Math.cos(mid) * wide * 1.09, eaves * k - 0.26, Math.sin(mid) * wide * 1.09);
+            s.quad(o0, o1, drop, drop, i % 2 == 0 ? LINEN : dyed);
+            if (i % 2 == 0) {
+                r.capsule(s.w(o0.x, o0.y, o0.z), s.w(Math.cos(a0) * wide * 1.5, 0, Math.sin(a0) * wide * 1.5), 0.014, ROPE);
+            }
+        }
+        r.capsule(s.w(0, tall * k - 0.1, 0), s.w(0, tall * k + 0.75, 0), 0.035, POLE);
+        r.sphere(s.w(0, tall * k + 0.02, 0), 0.10, Mat.of(0xD8B048));
+        if (stage == 4) {
+            s.quad(V.of(0, tall + 0.72, 0), V.of(0.75, tall + 0.60, 0.1), V.of(0.75, tall + 0.52, 0.1), V.of(0, tall + 0.36, 0), Mat.team(1.2));
+        }
+    }
+
+    /** Outlaws' shelter: hides and boughs over a leaning frame. */
+    public static void shelter(Raster r, int stage, int orientation) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.55;
+        Mat hide = Mat.of(0x7A5E40), dark = Mat.of(0x5E4630);
+        if (s.raising(stage, 1.7, 1.1, hide)) {
+            return;
+        }
+        double h = stage == 2 ? 1.1 : stage == 3 ? 1.6 : 1.8;
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(s.w(e * 1.45, 0, 0.75), s.w(e * 1.40, h + 0.1, 0.70), 0.055, POLE);
+            r.capsule(s.w(e * 1.40, h, 0.70), s.w(e * 1.45, 0, -1.35), 0.045, POLE);
+        }
+        r.capsule(s.w(-1.6, h, 0.70), s.w(1.6, h, 0.70), 0.05, POLE);
+        for (int i = 0; i < 6; i++) {
+            double x0 = -1.5 + i * 0.5, x1 = x0 + 0.52, low = 0.05 + 0.10 * hash(i + 3);
+            Mat m = i % 3 == 1 ? dark : i % 3 == 2 ? hide.shade(0.86) : hide;
+            s.quad(V.of(x0, h + 0.05, 0.74), V.of(x1, h + 0.05, 0.74), V.of(x1, low, -1.35), V.of(x0, low, -1.35), m);
+        }
+        for (int i = 0; i < 7 && stage == 4; i++) {
+            double x = -1.4 + i * 0.46;
+            r.capsule(s.w(x, h * 0.78, 0.25), s.w(x + 0.25 * (hash(i) - 0.5), 0.08, -1.45), 0.05, 0.02, Mat.of(0x5A6234));
+        }
+        r.ellipsoid(s.w(0, 0.03, -0.2), s.wd(1.2, 0, 0), s.wd(0, 0.09, 0), s.wd(0, 0, 0.65), Mat.of(0xA8904E));
+    }
+
+    /** Spears stood together in a cone, shields leaned against them. */
+    public static void armsStack(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.5;
+        for (int i = 0; i < 7; i++) {
+            double a = i * 2 * Math.PI / 7 + 0.2, lean = 0.62;
+            V foot = V.of(Math.cos(a) * lean, 0, Math.sin(a) * lean), head = V.of(-Math.cos(a) * 0.28, 3.05, -Math.sin(a) * 0.28);
+            r.capsule(s.w(foot.x, 0, foot.z), s.w(head.x, head.y, head.z), 0.036, POLE);
+            V tip = head.add(head.sub(foot).norm(), 0.34);
+            r.capsule(s.w(head.x, head.y, head.z), s.w(tip.x, tip.y, tip.z), 0.07, 0.008, Mat.metal(0xC0C8D0));
+        }
+        r.capsule(s.w(-0.12, 2.05, 0), s.w(0.12, 2.12, 0), 0.10, ROPE);
+        for (int i = 0; i < 3; i++) {
+            double a = -0.2 + i * 1.05;
+            V c = V.of(Math.cos(a) * 0.80, 0.52, Math.sin(a) * 0.80), out = V.of(Math.cos(a) * 0.93, 0.36, Math.sin(a) * 0.93);
+            V across = V.of(-Math.sin(a), 0, Math.cos(a)), up = V.of(-Math.cos(a) * 0.36, 0.93, -Math.sin(a) * 0.36);
+            r.ellipsoid(s.w(c.x, c.y, c.z), s.wd(across.x * 0.50, 0, across.z * 0.50), s.wd(up.x * 0.50, up.y * 0.50, up.z * 0.50),
+                    s.wd(out.x * 0.07, out.y * 0.07, out.z * 0.07), i == 1 ? Mat.of(0xD8CEB0) : Mat.team(1.0));
+            r.sphere(s.w(c.x + out.x * 0.07, c.y + out.y * 0.07, c.z + out.z * 0.07), 0.11, Mat.metal(0x8A9098));
+        }
+    }
+
+    /** Three poles over the fire and a pot hung from them. */
+    public static void pot(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.5;
+        for (int i = 0; i < 3; i++) {
+            double a = i * 2 * Math.PI / 3 + 0.5;
+            r.capsule(s.w(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05), s.w(-Math.cos(a) * 0.10, 2.35, -Math.sin(a) * 0.10), 0.045, 0.035, POLE);
+        }
+        Mat iron = Mat.of(0x34302E);
+        r.capsule(s.w(0, 2.2, 0), s.w(0, 1.68, 0), 0.018, iron);
+        r.ellipsoid(s.w(0, 1.32, 0), s.wd(0.36, 0, 0), s.wd(0, 0.30, 0), s.wd(0, 0, 0.36), iron);
+        r.ellipsoid(s.w(0, 1.54, 0), s.wd(0.33, 0, 0), s.wd(0, 0.045, 0), s.wd(0, 0, 0.33), Mat.of(0x57504A));
+        r.ellipsoid(s.w(0, 1.57, 0), s.wd(0.27, 0, 0), s.wd(0, 0.035, 0), s.wd(0, 0, 0.27), Mat.of(0xB08040));
+    }
+
+    /** Where a fire was: a ring of blackened earth, charred ends, a few stones. */
+    public static void ashes(Raster r) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.25;
+        r.castShadow = false;
+        r.ellipsoid(s.w(0, 0, 0), s.wd(1.15, 0, 0), s.wd(0, 0.03, 0), s.wd(0, 0, 1.05), Mat.of(0x3A322A));
+        r.ellipsoid(s.w(0.05, 0.02, 0), s.wd(0.72, 0, 0), s.wd(0, 0.05, 0), s.wd(0, 0, 0.66), Mat.of(0x77706A));
+        for (int i = 0; i < 6; i++) {
+            double a = i * 1.1;
+            r.capsule(s.w(Math.cos(a) * 0.25, 0.08, Math.sin(a) * 0.25), s.w(Math.cos(a + 0.3) * 0.85, 0.06, Math.sin(a + 0.3) * 0.85), 0.055, Mat.of(0x1E1A18));
+        }
+        for (int i = 0; i < 8; i++) {
+            double a = i * 0.785 + 0.15 * hash(i);
+            r.ellipsoid(s.w(Math.cos(a) * 1.12, 0.07, Math.sin(a) * 1.05), s.wd(0.17, 0, 0), s.wd(0, 0.11, 0), s.wd(0, 0, 0.14), stone(0x77706A, 0.25));
+        }
+    }
+
     /** Of a cart, in its own measures: from the axle to the middle of the mule, and the wheel's radius. */
     public static final double CART_SHAFTS = 1.17, CART_WHEEL = 0.33;
     /** Loads as world.Carts counts them; and the pictures of a wheel from one spoke to the next. */

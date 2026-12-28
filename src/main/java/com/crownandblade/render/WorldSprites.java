@@ -224,6 +224,18 @@ public final class WorldSprites {
             }
         }
         Unit.Act act = u.shownAct == null ? u.act : u.shownAct;
+        if (u.sunkKnown && u.sunk > 0f && u.sunk < 1f && u.alive() && sheet.has(Figure.Anim.RISE)) {
+            return sheet.frame(Figure.Anim.RISE, Unit.heading(u.turned, u.facing), (1f - u.sunk) * 8.99f);
+        }
+        if (act == Unit.Act.SIT && u instanceof Warband.Soldier) {
+            Figure.Anim how = resting((Warband.Soldier) u);
+            if (how != null) {
+                // His weapon is with the others, stacked. No two keep time.
+                int k = ((Warband.Soldier) u).rank & 63;
+                return sprites.figure(body, Figure.Item.NONE).frame(how, Unit.heading(u.turned, u.facing),
+                        lastRealTime * (how == Figure.Anim.SLEEP ? 1.1f : how == Figure.Anim.EAT ? 2.1f : 2.7f) + k * 2.63f);
+            }
+        }
         if (act == Unit.Act.DEATH && u.onBack) {
             return sheet.frame(Figure.Anim.DEATH_BACK, Unit.heading(u.turned, u.facing), u.animTime);
         }
@@ -764,6 +776,7 @@ public final class WorldSprites {
             }
         }
 
+        camps(map, settlements, bands, realTime);
         for (Warband b : bands) {
             if (b.campfireLit) {
                 float gy = map.elevationAt(b.rallyX, b.rallyZ);
@@ -1117,6 +1130,108 @@ public final class WorldSprites {
         }
     }
 
+    /** Seconds it takes to sit down and to get up. */
+    private static final float SIT_DOWN = 0.55f, GET_UP = 0.26f;
+
+    /** Someone who sits down by the fire, or gets up from it, does so by degrees. */
+    private void sink(Unit u) {
+        if (!(u instanceof Warband.Soldier || u instanceof Warband.Captain)) {
+            return;
+        }
+        boolean sits = u.alive() && u.shownAct == Unit.Act.SIT;
+        if (u instanceof Warband.Captain) {
+            Warband.Captain c = (Warband.Captain) u;
+            sits &= !c.mounted() && c.seenX() == c.x && c.seenZ() == c.z;
+            if (c.mounted()) {
+                u.sunk = 0f;
+            }
+        }
+        if (!u.sunkKnown || !u.alive() || u.act == Unit.Act.ATTACK || u.showsReaction()) {
+            u.sunk = sits ? 1f : 0f;
+            u.sunkKnown = true;
+        }
+        u.sunk = sits ? Math.min(1f, u.sunk + frameTime / SIT_DOWN) : Math.max(0f, u.sunk - frameTime / GET_UP);
+    }
+
+    /**
+     * What a man does by the fire, by his place in the ranks: some eat, some
+     * warm their hands or lean back, one sees to his blade; by night most
+     * sleep and the rest sit up. Null to sit as he is, his weapon by him.
+     */
+    private Figure.Anim resting(Warband.Soldier s) {
+        int k = s.rank & 0x7FFFFFFF;
+        if (night > 0.50f + 0.05f * (k % 9) && k % 4 != 0) {
+            return Figure.Anim.SLEEP;
+        }
+        switch (k % 7) {
+            case 0:
+            case 4:
+                return Figure.Anim.WARM;
+            case 1:
+            case 5:
+                return Figure.Anim.EAT;
+            case 2:
+                return snowLies > 0.3f || rain > 0.3f ? Figure.Anim.WARM : Figure.Anim.LOUNGE;
+            case 3:
+                return s.weapon == Settlement.Weapon.SWORD || s.weapon == Settlement.Weapon.SPEAR ? Figure.Anim.HONE : Figure.Anim.WARM;
+            default:
+                return null;
+        }
+    }
+
+    private final Camps camps = new Camps();
+    private boolean halted;
+
+    /** Whether the game stands still, and how fast it goes: camps are pitched by its clock when that is fast. */
+    public void setPace(float gameDays, float seconds) {
+        halted = gameDays <= 0f;
+        pace = seconds <= 0f ? 1f : Math.max(1f, gameDays * 8f / seconds);
+    }
+
+    private float pace = 1f;
+
+    /** Where tents went up or came down since the last call: {x, z}. */
+    public List<float[]> drainCampWork() {
+        return camps.drainWork();
+    }
+
+    private void camps(BattleMap map, Settlements settlements, List<Warband> bands, float realTime) {
+        camps.update(bands, settlements, map, halted ? 0f : frameTime * pace);
+        for (Camps.Camp c : camps.all()) {
+            if (!seen(c.x, c.z, 14f)) {
+                continue;
+            }
+            float gy = map.elevationAt(c.x, c.z);
+            ColorRGBA colour = c.faction.colour();
+            if (!c.struck) {
+                batch.add(sprites.camp(1), c.x, gy, c.z, 1f, ColorRGBA.White, 0.15f);
+            } else if (c.ashes() > 0f) {
+                batch.add(sprites.camp(2), c.x, gy, c.z, 1f, fade(ColorRGBA.White, c.ashes()), 0.1f);
+                if (smoke != null && c.gone < 20f) {
+                    smoke.column(c.x, gy + 0.2f, c.z, 1f, (c.x * 0.05f) % 1f, 3, 0.25f, 0.30f * (1f - c.gone / 20f), 0.85f, 0f);
+                }
+            }
+            for (Camps.Thing t : c.things) {
+                if (t.up <= 0f) {
+                    continue;
+                }
+                float ty = map.elevationAt(t.x, t.z);
+                if (t.kind == Camps.STORES) {
+                    batch.add(sprites.cart(com.crownandblade.world.Carts.GRAIN, 2, 0f), t.x, ty, t.z, MULE_SCALE,
+                            1f, 1f, 1f, Math.min(1f, t.up * 2f), LIFT_FIGURE);
+                } else if (t.kind == Camps.ARMS) {
+                    batch.add(sprites.camp(0), t.x, ty, t.z, 1f, fade(colour, Math.min(1f, t.up * 2f)), LIFT_FIGURE);
+                } else {
+                    batch.add(sprites.tent(t.kind, t.dir, t.up), t.x, ty, t.z, t.kind == Camps.PAVILION ? 1.1f : 1.15f,
+                            colour, LIFT_FIGURE);
+                    if (t.kind == Camps.PAVILION && glow != null && lamps > 0.1f && t.up >= 1f) {
+                        glow.pool(t.x + 1.2f, ty, t.z + 1.2f, 2.6f, 0.22f * lamps, realTime, 0.3f);
+                    }
+                }
+            }
+        }
+    }
+
     private float lastRealTime, frameTime;
 
     /** How far a blow knocks a man back at the height of the stagger, in world units. */
@@ -1139,6 +1254,7 @@ public final class WorldSprites {
             }
         }
         u.settle(frameTime);
+        sink(u);
         if (u.alive()) {
             u.turned = Unit.turn(u.turned, u.facing, frameTime);
         }

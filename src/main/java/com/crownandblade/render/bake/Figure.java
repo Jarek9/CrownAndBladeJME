@@ -51,7 +51,12 @@ public final class Figure {
         /** Knocked over on his back; DEATH goes down on the face. */
         DEATH_BACK(16, 8),
         /** Seen only at one place each, with what they work at: haggling, at a sawhorse, at the bellows, mending a net. */
-        OFFER(16, 8), SAW(14, 8), PUMP(16, 8), MEND(14, 8);
+        OFFER(16, 8), SAW(14, 8), PUMP(16, 8), MEND(14, 8),
+        /** At the camp fire: hands held to it, a bowl of pottage, leaning back, putting an edge on a blade, asleep. */
+        WARM(12, 8), EAT(18, 8), LOUNGE(8, 4), HONE(14, 8), SLEEP(8, 4),
+        /** From sitting on the ground to standing, his weapon taken up; backwards, sitting down. */
+        RISE(9, 9);
+
 
         /** Most frames any animation has; the sheet's index stride. */
         public static final int MAX_FRAMES = 20;
@@ -130,6 +135,8 @@ public final class Figure {
         boolean kneesUp;
         /** In the saddle: the knees out round the horse, the cloak over its back. */
         boolean astride;
+        /** Asleep under his cloak: how full his chest is, 0..1; below 0 awake. */
+        double asleep = -1;
         /** Oar blade tips, when rowing; null otherwise. */
         V oarL, oarR;
         /** Oarlocks the oars pivot in. */
@@ -356,8 +363,121 @@ public final class Figure {
             f.bellows(p, t);
         } else if (anim == Anim.MEND) {
             f.net(p);
+        } else if (anim == Anim.EAT) {
+            f.bowl(p);
+        } else if (anim == Anim.HONE) {
+            f.whetstone(p);
         }
     }
+
+    // ----------------------------------------------------- round the fire
+
+    /** Hands to the fire, turned over and rubbed together. */
+    private static Pose warm(double t) {
+        Pose p = sit(Item.NONE, t);
+        double rub = t < 0.45 ? Math.sin(t / 0.45 * Math.PI) : 0;
+        double shake = rub * 0.035 * Math.sin(t * Math.PI * 26);
+        p.lean = 0.30;
+        p.headPitch = 0.05;
+        p.handL = V.of(0.15 - 0.10 * rub, 0.56 + 0.05 * rub, 0.52 - 0.14 * rub + shake);
+        p.handR = V.of(-0.15 + 0.10 * rub, 0.58 + 0.05 * rub, 0.52 - 0.14 * rub - shake);
+        return p;
+    }
+
+    /** A bowl held under the chin; the spoon goes down and comes up twice a cycle. */
+    private static Pose eat(double t) {
+        Pose p = sit(Item.NONE, t);
+        double u = (t * 2) % 1.0;
+        double up = t < 0.5 ? Math.pow(Math.sin(Math.PI * u), 2) : Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.6)), 2);
+        p.lean = 0.24;
+        p.headPitch = 0.12 - 0.10 * up;
+        p.handL = V.of(0.10, 0.56, 0.33);
+        p.handR = V.of(-0.09, 0.62, 0.33).lerp(V.of(-0.07, 0.88, 0.27), up);
+        return p;
+    }
+
+    private void bowl(Pose p) {
+        V at = p.handL.add(V.of(-0.05, 0.03, 0.05));
+        ell(at, V.of(0.085, 0, 0), V.of(0, 0.050, 0), V.of(0, 0, 0.085), WOOD);
+        ell(at.add(V.of(0, 0.035, 0)), V.of(0.070, 0, 0), V.of(0, 0.018, 0), V.of(0, 0, 0.070), POTTAGE);
+        cap(p.handR, p.handR.add(V.of(0.05, -0.02, 0.06)), 0.010, 0.016, WOOD_DARK);
+    }
+
+    /** Legs stretched to the fire, propped on his hands behind him. */
+    private static Pose lounge(double t) {
+        Pose p = new Pose();
+        double breath = Math.sin(t * Math.PI * 2);
+        p.pelvis = V.of(0, 0.17, -0.06);
+        p.lean = -0.52 + 0.012 * breath;
+        p.headPitch = 0.42 + 0.02 * breath;
+        p.kneesUp = false;
+        p.footL = V.of(0.13, 0.07, 0.76);
+        p.footR = V.of(0.02, 0.15, 0.74);
+        p.handL = V.of(0.30, 0.05, -0.46);
+        p.handR = V.of(-0.30, 0.05, -0.46);
+        return p;
+    }
+
+    /** A blade across the knees, and a stone drawn along it and brought back. */
+    private static Pose hone(double t) {
+        Pose p = sit(Item.NONE, t);
+        double go = t < 0.6 ? ease(t / 0.6) : 1 - ease((t - 0.6) / 0.4);
+        double lift = t < 0.6 ? 0 : 0.07 * Math.sin((t - 0.6) / 0.4 * Math.PI);
+        p.lean = 0.28;
+        p.headPitch = 0.14;
+        p.handL = V.of(0.24, 0.47, 0.30);
+        p.handR = V.of(0.08 - 0.30 * go, 0.53 + lift + 0.03 * go, 0.34);
+        return p;
+    }
+
+    private void whetstone(Pose p) {
+        V hilt = V.of(0.30, 0.45, 0.30), tip = V.of(-0.46, 0.55, 0.36);
+        V along = tip.sub(hilt).norm();
+        cap(hilt.add(along, -0.10), hilt.add(along, 0.03), 0.020, 0.020, LEATHER);
+        ball(hilt.add(along, -0.115), 0.026, GOLD);
+        V mid = hilt.lerp(tip, 0.54);
+        box(mid, V.of(0, 0.006, 0), V.of(0, 0, 0.030), tip.sub(hilt).mul(0.46), STEEL);
+        box(p.handR.add(V.of(0, -0.035, 0)), V.of(0.050, 0, 0), V.of(0, 0.014, 0), V.of(0, 0, 0.022), IRON);
+    }
+
+    /** On his back with his feet to the fire, under his cloak. */
+    private static Pose sleep(double t) {
+        Pose p = new Pose();
+        p.back = true;
+        p.asleep = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
+        p.fall = Math.toRadians(88);
+        p.pelvis = V.of(0, 0.88, 0);
+        p.lean = 0;
+        p.headPitch = 0.10;
+        p.footL = V.of(0.10, 0.06, 0.02);
+        p.footR = V.of(-0.12, 0.09, 0.05);
+        p.handL = V.of(0.08, 1.06, 0.16);
+        p.handR = V.of(-0.08, 1.03, 0.16);
+        return p;
+    }
+
+    /** One knee under him, a push off the ground, and up. */
+    private static Pose rise(Item item, double t) {
+        Pose from = sit(item, 0), to = idle(item, 0), p = new Pose();
+        double u = ease(t), knee = Math.sin(Math.PI * Math.min(1, t * 1.25));
+        p.pelvis = from.pelvis.lerp(to.pelvis, ease(Math.max(0, (t - 0.15) / 0.85))).add(V.of(0, 0.04 * knee, 0.06 * knee));
+        p.lean = from.lean + (to.lean - from.lean) * u + 0.42 * knee;
+        p.kneesUp = t < 0.35;
+        p.footL = from.footL.lerp(V.of(0.14, 0.06, 0.24), ease(t * 2.6)).lerp(to.footL, ease((t - 0.6) / 0.4));
+        p.footR = from.footR.lerp(V.of(-0.13, 0.08, -0.16), ease(t * 2.6)).lerp(to.footR, ease((t - 0.6) / 0.4));
+        p.handL = from.handL.lerp(V.of(0.24, 0.30, 0.34), ease(t * 3)).lerp(to.handL, ease((t - 0.35) / 0.65));
+        p.handR = from.handR.lerp(V.of(-0.36, 0.14, 0.06), ease(t * 3)).lerp(to.handR, ease((t - 0.35) / 0.65));
+        if (item != Item.NONE && to.itemBase != null && from.itemBase != null) {
+            double take = ease((t - 0.30) / 0.60);
+            p.itemBase = from.itemBase.lerp(to.itemBase, take);
+            p.itemDir = from.itemDir.lerp(to.itemDir, take).norm();
+            V up = from.itemUp == null || to.itemUp == null ? null : from.itemUp.lerp(to.itemUp, take);
+            p.itemUp = up == null || up.len() < 1e-3 ? to.itemUp : up.norm();
+        }
+        return p;
+    }
+
+    private static final Mat POTTAGE = Mat.of(0xB88A48);
 
     // ------------------------------------------------- work with its bench
 
@@ -516,6 +636,18 @@ public final class Figure {
                 return pump(t);
             case MEND:
                 return mend(t);
+            case WARM:
+                return warm(t);
+            case EAT:
+                return eat(t);
+            case LOUNGE:
+                return lounge(t);
+            case HONE:
+                return hone(t);
+            case SLEEP:
+                return sleep(t);
+            case RISE:
+                return rise(item, t * Anim.RISE.frames / (Anim.RISE.frames - 1.0));
             case IDLE:
             default:
                 return idle(item, t);
@@ -1388,6 +1520,16 @@ public final class Figure {
             ell(V.of(0.05, 0.004, p.back ? -0.95 : 0.95), V.of(k, 0, 0), V.of(0, 0.004, 0), V.of(0, 0, k * 0.75), BLOOD);
             fallAngle = fall;
             r.castShadow = shadow;
+        }
+
+        if (p.asleep >= 0) {
+            // The cloak over him, and a bundle under his head. Up along the
+            // body is out along the ground here.
+            double full = 0.012 * p.asleep;
+            ell(V.of(0, 0.62, 0.05), V.of(0.27, 0, 0), V.of(0, 0.60, 0), V.of(0, 0, 0.145), CLOAK);
+            ell(V.of(0, 1.08, 0.06), V.of(0.25, 0, 0), V.of(0, 0.22, 0), V.of(0, 0, 0.165 + full), CLOAK);
+            ell(V.of(0, 1.27, 0.10), V.of(0.21, 0, 0), V.of(0, 0.035, 0), V.of(0, 0, 0.09 + full), TUNIC_DARK);
+            ell(V.of(0, 1.60, -0.05), V.of(0.20, 0, 0), V.of(0, 0.12, 0), V.of(0, 0, 0.09), LEATHER);
         }
 
         V pelvis = p.pelvis;

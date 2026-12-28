@@ -488,6 +488,18 @@ public final class Sprites {
                 + beast(anim.ordinal(), anim, direction, time)];
     }
 
+    /** A tent going up, {@code up} 0..1, of one of the kinds Camps has. */
+    public Frame tent(int kind, int direction, float up) {
+        int stage = Math.max(0, Math.min(Structures.TENT_STAGES - 1, (int) (up * Structures.TENT_STAGES)));
+        return kind == Camps.PAVILION ? sheets.get("pavilion")[stage]
+                : sheets.get(kind == Camps.TENT ? "tent" : "shelter")[(direction & 7) * Structures.TENT_STAGES + stage];
+    }
+
+    /** Things about a camp: 0 the stacked arms, 1 the pot over the fire, 2 the ashes left behind. */
+    public Frame camp(int kind) {
+        return sheets.get("camp")[kind];
+    }
+
     /** The broad boat a lord crosses in with his horse; {@code front} its near side alone. */
     public Frame barge(int direction, boolean front) {
         return sheets.get(front ? "barge:front" : "barge:back")[direction & 7];
@@ -689,6 +701,10 @@ public final class Sprites {
 
     /** Crossing water, everyone lays down his arms and rows. */
     private static final Figure.Anim[] ROW_ONLY = {Figure.Anim.ROW};
+    /** Round a camp fire. */
+    private static final Figure.Anim[] REST_ANIMS = {Figure.Anim.WARM, Figure.Anim.EAT, Figure.Anim.LOUNGE,
+        Figure.Anim.HONE, Figure.Anim.SLEEP};
+    private static final Figure.Anim[] RISE_ONLY = {Figure.Anim.RISE};
     /** At the stalls and beside the craftsmen. */
     private static final Figure.Anim[] BENCH_ANIMS = {Figure.Anim.OFFER, Figure.Anim.SAW, Figure.Anim.PUMP, Figure.Anim.MEND};
     private static final Figure.Anim[] OFFER_ONLY = {Figure.Anim.OFFER};
@@ -728,13 +744,20 @@ public final class Sprites {
             planFigure(jobs, body, Figure.Item.NONE, ROW_ONLY);
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, ROW_ONLY);
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
+            planFigure(jobs, body, Figure.Item.NONE, REST_ANIMS);
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
+                planFigure(jobs, body, item, RISE_ONLY);
+            }
+        }
+        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, RISE_ONLY);
         planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, BENCH_ANIMS);
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
     }
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
         String key = body + ":" + item;
-        double reach = (anims == ROW_ONLY || anims == BENCH_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
+        double reach = (anims == ROW_ONLY || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
         for (Figure.Anim anim : anims) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
@@ -803,6 +826,13 @@ public final class Sprites {
                         r -> Trees.fruit(r, state, vv)));
             }
         }
+        for (int st = 0; st < Structures.TENT_STAGES; st++) {
+            final int stage = st;
+            jobs.add(new Job("pavilion", st, 3.6, 5.4, SCALE, r -> Structures.pavilion(r, stage)));
+        }
+        jobs.add(new Job("camp", 0, 1.8, 4.0, SCALE, Structures::armsStack));
+        jobs.add(new Job("camp", 1, 1.6, 3.0, SCALE, Structures::pot));
+        jobs.add(new Job("camp", 2, 1.7, 1.0, SCALE, Structures::ashes));
         jobs.add(new Job("stall", 0, 1.9, 2.8, SCALE, Structures::stall));
         for (Structures.Kind kind : Structures.Kind.values()) {
             for (String state : new String[]{"false", "true"}) {
@@ -922,6 +952,11 @@ public final class Sprites {
             final int d = dir;
             jobs.add(new Job("boat:back", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, false)));
             jobs.add(new Job("boat:front", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, true)));
+            for (int st = 0; st < Structures.TENT_STAGES; st++) {
+                final int stage = st;
+                jobs.add(new Job("tent", d * Structures.TENT_STAGES + st, 3.0, 3.2, SCALE, r -> Structures.tent(r, stage, d)));
+                jobs.add(new Job("shelter", d * Structures.TENT_STAGES + st, 2.6, 2.8, SCALE, r -> Structures.shelter(r, stage, d)));
+            }
             jobs.add(new Job("barge:back", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, false)));
             jobs.add(new Job("barge:front", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, true)));
         }

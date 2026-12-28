@@ -1544,6 +1544,7 @@ public class BattleState extends BaseAppState {
         regionState.advance(elapsed, clock.days(), fauna, clock.marchSpeedFactor());
         mounts.advance(elapsed, tpf, regionState.bands, map);
         carts.advance(elapsed, tpf, settlements);
+        worldSprites.setPace(elapsed, tpf);
         beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);
@@ -3714,7 +3715,7 @@ public class BattleState extends BaseAppState {
     private final com.crownandblade.world.Dogs dogs = new com.crownandblade.world.Dogs();
     private final com.crownandblade.world.Carts carts = com.crownandblade.render.WorldSprites.newCarts();
     /** Seconds before another creak or stroke of a saw may be heard. */
-    private float creakGap, strokeGap;
+    private float creakGap, strokeGap, canvasGap;
 
     /** The loudest of a few like sounds, not oftener than it can be told apart. */
     private boolean loudest(Sfx.Cue cue, java.util.List<float[]> at, float gap) {
@@ -3841,6 +3842,10 @@ public class BattleState extends BaseAppState {
         if (loudest(Sfx.Cue.SAW, worldSprites.drainStrokes(), strokeGap)) {
             strokeGap = 0.4f;
         }
+        if (loudest(Sfx.Cue.CANVAS, worldSprites.drainCampWork(), canvasGap)) {
+            canvasGap = 0.5f;
+        }
+        canvasGap -= tpf;
         for (float[] at : worldSprites.drainClaps()) {
             float near = ear.near(at[0], at[1]);
             if (near > 0.06f) {
