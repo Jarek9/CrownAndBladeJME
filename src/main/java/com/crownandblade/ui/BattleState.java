@@ -953,6 +953,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(birds.node());
         dust = new com.crownandblade.render.Dust(app.getAssetManager(), map);
         worldNode.attachChild(dust.geometry());
+        footprints = new com.crownandblade.render.Footprints(app.getAssetManager(), map);
+        worldNode.attachChild(footprints.geometry());
         markers = new com.crownandblade.render.OrderMarker(app.getAssetManager(), map);
         worldNode.attachChild(markers.geometry());
         sparks = new com.crownandblade.render.Sparks(app.getAssetManager(), map);
@@ -1242,6 +1244,78 @@ public class BattleState extends BaseAppState {
         return Math.min(1f, p * 5f) * Math.min(1f, (1f - p) * 6f);
     }
 
+    private com.crownandblade.render.Footprints footprints;
+    private final java.util.Random breathing = new java.util.Random(91);
+
+    /**
+     * Breath in the cold, close enough to be seen: all winter, and on the
+     * frosty nights and mornings before it. Those who work, march or fight
+     * breathe harder.
+     */
+    private void breathe(float tpf) {
+        float cold = clock.season() == GameClock.Season.WINTER ? 0.65f + 0.35f * daylight.night()
+                : clock.season() == GameClock.Season.AUTUMN ? frost(0f) * Math.max(daylight.night(), daylight.dawn()) : 0f;
+        if (cold < 0.1f || clock.isPaused() || zoom > 62f) {
+            return;
+        }
+        float reach = zoom * 1.2f, tall = com.crownandblade.render.WorldSprites.FIGURE_SCALE;
+        for (Warband b : regionState.bands) {
+            if (!b.alive() || Math.abs(b.x() - focus.x) > reach + 30f || Math.abs(b.z() - focus.z) > reach + 30f) {
+                continue;
+            }
+            Warband.Captain c = b.captain;
+            exhale(c, c.seenX(), c.seenZ(), c.mounted() ? 2.45f * tall : 1.62f * tall, cold, reach, tpf);
+            for (Warband.Soldier s : b.soldiers()) {
+                if (!s.hidden) {
+                    exhale(s, s.x, s.z, 1.62f * tall, cold, reach, tpf);
+                }
+            }
+        }
+        for (Settlement s : settlements.all()) {
+            if (Math.abs(s.x - focus.x) > reach + 90f || Math.abs(s.z - focus.z) > reach + 90f) {
+                continue;
+            }
+            for (Settlement.Villager v : s.villagers) {
+                exhale(v, v.x, v.z, 1.58f * tall, cold, reach, tpf);
+            }
+        }
+        for (com.crownandblade.world.Mounts.Mount m : mounts.all()) {
+            if (!m.gone && Math.abs(m.x - focus.x) < reach && Math.abs(m.z - focus.z) < reach && breathing.nextFloat() < tpf * 0.45f) {
+                float[] way = com.crownandblade.render.WorldSprites.ahead(m.facing);
+                dust.breathe(m.x + way[0] * 1.8f, map.elevationAt(m.x, m.z) + 1.45f * tall, m.z + way[1] * 1.8f,
+                        way[0], way[1], 1.8f, cold);
+            }
+        }
+    }
+
+    private void exhale(com.crownandblade.world.Unit u, float x, float z, float mouth, float cold, float reach, float tpf) {
+        if (!u.alive() || Math.abs(x - focus.x) > reach || Math.abs(z - focus.z) > reach) {
+            return;
+        }
+        float often;
+        switch (u.act) {
+            case ATTACK:
+            case WORK:
+            case CARRY:
+                often = 0.75f;
+                break;
+            case WALK:
+                often = 0.6f;
+                break;
+            default:
+                often = 0.35f;
+                break;
+        }
+        if (breathing.nextFloat() >= tpf * often) {
+            return;
+        }
+        if (u.act == com.crownandblade.world.Unit.Act.SIT) {
+            mouth *= 0.62f;
+        }
+        float[] way = com.crownandblade.render.WorldSprites.ahead(u.facing);
+        dust.breathe(x, map.elevationAt(x, z) + mouth, z, way[0], way[1], 1f, cold);
+    }
+
     /**
      * Hoar frost on the grass: the cold nights of late autumn whiten it
      * before any snow falls, and in winter it shows wherever the snow lies
@@ -1512,6 +1586,7 @@ public class BattleState extends BaseAppState {
         dust.update(tpf, regionState.bands, clock.season(),
                 weather.kind() == Weather.Kind.RAIN && weather.isFalling(),
                 focus.x, focus.z, zoom * 1.4f, clock.isPaused(), wind);
+        breathe(tpf);
         leaves.update(tpf, vegetation, clock.season(), wind,
                 focus.x, focus.z, zoom * 1.2f);
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
@@ -1545,6 +1620,11 @@ public class BattleState extends BaseAppState {
         mounts.advance(elapsed, tpf, regionState.bands, map);
         carts.advance(elapsed, tpf, settlements);
         worldSprites.setPace(elapsed, tpf);
+        float falls = weather.kind() == Weather.Kind.SNOW && weather.isFalling() ? weather.intensity() : 0f;
+        worldSprites.setSnowfall(falls);
+        footprints.update(tpf, elapsed, snowCover(), falls, settlements, regionState.bands, fauna, dogs, mounts, carts,
+                // From far up a print is less than a pixel, and an army's would crowd out the rest.
+                focus.x, focus.z, Math.min(70f, zoom * 1.4f));
         beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);

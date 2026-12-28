@@ -28,11 +28,16 @@ final class Camps {
     /** Seconds the ashes are seen after the camp has gone, and the last of them fading. */
     private static final float ASHES = 45f, FADE = 8f;
 
+    /** Seconds of heavy snowfall that whiten a tent. */
+    private static final float SNOWED_IN = 14f;
+
     static final class Thing {
         final int kind, dir;
         final float x, z;
         /** 0 not there .. 1 standing. */
         float up;
+        /** How much snow lies on it, 0..1. */
+        float snow;
         private float wait;
 
         Thing(int kind, float x, float z, int dir) {
@@ -86,8 +91,13 @@ final class Camps {
         return out;
     }
 
-    /** @param seconds real time, or more of it when the game runs fast; none when it is stopped */
-    void update(List<Warband> bands, Settlements settlements, BattleMap map, float seconds) {
+    /**
+     * @param seconds real time, or more of it when the game runs fast; none when it is stopped
+     * @param lies    snow on the ground, 0..1
+     * @param falling how hard it snows, 0..1
+     */
+    void update(List<Warband> bands, Settlements settlements, BattleMap map, float seconds,
+                float lies, float falling) {
         for (Warband b : bands) {
             if (camped(b) && of(b) == null) {
                 Camp c = new Camp(b);
@@ -96,6 +106,7 @@ final class Camps {
                     // It stood here before anyone looked.
                     for (Thing t : c.things) {
                         t.up = 1f;
+                        t.snow = lies;
                     }
                 }
                 all.add(c);
@@ -121,6 +132,8 @@ final class Camps {
                 if (t.kind <= SHELTER && (c.struck ? before == 1f && t.up < 1f : before < 0.3f && t.up >= 0.3f)) {
                     work.add(new float[]{t.x, t.z});
                 }
+                // Shaken off as the canvas moves; and it thaws with the rest.
+                t.snow = t.up < 1f ? 0f : Math.min(Math.min(1f, lies * 1.3f), t.snow + falling * seconds / SNOWED_IN);
                 packed &= t.up <= 0f;
             }
             if (c.struck && packed) {

@@ -29,6 +29,11 @@ public final class Dust {
     private final float[] age = new float[MAX], life = new float[MAX], size = new float[MAX];
     /** Each puff its own shape: the shader's noise is read from here. */
     private final float[] seed = new float[MAX];
+    /** Breath rather than dust: the way it is blown, and how thick; no thickness for dust. */
+    private final float[] outX = new float[MAX], outZ = new float[MAX], breath = new float[MAX];
+    /** How many of the puffs may be breath: the dust of an army comes first. */
+    private static final int BREATHS = 260;
+    private int breaths;
     private int count;
     private final Random rng = new Random(77);
     private final Geometry geom;
@@ -78,10 +83,15 @@ public final class Dust {
                 }
             }
         }
+        breaths = 0;
         for (int i = count - 1; i >= 0; i--) {
             age[i] += tpf;
+            breaths += breath[i] > 0f ? 1 : 0;
             if (age[i] >= life[i]) {
                 count--;
+                outX[i] = outX[count];
+                outZ[i] = outZ[count];
+                breath[i] = breath[count];
                 px[i] = px[count];
                 py[i] = py[count];
                 pz[i] = pz[count];
@@ -93,6 +103,13 @@ public final class Dust {
                 py[i] += tpf * 0.35f;
                 // Carried off downwind as it rises.
                 float blow = air.strength() * 3.2f * Math.min(1f, age[i] / life[i] * 2f) * tpf;
+                if (breath[i] > 0f) {
+                    // Blown out ahead, and spent within a hand's breadth or two.
+                    float puff = tpf * 1.5f * (1f - age[i] / life[i]);
+                    px[i] += outX[i] * puff;
+                    pz[i] += outZ[i] * puff;
+                    blow *= 0.5f;
+                }
                 px[i] += air.dirX() * blow;
                 pz[i] += air.dirZ() * blow;
             }
@@ -102,6 +119,36 @@ public final class Dust {
             rebuild(winter);
             drawnEmpty = count == 0;
         }
+    }
+
+    /**
+     * A breath seen in the cold.
+     *
+     * @param y      of the mouth
+     * @param dx,dz  the way the face is turned
+     * @param size   1 a man, more for a horse
+     * @param strong how plainly it shows, 0..1
+     */
+    public void breathe(float x, float y, float z, float dx, float dz, float size, float strong) {
+        if (breaths >= BREATHS || count >= MAX || strong <= 0f) {
+            return;
+        }
+        breaths++;
+        int i = count++;
+        px[i] = x + dx * 0.32f * size;
+        pz[i] = z + dz * 0.32f * size;
+        py[i] = y;
+        age[i] = 0f;
+        life[i] = 0.9f + rng.nextFloat() * 0.5f;
+        this.size[i] = 0.16f * size;
+        seed[i] = rng.nextFloat();
+        outX[i] = dx * size;
+        outZ[i] = dz * size;
+        breath[i] = strong;
+    }
+
+    int breaths() {
+        return breaths;
     }
 
     /** A burst of dust where someone has fallen, or a house come down. */
@@ -114,6 +161,7 @@ public final class Dust {
             age[i] = 0f;
             life[i] = 1.1f + rng.nextFloat() * 0.8f;
             size[i] = 0.5f + rng.nextFloat() * 0.35f;
+            breath[i] = 0f;
             seed[i] = rng.nextFloat();
         }
     }
@@ -135,6 +183,7 @@ public final class Dust {
         age[i] = 0f;
         life[i] = 0.9f + rng.nextFloat() * 0.9f;
         size[i] = 0.35f + rng.nextFloat() * 0.25f;
+        breath[i] = 0f;
         seed[i] = rng.nextFloat();
     }
 
@@ -147,6 +196,11 @@ public final class Dust {
             float t = age[i] / life[i];
             float a = peak * (t < 0.15f ? t / 0.15f : 1f - (t - 0.15f) / 0.85f);
             float rad = size[i] * (1f + t * 1.8f);
+            if (breath[i] > 0f) {
+                float thin = 0.85f * breath[i] * Math.min(1f, t / 0.12f) * (1f - t);
+                Smoke.quad(pos, tex, col, px[i], py[i], pz[i], rad * 1.25f, seed[i], t * 0.6f, Smoke.linear(0.80f), 0f, thin, 0f);
+                continue;
+            }
             Smoke.quad(pos, tex, col, px[i], py[i], pz[i], rad * 1.1f, seed[i], t,
                     Smoke.linear(winter ? 0.95f : 0.76f), 0f, a, winter ? 0f : 1f);
         }

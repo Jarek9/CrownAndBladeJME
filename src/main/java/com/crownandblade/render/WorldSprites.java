@@ -284,6 +284,12 @@ public final class WorldSprites {
                 Animals.ticks(Animals.Beast.MULE, false, MULE_SCALE), WHEEL_ROUND);
     }
 
+    /** The way someone facing so looks, over level ground: {x, z}, of length one. */
+    public static float[] ahead(int facing) {
+        com.crownandblade.render.bake.V f = com.crownandblade.render.bake.View.facing(facing);
+        return new float[]{(float) f.x, (float) f.z};
+    }
+
     private void carts(BattleMap map) {
         if (carts == null) {
             return;
@@ -295,7 +301,8 @@ public final class WorldSprites {
             c.turned = Unit.turn(c.turned, c.facing, frameTime * 0.5f);
             c.muleTurned = Unit.turn(c.muleTurned, c.muleFacing, frameTime * 0.5f);
             batch.add(sprites.cart(c.load, Unit.heading(c.turned, c.facing), c.rolled / WHEEL_ROUND * 6f),
-                    c.x, map.elevationAt(c.x, c.z), c.z, MULE_SCALE, 1f, 1f, 1f, c.seen, LIFT_FIGURE);
+                    c.x, map.elevationAt(c.x, c.z), c.z, MULE_SCALE,
+                    Sprites.SCENERY.r, Sprites.SCENERY.g, Sprites.SCENERY.b, c.seen, LIFT_FIGURE);
             batch.add(sprites.draught(animOf(c.posture), Unit.heading(c.muleTurned, c.muleFacing), c.posture.at),
                     c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, MULE_SCALE, 1f, 1f, 1f, c.seen, LIFT_FIGURE);
         }
@@ -1222,7 +1229,7 @@ public final class WorldSprites {
     }
 
     private void camps(BattleMap map, Settlements settlements, List<Warband> bands, float realTime) {
-        camps.update(bands, settlements, map, halted ? 0f : frameTime * pace);
+        camps.update(bands, settlements, map, halted ? 0f : frameTime * pace, snowLies, snowFalls);
         for (Camps.Camp c : camps.all()) {
             if (!seen(c.x, c.z, 14f)) {
                 continue;
@@ -1244,12 +1251,17 @@ public final class WorldSprites {
                 float ty = map.elevationAt(t.x, t.z);
                 if (t.kind == Camps.STORES) {
                     batch.add(sprites.cart(com.crownandblade.world.Carts.GRAIN, 2, 0f), t.x, ty, t.z, MULE_SCALE,
-                            1f, 1f, 1f, Math.min(1f, t.up * 2f), LIFT_FIGURE);
+                            Sprites.SCENERY.r, Sprites.SCENERY.g, Sprites.SCENERY.b, Math.min(1f, t.up * 2f), LIFT_FIGURE);
                 } else if (t.kind == Camps.ARMS) {
                     batch.add(sprites.camp(0), t.x, ty, t.z, 1f, fade(colour, Math.min(1f, t.up * 2f)), LIFT_FIGURE);
                 } else {
-                    batch.add(sprites.tent(t.kind, t.dir, t.up), t.x, ty, t.z, t.kind == Camps.PAVILION ? 1.1f : 1.15f,
-                            colour, LIFT_FIGURE);
+                    float size = t.kind == Camps.PAVILION ? 1.1f : 1.15f;
+                    batch.add(sprites.tent(t.kind, t.dir, t.up, t.snow >= 1f), t.x, ty, t.z, size, colour, LIFT_FIGURE);
+                    if (t.snow > 0.02f && t.snow < 1f) {
+                        // Turning white grain by grain.
+                        batch.add(sprites.tent(t.kind, t.dir, t.up, true), t.x, ty, t.z, size, fade(colour, t.snow),
+                                LIFT_FIGURE + 0.03f);
+                    }
                     if (t.kind == Camps.PAVILION && glow != null && lamps > 0.1f && t.up >= 1f) {
                         glow.pool(t.x + 1.2f, ty, t.z + 1.2f, 2.6f, 0.22f * lamps, realTime, 0.3f);
                     }
@@ -1408,7 +1420,12 @@ public final class WorldSprites {
         }
     }
 
-    private float lamps, night, snowLies, wetness;
+    private float lamps, night, snowLies, wetness, snowFalls;
+
+    /** How hard it is snowing, 0..1. */
+    public void setSnowfall(float falling) {
+        snowFalls = falling;
+    }
 
     /** How much brighter than by day fire is drawn; see Daylight. */
     public void setBlaze(float value) {

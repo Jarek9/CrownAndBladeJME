@@ -53,6 +53,12 @@ public final class Raster {
      */
     public boolean weathered;
 
+    /**
+     * Drawn as it stands deep in winter, the snow painted on: for what wears
+     * a faction's colours, and so has no room for how snow lies on it.
+     */
+    public boolean snowed;
+
     private final float[] red, green, blue, team;
     private final boolean[] covered;
 
@@ -621,6 +627,14 @@ public final class Raster {
             red[i] = (float) (base[0] * light + spec);
             green[i] = (float) (base[1] * light + spec);
             blue[i] = (float) (base[2] * light + spec);
+        }
+        if (snowed) {
+            // The dyed cloth is kept clearer, so that it can still be told whose it is.
+            double k = Math.max(0, Math.min(1, (gathers(wx, wy, wz, ny) - (m.team ? 0.50 : 0.22)) / 0.20)) * 0.96;
+            team[i] *= (float) (1 - k);
+            red[i] += (float) ((0.76 * light - red[i]) * k);
+            green[i] += (float) ((0.80 * light - green[i]) * k);
+            blue[i] += (float) ((0.86 * light - blue[i]) * k);
         }
     }
 

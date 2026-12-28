@@ -508,9 +508,15 @@ public final class Sprites {
 
     /** A tent going up, {@code up} 0..1, of one of the kinds Camps has. */
     public Frame tent(int kind, int direction, float up) {
+        return tent(kind, direction, up, false);
+    }
+
+    /** The same, or as it stands under snow. */
+    public Frame tent(int kind, int direction, float up, boolean snowed) {
         int stage = Math.max(0, Math.min(Structures.TENT_STAGES - 1, (int) (up * Structures.TENT_STAGES)));
-        return kind == Camps.PAVILION ? sheets.get("pavilion")[stage]
-                : sheets.get(kind == Camps.TENT ? "tent" : "shelter")[(direction & 7) * Structures.TENT_STAGES + stage];
+        String under = snowed ? SNOWED : "";
+        return kind == Camps.PAVILION ? sheets.get("pavilion" + under)[stage]
+                : sheets.get((kind == Camps.TENT ? "tent" : "shelter") + under)[(direction & 7) * Structures.TENT_STAGES + stage];
     }
 
     /** Things about a camp: 0 the stacked arms, 1 the pot over the fire, 2 the ashes left behind. */
@@ -558,13 +564,16 @@ public final class Sprites {
 
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
             "styled", "hall", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
-            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook"));
+            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart"));
 
     /**
      * The instance colour of whatever gathers snow: a red below zero, which
      * no faction has, tells the shader that the mask is not a faction's.
      */
     public static final ColorRGBA SCENERY = new ColorRGBA(-1f, 1f, 1f, 1f);
+
+    /** Ends the name of a sheet of things drawn under snow. */
+    private static final String SNOWED = ":snow";
 
     private static final class Job {
         final String key;
@@ -622,6 +631,7 @@ public final class Sprites {
                 r.punch = true;
             }
             r.weathered = weathered();
+            r.snowed = key.endsWith(SNOWED);
             if (scale == SCALE) {
                 r.inkReach = 4;
             }
@@ -864,6 +874,7 @@ public final class Sprites {
         for (int st = 0; st < Structures.TENT_STAGES; st++) {
             final int stage = st;
             jobs.add(new Job("pavilion", st, 3.6, 5.4, SCALE, r -> Structures.pavilion(r, stage)));
+            jobs.add(new Job("pavilion" + SNOWED, st, 3.6, 5.4, SCALE, r -> Structures.pavilion(r, stage)));
         }
         jobs.add(new Job("camp", 0, 1.8, 4.0, SCALE, Structures::armsStack));
         jobs.add(new Job("camp", 1, 1.6, 3.0, SCALE, Structures::pot));
@@ -995,6 +1006,8 @@ public final class Sprites {
             for (int st = 0; st < Structures.TENT_STAGES; st++) {
                 final int stage = st;
                 jobs.add(new Job("tent", d * Structures.TENT_STAGES + st, 3.0, 3.2, SCALE, r -> Structures.tent(r, stage, d)));
+                jobs.add(new Job("tent" + SNOWED, d * Structures.TENT_STAGES + st, 3.0, 3.2, SCALE, r -> Structures.tent(r, stage, d)));
+                jobs.add(new Job("shelter" + SNOWED, d * Structures.TENT_STAGES + st, 2.6, 2.8, SCALE, r -> Structures.shelter(r, stage, d)));
                 jobs.add(new Job("shelter", d * Structures.TENT_STAGES + st, 2.6, 2.8, SCALE, r -> Structures.shelter(r, stage, d)));
             }
             jobs.add(new Job("barge:back", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, false)));

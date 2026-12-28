@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update156** (2026-12-28)
+Ostatnia aktualizacja: **update157** (2026-12-28)
 
 ---
 
@@ -456,6 +456,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Zima (update157)**
+
+- **Ślady na śniegu** (`render/Footprints.java`, `Shaders/Print.*`): buty, kopyta, łapy i koleiny wozów. Zacienienie zagłębienia liczy karta, od strony słońca. Ślad zasypuje się w ok. 7 dni gry, w śnieżycy do 9 razy szybciej, a z odwilżą znika. Pierścień mieści 7000 śladów, najstarsze bledną, zanim zostaną nadpisane. Nie ma ich na wodzie, mostach i na wydeptanych drogach, gdzie leży błoto pośniegowe. Nie są zapisywane.
+- **Para z ust** (`Dust.breathe`): zimą oraz w mroźne noce i poranki późnej jesieni, u ludzi i koni, przy zbliżeniu do 62. Pracujący i walczący oddychają częściej.
+- **Śnieg na namiotach**: osobne klatki z namalowanym śniegiem (`Raster.snowed`), bo maska namiotu niesie barwy frakcji. Namiot bieleje podczas opadu, rozbity po opadzie zostaje czysty, a przy zwijaniu śnieg spada. Barwione płótno zostaje widoczne.
+- **Śnieg na wozach**: zwykłą maską śniegu, jak dachy i drzewa.
+
 **Muzyka (update156)**
 
 - **Jeden temat gry** (`Music.THEME`, osiem taktów): tytuł, mapa i każda pora roku grają go własnym głosem i w swojej tonacji, rogi wojny i frazy zwycięstwa oraz straty wioski biorą z niego początek.
@@ -797,7 +804,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update153 | Osobne tła iglaków, szczytów, skalistego brzegu i łąk, 11 głosów zależnych od krainy i pory roku, echo bitwy w dolinach. |
 | update154 | Namioty, pawilon lorda, stos broni i kocioł w obozie, pięć nowych póz przy ogniu, siadanie i wstawanie, zwijanie obozu. |
 | update155 | Taran, drabiny i wspinaczka przy szturmie, wyłomy w palisadzie, brama, wyższe pale ustawione wzdłuż muru. |
-| **update156** | Wspólny temat muzyczny, muzyka nocy i niepokoju, płynne przejścia między spokojem a bitwą, pauzy, pętle bez ucięć. |
+| update156 | Wspólny temat muzyczny, muzyka nocy i niepokoju, płynne przejścia między spokojem a bitwą, pauzy, pętle bez ucięć. |
+| **update157** | Zima: ślady butów, kopyt i kół na śniegu, para z ust, śnieg na namiotach i wozach. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -905,8 +913,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Zima**: śnieg na namiotach i wozach, para z ust, ślady na śniegu.
-2. **Ptaki i zwierzyna**: widoczne mewy i kaczki, które dotąd tylko słychać, ryk od jelenia, który jest na mapie.
+1. **Ptaki i zwierzyna**: widoczne mewy i kaczki, które dotąd tylko słychać, ryk od jelenia, który jest na mapie.
+2. **Praca w wiosce**: płynniejsze przejścia między czynnościami, więcej wariantów ruchu przy tym samym zajęciu.
+3. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
 
 ---
 
