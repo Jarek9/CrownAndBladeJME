@@ -15,6 +15,11 @@ import java.util.Random;
  * the tonic: the A A' B A shape of a folk tune, which is what lets the ear
  * recognise a theme instead of hearing notes.
  *
+ * One tune runs through all of it, {@link #THEME}: the title states it, the
+ * map and every season play it in their own voice and mode, the horns of war
+ * call its opening, and a village won or lost turns it bright or dark. What
+ * lies round it is composed anew each time, so it comes back in new company.
+ *
  * FIELD and WAR are two layers of the same piece at the same tempo and
  * length. Both run during a battle and the war layer is faded in by how much
  * fighting is going on, so the music swells into combat without ever
@@ -59,7 +64,11 @@ public final class Music {
          * the field music's tempo - a low tune over a heavy drone, slow lute
          * and a muffled drum - played once over the field music and gone.
          */
-        LAMENT(72, 4, 0.58f);
+        LAMENT(72, 4, 0.58f),
+        /** After dark, in place of the season's music: a harp alone, then the tune on a low flute. */
+        NIGHT(72, 24, 0.36f),
+        /** An enemy near and no blow struck yet: a pulse in the low strings and a drum like a heartbeat. */
+        TENSION(72, 24, 0.46f);
 
         /** A phrase played once over the field music, not looped. */
         public boolean phrase() {
@@ -93,6 +102,47 @@ public final class Music {
     /** D Mixolydian: a major third - the brighter colour of spring. */
     private static final int[] MIXOLYDIAN = {0, 2, 4, 5, 7, 9, 10};
 
+    /**
+     * The tune of the game, eight bars of {scale degree, beats}; 7 is the
+     * tonic. A leap up to the fifth and a slow fall from it, said twice, a
+     * middle that will not settle, and home.
+     */
+    private static final double[][][] THEME = {
+        {{7, 1.5}, {8, 0.5}, {9, 1}, {11, 1}},
+        {{10, 1}, {9, 0.5}, {8, 0.5}, {9, 2}},
+        {{7, 1.5}, {8, 0.5}, {9, 1}, {11, 1}},
+        {{12, 1}, {11, 0.5}, {9, 0.5}, {8, 2}},
+        {{11, 1}, {12, 0.5}, {11, 0.5}, {9, 1}, {10, 1}},
+        {{8, 1.5}, {9, 0.5}, {10, 1}, {8, 1}},
+        {{9, 1}, {8, 0.5}, {6, 0.5}, {7, 1}, {4, 1}},
+        {{7, 4}},
+    };
+    /** The chords under it, in a minor mode and with the major third. */
+    private static final int[] UNDER = {0, 2, 0, 4, 2, 6, 6, 0}, UNDER_BRIGHT = {0, 0, 0, 6, 0, 6, 0, 0};
+    /** The two bars that open it and the two that close it, for a phrase that is over in four. */
+    private static final int[] BRIEF = {0, 1, 6, 7}, WHOLE = {0, 1, 2, 3, 4, 5, 6, 7};
+
+    private enum Voice { FLUTE, HARP, BELL }
+
+    /** Bar at which each track has the theme, and how many of its bars go to one of the theme's; null for none. */
+    private static int[] themeAt(Track t) {
+        switch (t) {
+            case TITLE:
+            case MAP:
+            case SPRING:
+                return new int[]{4, 1};
+            case FIELD:
+                return new int[]{8, 1};
+            case AUTUMN:
+            case NIGHT:
+                return new int[]{8, 2};
+            case WINTER:
+                return new int[]{4, 2};
+            default:
+                return null;
+        }
+    }
+
     /** The mode the track being rendered is in; one render thread at a time. */
     private static final ThreadLocal<int[]> MODE = ThreadLocal.withInitial(() -> DORIAN);
 
@@ -114,11 +164,19 @@ public final class Music {
 
     /** Renders a track to samples; costs a fraction of a second. */
     public static float[] render(Track track, long seed) {
-        Random rng = new Random(seed * 31 + track.ordinal());
+        return render(track, seed, 0);
+    }
+
+    /** Seconds rendered past the end of a loop and folded back onto its beginning. */
+    private static final double FOLD = 5.0;
+
+    /** @param take the same theme in other company: 0, 1, 2 .. each composed differently round it */
+    public static float[] render(Track track, long seed, int take) {
+        Random rng = new Random(seed * 31 + track.ordinal() + take * 7919L);
         double beat = 60.0 / track.bpm;
         double total = track.seconds();
         // A phrase played once rings on past its last bar.
-        float[] out = new float[(int) ((total + (track.phrase() ? 2.5 : 0.0)) * Synth.RATE)];
+        float[] out = new float[(int) ((total + (track.phrase() ? 2.5 : FOLD)) * Synth.RATE)];
         // The map's layers take the map theme's own chords, so they agree
         // with it bar for bar.
         int[] chords = track.overMap()
@@ -126,11 +184,9 @@ public final class Music {
         MODE.set(track == Track.AUTUMN || track == Track.LAMENT ? AEOLIAN
                 : (track == Track.SPRING || track == Track.TRIUMPH ? MIXOLYDIAN : DORIAN));
         if (track == Track.TRIUMPH) {
-            // I, IV, the flat seventh, I: the bright cadence of a folk tune.
-            chords = new int[] {0, 3, 6, 0};
+            chords = new int[] {0, 0, 0, 0};
         } else if (track == Track.LAMENT) {
-            // i, VI, iv, v: falling, and left unresolved on the dominant.
-            chords = new int[] {0, 5, 3, 4};
+            chords = new int[] {0, 2, 6, 0};
         }
 
         switch (track) {
@@ -140,51 +196,68 @@ public final class Music {
                 drone(out, total, 0.04);
                 harp(out, chords, beat, 0, track.bars, 0.13, rng);
                 drums(out, beat, 4, track.bars, false, 0.16, rng);
-                melodyAt(out, chords, beat, 4, 12, 0.15, rng, TONIC * 2);
+                theme(out, beat, 4, 1, WHOLE, 0.15, TONIC * 2, Voice.FLUTE, true);
                 melodyAt(out, chords, beat, 16, track.bars, 0.15, rng, TONIC * 2);
                 break;
             case AUTUMN:
                 // The drone forward, the lute slow, the tune low and long.
                 drone(out, total, 0.09);
                 slowLute(out, chords, beat, 0, track.bars, 0.16, rng);
-                slowMelody(out, chords, beat, 8, track.bars, 0.17, rng, TONIC);
+                theme(out, beat, 8, 2, WHOLE, 0.17, TONIC, Voice.FLUTE, false);
                 break;
             case WINTER:
                 // Almost still: a cold low drone and single bell notes.
                 drone(out, total, 0.06);
-                bells(out, chords, beat, 0, track.bars, 0.16, rng);
-                slowMelody(out, chords, beat, 12, 20, 0.10, rng, TONIC * 2);
+                bells(out, chords, beat, 0, 4, 0.16, rng);
+                theme(out, beat, 4, 2, WHOLE, 0.10, TONIC * 2, Voice.BELL, false);
+                for (int bar = 4; bar < 20; bar += 2) {
+                    Synth.pluck(out, bar * 4 * beat, beat * 7, pitch(chords[bar], TONIC * 0.5), 0.13, 0.5, 0.9994, rng.nextLong());
+                }
+                bells(out, chords, beat, 20, track.bars, 0.16, rng);
                 break;
             case TITLE:
                 drone(out, total, 0.10);
                 harp(out, chords, beat, 0, 4, 0.20, rng);
                 lute(out, chords, beat, 4, track.bars, 0.16, rng);
                 drums(out, beat, 4, track.bars, false, 0.30, rng);
-                melody(out, chords, beat, 4, track.bars, 0.30, rng, true);
+                theme(out, beat, 4, 1, WHOLE, 0.30, TONIC, Voice.FLUTE, false);
+                // Its end once more, the harp above the flute.
+                theme(out, beat, 12, 1, BRIEF, 0.28, TONIC, Voice.FLUTE, false);
+                theme(out, beat, 12, 1, BRIEF, 0.20, TONIC * 2, Voice.HARP, false);
                 brassCall(out, beat, 0, 0.16);
                 break;
             case MAP:
                 drone(out, total, 0.07);
                 harp(out, chords, beat, 0, track.bars, 0.20, rng);
-                melody(out, chords, beat, 4, track.bars, 0.22, rng, true);
+                theme(out, beat, 4, 1, WHOLE, 0.22, TONIC, Voice.FLUTE, false);
+                melody(out, chords, beat, 12, track.bars, 0.20, rng, true);
                 break;
             case FIELD:
                 drone(out, total, 0.05);
                 lute(out, chords, beat, 0, track.bars, 0.15, rng);
-                melody(out, chords, beat, 8, 16, 0.16, rng, true);
+                theme(out, beat, 8, 1, WHOLE, 0.17, TONIC, Voice.FLUTE, false);
                 harp(out, chords, beat, 16, track.bars, 0.12, rng);
                 break;
             case TRIUMPH:
                 harp(out, chords, beat, 0, track.bars, 0.20, rng);
                 drums(out, beat, 0, track.bars, false, 0.22, rng);
-                melodyAt(out, chords, beat, 0, track.bars, 0.24, rng, TONIC * 2);
-                brassCall(out, beat, 0, 0.14);
+                theme(out, beat, 0, 1, BRIEF, 0.24, TONIC * 2, Voice.FLUTE, true);
+                themeHorns(out, beat, 0, 0.15);
                 break;
             case LAMENT:
                 drone(out, total, 0.10);
                 slowLute(out, chords, beat, 0, track.bars, 0.15, rng);
                 drums(out, beat, 0, track.bars, true, 0.16, rng);
-                slowMelody(out, chords, beat, 0, track.bars, 0.20, rng, TONIC);
+                theme(out, beat, 0, 1, BRIEF, 0.20, TONIC, Voice.FLUTE, false);
+                break;
+            case NIGHT:
+                drone(out, total, 0.035);
+                nightHarp(out, chords, beat, 0, track.bars, 0.13, rng);
+                theme(out, beat, 8, 2, WHOLE, 0.10, TONIC, Voice.FLUTE, false);
+                break;
+            case TENSION:
+                pulse(out, beat, track.bars, 0.20, rng);
+                heartbeat(out, beat, track.bars, 0.40, rng);
                 break;
             case MAP_DRUMS:
                 // A slow processional: the band on the road between regions.
@@ -210,9 +283,17 @@ public final class Music {
                 warDrone(out, total);
                 drums(out, beat, 0, track.bars, true, 0.42, rng);
                 for (int bar = 0; bar < track.bars; bar += 4) {
-                    brassCall(out, beat, bar, 0.20);
+                    // Every other time the call is the head of the theme.
+                    if (bar % 8 == 0) {
+                        themeHorns(out, beat, bar, 0.22);
+                    } else {
+                        brassCall(out, beat, bar, 0.20);
+                    }
                 }
                 break;
+        }
+        if (!track.phrase()) {
+            out = fold(out, (int) (total * Synth.RATE));
         }
         Synth.reverb(out, track == Track.WAR || track == Track.FRAY ? 0.55 : 0.72, 0.45, 0.30, true);
         Synth.normalize(out, 0.92f);
@@ -233,6 +314,18 @@ public final class Music {
             out[i] = p[i % 8];
         }
         out[track.bars - 1] = 0;
+        int[] at = themeAt(track);
+        if (at != null) {
+            int[] under = track == Track.SPRING ? UNDER_BRIGHT : UNDER;
+            for (int i = 0; i < THEME.length * at[1]; i++) {
+                out[at[0] + i] = under[i / at[1]];
+            }
+            if (track == Track.TITLE) {
+                for (int i = 0; i < BRIEF.length; i++) {
+                    out[12 + i] = under[BRIEF[i]];
+                }
+            }
+        }
         return out;
     }
 
@@ -243,26 +336,161 @@ public final class Music {
         return base * Math.pow(2, octave + MODE.get()[step] / 12.0);
     }
 
+    // --------------------------------------------------------------- theme
+
+    /**
+     * What rings on past the end of a loop is laid over its beginning, as it
+     * would be were the piece played round again: no note is cut off at the
+     * join, and nothing clicks.
+     */
+    private static float[] fold(float[] out, int length) {
+        float[] loop = java.util.Arrays.copyOf(out, length);
+        for (int i = length; i < out.length; i++) {
+            loop[i - length] += out[i];
+        }
+        return loop;
+    }
+
+    /**
+     * Plays bars of the theme.
+     *
+     * @param slow   bars of the track to one of the theme
+     * @param graced long notes turned with the one above, as a piper would
+     */
+    private static void theme(float[] out, double beat, int from, int slow, int[] bars, double level, double base,
+                              Voice voice, boolean graced) {
+        float[] v = new float[out.length];
+        int count = 0;
+        for (int i = 0; i < bars.length; i++) {
+            double t = (from + i * slow) * 4;
+            for (double[] note : THEME[bars[i]]) {
+                double len = note[1] * slow;
+                int degree = (int) note[0];
+                if (graced && len >= 1 && len < 3 && count++ % 2 == 1) {
+                    note(v, voice, t * beat, len * 0.5 * beat, pitch(degree, base), level);
+                    note(v, voice, (t + len * 0.5) * beat, len * 0.25 * beat, pitch(degree + 1, base), level * 0.9);
+                    note(v, voice, (t + len * 0.75) * beat, len * 0.25 * beat, pitch(degree, base), level);
+                } else {
+                    note(v, voice, t * beat, len * beat, pitch(degree, base), level);
+                }
+                t += len;
+            }
+        }
+        Synth.lowPass(v, voice == Voice.FLUTE ? 3200 : 6000);
+        for (int i = 0; i < out.length; i++) {
+            out[i] += v[i] * 1.2f;
+        }
+    }
+
+    private static void note(float[] out, Voice voice, double at, double seconds, double f, double level) {
+        long pick = (long) (at * 1000) * 31 + (long) f;
+        switch (voice) {
+            case HARP:
+                Synth.pluck(out, at, Math.max(2.5, seconds * 2), f, level, 0.75, 0.9992, pick);
+                break;
+            case BELL:
+                Synth.pluck(out, at, Math.max(4.0, seconds * 2), f, level, 0.9, 0.9996, pick);
+                Synth.tone(out, at, 3.0, f * 2, level * 0.12, Synth.Wave.SINE, 0.004, 1.1);
+                break;
+            case FLUTE:
+            default:
+                recorder(out, at, seconds * 0.96, f, level);
+                break;
+        }
+    }
+
+    /**
+     * The head of the theme on two horns. Its third is left out, so that it
+     * sits as well over the bright music of spring as over the rest.
+     */
+    private static void themeHorns(float[] out, double beat, int bar, double level) {
+        double[][] call = {{7, 1.5}, {8, 0.5}, {11, 2}, {10, 1.5}, {8, 0.5}, {7, 2}};
+        double t = bar * 4;
+        for (double[] n : call) {
+            double f = pitch((int) n[0], TONIC * 0.5), seconds = n[1] * beat;
+            Synth.brass(out, t * beat, seconds * 0.96, f, level, Math.min(0.14, seconds * 0.3), Math.min(0.5, seconds * 0.4));
+            Synth.brass(out, t * beat, seconds * 0.96, f * 0.5, level * 0.6, Math.min(0.18, seconds * 0.3), Math.min(0.5, seconds * 0.4));
+            t += n[1];
+        }
+    }
+
+    /** A harp by itself: four notes to a bar, climbing one bar and falling the next, some left out. */
+    private static void nightHarp(float[] out, int[] chords, double beat, int from, int to, double level, Random rng) {
+        int[] up = {0, 4, 7, 9}, down = {11, 9, 7, 4};
+        for (int bar = from; bar < to; bar++) {
+            int[] way = bar % 2 == 0 ? up : down;
+            for (int q = 0; q < 4; q++) {
+                if (q > 0 && rng.nextFloat() < 0.18f) {
+                    continue;
+                }
+                Synth.pluck(out, (bar * 4 + q) * beat + rng.nextDouble() * 0.02, beat * 6, pitch(chords[bar] + way[q], TONIC * 0.5),
+                        level * (q == 0 ? 1.1 : 0.75), 0.6, 0.9994, rng.nextLong());
+            }
+        }
+    }
+
+    /** Low strings on one note in quick strokes, swelling through each four bars and leaning on the note above. */
+    private static void pulse(float[] out, double beat, int bars, double level, Random rng) {
+        float[] v = new float[out.length];
+        for (int bar = 0; bar < bars; bar++) {
+            double base = TONIC * 0.5 * (bar % 4 == 2 ? Math.pow(2, 1 / 12.0) : 1);
+            for (int e = 0; e < 16; e++) {
+                double u = (bar % 4 + e / 16.0) / 4, at = (bar * 4 + e * 0.25) * beat;
+                double a = level * (0.45 + 0.55 * u) * (e % 4 == 0 ? 1.0 : 0.62) * (0.9 + 0.2 * rng.nextDouble());
+                Synth.voiced(v, at, beat * 0.23, base, new double[]{1.0, 0.75, 0.55, 0.4, 0.28, 0.18, 0.1}, 0, 0, 0, 1,
+                        0.18, 0.45, 0.05, a);
+            }
+        }
+        Synth.lowPass(v, 900);
+        for (int i = 0; i < out.length; i++) {
+            out[i] += v[i];
+        }
+    }
+
+    /** Two soft low strokes close together, and a wait. */
+    private static void heartbeat(float[] out, double beat, int bars, double level, Random rng) {
+        for (int half = 0; half < bars * 2; half++) {
+            double at = half * 2 * beat;
+            Synth.drum(out, at, 50, level, 0.17, 0.12, rng.nextLong());
+            Synth.drum(out, at + beat * 0.42, 46, level * 0.62, 0.15, 0.10, rng.nextLong());
+        }
+    }
+
     // --------------------------------------------------------- instruments
 
     /** Hurdy-gurdy: tonic and fifth, low and steady, softened. */
     private static void drone(float[] out, double total, double level) {
         float[] d = new float[out.length];
-        Synth.drone(d, 0, total, TONIC * 0.5, level, 0.13, 0.0016);
-        Synth.drone(d, 0, total, TONIC * 0.75, level * 0.7, 0.11, 0.0014);
+        double all = out.length / (double) Synth.RATE;
+        Synth.drone(d, 0, all, TONIC * 0.5, level, 0.13, 0.0016);
+        Synth.drone(d, 0, all, TONIC * 0.75, level * 0.7, 0.11, 0.0014);
         Synth.lowPass(d, 700);
+        handOver(d, total);
         // A slow swell, so the drone breathes rather than hums.
         for (int i = 0; i < d.length; i++) {
             double t = i / (double) Synth.RATE;
-            out[i] += (float) (d[i] * (0.75 + 0.25 * Math.sin(t * 0.4)));
+            out[i] += (float) (d[i] * (0.75 + 0.25 * Math.sin(t / total * 2 * Math.PI * Math.max(1, Math.rint(total * 0.4 / (2 * Math.PI))))));
+        }
+    }
+
+    /** A steady sound comes in over the first seconds as what is folded back from past the end goes out. */
+    private static void handOver(float[] d, double total) {
+        int end = (int) (total * Synth.RATE), over = d.length - end;
+        for (int i = 0; i < over; i++) {
+            // Equal power: the two are not in phase.
+            double u = i / (double) over * Math.PI / 2;
+            d[i] *= (float) Math.sin(u);
+            d[end + i] *= (float) Math.cos(u);
         }
     }
 
     private static void warDrone(float[] out, double total) {
         float[] d = new float[out.length];
-        Synth.drone(d, 0, total, TONIC * 0.25, 0.30, 0.09, 0.002);
-        Synth.drone(d, 0, total, TONIC * 0.375, 0.18, 0.07, 0.002);
+        double all = out.length / (double) Synth.RATE;
+        Synth.drone(d, 0, all, TONIC * 0.25, 0.30, 0.09, 0.002);
+        Synth.drone(d, 0, all, TONIC * 0.375, 0.18, 0.07, 0.002);
         Synth.lowPass(d, 400);
+        handOver(d, total);
         for (int i = 0; i < d.length; i++) {
             out[i] += d[i];
         }

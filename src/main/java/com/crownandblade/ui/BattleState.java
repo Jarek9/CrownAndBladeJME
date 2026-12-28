@@ -1893,6 +1893,7 @@ public class BattleState extends BaseAppState {
         // The mix follows the camera: how close it is, and what is in earshot.
         heat = Math.max(0f, heat - tpf * 0.07f);
         Soundtrack.setIntensity(heat);
+        Soundtrack.setThreat(threat);
         Soundtrack.setSeason(clock.season());
         float close = 1f - (float) (Math.log(zoom / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN));
         ambience.setCloseness(close);
@@ -1918,6 +1919,7 @@ public class BattleState extends BaseAppState {
             placeTimer = 0.4f;
             surveyPlace();
             surveyEcho();
+            surveyThreat();
         }
         ambience.update(tpf, fauna, clock.season(), weather);
         Sfx.update(tpf);
@@ -2533,6 +2535,34 @@ public class BattleState extends BaseAppState {
         com.crownandblade.audio.Echoes.survey(map, focus.x, focus.z, echoProfile);
         Sfx.setEcho(echoProfile);
         ambience.setWalls(echoProfile[1], echoProfile[2]);
+    }
+
+    private float threat;
+
+    /**
+     * How near trouble is, for the music: an enemy band close to the
+     * player's own that he can see, or the alarm raised in one of his
+     * villages. Men lying in wait are not given away.
+     */
+    private void surveyThreat() {
+        float most = 0f;
+        for (Warband b : regionState.bands) {
+            if (!b.alive() || b.captain.hidden || band == null || b.faction == band.faction
+                    || regionState.diplomacy.atPeace(band.faction, b.faction)) {
+                continue;
+            }
+            for (Warband own : regionState.bands) {
+                if (own.faction == band.faction && own.alive()) {
+                    most = Math.max(most, (72f - own.captain.distanceTo(b.captain)) / 42f);
+                }
+            }
+        }
+        for (Settlement s : settlements.all()) {
+            if (s.owner == Faction.PLAYER && (s.alarm > 0f && s.attacker != null || s.warning > 0f)) {
+                most = Math.max(most, 0.45f + 0.35f * earshot(s.x, s.z));
+            }
+        }
+        threat = Math.max(0f, Math.min(1f, most));
     }
 
     /** Water at a point, the map's edge counting as more sea. */
@@ -3867,6 +3897,7 @@ public class BattleState extends BaseAppState {
             diorama.setLight(daylight.light(), daylight.night());
         }
         ambience.setHour(daylight.night(), daylight.dawn());
+        Soundtrack.setNight(daylight.night());
     }
 
     /** Lightning and thunder at the height of a downpour. */

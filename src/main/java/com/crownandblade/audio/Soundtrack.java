@@ -16,8 +16,7 @@ import java.util.concurrent.Future;
  * Tracks are rendered on a background thread at start-up, title first, so
  * no screen waits for its music. A scene asks for a mood - title, map or
  * battle - and the old music fades out while the new fades in; nothing ever
- * cuts. In battle the war layer rides on top of the field layer, its level
- * following how hard the fighting is.
+ * cuts. In a region what is heard is up to {@link Score}.
  */
 public final class Soundtrack extends BaseAppState {
 
@@ -41,7 +40,13 @@ public final class Soundtrack extends BaseAppState {
     /** The field music of the season the battle is in. */
     private Music.Track field = Music.Track.FIELD;
     private final long seed = System.nanoTime();
-    private float intensity, shownIntensity;
+    private float intensity, threat, night;
+    private final Score score = new Score(new java.util.Random());
+    /** Tracks made ready to play, kept so that each is only turned into a buffer once. */
+    private final Map<Music.Track, AudioNode> made = new EnumMap<>(Music.Track.class);
+    /** How often each has been composed; every time it differs round the same tune. */
+    private final Map<Music.Track, Integer> takes = new EnumMap<>(Music.Track.class);
+    private boolean rested;
     private static float musicVolume = 0.6f;
 
     public Soundtrack() {
@@ -49,8 +54,8 @@ public final class Soundtrack extends BaseAppState {
         for (Music.Track t : new Music.Track[]{Music.Track.TITLE, Music.Track.MAP,
             Music.Track.FIELD, Music.Track.WAR, Music.Track.FRAY,
             Music.Track.MAP_DRUMS, Music.Track.MAP_LUTE, Music.Track.MAP_HORNS, Music.Track.TRIUMPH,
-            Music.Track.LAMENT}) {
-            rendered.put(t, worker.submit(() -> Music.render(t, seed)));
+            Music.Track.LAMENT, Music.Track.TENSION, Music.Track.NIGHT}) {
+            compose(t);
         }
         musicVolume = Float.parseFloat(Config.get(KEY, "0.6"));
     }
@@ -72,7 +77,7 @@ public final class Soundtrack extends BaseAppState {
         if (instance != null) {
             instance.mood = next;
             if (next != Mood.BATTLE) {
-                instance.intensity = 0f;
+                instance.intensity = instance.threat = 0f;
             }
         }
     }
@@ -103,16 +108,34 @@ public final class Soundtrack extends BaseAppState {
                 break;
         }
         if (want != instance.field) {
-            instance.field = want;
             instance.compose(want);
+            // The old season plays on until the new one has been composed.
+            if (instance.isReady(want) || !instance.regionSounds()) {
+                instance.field = want;
+            }
         }
+    }
+
+    private boolean isReady(Music.Track t) {
+        Future<float[]> f = rendered.get(t);
+        return made.containsKey(t) || (f != null && f.isDone());
+    }
+
+    private boolean regionSounds() {
+        for (Music.Track t : nodes.keySet()) {
+            if (inRegion(t)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Starts composing a track on the background thread if it is not yet. */
     private void compose(Music.Track t) {
-        if (!rendered.containsKey(t)) {
+        if (!rendered.containsKey(t) && !made.containsKey(t)) {
             final long s = seed;
-            rendered.put(t, worker.submit(() -> Music.render(t, s)));
+            final int take = takes.merge(t, 1, Integer::sum) - 1;
+            rendered.put(t, worker.submit(() -> Music.render(t, s, take)));
         }
     }
 
@@ -137,6 +160,8 @@ public final class Soundtrack extends BaseAppState {
     /** Seconds the triumph phrase still plays; the field music is lowered under it. */
     private float triumphLeft;
     private AudioNode triumph;
+    /** Seconds the last note of a phrase rings on. */
+    private static final float PHRASE_TAIL = 2.5f;
 
     /**
      * A village taken by the player: on the next bar line of the field
@@ -165,9 +190,7 @@ public final class Soundtrack extends BaseAppState {
         }
         s.phraseTrack = track;
         double bar = 4 * 60.0 / Music.Track.TRIUMPH.bpm;
-        AudioNode under = s.nodes.get(s.field);
-        double t = under == null ? 0.0 : under.getPlaybackTime();
-        double wait = bar - (t % bar);
+        double wait = bar - (s.clock() % bar);
         // Too close to the bar line to make room for it: the one after.
         s.triumphIn = (float) (wait < 0.8 ? wait + bar : wait);
     }
@@ -177,16 +200,12 @@ public final class Soundtrack extends BaseAppState {
             triumphIn -= tpf;
             if (triumphIn < 0f) {
                 triumphIn = -1f;
-                Future<float[]> f = rendered.get(phraseTrack);
-                if (f != null && f.isDone()) {
-                    try {
-                        triumph = Synth.node(f.get(), false);
-                        triumph.setVolume(Sfx.isMuted() ? 0f : musicVolume);
-                        triumph.play();
-                        triumphLeft = (float) phraseTrack.seconds() + 1.5f;
-                    } catch (Exception e) {
-                        triumph = null;
-                    }
+                triumph = make(phraseTrack);
+                if (triumph != null) {
+                    triumph.setTimeOffset(0f);
+                    triumph.setVolume(Sfx.isMuted() ? 0f : musicVolume);
+                    triumph.play();
+                    triumphLeft = (float) phraseTrack.seconds() + PHRASE_TAIL;
                 }
             }
         }
@@ -205,8 +224,9 @@ public final class Soundtrack extends BaseAppState {
      * the phrase's major one.
      */
     private float triumphDuck() {
-        // Begins a moment before the phrase so the room is made in time.
-        return (triumphIn >= 0f && triumphIn < 1.2f) || triumphLeft > 0f ? 0.18f : 1f;
+        // Begins a moment before the phrase so the room is made in time, and
+        // ends on its last beats: the music comes up as the last note dies.
+        return (triumphIn >= 0f && triumphIn < 1.2f) || triumphLeft > PHRASE_TAIL + 1f ? 0.18f : 1f;
     }
 
     /** How much fighting there is, 0..1; drives the war layer. */
@@ -214,6 +234,35 @@ public final class Soundtrack extends BaseAppState {
         if (instance != null) {
             instance.intensity = Math.max(0f, Math.min(1f, value));
         }
+    }
+
+    /** How near an enemy is who has not struck yet, 0..1; brings the unease in under the music. */
+    public static void setThreat(float value) {
+        if (instance != null) {
+            instance.threat = Math.max(0f, Math.min(1f, value));
+        }
+    }
+
+    /** 0 day .. 1 night: after dark the season's music gives way to the night's. */
+    public static void setNight(float value) {
+        if (instance != null) {
+            instance.night = Math.max(0f, Math.min(1f, value));
+        }
+    }
+
+    /** How far into the loop the region's music is, in seconds; all of its layers run together. */
+    private double clock() {
+        for (Music.Track t : nodes.keySet()) {
+            if (inRegion(t)) {
+                return nodes.get(t).getPlaybackTime();
+            }
+        }
+        return 0.0;
+    }
+
+    private static boolean inRegion(Music.Track t) {
+        return isField(t) || t == Music.Track.NIGHT || t == Music.Track.TENSION || t == Music.Track.WAR
+                || t == Music.Track.FRAY;
     }
 
     @Override
@@ -226,6 +275,7 @@ public final class Soundtrack extends BaseAppState {
             n.stop();
         }
         nodes.clear();
+        made.clear();
         worker.shutdownNow();
     }
 
@@ -239,14 +289,29 @@ public final class Soundtrack extends BaseAppState {
 
     @Override
     public void update(float tpf) {
-        shownIntensity += (intensity - shownIntensity) * Math.min(1f, tpf * 0.6f);
         updateTriumph(tpf);
+        if (mood == Mood.BATTLE) {
+            double bar = 4 * 60.0 / Music.Track.WAR.bpm, at = clock();
+            score.update(tpf, field, intensity, threat, night, triumphDuck(), nodes.isEmpty() ? 0 : bar - at % bar,
+                    Music.Track.WAR.seconds() - at);
+            if (score.resting() && !rested) {
+                recompose = score.bed(field);
+            }
+            rested = score.resting();
+        } else {
+            // Left the region: what was heard of it fades with the change of mood.
+            score.silence();
+            rested = false;
+        }
         float master = Sfx.isMuted() ? 0f : musicVolume;
         float step = tpf / FADE_SECONDS;
         for (Music.Track t : Music.Track.values()) {
             float target = target(t);
             float level = levels.getOrDefault(t, 0f);
-            level = target > level ? Math.min(target, level + step) : Math.max(target, level - step);
+            boolean scored = mood == Mood.BATTLE && inRegion(t);
+            // The score has its own fades; only what a change of scene leaves behind is faded here.
+            level = scored && Math.abs(target - level) < 0.12f ? target
+                    : target > level ? Math.min(target, level + step) : Math.max(target, level - step);
             levels.put(t, level);
             AudioNode node = nodes.get(t);
             if (level > 0.001f && node == null) {
@@ -268,25 +333,31 @@ public final class Soundtrack extends BaseAppState {
                     }
                     node.setTimeOffset(under.getPlaybackTime());
                 }
-                if (t == Music.Track.WAR || t == Music.Track.FRAY) {
-                    AudioNode under = nodes.get(field);
-                    if (under != null) {
-                        node.setTimeOffset(under.getPlaybackTime());
-                    }
+                if (inRegion(t)) {
+                    // Whatever is playing already keeps the time for it.
+                    node.setTimeOffset((float) clock());
                 }
+                nodes.put(t, node);
                 node.play();
             }
             if (node != null) {
                 node.setVolume(level * master);
-                // Stopped only when it has faded fully and is not the field
-                // layer under a battle that may need it back in a moment.
-                if (level <= 0.001f && target == 0f && (mood != Mood.BATTLE || isField(t))) {
+                if (level <= 0.001f && target == 0f) {
                     node.stop();
                     nodes.remove(t);
+                    if (t == recompose) {
+                        // It has a rest: when it comes back, it is with something new.
+                        recompose = null;
+                        made.remove(t);
+                        compose(t);
+                    }
                 }
             }
         }
     }
+
+    /** The track to be composed afresh as soon as it has fallen silent. */
+    private Music.Track recompose;
 
     private float target(Music.Track t) {
         if (t.phrase()) {
@@ -317,21 +388,7 @@ public final class Soundtrack extends BaseAppState {
                 }
                 return 0f;
             case BATTLE:
-                if (t == field) {
-                    return (1f - 0.45f * shownIntensity) * triumphDuck();
-                }
-                if (t == Music.Track.WAR) {
-                    // Never fully off once fighting has started: the drums
-                    // stay faintly under the field music for a while.
-                    return shownIntensity < 0.03f ? 0f : (0.15f + 0.85f * shownIntensity) * triumphDuck();
-                }
-                if (t == Music.Track.FRAY) {
-                    // The great drums come in only when the fighting is
-                    // fierce, and swell to full in the thick of it.
-                    float k = Math.max(0f, Math.min(1f, (shownIntensity - 0.45f) / 0.4f));
-                    return k * k * (3f - 2f * k);
-                }
-                return 0f;
+                return inRegion(t) ? score.level(t) : 0f;
             default:
                 return 0f;
         }
@@ -342,18 +399,36 @@ public final class Soundtrack extends BaseAppState {
                 || t == Music.Track.WINTER;
     }
 
+    /** A track ready to play from its beginning, or null while it is still being composed. */
     private AudioNode load(Music.Track t) {
+        AudioNode node = make(t);
+        if (node != null) {
+            node.setVolume(0f);
+            node.setTimeOffset(0f);
+        }
+        return node;
+    }
+
+    private AudioNode make(Music.Track t) {
+        AudioNode had = made.get(t);
+        if (had != null) {
+            return had;
+        }
         Future<float[]> f = rendered.get(t);
-        if (f == null || !f.isDone()) {
+        if (f == null) {
+            compose(t);
             return null;
         }
+        if (!f.isDone()) {
+            return null;
+        }
+        // The samples are in the node from here on; they need not be kept twice.
+        rendered.remove(t);
         try {
-            AudioNode node = Synth.node(f.get(), true);
-            node.setVolume(0f);
-            nodes.put(t, node);
+            AudioNode node = Synth.node(f.get(), !t.phrase());
+            made.put(t, node);
             return node;
         } catch (Exception e) {
-            rendered.remove(t);
             return null;
         }
     }

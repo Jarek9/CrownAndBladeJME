@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update155** (2026-12-28)
+Ostatnia aktualizacja: **update156** (2026-12-28)
 
 ---
 
@@ -313,14 +313,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
   - od 6: lutnia;
   - od 15: rogi co cztery takty.
 - Warstwy startują równo z tematem (`setTimeOffset`). Nowy głos wchodzi płynnie w ciągu 2,2 s, akurat gdy na mapie spada chorągiew.
-- Temat lekko ścisza się z każdym głosem, żeby pełny miks nie przesterował (szczyt 0,98). `Soundtrack.setProgress` ustawia `WorldMapState`.
+- Temat lekko ścisza się z każdym głosem, żeby pełny miks mniej się spiętrzał (szczyt sumy 1,1-1,25 przy muzyce na 100%, ok. 0,75 przy domyślnych 60%). `Soundtrack.setProgress` ustawia `WorldMapState`.
 
 **Fraza zwycięstwa po zdobyciu wioski (update115)**
-- Gdy gracz zdobędzie wioskę, na najbliższej kresce taktowej muzyki pola rozbrzmiewa raz cztery takty w jasnej, durowej skali mixolidyjskiej, na kadencji I–IV–bVII–I: harfa, wysoka melodia, lekki bęben i zew rogów (`Music.Track.TRIUMPH`, `Soundtrack.triumph()`).
+- Gdy gracz zdobędzie wioskę, na najbliższej kresce taktowej muzyki pola rozbrzmiewa raz cztery takty w jasnej, durowej skali mixolidyjskiej, na początku i końcu wspólnego tematu (od update156): harfa, wysoka melodia, lekki bęben i zew rogów (`Music.Track.TRIUMPH`, `Soundtrack.triumph()`).
 - Muzyka pola i warstwa wojenna cichną na ten czas do 18%, żeby ich mollowa tercja nie gryzła się z durową, a potem wracają w porze roku. Kolejna fraza nie nachodzi na trwającą.
 
 **Fraza straty wioski (update116)**
-- Utrata wioski gracza ma swój odpowiednik frazy zwycięstwa (`Music.Track.LAMENT`, `Soundtrack.lament()`): cztery takty w ciemnej skali eolskiej (moll) na kadencji i–VI–iv–v, zawieszonej bez rozwiązania. Gra je niska melodia nad ciężkim dronem, wolna lutnia i stłumiony bęben, na najbliższej kresce taktowej muzyki pola.
+- Utrata wioski gracza ma swój odpowiednik frazy zwycięstwa (`Music.Track.LAMENT`, `Soundtrack.lament()`): cztery takty w ciemnej skali eolskiej (moll) na początku i końcu wspólnego tematu (od update156). Gra je niska melodia nad ciężkim dronem, wolna lutnia i stłumiony bęben, na najbliższej kresce taktowej muzyki pola.
 - Fraza gra, gdy wioskę gracza zdobędzie rywal, gdy przejdzie do niego pusta albo gdy się zbuntuje. Zdarzenia mają teraz pole `Event.from` (poprzedni właściciel). Bunt zapamiętuje go w `Settlement.revoltedFrom` (transient).
 - Zajęcie pustej wioski przez gracza (`JOINED`) również gra frazę zwycięstwa.
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Muzyka (update156)**
+
+- **Jeden temat gry** (`Music.THEME`, osiem taktów): tytuł, mapa i każda pora roku grają go własnym głosem i w swojej tonacji, rogi wojny i frazy zwycięstwa oraz straty wioski biorą z niego początek.
+- **Dwa nowe utwory**: NIGHT (noc: sama harfa, potem temat na niskim flecie) i TENSION (niepokój: puls niskich smyczków i bęben jak serce), gdy widoczny wróg podchodzi do drużyny gracza albo wioska bije na alarm. Przyczajeni nie są zdradzani, rozejm wyłącza niepokój.
+- **Miks regionu** liczy `audio/Score.java`, bez karty dźwiękowej: walka narasta szybko i opada wolno, bębny wchodzą na początku taktu, zmiana pory roku i nocy to przejście o równej mocy (5 s).
+- **Pauzy**: po ok. 2,5 minuty spokoju muzyka milknie na końcu pętli na 35-60 s i wraca z tym samym tematem w nowym opracowaniu.
+- **Pętle** składają wybrzmienie końca na początek, więc nic nie jest ucinane na styku.
 
 **Szturm na palisadę (update155)**
 
@@ -788,7 +796,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update152 | Wozy handlarzy z widocznym ładunkiem, kupujący przy straganach, pomocnicy rzemieślników, dźwięki wozu i piły. |
 | update153 | Osobne tła iglaków, szczytów, skalistego brzegu i łąk, 11 głosów zależnych od krainy i pory roku, echo bitwy w dolinach. |
 | update154 | Namioty, pawilon lorda, stos broni i kocioł w obozie, pięć nowych póz przy ogniu, siadanie i wstawanie, zwijanie obozu. |
-| **update155** | Taran, drabiny i wspinaczka przy szturmie, wyłomy w palisadzie, brama, wyższe pale ustawione wzdłuż muru. |
+| update155 | Taran, drabiny i wspinaczka przy szturmie, wyłomy w palisadzie, brama, wyższe pale ustawione wzdłuż muru. |
+| **update156** | Wspólny temat muzyczny, muzyka nocy i niepokoju, płynne przejścia między spokojem a bitwą, pauzy, pętle bez ucięć. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -896,9 +905,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Muzyka**: płynniejsze przejścia między spokojem a bitwą, motywy pór roku.
-2. **Zima**: śnieg na namiotach i wozach, para z ust, ślady na śniegu.
-3. **Ptaki i zwierzyna**: widoczne mewy i kaczki, które dotąd tylko słychać, ryk od jelenia, który jest na mapie.
+1. **Zima**: śnieg na namiotach i wozach, para z ust, ślady na śniegu.
+2. **Ptaki i zwierzyna**: widoczne mewy i kaczki, które dotąd tylko słychać, ryk od jelenia, który jest na mapie.
 
 ---
 
