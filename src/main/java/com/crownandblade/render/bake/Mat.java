@@ -15,13 +15,88 @@ public final class Mat {
         void at(double x, double y, double z, double nx, double ny, double nz, double[] out);
     }
 
+    /**
+     * What a surface is made of, finer than its colour: rings, stitches,
+     * folds, hairs. Drawn by where a point is on the piece itself, so that it
+     * goes with a limb and does not swim over it as the limb moves.
+     */
+    public enum Grain {
+        /** Rows of riveted rings, each row set over the gaps of the one below. */
+        MAIL {
+            @Override
+            double at(double u, double v) {
+                double row = Math.floor(v / 0.034), a = u / 0.044 + (((long) row & 1) == 0 ? 0 : 0.5);
+                double x = (a - Math.floor(a) - 0.5) * 2, y = (v / 0.034 - row - 0.5) * 2;
+                double d = Math.sqrt(x * x + y * y);
+                return d > 1.02 ? 0.55 : d > 0.52 ? 1.28 - 0.22 * y : 0.66;
+            }
+        },
+        /** A padded coat, stitched in channels up and down. */
+        QUILT {
+            @Override
+            double at(double u, double v) {
+                double a = u / 0.062;
+                a = Math.abs(a - Math.floor(a) - 0.5) * 2;
+                return a > 0.80 ? 0.66 : 1.10 - 0.20 * a;
+            }
+        },
+        /** Woven cloth: soft folds hanging down it. */
+        CLOTH {
+            @Override
+            double at(double u, double v) {
+                return 1 + 0.10 * Math.sin(u * 34 + 1.6 * Math.sin(v * 9)) + 0.05 * Math.sin(u * 71 - v * 13);
+            }
+        },
+        /** The same, halved down the middle, the one side darker: a lord's livery. */
+        LIVERY {
+            @Override
+            double at(double u, double v) {
+                return CLOTH.at(u, v) * (u > 0 ? 1.08 : 0.74);
+            }
+        },
+        /** Hair and beard, in locks. */
+        HAIR {
+            @Override
+            double at(double u, double v) {
+                return 1 + 0.24 * Math.sin(u * 130 + 2.2 * Math.sin(v * 22)) + 0.10 * Math.sin(v * 60 + u * 25);
+            }
+        },
+        /** Leather: scuffed and creased. */
+        HIDE {
+            @Override
+            double at(double u, double v) {
+                return 1 + 0.10 * Math.sin(u * 61 + 2 * Math.sin(v * 47)) + 0.08 * Math.sin(v * 83 + u * 29);
+            }
+        },
+        /** Wood, the grain along it. */
+        TIMBER {
+            @Override
+            double at(double u, double v) {
+                return 1 + 0.13 * Math.sin(u * 150 + 1.8 * Math.sin(v * 7)) + 0.05 * Math.sin(v * 31);
+            }
+        },
+        /** Hammered plate: hardly uneven, a scratch here and there. */
+        PLATE {
+            @Override
+            double at(double u, double v) {
+                double s = Math.sin(u * 23 + v * 57);
+                return 1 + 0.04 * Math.sin(u * 47) * Math.sin(v * 41) - (s > 0.985 ? 0.20 : 0);
+            }
+        };
+
+        /** How much lighter or darker, about 1; u goes round the piece and v along it, in the rig's units of length. */
+        abstract double at(double u, double v);
+    }
+
     public final double r, g, b;
+    /** Null for a plain surface. */
+    public final Grain grain;
     public final double spec;
     public final boolean team;
     public final boolean emissive;
     public final Paint paint;
 
-    private Mat(double r, double g, double b, double spec, boolean team, boolean emissive, Paint paint) {
+    private Mat(double r, double g, double b, double spec, boolean team, boolean emissive, Paint paint, Grain grain) {
         this.r = r;
         this.g = g;
         this.b = b;
@@ -29,39 +104,50 @@ public final class Mat {
         this.team = team;
         this.emissive = emissive;
         this.paint = paint;
+        this.grain = grain;
     }
 
     public static Mat of(int rgb) {
         return new Mat(((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0,
-                (rgb & 255) / 255.0, 0, false, false, null);
+                (rgb & 255) / 255.0, 0, false, false, null, null);
     }
 
     public static Mat metal(int rgb) {
         Mat m = of(rgb);
-        return new Mat(m.r, m.g, m.b, 0.9, false, false, null);
+        return new Mat(m.r, m.g, m.b, 0.9, false, false, null, null);
     }
 
     /** Faction-coloured cloth; brightness scales the faction colour. */
     public static Mat team(double brightness) {
-        return new Mat(brightness, brightness, brightness, 0, true, false, null);
+        return new Mat(brightness, brightness, brightness, 0, true, false, null, null);
     }
 
     public static Mat glow(int rgb) {
         Mat m = of(rgb);
-        return new Mat(m.r, m.g, m.b, 0, false, true, null);
+        return new Mat(m.r, m.g, m.b, 0, false, true, null, null);
     }
 
     public static Mat paint(Paint p) {
-        return new Mat(1, 1, 1, 0, false, false, p);
+        return new Mat(1, 1, 1, 0, false, false, p, null);
     }
 
     /** The same surface, unlit: used for fire and anything else that glows. */
     public Mat glowing() {
-        return new Mat(r, g, b, spec, team, true, paint);
+        return new Mat(r, g, b, spec, team, true, paint, grain);
     }
 
     public Mat shade(double k) {
-        return new Mat(r * k, g * k, b * k, spec, team, emissive, paint);
+        return new Mat(r * k, g * k, b * k, spec, team, emissive, paint, grain);
+    }
+
+    /** The same colour with a grain to it. */
+    public Mat as(Grain kind) {
+        return new Mat(r, g, b, spec, team, emissive, paint, kind);
+    }
+
+    /** The same with so much of a shine: 0 none .. 0.9 polished metal. */
+    public Mat shine(double much) {
+        return new Mat(r, g, b, much, team, emissive, paint, grain);
     }
 
     /** Hex helper for palettes written as 0xRRGGBB. */

@@ -62,13 +62,28 @@ public final class Sprites {
      */
     public static final double SCALE = 40.0;
     /**
-     * People are baked finer than the rest: they are small on screen, and
-     * at the old density a face, a buckle or a hand was a single pixel.
+     * People and animals are drawn larger than their model
+     * (WorldSprites.FIGURE_SCALE), and at the closest zoom on a full-HD
+     * screen a unit of it is 66 pixels. Drawn for less than that they are a
+     * blur. A gigabyte of the card goes on it; with too little memory to
+     * draw it in, half as fine has to do, and -Dsprites.figures sets it.
      */
-    public static final double FIGURE_SCALE = 32.0;
+    public static final double FIGURE_SCALE = figureScale();
 
-    /** Width of the dark contour round people and animals, in atlas pixels. */
-    private static final double CONTOUR = 1.6;
+    private static double figureScale() {
+        String asked = System.getProperty("sprites.figures");
+        if (asked != null) {
+            try {
+                return Math.max(24, Math.min(96, Double.parseDouble(asked)));
+            } catch (NumberFormatException e) {
+                LOG.log(Level.WARNING, "Not a number: -Dsprites.figures={0}", asked);
+            }
+        }
+        return Runtime.getRuntime().maxMemory() >= 2_800L << 20 ? 64.0 : 36.0;
+    }
+
+    /** Width of the dark contour round people and animals, in atlas pixels: finer than it was on the coarse ones. */
+    private static final double CONTOUR = Math.max(1.6, FIGURE_SCALE * 0.034);
 
     private static final int PAGE = 4096;
     private static final int PAD = 3;
@@ -107,7 +122,9 @@ public final class Sprites {
      * must stay smooth, and nothing else needs them while it is up.
      */
     private static ForkJoinPool pool() {
-        return new ForkJoinPool(Runtime.getRuntime().availableProcessors(), p -> {
+        // Each has a canvas of its own, of some eighty megabytes.
+        int most = (int) Math.max(2, Runtime.getRuntime().maxMemory() / 4 / (80L << 20));
+        return new ForkJoinPool(Math.min(most, Runtime.getRuntime().availableProcessors()), p -> {
             java.util.concurrent.ForkJoinWorkerThread t =
                     ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(p);
             t.setName("sprites-" + t.getPoolIndex());
@@ -622,8 +639,9 @@ public final class Sprites {
         final double halfX, maxY, scale;
         final Draw draw;
         int w, h;
-        int[] argb;
-        byte[] team, shadow;
+        /** The picture, colour and mask, squeezed: all of them at once as they are would be gigabytes. */
+        byte[] picture;
+        byte[] shadow;
         double originX, originY;
         /** The shadow at half the size: its measure, and the anchor from its corner in pixels of the full one. */
         int sw, sh;
@@ -658,8 +676,69 @@ public final class Sprites {
 
         /** Lets the picture go, once it is on a page. */
         void empty() {
-            argb = null;
-            team = null;
+            picture = null;
+        }
+
+        /** Lays the picture down on a page. */
+        void unfold(int[] colour, byte[] aux, int ox, int oy, java.util.zip.Inflater inflater, byte[] room) {
+            inflater.reset();
+            inflater.setInput(picture);
+            int n = w * h * 5;
+            try {
+                for (int at = 0; at < n; ) {
+                    int got = inflater.inflate(room, at, n - at);
+                    if (got == 0) {
+                        throw new IllegalStateException("Sprite cut short: " + key);
+                    }
+                    at += got;
+                }
+            } catch (java.util.zip.DataFormatException e) {
+                throw new IllegalStateException(e);
+            }
+            int px = w * h;
+            for (int y = 0; y < h; y++) {
+                int to = (oy + y) * PAGE + ox;
+                for (int x = 0, i = y * w; x < w; x++, i++) {
+                    colour[to + x] = (room[i] & 255) << 24 | (room[px + i] & 255) << 16 | (room[px * 2 + i] & 255) << 8 | room[px * 3 + i] & 255;
+                }
+                System.arraycopy(room, px * 4 + y * w, aux, to, w);
+            }
+        }
+
+        /** Its four colours one after another, which squeeze better so, and the mask. */
+        private static byte[] fold(int[] full, byte[] t, int width, int x0, int y0, int w, int h) {
+            byte[] plain = new byte[w * h * 5];
+            int px = w * h;
+            for (int y = 0; y < h; y++) {
+                int from = (y + y0) * width + x0;
+                for (int x = 0, i = y * w; x < w; x++, i++) {
+                    int p = full[from + x];
+                    plain[i] = (byte) (p >>> 24);
+                    if (p >>> 24 == 0) {
+                        continue;
+                    }
+                    plain[px + i] = (byte) (p >> 16);
+                    plain[px * 2 + i] = (byte) (p >> 8);
+                    plain[px * 3 + i] = (byte) p;
+                }
+                System.arraycopy(t, from, plain, px * 4 + y * w, w);
+            }
+            Deflater d = new Deflater(Deflater.BEST_SPEED);
+            try {
+                d.setInput(plain);
+                d.finish();
+                byte[] out = new byte[plain.length + 64 + plain.length / 1000];
+                int n = 0;
+                while (!d.finished()) {
+                    if (n == out.length) {
+                        out = java.util.Arrays.copyOf(out, n * 2);
+                    }
+                    n += d.deflate(out, n, out.length - n);
+                }
+                return java.util.Arrays.copyOf(out, n);
+            } finally {
+                d.end();
+            }
         }
 
         /** Roughly how long it takes to draw, in no particular unit. */
@@ -726,12 +805,7 @@ public final class Sprites {
             }
             w = x1 - x0 + 1;
             h = y1 - y0 + 1;
-            argb = new int[w * h];
-            team = new byte[w * h];
-            for (int y = 0; y < h; y++) {
-                System.arraycopy(full, (y + y0) * r.width + x0, argb, y * w, w);
-                System.arraycopy(t, (y + y0) * r.width + x0, team, y * w, w);
-            }
+            picture = fold(full, t, r.width, x0, y0, w, h);
             if (sx1 >= 0) {
                 // Of one colour and seen lying on the ground: at half the size only its edge is a little softer.
                 sw = (sx1 - sx0) / 2 + 1;
@@ -1256,6 +1330,8 @@ public final class Sprites {
         // take more memory than a small computer gives the game.
         Map<Long, List<Job>> kept = new HashMap<>();
         int placed = 0;
+        Inflater inflater = new Inflater();
+        byte[] room = new byte[1 << 20];
         // Laying out is quick and packing a page is not, so the progress is
         // told by the area that has gone to each page as it is packed.
         double all = 0, laid = 0;
@@ -1274,12 +1350,11 @@ public final class Sprites {
             placed++;
             double before = laid;
             laid += (double) j.w * j.h;
-            long print = 31L * java.util.Arrays.hashCode(j.argb) + java.util.Arrays.hashCode(j.team);
+            long print = java.util.Arrays.hashCode(j.picture);
             List<Job> alike = kept.computeIfAbsent(print, k -> new ArrayList<>(1));
             Job twin = null;
             for (Job o : alike) {
-                if (o.w == j.w && o.h == j.h && java.util.Arrays.equals(o.argb, j.argb)
-                        && java.util.Arrays.equals(o.team, j.team)) {
+                if (o.w == j.w && o.h == j.h && java.util.Arrays.equals(o.picture, j.picture)) {
                     twin = o;
                     break;
                 }
@@ -1290,7 +1365,7 @@ public final class Sprites {
                 continue;
             }
             alike.add(j);
-            int pad = j.scale == SCALE ? PAD_FINE : PAD;
+            int pad = j.scale >= SCALE ? PAD_FINE : PAD;
             int w = j.w + pad * 2, h = j.h + pad * 2;
             if (x + w > PAGE) {
                 x = 0;
@@ -1309,10 +1384,10 @@ public final class Sprites {
                 shelf = 0;
             }
             int ox = x + pad, oy = y + pad;
-            for (int row = 0; row < j.h; row++) {
-                System.arraycopy(j.argb, row * j.w, colour, (oy + row) * PAGE + ox, j.w);
-                System.arraycopy(j.team, row * j.w, aux, (oy + row) * PAGE + ox, j.w);
+            if (room.length < j.w * j.h * 5) {
+                room = new byte[j.w * j.h * 5];
             }
+            j.unfold(colour, aux, ox, oy, inflater, room);
             j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, null);
             x += w;
             shelf = Math.max(shelf, h);
@@ -1320,6 +1395,7 @@ public final class Sprites {
         for (Job j : order) {
             j.empty();
         }
+        inflater.end();
         seal(colour, aux, Math.min(PAGE, y + shelf), 1f);
         packShadows(jobs);
     }
@@ -1503,7 +1579,7 @@ public final class Sprites {
                 return 0L;
             }
         }
-        return h ^ Double.doubleToLongBits(SCALE);
+        return h ^ Double.doubleToLongBits(SCALE) ^ Double.doubleToLongBits(FIGURE_SCALE) * 31;
     }
 
     private void save(File file, long key, List<byte[]> pages, List<byte[]> auxPages, List<byte[]> shadowPages) {

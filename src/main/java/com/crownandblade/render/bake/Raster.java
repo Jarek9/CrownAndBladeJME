@@ -357,6 +357,27 @@ public final class Raster {
             return;
         }
         drawnOn(bx0, by0, bx1, by1);
+        // Round the piece is measured from its near side, along it from its start.
+        double lx = 0, ly = 1, lz = 0, rx = 1, ry = 0, rz = 0, qx = 0, qy = 0, qz = 1;
+        if (m.grain != null) {
+            V along = b.sub(a);
+            along = along.len() < 1e-6 ? V.UP : along.norm();
+            V round = along.cross(V.of(0.31, 0.12, 0.94)), third;
+            if (grainFrom != null) {
+                round = grainFrom.add(along, -grainFrom.dot(along));
+            }
+            round = round.len() < 0.05 ? along.cross(V.of(1, 0, 0)).norm() : round.norm();
+            third = along.cross(round);
+            lx = along.x;
+            ly = along.y;
+            lz = along.z;
+            rx = round.x;
+            ry = round.y;
+            rz = round.z;
+            qx = third.x;
+            qy = third.y;
+            qz = third.z;
+        }
         int k = -1;
         double r = 0, px = 0, py = 0, pz = 0, ca = 0, cb = 0, cd = 0;
         for (int sy = by0; sy <= by1; sy++) {
@@ -385,6 +406,10 @@ public final class Raster {
                 double nx = (dx * R.x + dy * U.x + dz * T.x) / r;
                 double ny = (dx * R.y + dy * U.y + dz * T.y) / r;
                 double nz = (dx * R.z + dy * U.z + dz * T.z) / r;
+                if (m.grain != null) {
+                    grainU = Math.atan2(nx * rx + ny * ry + nz * rz, nx * qx + ny * qy + nz * qz) * r;
+                    grainV = (px + nx * r - a.x) * lx + (py + ny * r - a.y) * ly + (pz + nz * r - a.z) * lz;
+                }
                 write(i, cd + dz, px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, m);
             }
         }
@@ -407,6 +432,7 @@ public final class Raster {
         double l1 = a1.dot(a1), l2 = a2.dot(a2), l3 = a3.dot(a3);
         double d1 = T.dot(a1) / l1, d2 = T.dot(a2) / l2, d3 = T.dot(a3) / l3;
         double qa = d1 * d1 + d2 * d2 + d3 * d3;
+        double n1 = Math.sqrt(l1), n2 = Math.sqrt(l2);
 
         if (x1 >= x0 && y1 >= y0) {
             drawnOn(x0, y0, x1, y1);
@@ -440,6 +466,11 @@ public final class Raster {
                 double wx = a * R.x + b * U.x + t * T.x;
                 double wy = a * R.y + b * U.y + t * T.y;
                 double wz = a * R.z + b * U.z + t * T.z;
+                if (m.grain != null) {
+                    // Its first axis is across, its second up it, its third toward the front.
+                    grainU = Math.atan2(p1, Math.abs(p3) + 1e-9) * n1;
+                    grainV = p2 * n2;
+                }
                 write(i, t, wx, wy, wz, nx / nl, ny / nl, nz / nl, m);
             }
         }
@@ -580,6 +611,12 @@ public final class Raster {
     // ------------------------------------------------------------- shading
 
     private final double[] base = new double[3];
+    /** Where on its piece the point being written is, for a material with a grain; see Mat.Grain. */
+    private double grainU, grainV;
+    /** The side of a swept piece its grain is measured from the middle of, or null for any. */
+    public V grainFrom;
+    /** Model units to one of the rig's, so that a child's cloth is no coarser than a man's. */
+    public double grainSize = 1;
 
     private void write(int i, double z, double wx, double wy, double wz,
                        double nx, double ny, double nz, Mat m) {
@@ -591,6 +628,12 @@ public final class Raster {
             base[0] = m.r;
             base[1] = m.g;
             base[2] = m.b;
+        }
+        if (m.grain != null) {
+            double k = m.grain.at(grainU / grainSize, grainV / grainSize);
+            base[0] *= k;
+            base[1] *= k;
+            base[2] *= k;
         }
         if (m.emissive) {
             red[i] = (float) base[0];
