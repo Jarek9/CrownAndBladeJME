@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update163** (2026-12-29)
+Ostatnia aktualizacja: **update164** (2026-12-29)
 
 ---
 
@@ -456,6 +456,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Pasterze i rybacy (update164)**
+
+- **Pasterz** (`Settlements.watch`, `WorldSprites.watching`): na warcie przy stadzie opiera się na kosturze, gwiżdże na psa albo siada i gra na fujarce (nie zimą i nie w ulewie). Przed końcem warty wstaje. Sposób losuje się na każdą wartę, poza generatorem świata.
+- **Kostur** (`Figure.Item.CROOK`): zakrzywiony, wcześniej pasterz nosił włócznię z grotem. Do domu niesie kosz (mleko i ser), a nie upolowaną zwierzynę.
+- **Pies** (`Dogs`): po gwizdnięciu rusza wokół stada, zamiast czekać.
+- **Rybak na brzegu** (`Anim.WORK2`, `PAUSE`, `TAKE` dla `ROD`): zacina, wyciąga rybę i zdejmuje ją z haczyka, a w przerwie patrzy na wodę spod dłoni. W marszu żyłka jest nawinięta na wędkę.
+- **Rybak w łodzi** (`WorldSprites.fishing`, `HAUL`, `LET_GO`, `STOW`, `SWIG`): na zmianę wędka i sieć wybierana przez burtę, a pomiędzy nimi łyk z bukłaka.
+- **Dźwięki** (`Sfx.Cue.WHISTLE`, `PIPE`): gwizd i trzy frazy fujarki z dźwięków D E G A C, wspólnych dla wszystkich skal muzyki. Naraz gra jedna fujarka. Ryba i sieć pluskają i robią kręgi na wodzie.
+- Usunięte arkusze kobiety z włócznią i mieczem: kobiet nie powołuje się pod broń. Atlas nadal ma 8 stron (ósma 3559 z 4096 wierszy), pamięć karty 262 MB.
+
 **Lord w siodle (update163)**
 
 - **Ciosy** (`Animals.Ride.CUT`, `CUT_NEAR`, `FLOW`, `FLOW_BACK`, `READY`): w dół po prawej stronie konia i w poprzek nad jego szyją, jeden płynnie w drugi, z opuszczeniem miecza z ramienia przed walką.
@@ -863,7 +873,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update160 | Walka z bliska: ciosy przechodzące jeden w drugi, postawa, praca nóg, nowe reakcje na trafienie i upadki na bok. |
 | update161 | Dzieci bawiące się na placu, kury, gęsi i świnie z własnymi głosami. |
 | update162 | Atlas o 45% mniejszy w pamięci karty: cienie na własnych stronach, ciaśniejsze klatki, mniej wywołań rysowania. |
-| **update163** | Lord w siodle: dwa ciosy płynnie po sobie, zasłona i reakcje na trafienia, żywy koń w walce, upadek z konia, koń dęba po zwycięstwie. |
+| update163 | Lord w siodle: dwa ciosy płynnie po sobie, zasłona i reakcje na trafienia, żywy koń w walce, upadek z konia, koń dęba po zwycięstwie. |
+| **update164** | Pasterze z kosturem, gwizdem na psa i fujarką; rybacy wyciągają ryby i sieci, z przerwami. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -971,8 +982,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Rybacy i pasterze**: drugi sposób pracy i przerwy, jak u innych.
-2. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
+1. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
+2. **Handlarze**: postój, rozładunek i juczenie muła zamiast samego marszu.
 
 ---
 

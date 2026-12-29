@@ -25,13 +25,15 @@ public final class WorkSounds {
     }
 
     /** Ticks of one stroke of work, and those at which each tool lands. */
-    private static final float STROKE = 8f, SWUNG = 4.96f, STABBED = 4.4f, SWEPT = 3.1f;
+    private static final float STROKE = 8f, SWUNG = 4.96f, STABBED = 4.4f, SWEPT = 3.1f, LANDED = 1.9f;
     /** Quieter than this is not worth a voice. */
     private static final float FAINT = 0.10f;
     /** Least time between two strokes of any kind, and of the same kind, in seconds. */
     private static final float GAP = 0.07f, SAME = 0.16f;
     /** A field full of hoes is a rhythm, not a rattle. */
     private static final float HOES = 0.38f;
+    /** A fish out of the water, or a wet net, to a man falling into it. */
+    private static final float FISHED = 0.32f;
 
     private float gap;
     private final float[] same = new float[Sfx.Cue.values().length];
@@ -51,11 +53,11 @@ public final class WorkSounds {
             for (Settlement.Villager v : s.villagers) {
                 float before = v.heard;
                 v.heard = v.animTime;
-                if (v.act != Unit.Act.WORK || !v.working || !v.alive() || v.hasBoat || v.animTime <= before) {
+                if (v.act != Unit.Act.WORK || !v.working || !v.alive() || v.hasBoat && v.job != Settlement.Job.FISHER || v.animTime <= before) {
                     continue;
                 }
                 Sfx.Cue cue = soundOf(s, v);
-                if (cue == null) {
+                if (cue == null || cue == Sfx.Cue.SPLASH && v.stroke(v.animTime) != Unit.OTHER) {
                     continue;
                 }
                 if (v.stroke(v.animTime) == Unit.BREATHER) {
@@ -66,12 +68,12 @@ public final class WorkSounds {
                     }
                     cue = Sfx.Cue.SCRAPE;
                 }
-                float lands = cue == Sfx.Cue.SCRAPE ? STABBED : cue == Sfx.Cue.MOW ? SWEPT : SWUNG;
+                float lands = cue == Sfx.Cue.SCRAPE ? STABBED : cue == Sfx.Cue.MOW ? SWEPT : cue == Sfx.Cue.SPLASH ? LANDED : SWUNG;
                 if (Math.floor((before - lands) / STROKE) == Math.floor((v.animTime - lands) / STROKE)) {
                     continue;
                 }
-                float near = ear.near(v.x, v.z);
-                if (near > FAINT) {
+                float near = ear.near(v.x, v.z) * (cue == Sfx.Cue.SPLASH ? FISHED : 1f);
+                if (near > (cue == Sfx.Cue.SPLASH ? 0.03f : FAINT)) {
                     ear.struck(cue, v);
                 }
                 if (near > loudest && same[cue.ordinal()] <= 0f) {
@@ -124,6 +126,8 @@ public final class WorkSounds {
                 }
             case LUMBERJACK:
                 return Sfx.Cue.CHOP;
+            case FISHER:
+                return Sfx.Cue.SPLASH;
             default:
                 return null;
         }

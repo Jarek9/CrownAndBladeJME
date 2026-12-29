@@ -1620,6 +1620,18 @@ public class BattleState extends BaseAppState {
                         panOf(call[1], call[2]));
             }
         }
+        pipeRest = Math.max(0f, pipeRest - tpf);
+        for (float[] at : settlements.drainPipes()) {
+            float near = earshot(at[1], at[2]);
+            boolean pipe = at[0] == 1f;
+            if (near > 0.03f && !(pipe && pipeRest > 0f)) {
+                Sfx.play(pipe ? Sfx.Cue.PIPE : Sfx.Cue.WHISTLE, near, panOf(at[1], at[2]));
+                if (pipe) {
+                    // One pipe at a time, and one phrase, however fast the days go.
+                    pipeRest = 3.6f;
+                }
+            }
+        }
         for (float[] at : birds.drainRings()) {
             if (earshot(at[0], at[1]) > 0f) {
                 ripples.splash(at[0], at[1], at[2]);
@@ -3895,6 +3907,8 @@ public class BattleState extends BaseAppState {
         return true;
     }
 
+    /** Seconds until a shepherd's pipe may be heard again. */
+    private float pipeRest;
     private final com.crownandblade.world.Mounts mounts = new com.crownandblade.world.Mounts(
             com.crownandblade.render.WorldSprites.horseTicks(false), com.crownandblade.render.WorldSprites.horseTicks(true),
             com.crownandblade.render.WorldSprites.mountSide());
@@ -3925,6 +3939,12 @@ public class BattleState extends BaseAppState {
                 case CHOP:
                     debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, x, z, 0.9f, 2);
                     break;
+                case SPLASH: {
+                    // Where the net comes in over his left side, or the fish out at the end of the line.
+                    boolean net = by.hasBoat;
+                    ripples.splash(net ? by.x + dz * 1.0f : by.x + dx * 2.6f, net ? by.z - dx * 1.0f : by.z + dz * 2.6f, net ? 0.30f : 0.45f);
+                    break;
+                }
                 case HOE:
                     debris.burst(groundDebris(x, z), x, z, 0.05f, 1);
                     break;

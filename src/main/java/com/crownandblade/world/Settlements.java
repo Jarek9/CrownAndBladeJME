@@ -1093,8 +1093,14 @@ public final class Settlements implements java.io.Serializable {
                     // The animal broke away mid-kill: after it, close in again.
                     v.working = false;
                 }
+                if (!v.working) {
+                    v.watch = 0f;
+                }
                 if (v.working) {
                     v.workLeft -= gameDays;
+                    if (v.job == Settlement.Job.SHEPHERD) {
+                        watch(v, gameDays);
+                    }
                     if (v.job == Settlement.Job.FARMER && !v.crafting && !v.picking && v.stoking == null) {
                         tend(s, v, gameDays);
                     }
@@ -1668,6 +1674,42 @@ public final class Settlements implements java.io.Serializable {
         }
         v.targetX = s.x;
         v.targetZ = s.z;
+    }
+
+    /** Where a shepherd whistled {0, x, z} or began a phrase on his pipe {1, x, z} since the last call. */
+    public List<float[]> drainPipes() {
+        if (pipes == null || pipes.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(pipes);
+        pipes.clear();
+        return out;
+    }
+
+    private transient List<float[]> pipes;
+    private transient int watches;
+
+    /** How a shepherd passes his time by the flock; to be seen and heard only. */
+    private void watch(Settlement.Villager v, float gameDays) {
+        if (pipes == null) {
+            pipes = new ArrayList<>();
+        }
+        float was = v.watch;
+        if (was <= 0f) {
+            // Not from the generator the world runs on.
+            int h = (System.identityHashCode(v) * 0x9E3779B1 ^ ++watches * 0x85EBCA6B) >>> 9 & 15;
+            boolean sits = !downpour && GameClock.seasonOf(lastPassDay) != GameClock.Season.WINTER;
+            v.pastime = h < 6 ? Settlement.Villager.WHISTLES : h < 12 && sits ? Settlement.Villager.PIPES : Settlement.Villager.LEANS;
+        }
+        v.watch += gameDays * Unit.FRAMES_PER_DAY;
+        if (v.pastime == Settlement.Villager.WHISTLES && was < Settlement.Villager.HEARD_AT && v.watch >= Settlement.Villager.HEARD_AT) {
+            v.whistles++;
+            pipes.add(new float[]{0f, v.x, v.z});
+        } else if (v.pastime == Settlement.Villager.PIPES && v.watchLeft() > 24f
+                && Math.floor((was - Settlement.Villager.PIPE_AT) / Settlement.Villager.PHRASE)
+                < Math.floor((v.watch - Settlement.Villager.PIPE_AT) / Settlement.Villager.PHRASE)) {
+            pipes.add(new float[]{1f, v.x, v.z});
+        }
     }
 
     private static float yieldOf(Settlement.Job job) {

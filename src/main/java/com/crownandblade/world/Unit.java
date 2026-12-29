@@ -200,6 +200,17 @@ public abstract class Unit implements java.io.Serializable {
         return time - (n - n % round + first) * 8f;
     }
 
+    /** Ticks into {@code time} at which the way of working he is at began, and how many it lasts; not for a breather. */
+    public float runStart(float time) {
+        int h = scatter(), n = (int) (Math.max(0f, time) / 8f), round = 12 + (h >>> 3 & 3) + REST, first = 5 + (h & 3), m = n % round;
+        return 8f * (m >= first ? n - m + first + REST : n < round ? 0 : n - m - (round - first - REST));
+    }
+
+    public float runLength(float time) {
+        int h = scatter(), n = (int) (Math.max(0f, time) / 8f), round = 12 + (h >>> 3 & 3) + REST, first = 5 + (h & 3);
+        return 8f * (n < first ? first : round - REST);
+    }
+
     private int scatter() {
         // While the last stroke is carried through, it is still the spell before that counts.
         int spell = act == Act.WORK ? bouts : bouts - 1;

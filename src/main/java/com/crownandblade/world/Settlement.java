@@ -255,6 +255,19 @@ public final class Settlement implements java.io.Serializable {
         public boolean crafting;
         /** What a farmer at work is about, for drawing and hearing him; one of the below. */
         public transient byte toil;
+        /** A shepherd at his watch: ticks into it, 0 when he is not; how he passes it; and how often he has whistled, for his dog. */
+        public transient float watch;
+        public transient byte pastime;
+        public transient int whistles;
+        public static final byte LEANS = 0, WHISTLES = 1, PIPES = 2;
+        /** Ticks into the watch at which he puts his fingers to his mouth, and at which he is heard; a pipe is up, and a phrase of it. */
+        public static final float WHISTLE_AT = 12f, HEARD_AT = 15f, PIPE_AT = 12f, PHRASE = 34f;
+
+        /** Ticks of his work he has left. */
+        public float watchLeft() {
+            return workLeft * FRAMES_PER_DAY;
+        }
+
         public static final byte HOEING = 0, MOWING = 1, GATHERING = 2, DIGGING = 3, CHORES = 4;
         /** Off to the orchard for fruit, at it, or bringing it home. */
         public boolean picking;

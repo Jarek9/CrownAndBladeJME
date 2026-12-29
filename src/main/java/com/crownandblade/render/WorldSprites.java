@@ -165,8 +165,7 @@ public final class WorldSprites {
             case HUNTER:
                 return Figure.Item.BOW;
             case SHEPHERD:
-                // His crook: a long staff, drawn as the spear shaft.
-                return Figure.Item.SPEAR;
+                return Figure.Item.CROOK;
             case FISHER:
             default:
                 return Figure.Item.ROD;
@@ -203,6 +202,9 @@ public final class WorldSprites {
                     : v.act == Unit.Act.CARRY && !v.carrying ? Figure.Item.HOE
                     : v.job == Settlement.Job.FARMER && v.working && atWork(v) ? farmTool(v)
                     : v.job == Settlement.Job.HUNTER ? huntingItem(v.weapon) : toolOf(v.job);
+            if (v.female && (item == Figure.Item.SPEAR || item == Figure.Item.SWORD)) {
+                item = Figure.Item.KNIFE;
+            }
         } else if (u instanceof com.crownandblade.world.Pedlars.Pedlar) {
             // A pedlar: a man with a belt knife and a bundle on his back.
             body = Figure.Body.MAN;
@@ -269,6 +271,9 @@ public final class WorldSprites {
                 return f;
             }
         }
+        if (act == Unit.Act.CARRY && item == Figure.Item.CROOK) {
+            sheet = sprites.figure(body, Figure.Item.ROD);
+        }
         return sheet.frame(ANIM[act.ordinal()],
                 Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
     }
@@ -285,7 +290,7 @@ public final class WorldSprites {
             // An orchard picker goes home as a farmer does, with a sack.
             Figure.Item with = v.picking ? Figure.Item.HOE : v.job == Settlement.Job.HUNTER
                     ? v.weapon == Settlement.Weapon.BOW ? Figure.Item.BOW : Figure.Item.KNIFE : toolOf(v.job);
-            Sprites.FigureSheet up = sprites.figure(body, with);
+            Sprites.FigureSheet up = sprites.figure(body, with == Figure.Item.CROOK ? Figure.Item.ROD : with);
             if (up.has(Figure.Anim.LIFT)) {
                 float k = v.hoistUp ? 1f - v.hoist : v.hoist;
                 return up.frame(Figure.Anim.LIFT, dir, Math.min(0.999f, k) * Figure.Anim.LIFT.cycle);
@@ -293,6 +298,10 @@ public final class WorldSprites {
         }
         if (v.laying > 0f && act == Unit.Act.IDLE && sheet.has(Figure.Anim.TAKE)) {
             return sheet.frame(Figure.Anim.TAKE, dir, 6f + 3.99f * (1f - v.laying));
+        }
+        if (v.watch > 0f && v.working && v.job == Settlement.Job.SHEPHERD && act == Unit.Act.IDLE && !v.militia && v.alive()
+                && sheet.has(Figure.Anim.LEAN)) {
+            return watching(v, sheet, dir);
         }
         if (act != Unit.Act.WORK || v.prey != null || v.hasBoat || v.militia || !sheet.has(Figure.Anim.TAKE)) {
             return null;
@@ -311,6 +320,57 @@ public final class WorldSprites {
             default:
                 return null;
         }
+    }
+
+    /** A shepherd by his flock: on his crook, whistling up the dog, or sitting with his pipe; and on his feet again in time. */
+    private static Frame watching(Settlement.Villager v, Sprites.FigureSheet sheet, int dir) {
+        float at = v.watch, left = v.watchLeft();
+        if (v.pastime == Settlement.Villager.PIPES) {
+            if (at < 9f) {
+                return sheet.frame(Figure.Anim.RISE, dir, 8.99f - at);
+            }
+            if (left < 9f) {
+                return left <= 0f ? sheet.frame(Figure.Anim.IDLE, dir, 0f) : sheet.frame(Figure.Anim.RISE, dir, 8.99f - left);
+            }
+            float in = Math.min(at - 9f, left - 9f);
+            return in < 3f ? sheet.frame(Figure.Anim.PIPE_UP, dir, in) : sheet.frame(Figure.Anim.PIPING, dir, at - 12f);
+        }
+        if (left <= 0f) {
+            return sheet.frame(Figure.Anim.IDLE, dir, 0f);
+        }
+        float in = Math.min(at, left);
+        if (in < 3f) {
+            return sheet.frame(Figure.Anim.LEAN_IN, dir, in);
+        }
+        float since = at - Settlement.Villager.WHISTLE_AT;
+        if (v.pastime == Settlement.Villager.WHISTLES && since >= 0f && since < Figure.Anim.WHISTLE.cycle) {
+            return sheet.frame(Figure.Anim.WHISTLE, dir, since);
+        }
+        return sheet.frame(Figure.Anim.LEAN, dir, since);
+    }
+
+    /** A fisher at work in his boat: with the rod, or drawing a net, and a drink before he changes about. */
+    private static Frame fishing(Settlement.Villager v, Sprites.FigureSheet sheet) {
+        int dir = v.facing;
+        float at = v.animTime;
+        int way = v.stroke(at);
+        if (way == Unit.BREATHER) {
+            float b = v.breather(at);
+            if (b < 5f) {
+                return sheet.frame(v.stroke(at - b - 1f) == Unit.OTHER ? Figure.Anim.LET_GO : Figure.Anim.STOW, dir, b);
+            }
+            return b < 19f ? sheet.frame(Figure.Anim.SWIG, dir, b - 5f)
+                    : sheet.frame(v.stroke(at - b + 25f) == Unit.OTHER ? Figure.Anim.LET_GO : Figure.Anim.STOW, dir, Math.max(0f, 23.99f - b));
+        }
+        if (at < 8f) {
+            return sheet.frame(way == Unit.OTHER ? Figure.Anim.LET_GO : Figure.Anim.STOW, dir, 4.99f - at * 0.623f);
+        }
+        if (way == Unit.OTHER) {
+            return sheet.frame(Figure.Anim.HAUL, dir, at);
+        }
+        // A whole number of casts, so that it is over when he lays the rod down.
+        float start = v.runStart(at), from = Math.max(8f, start), runs = start + v.runLength(at) - from, casts = Math.max(1, Math.round(runs / 24f));
+        return sheet.frame(Figure.Anim.ANGLE, dir, (at - from) / runs * casts * Figure.Anim.ANGLE.cycle + 4f);
     }
 
     /** Watches for a load taken up or set down, and holds him where he stoops for it; {@code out} is where he is drawn. */
@@ -889,7 +949,7 @@ public final class WorldSprites {
                     Sprites.FigureSheet sheet = sprites.figure(v.female ? Figure.Body.WOMAN : Figure.Body.MAN,
                             Figure.Item.ROD);
                     Frame f = v.act == Unit.Act.WORK
-                            ? sheet.frame(Figure.Anim.ANGLE, v.facing, v.animTime * 0.35f)
+                            ? fishing(v, sheet)
                             : sheet.frame(Figure.Anim.ROW, v.facing,
                                     v.act == Unit.Act.IDLE ? 0f : v.animTime * 0.6f);
                     inBoat(map, v.x, v.z, v, f, c);

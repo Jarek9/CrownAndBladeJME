@@ -34,7 +34,9 @@ public final class Figure {
         /** A hunter with no weapon finishes his kill with a belt knife. */
         KNIFE,
         /** Tools held only while at that work: at the harvest, on the threshing floor, at the anvil. */
-        SCYTHE, FLAIL, HAMMER
+        SCYTHE, FLAIL, HAMMER,
+        /** A shepherd's: a long staff with a hook to it. */
+        CROOK
     }
 
     /**
@@ -79,7 +81,13 @@ public final class Figure {
         /** Out of the saddle, dying, to his left or his right. */
         TUMBLE_LEFT(14, 8), TUMBLE_RIGHT(14, 8),
         /** Children at play: running, dancing sideways hand in hand, squatting over a game, feeding hens, waving. */
-        RUN(12, 8), RING(10, 8), SQUAT(6, 8), SCATTER(12, 8), WAVE(6, 8);
+        RUN(12, 8), RING(10, 8), SQUAT(6, 8), SCATTER(12, 8), WAVE(6, 8),
+        /** A shepherd at his watch: both hands on the crook, and into that; two fingers to his mouth and an arm out for the dog. */
+        LEAN(8, 16), LEAN_IN(3, 3), WHISTLE(14, 14),
+        /** Sitting in the grass with a pipe, and the pipe put to his mouth. */
+        PIPING(12, 16), PIPE_UP(3, 3),
+        /** A fisher in his boat: a net drawn in over the side; the rod laid down, the net let go; a drink in between. */
+        HAUL(12, 8), STOW(5, 5), LET_GO(5, 5), SWIG(10, 14);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -174,6 +182,13 @@ public final class Figure {
         boolean bobber;
         /** A fish on the hook, swinging out of the water. */
         boolean caught;
+        /** The line wound round the rod, not hanging from it; and how long it is with a fish on it. */
+        boolean reeled;
+        double line = 0.55;
+        /** A pipe at his mouth; a leather bottle in his right hand. */
+        boolean piping, flask;
+        /** A net coming in over the side of the boat, 0..1 through a pull; below 0 none. And how much of it is over. */
+        double haul = -1, over = 1;
         /** Which way the loose end of a flail lies. */
         V swingle;
         /** How far over he has gone, for falling, and whether on his back or his face. */
@@ -478,6 +493,9 @@ public final class Figure {
             f.seat = f.left.mul(p.off.x * f.s).add(V.UP, p.off.y * f.s);
         }
         f.render(body, item, p, variant);
+        if (p.haul >= 0) {
+            f.haulNet(p);
+        }
         if (anim == Anim.SAW) {
             f.sawhorse(p);
         } else if (anim == Anim.PUMP) {
@@ -749,6 +767,178 @@ public final class Figure {
         cap(p.handR, p.handL.add(V.of(-0.03, 0, 0.03)), 0.007, 0.007, TWINE);
     }
 
+    // ------------------------------------------------ shepherds and fishers
+
+    /** Both hands on top of the crook and his weight on it, one foot over the other; he looks along the flock. */
+    private static Pose leaning(double t) {
+        Pose p = idle(Item.NONE, t);
+        double look = Math.sin(t * 2 * Math.PI);
+        V foot = V.of(0.03, 0.04, 0.42), d = V.of(-0.01, 1, -0.10).norm();
+        p.itemBase = foot;
+        p.itemDir = d;
+        p.itemUp = V.of(0, 0, 1);
+        p.handR = foot.add(d, 1.24);
+        p.handL = foot.add(d, 1.33);
+        p.pelvis = V.of(0.05, 0.875 - 0.004 * look, -0.02);
+        p.lean = 0.17;
+        p.headPitch = -0.10;
+        p.twist = 0.17 * look;
+        p.footL = V.of(0.10, 0.06, -0.02);
+        p.footR = V.of(0.02, 0.07, 0.13);
+        return p;
+    }
+
+    /** Two fingers to his mouth, twice; then the arm out, that way, round them. */
+    private static Pose whistle(double t) {
+        Pose p = leaning(0);
+        double up = ease(t / 0.16) * (1 - ease((t - 0.52) / 0.12)), out = ease((t - 0.52) / 0.14) * (1 - ease((t - 0.82) / 0.18));
+        double all = ease(t / 0.16) * (1 - ease((t - 0.82) / 0.18));
+        double blow = Math.max(0, Math.sin((t - 0.16) / 0.36 * 2 * Math.PI)) * up;
+        p.handR = p.handR.lerp(V.of(-0.03, 1.47, 0.21), up).lerp(V.of(-0.62, 1.42 + 0.05 * Math.sin(t * 8 * Math.PI), 0.34), out);
+        p.lean -= 0.11 * all;
+        p.headPitch -= 0.10 * blow;
+        p.twist = -0.30 * out;
+        p.footR = p.footR.lerp(V.of(-0.13, 0.06, 0.06), all);
+        p.pelvis = p.pelvis.lerp(V.of(0, 0.90, 0), all);
+        return p;
+    }
+
+    /** Cross-legged in the grass, the crook beside him, swaying a little to his own tune. */
+    private static Pose piping(double t) {
+        Pose p = sit(Item.CROOK, t);
+        double sway = Math.sin(t * 2 * Math.PI), a = Math.max(0, Math.sin(t * 6 * Math.PI)), b = Math.max(0, -Math.sin(t * 6 * Math.PI));
+        p.lean = 0.10 + 0.03 * sway;
+        p.twist = 0.10 * sway;
+        p.headPitch = 0.10;
+        p.handL = V.of(0.045, 0.735 + 0.012 * a, 0.31);
+        p.handR = V.of(-0.045, 0.66 + 0.012 * b, 0.38);
+        p.piping = true;
+        return p;
+    }
+
+    private static Pose pipeUp(double k) {
+        Pose p = blend(sit(Item.CROOK, 0), piping(0), ease(k));
+        p.kneesUp = true;
+        p.piping = k > 0.6;
+        return p;
+    }
+
+    /** A bite: the rod up, the fish swung in on the line, taken off the hook, and the line out again. */
+    private static Pose land(double t) {
+        double up = ease((t - 0.14) / 0.24) * (1 - ease((t - 0.70) / 0.22)), take = ease((t - 0.36) / 0.14) * (1 - ease((t - 0.68) / 0.12));
+        Pose p = fish(0);
+        V d = p.itemDir.lerp(V.of(0.05, 1.45, 0.62).norm(), up).add(V.of(0, t < 0.14 ? -0.16 * Math.sin(t / 0.14 * Math.PI) : 0, 0)).norm();
+        p.itemDir = d;
+        p.itemBase = p.itemBase.add(V.of(0, 0.05 * up, -0.02 * up));
+        p.handR = p.itemBase.add(d, 0.10);
+        p.caught = t > 0.24 && t < 0.70;
+        p.reeled = t >= 0.70 && t < 0.86;
+        p.line = 0.7 + 0.75 * up;
+        V tip = p.itemBase.add(d, 1.9);
+        p.handL = p.itemBase.add(d, 0.36).lerp(V.of(tip.x, Math.min(1.35, tip.y - p.line - 0.02), Math.min(0.60, tip.z)), take);
+        p.lean = 0.06 - 0.12 * up + 0.10 * take;
+        p.headPitch = 0.10 * take;
+        p.footL = V.of(0.13, 0.06, 0.12);
+        p.footR = V.of(-0.13, 0.06, -0.12);
+        return p;
+    }
+
+    /** Seated in the boat with empty hands, the rod along the bottom of it. */
+    private static Pose rested() {
+        Pose p = sit(Item.NONE, 0);
+        p.footL = V.of(0.12, 0.05, 0.40);
+        p.footR = V.of(-0.12, 0.05, 0.36);
+        p.lean = 0.12;
+        p.itemBase = V.of(-0.24, 0.30, -0.30);
+        p.itemDir = V.of(0.06, 0.13, 1).norm();
+        p.itemUp = V.of(0, 1, 0);
+        p.reeled = true;
+        return p;
+    }
+
+    private static Pose stow(double k) {
+        Pose p = blend(angle(0.5), rested(), ease(k));
+        p.kneesUp = true;
+        p.reeled = true;
+        return p;
+    }
+
+    /** A pull from a leather bottle. */
+    private static Pose swig(double t) {
+        Pose p = rested();
+        double up = ease(t / 0.30) * (1 - ease((t - 0.70) / 0.30));
+        p.handR = p.handR.lerp(V.of(-0.05, 0.86, 0.20), up);
+        p.headPitch = -0.24 * up;
+        p.lean -= 0.10 * up;
+        p.flask = true;
+        return p;
+    }
+
+    /** Hand over hand, turned to the side it comes in over. */
+    private static Pose haul(double t) {
+        Pose p = rested();
+        p.lean = 0.28 + 0.05 * Math.cos(4 * Math.PI * t);
+        p.twist = 0.50 + 0.06 * Math.sin(2 * Math.PI * t);
+        p.headPitch = 0.12;
+        p.handL = pulled(t, 0.06);
+        p.handR = pulled(t + 0.5, -0.10);
+        p.haul = t;
+        return p;
+    }
+
+    /** A hand drawing net from over the gunwale to his lap, and reaching out again above it. */
+    private static V pulled(double t, double z) {
+        double u = t - Math.floor(t), in = u < 0.55 ? ease(u / 0.55) : 1 - ease((u - 0.55) / 0.45);
+        return V.of(0.50 - 0.30 * in, 0.50 + 0.03 * in + (u < 0.55 ? 0 : 0.11 * Math.sin((u - 0.55) / 0.45 * Math.PI)), 0.24 + z);
+    }
+
+    private static Pose letGo(double k) {
+        Pose p = blend(haul(0), rested(), ease(k));
+        p.kneesUp = true;
+        p.reeled = true;
+        p.haul = 0;
+        p.over = 1 - k;
+        return p;
+    }
+
+    /** From the water up the side, over it, and down in a heap by his feet, with what is in it. */
+    private void haulNet(Pose p) {
+        V[] way = {V.of(0.16, 0.26, 0.30), V.of(0.30, 0.44, 0.27), V.of(0.50, 0.45, 0.24), V.of(0.63, 0.24, 0.24), V.of(0.74, 0.015, 0.25)};
+        int rows = 9;
+        V[][] knot = new V[rows + 1][6];
+        for (int k = 0; k <= rows; k++) {
+            // Two rows come in to a pull, so that the last frame runs into the first.
+            double u = Math.max(0, Math.min(1, (k - 2 * p.haul) / (rows - 2.0)));
+            u = 1 - (1 - u) * p.over;
+            double at = u * (way.length - 1);
+            int i = Math.min(way.length - 2, (int) at);
+            V c = way[i].lerp(way[i + 1], at - i);
+            double half = 0.13 + 0.12 * u;
+            for (int j = 0; j < 6; j++) {
+                knot[k][j] = c.add(V.of(0, 0.012 * Math.cos(j * 2.3 + i), (j / 2.5 - 1) * half));
+            }
+        }
+        for (int k = 0; k < rows; k++) {
+            for (int j = 0; j < 6; j++) {
+                int a = j + ((k & 1) == 0 ? 1 : -1);
+                cap(knot[k][j], knot[k + 1][j], 0.010, 0.010, TWINE);
+                if (a >= 0 && a < 6) {
+                    cap(knot[k][j], knot[k + 1][a], 0.010, 0.010, TWINE);
+                }
+            }
+            if ((k & 1) == 0) {
+                ball(knot[k][0], 0.030, WOOD);
+                ball(knot[k][5], 0.030, WOOD);
+                V fish = knot[k][2].lerp(knot[k][3], 0.5).add(V.of(0.03, 0.02, 0));
+                ell(fish, V.of(0.03, 0, 0), V.of(0, 0.045, 0), V.of(0, 0, 0.10), FISH);
+            }
+        }
+        // What is in already.
+        double heap = p.over;
+        ell(V.of(0.13, 0.20, 0.30), V.of(0.13 * heap + 0.01, 0, 0), V.of(0, 0.08 * heap + 0.01, 0), V.of(0, 0, 0.15 * heap + 0.01), TWINE);
+        ell(V.of(0.12, 0.20 + 0.08 * heap, 0.33), V.of(0.10 * heap + 0.01, 0, 0), V.of(0, 0.03, 0), V.of(0, 0, 0.035), FISH);
+    }
+
     private static final Mat SAWDUST = Mat.of(0xD8B880), TWINE = Mat.of(0xC2B08A);
 
     // ---------------------------------------------------------- animation
@@ -834,6 +1024,24 @@ public final class Figure {
                 return take(item, (int) Math.round(t * Anim.TAKE.frames));
             case LIFT:
                 return lift(item, t * Anim.LIFT.frames / (Anim.LIFT.frames - 1.0));
+            case LEAN:
+                return leaning(t);
+            case LEAN_IN:
+                return blend(idle(item, 0), leaning(0), ease((t * anim.frames + 1) / (anim.frames + 1.0)));
+            case WHISTLE:
+                return whistle(t);
+            case PIPING:
+                return piping(t);
+            case PIPE_UP:
+                return pipeUp((t * anim.frames + 1) / (anim.frames + 1.0));
+            case HAUL:
+                return haul(t);
+            case STOW:
+                return stow((t * anim.frames + 1) / (anim.frames + 1.0));
+            case LET_GO:
+                return letGo((t * anim.frames + 1) / (anim.frames + 1.0));
+            case SWIG:
+                return swig(t);
             case RISE:
                 return rise(item, t * Anim.RISE.frames / (Anim.RISE.frames - 1.0));
             case IDLE:
@@ -964,8 +1172,10 @@ public final class Figure {
                 p.itemBase = p.handR.add(d, -grip);
                 p.itemDir = d;
                 p.itemUp = V.of(0, 1, 0.4).norm();
+                p.reeled = item == Item.ROD;
                 break;
             }
+            case CROOK:
             case SPEAR: {
                 p.handR = V.of(-0.24, 0.98, 0.14 + swing * 0.04);
                 V d = V.of(0, 1, 0.12).norm();
@@ -1148,6 +1358,8 @@ public final class Figure {
             case AXE:
                 return Load.LOG;
             case ROD:
+            case CROOK:
+                // Fish; milk and cheese.
                 return Load.BASKET;
             case BOW:
             case SPEAR:
@@ -1216,6 +1428,7 @@ public final class Figure {
         p.itemDir = turned(a.itemDir, b.itemDir, u);
         p.itemUp = turned(a.itemUp, b.itemUp, u);
         p.swingle = turned(a.swingle, b.swingle, u);
+        p.reeled = u < 0.5 ? a.reeled : b.reeled;
         return p;
     }
 
@@ -1247,6 +1460,8 @@ public final class Figure {
                 return eased(item, tap(t), t, 0.12);
             case KNIFE:
                 return eased(item, pluck(t), t, 0.16);
+            case ROD:
+                return land(t);
             default:
                 return work(item, t);
         }
@@ -1351,6 +1566,19 @@ public final class Figure {
                 p.handR = V.of(-0.20, 0.84, 0.18).lerp(palms.add(V.of(-0.045, -0.02 * beat, -0.03 * beat)), go);
                 p.lean = 0.10 + 0.04 * go;
                 p.headPitch = 0.22 * go;
+                break;
+            }
+            case ROD: {
+                // The rod stood on its butt, and a hand over his eyes: along the water, one way and the other.
+                V foot = V.of(0.27, 0.04, 0.24), d = V.of(-0.03, 1, 0.03).norm();
+                p.itemBase = foot;
+                p.itemDir = d;
+                p.itemUp = V.of(0, 0, 1);
+                p.reeled = true;
+                p.handL = foot.add(d, 1.12);
+                p.handR = V.of(-0.24, 0.78, 0.08).lerp(V.of(-0.08, 1.63, 0.21), go);
+                p.twist = 0.30 * go * Math.sin((t - 0.18) / 0.64 * 2 * Math.PI);
+                p.headPitch = -0.04 * go;
                 break;
             }
             case SCYTHE: {
@@ -2319,6 +2547,15 @@ public final class Figure {
         } else {
             drawItem(item, p, handL, handR);
         }
+        if (p.piping) {
+            V mouth = head.add(front, 0.105).add(up, -0.055), end = p.handR.lerp(p.handL, 0.5).sub(mouth).norm();
+            cap(mouth, mouth.add(end, 0.40), 0.013, 0.019, WOOD);
+        }
+        if (p.flask) {
+            V neckAt = head.add(front, 0.10).add(up, -0.05).sub(p.handR), to = neckAt.len() < 0.35 ? neckAt.norm() : V.of(0, 1, 0.1).norm();
+            ell(p.handR.add(to, -0.02).add(V.of(0, 0, 0.03)), V.of(0.045, 0, 0), V.of(0, 0.07, 0), V.of(0, 0, 0.045), LEATHER);
+            cap(p.handR.add(V.of(0, 0, 0.03)), p.handR.add(V.of(0, 0, 0.03)).add(to, 0.11), 0.018, 0.014, LEATHER);
+        }
         if (p.loadOff != null) {
             V o = p.loadOff, sat = seat;
             seat = left.mul(o.x * s).add(V.UP, o.y * s).add(fwd, o.z * s);
@@ -2416,11 +2653,15 @@ public final class Figure {
                 cap(b, tip, 0.024, 0.008, WOOD);
                 if (p.caught) {
                     // The catch hangs from the line, bent and silver.
-                    V fish = V.of(tip.x, Math.max(0.12, tip.y - 0.55), tip.z);
+                    V fish = V.of(tip.x, Math.max(0.12, tip.y - p.line), tip.z);
                     cap(tip, fish, 0.006, 0.006, STRING);
                     ell(fish.add(V.of(0, -0.10, 0)), V.of(0.035, 0, 0), V.of(0, 0.12, 0),
                             V.of(0, 0, 0.05), FISH);
                     cap(fish.add(V.of(0, -0.22, 0)), fish.add(V.of(0, -0.28, 0.05)), 0.03, 0.01, FISH);
+                } else if (p.reeled) {
+                    // Wound along it, with the float hooked in by the grip.
+                    cap(b.add(d, 0.45).add(u, -0.02), tip, 0.006, 0.004, STRING);
+                    ball(b.add(d, 0.50).add(u, -0.035), 0.030, FLOAT);
                 } else {
                     V water = V.of(tip.x, 0.0, tip.z + 0.25);
                     cap(tip, water, 0.006, 0.006, STRING);
@@ -2485,6 +2726,18 @@ public final class Figure {
                 V jaw = V.of(0.06, 0.52, 0.45);
                 cap(handL.add(V.of(0.05, 0.05, -0.08)), jaw, 0.014, 0.014, IRON);
                 cap(jaw, V.of(-0.13, 0.52, 0.52), 0.026, 0.020, HOT);
+                break;
+            }
+            case CROOK: {
+                // The hook is steamed round: up over the end of the staff and back on itself.
+                V tip = b.add(d, 1.55), last = tip;
+                cap(b, tip, 0.022, 0.019, WOOD);
+                for (int i = 1; i <= 7; i++) {
+                    double a = Math.toRadians(210) * i / 7;
+                    V next = tip.add(d, 0.105 * Math.sin(a)).add(u, 0.105 * (1 - Math.cos(a)));
+                    cap(last, next, 0.019, i == 7 ? 0.013 : 0.018, WOOD_DARK);
+                    last = next;
+                }
                 break;
             }
             case SPEAR: {

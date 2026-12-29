@@ -98,7 +98,9 @@ public final class Sfx {
         /** A ram against a palisade: the boom of the trunk, and the stakes jumping in their holes. */
         RAM,
         /** The yard: a hen's clucking, a goose, a pig at its rooting. */
-        CLUCK, HONK, GRUNT
+        CLUCK, HONK, GRUNT,
+        /** A shepherd: two notes through his fingers for the dog, and a phrase on a wooden pipe. */
+        WHISTLE, PIPE
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -268,6 +270,7 @@ public final class Sfx {
             case ANVIL:
             case NEIGH:
             case COCK:
+            case WHISTLE:
             case CLAPPER:
             case THUNDER:
             case CUCKOO:
@@ -594,6 +597,9 @@ public final class Sfx {
             case CANVAS:
             case RAM:
                 return 0.05f;
+            case WHISTLE:
+                return 0.03f;
+            case PIPE:
             case MULE_BELL:
                 return 0.012f;
             case LAMB:
@@ -647,6 +653,7 @@ public final class Sfx {
                 return 2;
             case OAR:
             case TREE_FALL:
+            case PIPE:
                 return 3;
             case FIRE:
             case WING:
@@ -675,6 +682,7 @@ public final class Sfx {
             case CLUCK:
             case HONK:
             case GRUNT:
+            case WHISTLE:
             case BITTERN:
             case STAG:
             case BOUGH:
@@ -818,6 +826,10 @@ public final class Sfx {
                 return 0.10f;
             case GRUNT:
                 return 0.09f;
+            case WHISTLE:
+                return 0.07f;
+            case PIPE:
+                return 0.045f;
             case BITTERN:
                 return 0.20f;
             case STAG:
@@ -1187,6 +1199,40 @@ public final class Sfx {
                 }
                 Synth.lowPass(s, 3600);
                 Synth.reverb(s, 0.5, 0.55, 0.14, false);
+                return s;
+            }
+
+            case WHISTLE: {
+                // Up and held, then up and down again: sharp, and a little breath in it.
+                s = Synth.buffer(1.6);
+                double f = 1750 + 90 * take;
+                double[] pure = {1.0, 0.07, 0.02};
+                float[] v = Synth.buffer(1.3);
+                Synth.voiced(v, 0.00, 0.34, f * 1.25, pure, 0, 0, -0.30, 9, 0.10, 0.25, 0.10, 0.9);
+                Synth.sweep(v, 0.46, 0.24, f * 0.95, f * 1.60, 0.8, Synth.Wave.SINE);
+                Synth.sweep(v, 0.62, 0.34, f * 1.60, f * 0.90, 0.8, Synth.Wave.SINE);
+                Synth.mix(s, v, 0, 1.0);
+                Synth.reverb(s, 0.8, 0.4, 0.22, false);
+                return s;
+            }
+
+            case PIPE: {
+                // Only notes that all the modes of the music have (D E G A C), so that it sits with any of it.
+                double[][][] tunes = {
+                    {{880, 0.5}, {784, 0.25}, {880, 0.25}, {1046.5, 0.5}, {880, 0.5}, {784, 0.5}, {659.3, 0.5}, {587.3, 1.0}},
+                    {{587.3, 0.5}, {784, 0.5}, {880, 0.75}, {784, 0.25}, {659.3, 0.5}, {784, 0.5}, {880, 1.0}},
+                    {{1174.7, 0.75}, {1046.5, 0.25}, {880, 0.5}, {784, 0.5}, {880, 0.25}, {784, 0.25}, {659.3, 0.5}, {587.3, 1.0}}};
+                double beat = 0.72, at = 0;
+                s = Synth.buffer(4 * beat + 0.8);
+                double[] reedless = {1.0, 0.16, 0.10, 0.03};
+                for (double[] n : tunes[take % tunes.length]) {
+                    double size = n[1] * beat;
+                    Synth.voiced(s, at, size * 1.03, n[0], reedless, n[1] >= 0.75 ? 5.0 : 0, 0.006, 0.015, 30,
+                            Math.min(0.3, 0.03 / size), Math.min(0.4, 0.07 / size), 0.09, 0.8);
+                    at += size;
+                }
+                Synth.lowPass(s, 4200);
+                Synth.reverb(s, 0.8, 0.4, 0.18, false);
                 return s;
             }
 

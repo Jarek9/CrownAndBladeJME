@@ -807,6 +807,10 @@ public final class Sprites {
     private static final Figure.Anim[] TUMBLE_ANIMS = {Figure.Anim.TUMBLE_LEFT, Figure.Anim.TUMBLE_RIGHT};
     private static final Figure.Anim[] CHILD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.RUN, Figure.Anim.RING,
         Figure.Anim.SQUAT, Figure.Anim.SCATTER, Figure.Anim.WAVE};
+    /** With his basket he looks as a fisher does with his, and is drawn from that sheet. */
+    private static final Figure.Anim[] SHEPHERD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.RISE, Figure.Anim.LEAN, Figure.Anim.LEAN_IN, Figure.Anim.WHISTLE, Figure.Anim.PIPING,
+        Figure.Anim.PIPE_UP};
+    private static final Figure.Anim[] BOAT_ANIMS = {Figure.Anim.HAUL, Figure.Anim.STOW, Figure.Anim.LET_GO, Figure.Anim.SWIG};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -815,7 +819,9 @@ public final class Sprites {
                 planFigure(jobs, body, item, WORK_ONLY);
                 planFigure(jobs, body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
             }
-            for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
+            planFigure(jobs, body, Figure.Item.CROOK, SHEPHERD_ANIMS);
+            planFigure(jobs, body, Figure.Item.ROD, BOAT_ANIMS);
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE, Figure.Item.ROD}) {
                 planFigure(jobs, body, item, ROUND_WORK);
             }
             for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.ROD, Figure.Item.KNIFE, Figure.Item.BOW}) {
@@ -845,9 +851,8 @@ public final class Sprites {
         }
         planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, FIGHT_ANIMS);
         planFigure(jobs, Figure.Body.MAN, Figure.Item.KNIFE, TOOL_ANIMS);
-        for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD, Figure.Item.KNIFE}) {
-            planFigure(jobs, Figure.Body.WOMAN, item, TOOL_ANIMS);
-        }
+        // No woman is called to arms: a huntress has her bow, or a knife.
+        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.KNIFE, TOOL_ANIMS);
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE,
                 new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.SIT});
         for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW,
@@ -877,7 +882,7 @@ public final class Sprites {
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
         String key = body + ":" + item;
-        double reach = (anims == ROW_ONLY || anims == TUMBLE_ANIMS || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
+        double reach = (anims == ROW_ONLY || anims == TUMBLE_ANIMS || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR || item == Figure.Item.CROOK) ? 2.4 : 1.6;
         for (Figure.Anim anim : anims) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {

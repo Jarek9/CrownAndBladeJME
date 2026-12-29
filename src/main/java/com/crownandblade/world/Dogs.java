@@ -37,6 +37,8 @@ public final class Dogs {
         /** Distance covered, and how much of it has been drawn. */
         public float walk, drawn;
         public boolean moving, running, resting;
+        /** How many of his master's whistles he has answered. */
+        private int heard;
         /** How it is coloured, 0 .. {@link #COATS}. */
         public final int coat;
         public final Posture posture;
@@ -229,6 +231,12 @@ public final class Dogs {
                 }
             }
             return;
+        }
+        if (master.whistles != d.heard) {
+            // Whistled up: off round the flock at once.
+            d.heard = master.whistles;
+            d.wait = 0f;
+            d.plan = Plan.LIE;
         }
         if (d.plan == Plan.LIE && d.wait > 0f) {
             d.resting = arrived(d);
