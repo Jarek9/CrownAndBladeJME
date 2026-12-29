@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update159** (2026-12-28)
+Ostatnia aktualizacja: **update160** (2026-12-29)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Walka z bliska (update160)**
+
+- **Cios za ciosem** (`Figure.Anim.FLOW`, `FLOW_BACK`): gdy po jednym ciosie idzie drugiego rodzaju, koniec pierwszego jest zamachem do następnego, bez powrotu do postawy. O tym, kiedy tak jest, mówi `Unit.flowing`.
+- **Postawa** (`READY`): broń podnosi się przed walką i opada po niej, zamiast przeskakiwać.
+- **Praca nóg**: walczący wchodzi w cios o ćwierć jednostki i cofa się z zasięgu, a między ciosami lekko się kołysze. Tylko w rysunku, pozycje w świecie się nie zmieniają.
+- **Trafienia**: odrzucona głowa (`HIT`), zgięcie wpół (`BENT`), rzut do przodu po ciosie z tyłu (`LURCH`).
+- **Upadki**: na lewy albo prawy bok po ciosie z flanki, a czasem i z przodu (`DEATH_LEFT`, `DEATH_RIGHT`, zapisywane w `Unit.onSide`). Upadek na twarz idzie teraz przez kolana.
+- Zasady walki, obrażenia i tempo ciosów się nie zmieniły.
+
 **Praca w wiosce (update159)**
 
 - **Druga wersja pracy** (`Figure.Anim.WORK2`): pielenie motyką zamiast kopania, siekiera i cep z drugiego ramienia, drobne uderzenia młota z obracaniem żelaza, zbieranie obiema rękami.
@@ -825,7 +834,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update156 | Wspólny temat muzyczny, muzyka nocy i niepokoju, płynne przejścia między spokojem a bitwą, pauzy, pętle bez ucięć. |
 | update157 | Zima: ślady butów, kopyt i kół na śniegu, para z ust, śnieg na namiotach i wozach. |
 | update158 | Widoczne mewy, kaczki i orły z własnymi głosami, ryk konkretnego jelenia na jesieni. |
-| **update159** | Praca w wiosce: drugi sposób pracy, przerwy, sięganie po narzędzie, podnoszenie i odkładanie ładunku. |
+| update159 | Praca w wiosce: drugi sposób pracy, przerwy, sięganie po narzędzie, podnoszenie i odkładanie ładunku. |
+| **update160** | Walka z bliska: ciosy przechodzące jeden w drugi, postawa, praca nóg, nowe reakcje na trafienie i upadki na bok. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -933,9 +943,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Walka z bliska**: płynniejsze przejścia między ciosami, więcej reakcji na trafienie, upadki zależne od kierunku ciosu.
-2. **Dzieci i zwierzęta domowe**: życie na placu poza pracą.
-3. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
+1. **Dzieci i zwierzęta domowe**: życie na placu poza pracą.
+2. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
 
 ---
 

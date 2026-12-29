@@ -309,7 +309,39 @@ public abstract class Unit implements java.io.Serializable {
 
     /** Whether the swing now drawn is his other blow: about two in five, never foretold by the last. */
     public boolean otherBlow() {
-        int n = swings + (shownTime >= SWING ? 1 : 0);
+        return other(swings + (shownTime >= SWING ? 1 : 0));
+    }
+
+    /** Ticks into the swing at which one blow may run on into a blow of the other kind, and by which it has. */
+    private static final float FLOWS = 5.6f, FLOWN = SWING + 2.88f;
+
+    /**
+     * How far he is from one blow into the next without coming back on
+     * guard between them, 0..1, or below 0 when he does come back.
+     */
+    public float flowing() {
+        if (act != Act.ATTACK || hunting || weapon == Settlement.Weapon.BOW || swings == 0 || shownTime < FLOWS
+                || shownTime >= FLOWN || other(swings) == other(swings + 1)) {
+            return -1f;
+        }
+        return (shownTime - FLOWS) / (FLOWN - FLOWS);
+    }
+
+    /** While {@link #flowing}: whether it is the other blow he comes out of. */
+    public boolean flowsBack() {
+        return other(swings);
+    }
+
+    /** Ticks since his blow landed, or before it lands when below 0; within half a swing either way. */
+    public float sinceBlow() {
+        float at = shownTime % SWING - landsAt();
+        return at > SWING / 2 ? at - SWING : at < -SWING / 2 ? at + SWING : at;
+    }
+
+    /** Drawing only: how far he has come on guard, 0 at ease .. 1. */
+    public transient float ready;
+
+    private boolean other(int n) {
         int h = (n * 0x9E3779B1) ^ (System.identityHashCode(this) * 0x85EBCA6B);
         return ((h >>> 15) & 0x7fff) % 5 < 2;
     }
@@ -317,6 +349,8 @@ public abstract class Unit implements java.io.Serializable {
     /** What a blow aimed at him made him do; drawing only. */
     public static final byte STAGGER = 1, PARRY = 2;
     public transient byte reaction;
+    /** How a blow took him: 0 the head snapped back, 1 doubled over, 2 thrown forward from behind. */
+    public transient byte taken;
     /** How much of it is left, 1 just begun .. 0 over. */
     public transient float reacting;
 
@@ -345,6 +379,8 @@ public abstract class Unit implements java.io.Serializable {
 
     /** He was killed by a blow from in front, and lies on his back. */
     public boolean onBack;
+    /** Spun round and down on his side: 1 the left, 2 the right, 0 neither. */
+    public byte onSide;
 
     /** A blow just landed: the figure blinks pale for a moment. Drawing only. */
     public transient float flash;
@@ -386,6 +422,10 @@ public abstract class Unit implements java.io.Serializable {
         float len = (float) Math.sqrt(rx * rx + rz * rz);
         recoilX = len > 1e-3f ? rx / len : 1f;
         recoilZ = len > 1e-3f ? rz / len : 0f;
+        double fa = facing * Math.PI / 4.0;
+        double ahead = (recoilX * (Math.cos(fa) + Math.sin(fa)) + recoilZ * (Math.cos(fa) - Math.sin(fa))) * 0.70710678;
+        int chance = (System.identityHashCode(this) * 0x9E3779B1 ^ health * 0x85EBCA6B) >>> 12 & 255;
+        taken = (byte) (from != null && ahead > 0.4 ? 2 : chance < 115 ? 1 : 0);
         if (health <= 0) {
             // Driven back from the way he faced, he goes over on his back;
             // cut down from behind, on his face.
@@ -393,6 +433,9 @@ public abstract class Unit implements java.io.Serializable {
             double fx = (Math.cos(a) + Math.sin(a)) * 0.70710678, fz = (Math.cos(a) - Math.sin(a)) * 0.70710678;
             double along = recoilX * fx + recoilZ * fz;
             onBack = from != null && (Math.abs(along) < 0.3 ? (System.identityHashCode(this) & 1) == 0 : along < 0);
+            // From the flank he goes over to the far side; and a blow from in front spins some men round.
+            double across = recoilX * fz - recoilZ * fx;
+            onSide = (byte) (from != null && Math.abs(along) < 0.45 ? (across > 0 ? 1 : 2) : chance < 46 ? 1 + (chance & 1) : 0);
             health = 0;
             deadDays = 0f;
             target = null;

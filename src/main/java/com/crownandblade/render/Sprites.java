@@ -201,7 +201,7 @@ public final class Sprites {
             }
             // The clock counts in cycle ticks; the sheet may have more frames.
             int step = (int) Math.floor(time * set.length / a.cycle);
-            int i = a == Figure.Anim.DEATH || a == Figure.Anim.DEATH_BACK ? Math.min(Math.max(0, step), set.length - 1)
+            int i = a.falls() ? Math.min(Math.max(0, step), set.length - 1)
                     : Math.floorMod(step, set.length);
             return set[i];
         }
@@ -218,7 +218,12 @@ public final class Sprites {
                 case CARRY:
                     return Figure.Anim.WALK;
                 case DEATH_BACK:
+                case DEATH_LEFT:
+                case DEATH_RIGHT:
                     return Figure.Anim.DEATH;
+                case BENT:
+                case LURCH:
+                    return resolve(Figure.Anim.HIT);
                 case ATTACK2:
                     return resolve(Figure.Anim.ATTACK);
                 case ATTACK:
@@ -752,6 +757,11 @@ public final class Sprites {
     /** What goes with work: another way of doing it, a breather, taking up and laying by, and the load. */
     private static final Figure.Anim[] ROUND_WORK = {Figure.Anim.WORK2, Figure.Anim.PAUSE, Figure.Anim.TAKE};
     private static final Figure.Anim[] MOWERS = {Figure.Anim.PAUSE, Figure.Anim.TAKE};
+    /** What fighters have besides: blows run together, more ways to be struck and to fall. */
+    private static final Figure.Anim[] CLOSE_ANIMS = {Figure.Anim.FLOW, Figure.Anim.FLOW_BACK, Figure.Anim.READY,
+        Figure.Anim.BENT, Figure.Anim.LURCH, Figure.Anim.DEATH_LEFT, Figure.Anim.DEATH_RIGHT};
+    private static final Figure.Anim[] STRUCK_ANIMS = {Figure.Anim.BENT, Figure.Anim.LURCH, Figure.Anim.DEATH_LEFT,
+        Figure.Anim.DEATH_RIGHT};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -773,6 +783,15 @@ public final class Sprites {
                 planFigure(jobs, body, item, item == Figure.Item.ROD ? FISHER_ANIMS : TOOL_ANIMS);
             }
         }
+        for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
+            for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
+                planFigure(jobs, body, item, item == Figure.Item.BOW ? STRUCK_ANIMS : CLOSE_ANIMS);
+            }
+            if (item != Figure.Item.BOW) {
+                planFigure(jobs, Figure.Body.MAN, item, CLOSE_ANIMS);
+            }
+        }
+        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, CLOSE_ANIMS);
         // Men under arms; a spear or sword also hunts, so those two carry
         // the work and carry poses as well.
         for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD}) {

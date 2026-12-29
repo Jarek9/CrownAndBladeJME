@@ -65,7 +65,20 @@ public final class Figure {
         /** Into the first stroke from standing, in the first six frames; from the last one back, in the other four. */
         TAKE(10, 10),
         /** Down for the load and up with it on the shoulder; backwards, setting it down. */
-        LIFT(12, 12);
+        LIFT(12, 12),
+        /** From the end of the one blow into the other, and back again, without a pause on guard. */
+        FLOW(6, 6), FLOW_BACK(6, 6),
+        /** From standing at ease to being on guard; backwards, letting the weapon sink. */
+        READY(4, 4),
+        /** Struck in the body, and from behind; HIT snaps the head back. */
+        BENT(8, 8), LURCH(8, 8),
+        /** Spun round and down on his left side or his right. */
+        DEATH_LEFT(14, 8), DEATH_RIGHT(14, 8);
+
+        /** A fall: it ends lying still. */
+        public boolean falls() {
+            return this == DEATH || this == DEATH_BACK || this == DEATH_LEFT || this == DEATH_RIGHT;
+        }
 
         /** Most frames any animation has; the sheet's index stride. */
         public static final int MAX_FRAMES = 20;
@@ -159,6 +172,8 @@ public final class Figure {
         /** How far over he has gone, for falling, and whether on his back or his face. */
         double fall;
         boolean back;
+        /** How far over on his side, more than 0 for the left; instead of {@link #fall}. */
+        double tilt;
         /** Blood pool size, 0..1. */
         double pool;
         Load load = Load.NONE;
@@ -175,7 +190,7 @@ public final class Figure {
     private final Raster r;
     private final double s;
     private final V fwd, left;
-    private double fallAngle;
+    private double fallAngle, tilt;
 
     private Figure(Raster r, Body body, int direction) {
         this(r, body, View.facing(direction));
@@ -200,6 +215,11 @@ public final class Figure {
             double y = q.y, z = q.z - pz;
             q = V.of(q.x, y * cy + z * sy, pz - y * sy + z * cy);
             q = V.of(q.x, Math.max(q.y, 0.0), q.z);
+        }
+        if (tilt != 0) {
+            // Over the outer edge of the foot on that side.
+            double px = tilt > 0 ? 0.15 : -0.15, c = Math.cos(tilt), n = Math.sin(tilt), x = q.x - px;
+            q = V.of(px + x * c + q.y * n, Math.max(0, q.y * c - x * n), q.z);
         }
         V at = left.mul(q.x * s).add(V.UP, q.y * s).add(fwd, q.z * s);
         return seat == null ? at : at.add(seat);
@@ -331,6 +351,10 @@ public final class Figure {
             double cy = Math.cos(fallAngle), sy = Math.sin(fallAngle);
             q = V.of(q.x, q.y * cy + q.z * sy, -q.y * sy + q.z * cy);
         }
+        if (tilt != 0) {
+            double c = Math.cos(tilt), n = Math.sin(tilt);
+            q = V.of(q.x * c + q.y * n, q.y * c - q.x * n, q.z);
+        }
         return left.mul(q.x * s).add(V.UP, q.y * s).add(fwd, q.z * s);
     }
 
@@ -367,6 +391,7 @@ public final class Figure {
         double t = frame / (double) anim.frames;
         Pose p = pose(body, item, anim, t);
         f.fallAngle = p.back ? p.fall : -p.fall;
+        f.tilt = p.tilt;
         f.render(body, item, p, variant);
         if (anim == Anim.SAW) {
             f.sawhorse(p);
@@ -665,6 +690,19 @@ public final class Figure {
                 return parry(body, item, t);
             case DEATH_BACK:
                 return deathBack(item, t);
+            case DEATH_LEFT:
+                return deathSide(item, t, 1);
+            case DEATH_RIGHT:
+                return deathSide(item, t, -1);
+            case FLOW:
+            case FLOW_BACK:
+                return flow(item, (t * anim.frames + 1) / (anim.frames + 1.0), anim == Anim.FLOW_BACK);
+            case READY:
+                return blend(idle(item, 0), guard(item), ease((t * anim.frames + 1) / (anim.frames + 1.0)));
+            case BENT:
+                return bent(item, t);
+            case LURCH:
+                return lurch(item, t);
             case ROW:
                 return row(t);
             case ANGLE:
@@ -1051,12 +1089,12 @@ public final class Figure {
         p.itemBase = flip(a.itemBase);
         p.itemDir = flip(a.itemDir);
         p.itemUp = flip(a.itemUp);
-        p.swingle = a.swingle == null ? null : flip(a.swingle);
+        p.swingle = flip(a.swingle);
         return p;
     }
 
     private static V flip(V v) {
-        return V.of(-v.x, v.y, v.z);
+        return v == null ? null : V.of(-v.x, v.y, v.z);
     }
 
     /** Weeding: the hoe set down well in front and drawn in, low, without lifting it over the head. */
@@ -1713,29 +1751,122 @@ public final class Figure {
         return p;
     }
 
+    /** Cut down where he stands: to his knees first, and from there on his face. */
     private static Pose death(Item item, double t) {
         Pose p = new Pose();
-        double fall = ease(Math.min(1, t * 1.5));
+        double kneel = ease(t / 0.30) * (1 - ease((t - 0.38) / 0.34)), fall = ease((t - 0.26) / 0.46);
         p.fall = fall * Math.toRadians(86);
-        p.pelvis = V.of(0, 0.88 - 0.10 * fall, 0);
-        p.lean = 0.10 - 0.25 * fall;
-        p.footL = V.of(0.14, 0.06, 0.12 * fall);
-        p.footR = V.of(-0.10, 0.06 + 0.1 * fall, 0.18 * fall);
-        p.handL = V.of(0.30 + 0.2 * fall, 0.90 + 0.45 * fall, 0.10);
-        p.handR = V.of(-0.30 - 0.2 * fall, 0.85 + 0.40 * fall, 0.05);
-        p.headPitch = -0.4 * fall;
-        p.pool = Math.max(0, (t - 0.55) / 0.45);
+        p.pelvis = V.of(0, 0.88 - 0.10 * fall - 0.36 * kneel, 0.04 * kneel);
+        p.lean = 0.10 - 0.25 * fall + 0.22 * kneel;
+        p.footL = V.of(0.14, 0.06, 0.12 * fall - 0.34 * kneel);
+        p.footR = V.of(-0.10, 0.06 + 0.1 * fall, 0.18 * fall - 0.40 * kneel);
+        // A hand to the wound, then both out before him, too late.
+        p.handL = V.of(0.30 + 0.2 * fall, 0.90 + 0.45 * fall, 0.10).lerp(V.of(0.02, 0.82, 0.24), kneel);
+        p.handR = V.of(-0.30 - 0.2 * fall, 0.85 + 0.40 * fall, 0.05).lerp(V.of(-0.30, 0.48, 0.16), kneel);
+        p.headPitch = -0.4 * fall + 0.40 * kneel;
+        p.pool = Math.max(0, (t - 0.66) / 0.34);
         if (item != Item.NONE && item != Item.BOW) {
             // The weapon falls away rather than staying welded to the hand.
             // Up along the body here is out along the ground once he is down.
-            p.itemBase = V.of(-0.45, 0.65 - 0.35 * fall, 0.30 - 0.20 * fall);
-            p.itemDir = V.of(0.15, 1, 0.9 * (1 - fall)).norm();
+            p.itemBase = V.of(-0.45, 0.65 - 0.35 * fall - 0.25 * kneel, 0.30 - 0.20 * fall);
+            p.itemDir = V.of(0.15, 1 - 0.6 * kneel, 0.9 * (1 - fall)).norm();
             p.itemUp = V.of(0, 0, 1);
         } else if (item == Item.BOW) {
             p.itemBase = p.handL;
             p.itemDir = V.of(0, 0, 1);
             p.itemUp = V.of(0, 1, 0);
         }
+        return p;
+    }
+
+    /** Spun round by the blow: a knee goes, and he drops on his side and draws his legs up. {@code to} is 1 for his left. */
+    private static Pose deathSide(Item item, double t, int to) {
+        Pose p = new Pose();
+        double buckle = ease(t / 0.28), fall = ease((t - 0.10) / 0.50), curl = ease((t - 0.45) / 0.45);
+        double bounce = Math.max(0, 1 - Math.abs(t - 0.64) / 0.07) * 0.05;
+        p.tilt = (fall - bounce) * Math.toRadians(88);
+        p.pelvis = V.of(0.03 * buckle, 0.88 - 0.20 * buckle + 0.08 * fall, 0);
+        p.lean = 0.10 + 0.16 * buckle + 0.18 * curl;
+        p.twist = 0.45 * buckle * (1 - 0.5 * fall);
+        p.headPitch = 0.10 * buckle + 0.22 * curl;
+        // The knee on the side he falls to gives first.
+        p.footL = V.of(0.13, 0.06 + 0.14 * curl, 0.14 - 0.26 * buckle + 0.10 * curl);
+        p.footR = V.of(-0.12 + 0.10 * fall, 0.06 + 0.24 * curl, -0.10 + 0.14 * fall);
+        // The under arm flung out past his head, the other across his belly.
+        p.handL = V.of(0.30, 0.86, 0.16).lerp(V.of(0.20, 1.72, 0.26), fall);
+        p.handR = V.of(-0.26, 0.92, 0.18).lerp(V.of(0.02, 0.92, 0.30), Math.max(buckle * 0.6, fall));
+        if (to < 0) {
+            p = mirrored(p, false);
+            p.tilt = -(fall - bounce) * Math.toRadians(88);
+        }
+        p.pool = Math.max(0, (t - 0.66) / 0.34);
+        if (item == Item.BOW) {
+            p.itemBase = p.handL.lerp(V.of(to * 0.15, 0.95, 0.52), fall);
+            p.itemDir = V.of(0, 0, 1).lerp(V.of(0, 1, 0.1).norm(), fall).norm();
+            p.itemUp = V.of(0, 1, 0).lerp(V.of(0, 0, 1), fall).norm();
+        } else if (item != Item.NONE) {
+            // Out of his hand, and flat on the ground before him. Across the body here is down once he lies.
+            p.itemBase = p.handR.lerp(V.of(to * 0.14, 0.42, 0.46), ease(t / 0.55));
+            p.itemDir = V.of(-0.05, 0.75, 0.66).norm().lerp(V.of(0, 0.96, 0.28).norm(), fall).norm();
+            p.itemUp = V.of(0, 0, 1);
+        }
+        return p;
+    }
+
+    /** From one blow into the other without coming back on guard: the end of this one is the wind-up of that. */
+    private static Pose flow(Item item, double t, boolean back) {
+        double k = ease(t);
+        Pose p = back ? blend(attack2(item, FLOWS_FROM), attack(item, FLOWS_TO), k)
+                : blend(attack(item, FLOWS_FROM), attack2(item, FLOWS_TO), k);
+        // The weight goes over from foot to foot, with a short step.
+        double step = Math.sin(Math.PI * t);
+        p.pelvis = p.pelvis.add(V.of(0, -0.035 * step, 0.03 * step));
+        p.footR = p.footR.add(V.of(0, 0.05 * step, 0.12 * step));
+        p.lean += 0.05 * step;
+        return p;
+    }
+
+    /** Where in a swing it goes over into the next, and where in that one it comes in. */
+    public static final double FLOWS_FROM = 0.70, FLOWS_TO = 0.36;
+
+    /** Struck in the body: he folds over it, an arm pressed to the place. */
+    private static Pose bent(Item item, double t) {
+        Pose p = guard(item);
+        double k = t < 0.22 ? ease((t + 0.08) / 0.30) : 1 - ease((t - 0.30) / 0.70);
+        p.pelvis = p.pelvis.add(V.of(0, -0.10 * k, -0.12 * k));
+        p.lean += 0.52 * k;
+        p.headPitch += 0.16 * k;
+        p.twist += 0.16 * k;
+        boolean both = item == Item.SPEAR || item == Item.ROD;
+        V down = V.of(-0.05 * k, -0.20 * k, -0.02 * k);
+        p.handR = p.handR.add(down);
+        if (p.itemBase != null) {
+            p.itemDir = p.itemDir.lerp(V.of(0.10, -0.35, 0.93).norm(), item == Item.BOW ? 0 : 0.6 * k).norm();
+            p.itemBase = item == Item.BOW ? p.itemBase.add(down) : both ? p.handR.add(p.itemDir, -0.45) : p.handR;
+        }
+        p.handL = both ? p.handR.add(p.itemDir, 0.36) : item == Item.BOW ? p.handL.add(down)
+                : p.handL.lerp(V.of(-0.02, 0.86, 0.26), k);
+        p.footL = p.footL.add(V.of(0.03 * k, 0, 0.02 * k));
+        p.footR = p.footR.add(V.of(-0.03 * k, 0, -0.08 * k));
+        return p;
+    }
+
+    /** Struck from behind: thrown forward, his back arched, a foot shot out to catch him. */
+    private static Pose lurch(Item item, double t) {
+        Pose p = guard(item);
+        double k = t < 0.24 ? ease((t + 0.08) / 0.32) : 1 - ease((t - 0.28) / 0.72);
+        p.pelvis = p.pelvis.add(V.of(0, -0.08 * k, 0.16 * k));
+        p.lean -= 0.20 * k;
+        p.headPitch -= 0.34 * k;
+        V arm = V.of(-0.12 * k, 0.10 * k, -0.10 * k), off = V.of(0.16 * k, 0.12 * k, -0.10 * k);
+        boolean both = item == Item.SPEAR || item == Item.ROD;
+        p.handR = p.handR.add(arm);
+        p.handL = p.handL.add(both ? arm : off);
+        if (p.itemBase != null) {
+            p.itemBase = p.itemBase.add(item == Item.BOW ? off : arm);
+        }
+        p.footL = p.footL.add(V.of(0, 0, 0.24 * k));
+        p.footR = p.footR.add(V.of(0, 0.05 * k, -0.02 * k));
         return p;
     }
 
@@ -1799,11 +1930,12 @@ public final class Figure {
         if (p.pool > 0) {
             boolean shadow = r.castShadow;
             r.castShadow = false;
-            double fall = fallAngle;
-            fallAngle = 0;
+            double fall = fallAngle, over = tilt;
+            fallAngle = tilt = 0;
             double k = 0.14 + 0.22 * p.pool;
-            ell(V.of(0.05, 0.004, p.back ? -0.95 : 0.95), V.of(k, 0, 0), V.of(0, 0.004, 0), V.of(0, 0, k * 0.75), BLOOD);
+            ell(over != 0 ? V.of(Math.signum(over) * 1.0, 0.004, 0.10) : V.of(0.05, 0.004, p.back ? -0.95 : 0.95), V.of(k, 0, 0), V.of(0, 0.004, 0), V.of(0, 0, k * 0.75), BLOOD);
             fallAngle = fall;
+            tilt = over;
             r.castShadow = shadow;
         }
 

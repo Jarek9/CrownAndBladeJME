@@ -218,7 +218,9 @@ public final class WorldSprites {
         }
         Sprites.FigureSheet sheet = sprites.figure(body, item);
         if (u.showsReaction()) {
-            Figure.Anim how = u.reaction == Unit.PARRY ? Figure.Anim.PARRY : Figure.Anim.HIT;
+            Figure.Anim how = u.reaction == Unit.PARRY ? Figure.Anim.PARRY
+                    : u.taken == 1 && sheet.has(Figure.Anim.BENT) ? Figure.Anim.BENT
+                    : u.taken == 2 && sheet.has(Figure.Anim.LURCH) ? Figure.Anim.LURCH : Figure.Anim.HIT;
             if (sheet.has(how)) {
                 return sheet.frame(how, Unit.heading(u.turned, u.facing), 7.99f * (1f - u.reacting));
             }
@@ -236,8 +238,23 @@ public final class WorldSprites {
                         lastRealTime * (how == Figure.Anim.SLEEP ? 1.1f : how == Figure.Anim.EAT ? 2.1f : 2.7f) + k * 2.63f);
             }
         }
+        if (act == Unit.Act.DEATH && u.onSide != 0 && sheet.has(Figure.Anim.DEATH_LEFT)) {
+            return sheet.frame(u.onSide == 1 ? Figure.Anim.DEATH_LEFT : Figure.Anim.DEATH_RIGHT,
+                    Unit.heading(u.turned, u.facing), u.animTime);
+        }
         if (act == Unit.Act.DEATH && u.onBack) {
             return sheet.frame(Figure.Anim.DEATH_BACK, Unit.heading(u.turned, u.facing), u.animTime);
+        }
+        if (u.ready > 0f && u.ready < 1f && sheet.has(Figure.Anim.READY)
+                && (act == Unit.Act.IDLE || act == Unit.Act.ATTACK && Math.abs(u.sinceBlow()) > 1.6f)) {
+            return sheet.frame(Figure.Anim.READY, Unit.heading(u.turned, u.facing), u.ready * 3.99f);
+        }
+        if (act == Unit.Act.ATTACK && sheet.has(Figure.Anim.FLOW)) {
+            float k = u.flowing();
+            if (k >= 0f) {
+                return sheet.frame(u.flowsBack() ? Figure.Anim.FLOW_BACK : Figure.Anim.FLOW,
+                        Unit.heading(u.turned, u.facing), Math.min(5.99f, k * 6f));
+            }
         }
         if (act == Unit.Act.ATTACK && u.otherBlow() && sheet.has(Figure.Anim.ATTACK2)) {
             return sheet.frame(Figure.Anim.ATTACK2, Unit.heading(u.turned, u.facing), u.shownTime);
@@ -1356,6 +1373,10 @@ public final class WorldSprites {
 
     /** How far a blow knocks a man back at the height of the stagger, in world units. */
     private static final float KNOCK = 0.55f;
+    /** How far he goes in with a blow. */
+    private static final float LUNGE = 0.26f;
+    /** Seconds to come on guard, and to let the weapon sink again. */
+    private static final float ON_GUARD = 0.16f, AT_EASE = 0.28f;
     /** How far a man struck down falls back from where he stood. */
     private static final float FALL = 0.9f;
 
@@ -1384,6 +1405,24 @@ public final class WorldSprites {
         }
         if (u.alive()) {
             u.turned = Unit.turn(u.turned, u.facing, frameTime);
+        }
+        boolean fights = u.shownAct == Unit.Act.ATTACK && !u.hunting;
+        u.ready = u.shownAct == Unit.Act.WALK ? 0f : fights ? Math.min(1f, u.ready + frameTime / ON_GUARD)
+                : Math.max(0f, u.ready - frameTime / AT_EASE);
+        if (fights && u.alive() && u.target != null && u.weapon != Settlement.Weapon.BOW
+                && !(u instanceof Warband.Captain && ((Warband.Captain) u).mounted())) {
+            // Into the blow with his whole weight and out of its reach again,
+            // and never quite still between: a little to this side and that.
+            float dx = u.target.x - u.x, dz = u.target.z - u.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+            if (d > 0.3f) {
+                float at = u.sinceBlow();
+                float in = at < -1.6f || at > 2.8f ? 0f : at < 0f ? smooth01(1f + at / 1.6f) : 1f - smooth01(at / 2.8f);
+                float back = at > -3.4f && at < -1.2f ? (float) Math.sin((at + 3.4f) / 2.2f * Math.PI) : 0f;
+                float along = (LUNGE * in - 0.10f * back) * u.ready / d;
+                float side = 0.13f * u.ready * (float) Math.sin(lastRealTime * 1.3f + (System.identityHashCode(u) & 63)) / d;
+                px += dx * along - dz * side;
+                pz += dz * along + dx * side;
+            }
         }
         if (u.alive()) {
             if (u.recoil > 0f) {
