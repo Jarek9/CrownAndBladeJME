@@ -57,8 +57,15 @@ public final class Figure {
         /** From sitting on the ground to standing, his weapon taken up; backwards, sitting down. */
         RISE(9, 9),
         /** Up a ladder hand over hand, a leg over the stakes, and down with a jump on the other side. */
-        CLIMB(14, 14);
-
+        CLIMB(14, 14),
+        /** Work again, but the other way about: from the other shoulder, or with a shorter pull. */
+        WORK2(16, 8),
+        /** A breather in the middle of it, over three strokes: a brow wiped, a back stretched, a blade whetted. */
+        PAUSE(20, 24),
+        /** Into the first stroke from standing, in the first six frames; from the last one back, in the other four. */
+        TAKE(10, 10),
+        /** Down for the load and up with it on the shoulder; backwards, setting it down. */
+        LIFT(12, 12);
 
         /** Most frames any animation has; the sheet's index stride. */
         public static final int MAX_FRAMES = 20;
@@ -155,6 +162,8 @@ public final class Figure {
         /** Blood pool size, 0..1. */
         double pool;
         Load load = Load.NONE;
+        /** How far the load is from where it is carried, while it is being lifted. */
+        V loadOff;
     }
 
     private enum Load {
@@ -680,6 +689,14 @@ public final class Figure {
                 return sleep(t);
             case CLIMB:
                 return climb(t);
+            case WORK2:
+                return workOther(item, t);
+            case PAUSE:
+                return pause(item, t);
+            case TAKE:
+                return take(item, (int) Math.round(t * Anim.TAKE.frames));
+            case LIFT:
+                return lift(item, t * Anim.LIFT.frames / (Anim.LIFT.frames - 1.0));
             case RISE:
                 return rise(item, t * Anim.RISE.frames / (Anim.RISE.frames - 1.0));
             case IDLE:
@@ -952,6 +969,240 @@ public final class Figure {
             default:
                 return attack(item, t);
         }
+    }
+
+    // ------------------------------------------- in and out of work, and round about it
+
+    private static V between(V a, V b, double u) {
+        return a == null ? b : b == null ? a : a.lerp(b, u);
+    }
+
+    private static V turned(V a, V b, double u) {
+        if (a == null || b == null) {
+            return a == null ? b : a;
+        }
+        V m = a.lerp(b, u);
+        // Straight through the middle of a half turn there is no direction left.
+        return m.len() < 0.05 ? (u < 0.5 ? a : b) : m.norm();
+    }
+
+    /** A pose on the way from one to another. */
+    private static Pose blend(Pose a, Pose b, double u) {
+        Pose p = new Pose();
+        p.pelvis = a.pelvis.lerp(b.pelvis, u);
+        p.lean = a.lean + (b.lean - a.lean) * u;
+        p.twist = a.twist + (b.twist - a.twist) * u;
+        p.headPitch = a.headPitch + (b.headPitch - a.headPitch) * u;
+        p.footL = a.footL.lerp(b.footL, u);
+        p.footR = a.footR.lerp(b.footR, u);
+        p.handL = a.handL.lerp(b.handL, u);
+        p.handR = a.handR.lerp(b.handR, u);
+        p.itemBase = between(a.itemBase, b.itemBase, u);
+        p.itemDir = turned(a.itemDir, b.itemDir, u);
+        p.itemUp = turned(a.itemUp, b.itemUp, u);
+        p.swingle = turned(a.swingle, b.swingle, u);
+        return p;
+    }
+
+    /** Where in the first stroke a man just come to his work joins it. */
+    public static final double JOINS = 0.35;
+
+    private static Pose take(Item item, int frame) {
+        Pose stand = idle(item, 0);
+        return frame < 6 ? blend(stand, work(item, JOINS * (frame + 1) / 7.0), ease((frame + 1) / 7.0))
+                : blend(work(item, 0), stand, ease((frame - 5) / 5.0));
+    }
+
+    /** What begins and ends as a stroke of the usual kind does, so that the one can follow the other. */
+    private static Pose eased(Item item, Pose p, double t, double edge) {
+        double in = ease(t / edge) * ease((1 - t) / edge);
+        return in >= 1 ? p : blend(work(item, 0), p, in);
+    }
+
+    /** The other way of working with a tool. */
+    private static Pose workOther(Item item, double t) {
+        switch (item) {
+            case HOE:
+                return eased(item, rake(t), t, 0.16);
+            case AXE:
+                return eased(item, mirrored(chop(t), true), t, 0.22);
+            case FLAIL:
+                return eased(item, mirrored(thresh(t), true), t, 0.22);
+            case HAMMER:
+                return eased(item, tap(t), t, 0.12);
+            case KNIFE:
+                return eased(item, pluck(t), t, 0.16);
+            default:
+                return work(item, t);
+        }
+    }
+
+    /** Left for right: struck from the other shoulder, with the grip changed over. */
+    private static Pose mirrored(Pose a, boolean lower) {
+        Pose p = new Pose();
+        p.pelvis = flip(a.pelvis);
+        p.lean = a.lean + (lower ? 0.05 : 0);
+        p.twist = -a.twist;
+        p.headPitch = a.headPitch;
+        p.footL = flip(a.footR);
+        p.footR = flip(a.footL);
+        p.handL = flip(a.handR);
+        p.handR = flip(a.handL);
+        p.itemBase = flip(a.itemBase);
+        p.itemDir = flip(a.itemDir);
+        p.itemUp = flip(a.itemUp);
+        p.swingle = a.swingle == null ? null : flip(a.swingle);
+        return p;
+    }
+
+    private static V flip(V v) {
+        return V.of(-v.x, v.y, v.z);
+    }
+
+    /** Weeding: the hoe set down well in front and drawn in, low, without lifting it over the head. */
+    private static Pose rake(double t) {
+        Pose p = new Pose();
+        double[] keys = {0.0, 0.50, 0.62, 1.0};
+        V[] butt = {V.of(-0.06, 0.98, 0.10), V.of(-0.06, 1.08, 0.34), V.of(-0.06, 1.00, 0.34), V.of(-0.06, 0.98, 0.10)};
+        V[] blade = {V.of(0.02, 0.05, 0.78), V.of(0.02, 0.22, 1.18), V.of(0.02, 0.03, 1.14), V.of(0.02, 0.05, 0.78)};
+        int k = segment(keys, t);
+        double u = ease((t - keys[k]) / (keys[k + 1] - keys[k]));
+        V b = butt[k].lerp(butt[k + 1], u), d = blade[k].lerp(blade[k + 1], u).sub(b).norm();
+        double out = (b.z - 0.10) / 0.24;
+        p.itemBase = b;
+        p.itemDir = d;
+        p.itemUp = d.cross(V.of(1, 0, 0)).norm();
+        p.handR = b.add(d, 0.08);
+        p.handL = b.add(d, 0.46);
+        p.lean = 0.24 + 0.16 * out;
+        p.twist = -0.10 + 0.12 * out;
+        p.pelvis = V.of(0, 0.85 - 0.02 * out, 0.05 * out);
+        p.footL = V.of(0.12, 0.06, 0.20);
+        p.footR = V.of(-0.13, 0.06, -0.16);
+        return p;
+    }
+
+    /** Light quick blows, half the height, while the iron is turned over in the tongs. */
+    private static Pose tap(double t) {
+        double u = t < 0.62 ? t / 0.62 : (t - 0.62) / 0.38;
+        Pose low = forge(0.62), p = blend(low, forge(0.44), 0.50 * Math.sin(Math.PI * u));
+        p.handL = V.of(0.20, 0.70 + 0.05 * Math.sin(t * 2 * Math.PI), 0.24);
+        p.headPitch = 0.06;
+        return p;
+    }
+
+    /** Both hands down among the stalks, then across to what is gathered at his side. */
+    private static Pose pluck(double t) {
+        Pose p = stab(0.55);
+        double over = ease((t - 0.45) / 0.22) * ease((1 - t) / 0.22), tug = Math.sin(Math.min(1, t / 0.45) * Math.PI);
+        p.handL = V.of(0.10, 0.34 + 0.10 * tug, 0.56).lerp(V.of(0.34, 0.34, 0.24), over);
+        p.handR = V.of(-0.08, 0.30 + 0.06 * tug, 0.56).lerp(V.of(-0.10, 0.44, 0.42), over);
+        p.itemBase = p.handR;
+        p.itemDir = V.of(0.10, -0.45, 1).norm();
+        p.itemUp = V.of(1, 0, 0);
+        p.lean = 0.50 - 0.14 * over;
+        p.twist = 0.30 * over;
+        return p;
+    }
+
+    /** Three strokes' worth of something else. */
+    private static Pose pause(Item item, double t) {
+        Pose p = idle(Item.NONE, t);
+        double go = ease((t - 0.18) / 0.12) * ease((0.82 - t) / 0.12), beat = Math.sin(t * Math.PI * 14);
+        switch (item) {
+            case HOE:
+            case FLAIL: {
+                // The staff stood on the ground, a hand on top of it, the other sleeve across the brow.
+                double tall = item == Item.HOE ? 1.15 : 0.98;
+                V d = V.of(-0.06, 1, 0.02).norm(), foot = V.of(0.26, 0.04, 0.30);
+                p.itemBase = item == Item.HOE ? foot.add(d, tall) : foot;
+                p.itemDir = item == Item.HOE ? d.mul(-1) : d;
+                p.itemUp = V.of(0, 0, 1);
+                p.swingle = V.of(0.15, -1, 0.12).norm();
+                p.handL = foot.add(d, tall - 0.04);
+                p.handR = V.of(-0.22, 0.80, 0.10).lerp(V.of(-0.06 + 0.07 * beat, 1.60, 0.17), go);
+                p.lean = 0.05;
+                p.headPitch = 0.14 * go;
+                p.pelvis = V.of(0.03, 0.89, 0);
+                break;
+            }
+            case AXE: {
+                // Its head on the ground, the haft against his leg; he spits in his hands and rubs them.
+                p.itemBase = V.of(-0.20, 0.82, 0.18);
+                p.itemDir = V.of(0.06, -1, 0.14).norm();
+                p.itemUp = V.of(0, 0.14, 1).norm();
+                V palms = V.of(0, 1.06, 0.30);
+                p.handL = V.of(0.22, 0.78, 0.10).lerp(palms.add(V.of(0.045, 0.02 * beat, 0.03 * beat)), go);
+                p.handR = V.of(-0.20, 0.84, 0.18).lerp(palms.add(V.of(-0.045, -0.02 * beat, -0.03 * beat)), go);
+                p.lean = 0.10 + 0.04 * go;
+                p.headPitch = 0.22 * go;
+                break;
+            }
+            case SCYTHE: {
+                // Stood on its end, and the stone passed along the blade, one side and the other.
+                V foot = V.of(0.16, 0.05, 0.34), d = V.of(0, 1, 0.02).norm();
+                p.itemBase = foot;
+                p.itemDir = d;
+                p.itemUp = V.of(-1, -0.10, 0.10).norm();
+                p.handL = foot.add(d, 1.16);
+                double along = 0.5 - 0.5 * Math.cos(t * Math.PI * 14);
+                p.handR = V.of(-0.22, 0.86, 0.16).lerp(foot.add(d, 1.30).add(V.of(-0.14 - 0.34 * along, -0.02, 0.05 * (beat > 0 ? 1 : -1))), go);
+                p.lean = 0.08;
+                p.headPitch = 0.08 * go;
+                break;
+            }
+            case HAMMER: {
+                // The hammer let down, the arm across his brow; the iron stays where it is.
+                Pose at = forge(0);
+                p.itemDir = V.of(0.05, -0.75, 0.66).norm();
+                p.itemUp = V.of(0, 0.66, 0.75).norm();
+                p.handR = V.of(-0.26, 0.76, 0.14).lerp(V.of(-0.05 + 0.06 * beat, 1.60, 0.17), go);
+                p.itemBase = p.handR;
+                p.handL = at.handL;
+                p.lean = 0.16;
+                p.headPitch = 0.10 * go;
+                p.pelvis = V.of(0, 0.87, -0.03);
+                break;
+            }
+            case KNIFE:
+            default: {
+                // Up off his hams, a hand to the small of his back.
+                p.handL = V.of(0.22, 0.80, 0.08).lerp(V.of(0.17, 1.00, -0.15), go);
+                p.handR = V.of(-0.24, 0.80, 0.12);
+                p.itemBase = p.handR;
+                p.itemDir = V.of(0, -0.8, 0.6).norm();
+                p.itemUp = V.of(1, 0, 0);
+                p.lean = 0.04 - 0.16 * go;
+                p.headPitch = -0.10 * go;
+                break;
+            }
+        }
+        return eased(item, p, t, 0.14);
+    }
+
+    /** Down on bent knees to what lies before him, a hold on it, and up. */
+    private static Pose lift(Item item, double t) {
+        Pose from = idle(Item.NONE, 0), to = walk(item, 0.30, true), p = new Pose();
+        // The feet are put together for it, not in mid stride.
+        to.footL = V.of(0.12, 0.06, 0.05);
+        to.footR = V.of(-0.12, 0.06, -0.05);
+        double down = ease(t / 0.34) * (1 - ease((t - 0.46) / 0.44)), up = ease((t - 0.46) / 0.54);
+        // Off the ground, up along his front, and over onto the shoulder.
+        boolean high = to.load != Load.BASKET;
+        V ground = high ? V.of(0.06, -1.40, 0.46) : V.of(0, -0.76, 0.14), chest = high ? V.of(0.06, -0.52, 0.44) : V.of(0, -0.30, 0.10);
+        p.load = to.load;
+        p.loadOff = up < 0.5 ? ground.lerp(chest, up * 2) : chest.lerp(V.ZERO, up * 2 - 1);
+        p.pelvis = from.pelvis.lerp(to.pelvis, up).add(V.of(0, -0.36 * down, -0.12 * down));
+        p.lean = from.lean + (to.lean - from.lean) * up + 0.62 * down;
+        p.headPitch = 0.10 * down;
+        p.footL = from.footL.lerp(to.footL, up);
+        p.footR = from.footR.lerp(to.footR, up);
+        double hold = ease(t / 0.36);
+        V gl = high ? V.of(0.14, 1.46, 0.02) : to.handL, gr = high ? V.of(-0.18, 1.46, 0.02) : to.handR;
+        V l = gl.add(p.loadOff).lerp(to.handL, ease((up - 0.6) / 0.4)), rr = gr.add(p.loadOff).lerp(to.handR, ease((up - 0.6) / 0.4));
+        p.handL = from.handL.lerp(l, hold);
+        p.handR = from.handR.lerp(rr, hold);
+        return p;
     }
 
     /** A spear driven down at something on the ground in front. */
@@ -1756,7 +2007,14 @@ public final class Figure {
         } else {
             drawItem(item, p, handL, handR);
         }
-        drawLoad(p, up, front, side, head);
+        if (p.loadOff != null) {
+            V o = p.loadOff;
+            seat = left.mul(o.x * s).add(V.UP, o.y * s).add(fwd, o.z * s);
+            drawLoad(p, up, front, side, head);
+            seat = null;
+        } else {
+            drawLoad(p, up, front, side, head);
+        }
     }
 
     /** An oar from the hand through its lock, ending in a flat blade. */
@@ -1860,11 +2118,16 @@ public final class Figure {
             }
             case SCYTHE: {
                 // The shaft reaches from his elbow to the ground, whatever its slope.
-                double len = Math.max(0.6, (b.y - 0.06) / Math.max(0.2, -d.y));
+                double len = d.y > 0.3 ? 1.32 : Math.min(1.7, Math.max(0.6, (b.y - 0.06) / Math.max(0.2, -d.y)));
                 V heel = b.add(d, len);
                 cap(b, heel, 0.024, 0.022, WOOD);
-                cap(handL, handL.add(V.of(0, 0.07, 0.07)), 0.018, 0.016, WOOD_DARK);
-                cap(handR, handR.add(V.of(0, 0.07, 0.07)), 0.018, 0.016, WOOD_DARK);
+                V left = b.add(d, 0.16), right = b.add(d, 0.58);
+                cap(left, left.add(V.of(0, 0.07, 0.07)), 0.018, 0.016, WOOD_DARK);
+                cap(right, right.add(V.of(0, 0.07, 0.07)), 0.018, 0.016, WOOD_DARK);
+                if (d.y > 0.3) {
+                    // The whetstone.
+                    ball(handR.add(V.of(0, 0.05, 0.02)), 0.03, IRON);
+                }
                 V blade = p.itemUp, back = V.of(-blade.z, 0, blade.x);
                 if (back.z * heel.z + back.x * heel.x > 0) {
                     back = back.mul(-1);

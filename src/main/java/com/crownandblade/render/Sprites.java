@@ -749,11 +749,22 @@ public final class Sprites {
     private static final Figure.Anim[] BENCH_ANIMS = {Figure.Anim.OFFER, Figure.Anim.SAW, Figure.Anim.PUMP, Figure.Anim.MEND};
     private static final Figure.Anim[] OFFER_ONLY = {Figure.Anim.OFFER};
     private static final Figure.Anim[] WORK_ONLY = {Figure.Anim.WORK};
+    /** What goes with work: another way of doing it, a breather, taking up and laying by, and the load. */
+    private static final Figure.Anim[] ROUND_WORK = {Figure.Anim.WORK2, Figure.Anim.PAUSE, Figure.Anim.TAKE};
+    private static final Figure.Anim[] MOWERS = {Figure.Anim.PAUSE, Figure.Anim.TAKE};
+    private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
             for (Figure.Item item : new Figure.Item[]{Figure.Item.SCYTHE, Figure.Item.FLAIL, Figure.Item.HAMMER}) {
                 planFigure(jobs, body, item, WORK_ONLY);
+                planFigure(jobs, body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
+            }
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
+                planFigure(jobs, body, item, ROUND_WORK);
+            }
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.ROD, Figure.Item.KNIFE, Figure.Item.BOW}) {
+                planFigure(jobs, body, item, LIFT_ONLY);
             }
         }
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};

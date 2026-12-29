@@ -58,6 +58,14 @@ public final class WorkSounds {
                 if (cue == null) {
                     continue;
                 }
+                if (v.stroke(v.animTime) == Unit.BREATHER) {
+                    // Nobody strikes with his tool stood by; but a mower whets his blade.
+                    float into = v.breather(v.animTime);
+                    if (cue != Sfx.Cue.MOW || into < 5f || into > 19f) {
+                        continue;
+                    }
+                    cue = Sfx.Cue.SCRAPE;
+                }
                 float lands = cue == Sfx.Cue.SCRAPE ? STABBED : cue == Sfx.Cue.MOW ? SWEPT : SWUNG;
                 if (Math.floor((before - lands) / STROKE) == Math.floor((v.animTime - lands) / STROKE)) {
                     continue;

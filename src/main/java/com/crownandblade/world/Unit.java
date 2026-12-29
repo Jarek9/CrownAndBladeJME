@@ -84,6 +84,7 @@ public abstract class Unit implements java.io.Serializable {
     public void setAct(Act next) {
         if (act != next) {
             act = next;
+            bouts++;
             // A walk begins with the feet together, not at full stride.
             animTime = next == Act.WALK ? FEET_TOGETHER : 0f;
         }
@@ -138,6 +139,7 @@ public abstract class Unit implements java.io.Serializable {
         // end of the swing.
         float step = stopping ? 4f : 8f, at = stopping ? FEET_TOGETHER : 0f;
         if (Math.floor((before - at) / step) != Math.floor((shownTime - at) / step)) {
+            laying = shownAct == Act.WORK && act == Act.IDLE ? 1f : 0f;
             shownAct = act;
             shownTime = animTime;
         }
@@ -169,6 +171,55 @@ public abstract class Unit implements java.io.Serializable {
     public static int heading(float turned, int facing) {
         return turned < 0f ? facing : Math.round(turned) & 7;
     }
+
+    /** How often he has turned to something else, so that no two spells of work are alike. */
+    private transient int bouts;
+
+    /** What a stroke of his work is: the usual, the other way of it, or a breather that takes three. */
+    public static final int USUAL = 0, OTHER = 1, BREATHER = 2;
+    private static final int REST = 3;
+
+    /**
+     * Which of these he is at, {@code time} ticks into a spell of work. He
+     * settles to one way of it, straightens up for a moment, and goes on the
+     * other way. For drawing and hearing him only.
+     */
+    public int stroke(float time) {
+        int h = scatter(), n = (int) (Math.max(0f, time) / 8f), round = 12 + (h >>> 3 & 3) + REST, first = 5 + (h & 3);
+        int m = n % round;
+        if (m >= first && m < first + REST) {
+            return BREATHER;
+        }
+        // It is over the breather that he changes about.
+        return ((n / round) + (m >= first ? 1 : 0) + (h >>> 5 & 1)) % 2 == 0 ? USUAL : OTHER;
+    }
+
+    /** Ticks into the breather he is at. */
+    public float breather(float time) {
+        int h = scatter(), n = (int) (Math.max(0f, time) / 8f), round = 12 + (h >>> 3 & 3) + REST, first = 5 + (h & 3);
+        return time - (n - n % round + first) * 8f;
+    }
+
+    private int scatter() {
+        // While the last stroke is carried through, it is still the spell before that counts.
+        int spell = act == Act.WORK ? bouts : bouts - 1;
+        int h = System.identityHashCode(this) * 0x9E3779B1 ^ spell * 0x85EBCA6B;
+        return (h ^ h >>> 15) >>> 4;
+    }
+
+    /** How briskly he goes about his work, about 1: two men side by side do not keep time. */
+    public float tempo() {
+        return 0.90f + 0.20f * ((System.identityHashCode(this) * 0x9E3779B1 >>> 8 & 255) / 255f);
+    }
+
+    /** Drawing only: a load going up onto his shoulder or being set down, 1 just begun .. 0 done, and which. */
+    public transient float hoist;
+    public transient boolean hoistUp;
+    /** Whether he had a load when last drawn, and when that was; and where he stood to lift it. */
+    public transient boolean laden;
+    public transient float drawnAt = -9f, holdX, holdZ;
+    /** Laying his tool by after work, 1 just begun .. 0 done. */
+    public transient float laying;
 
     /** Advances a walking motion by distance covered. */
     public void stride(float distance) {

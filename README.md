@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update158** (2026-12-28)
+Ostatnia aktualizacja: **update159** (2026-12-28)
 
 ---
 
@@ -456,6 +456,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Praca w wiosce (update159)**
+
+- **Druga wersja pracy** (`Figure.Anim.WORK2`): pielenie motyką zamiast kopania, siekiera i cep z drugiego ramienia, drobne uderzenia młota z obracaniem żelaza, zbieranie obiema rękami.
+- **Chwila wytchnienia** (`PAUSE`, trzy uderzenia): otarcie czoła, splunięcie w dłonie, ostrzenie kosy, rozprostowanie pleców. Po niej wieśniak zwykle zmienia sposób pracy. Kolejność wybiera `Unit.stroke`, inną dla każdego i za każdym razem.
+- **Płynne wejście i wyjście** (`TAKE`): narzędzie schodzi z ramienia do pierwszego uderzenia i wraca po ostatnim.
+- **Podnoszenie i odkładanie ładunku** (`LIFT`): przyklęk, chwyt, worek, kłoda, kosz albo zwierzyna na barki. Postać jest rysowana w miejscu, a potem dogania swoje położenie w świecie.
+- Każdy pracuje we własnym tempie (0,9-1,1), a dźwięki narzędzi milkną na czas przerwy; słychać za to ostrzenie kosy.
+- To tylko rysunek i dźwięk: plony, czas pracy i ekonomia się nie zmieniły.
+
 **Ptaki i zwierzyna (update158)**
 
 - **Mewy, kaczki i orły** (`render/Fowl.java`, rysunek `Animals.fowl`): każde trzymają się swojej okolicy i odzywają się stamtąd, gdzie są. Tylko dla oprawy, nie są zapisywane.
@@ -815,7 +824,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update155 | Taran, drabiny i wspinaczka przy szturmie, wyłomy w palisadzie, brama, wyższe pale ustawione wzdłuż muru. |
 | update156 | Wspólny temat muzyczny, muzyka nocy i niepokoju, płynne przejścia między spokojem a bitwą, pauzy, pętle bez ucięć. |
 | update157 | Zima: ślady butów, kopyt i kół na śniegu, para z ust, śnieg na namiotach i wozach. |
-| **update158** | Widoczne mewy, kaczki i orły z własnymi głosami, ryk konkretnego jelenia na jesieni. |
+| update158 | Widoczne mewy, kaczki i orły z własnymi głosami, ryk konkretnego jelenia na jesieni. |
+| **update159** | Praca w wiosce: drugi sposób pracy, przerwy, sięganie po narzędzie, podnoszenie i odkładanie ładunku. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -923,8 +933,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Praca w wiosce**: płynniejsze przejścia między czynnościami, więcej wariantów ruchu przy tym samym zajęciu.
-2. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
+1. **Walka z bliska**: płynniejsze przejścia między ciosami, więcej reakcji na trafienie, upadki zależne od kierunku ciosu.
+2. **Dzieci i zwierzęta domowe**: życie na placu poza pracą.
+3. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
 
 ---
 

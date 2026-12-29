@@ -1119,7 +1119,7 @@ public final class Settlements implements java.io.Serializable {
                             }
                         }
                     }
-                    v.tick(gameDays);
+                    v.tick(v.prey == null ? gameDays * v.tempo() : gameDays);
                     continue;
                 }
                 if (v.browsing > 0f) {

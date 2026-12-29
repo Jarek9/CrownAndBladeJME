@@ -242,9 +242,88 @@ public final class WorldSprites {
         if (act == Unit.Act.ATTACK && u.otherBlow() && sheet.has(Figure.Anim.ATTACK2)) {
             return sheet.frame(Figure.Anim.ATTACK2, Unit.heading(u.turned, u.facing), u.shownTime);
         }
+        if (u instanceof Settlement.Villager && u.alive()) {
+            Frame f = atHisWork((Settlement.Villager) u, sheet, body, act);
+            if (f != null) {
+                return f;
+            }
+        }
         return sheet.frame(ANIM[act.ordinal()],
                 Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
     }
+
+    /** Seconds to get a load up or down, and to lay a tool by. */
+    private static final float HOIST = 0.75f, LAY = 0.22f;
+    /** Ticks of the first stroke spent taking the tool up. */
+    private static final float TAKES = (float) Figure.JOINS * 8f;
+
+    /** What lies between a villager's walking, working and carrying, or null when he is in the middle of one. */
+    private Frame atHisWork(Settlement.Villager v, Sprites.FigureSheet sheet, Figure.Body body, Unit.Act act) {
+        int dir = Unit.heading(v.turned, v.facing);
+        if (v.hoist > 0f) {
+            // An orchard picker goes home as a farmer does, with a sack.
+            Figure.Item with = v.picking ? Figure.Item.HOE : v.job == Settlement.Job.HUNTER
+                    ? v.weapon == Settlement.Weapon.BOW ? Figure.Item.BOW : Figure.Item.KNIFE : toolOf(v.job);
+            Sprites.FigureSheet up = sprites.figure(body, with);
+            if (up.has(Figure.Anim.LIFT)) {
+                float k = v.hoistUp ? 1f - v.hoist : v.hoist;
+                return up.frame(Figure.Anim.LIFT, dir, Math.min(0.999f, k) * Figure.Anim.LIFT.cycle);
+            }
+        }
+        if (v.laying > 0f && act == Unit.Act.IDLE && sheet.has(Figure.Anim.TAKE)) {
+            return sheet.frame(Figure.Anim.TAKE, dir, 6f + 3.99f * (1f - v.laying));
+        }
+        if (act != Unit.Act.WORK || v.prey != null || v.hasBoat || v.militia || !sheet.has(Figure.Anim.TAKE)) {
+            return null;
+        }
+        float at = v.shownTime;
+        if (at < TAKES) {
+            return sheet.frame(Figure.Anim.TAKE, dir, at / TAKES * 5.99f);
+        }
+        switch (v.stroke(at)) {
+            case Unit.BREATHER:
+                // Called away from it, he goes straight to laying the tool by.
+                return v.act != Unit.Act.WORK ? sheet.frame(Figure.Anim.TAKE, dir, 7f)
+                        : sheet.frame(Figure.Anim.PAUSE, dir, v.breather(at));
+            case Unit.OTHER:
+                return sheet.has(Figure.Anim.WORK2) ? sheet.frame(Figure.Anim.WORK2, dir, at) : null;
+            default:
+                return null;
+        }
+    }
+
+    /** Watches for a load taken up or set down, and holds him where he stoops for it; {@code out} is where he is drawn. */
+    private void loads(Settlement.Villager v, float[] out) {
+        boolean fresh = lastRealTime - v.drawnAt < 0.5f;
+        v.drawnAt = lastRealTime;
+        boolean laden = v.carrying && !v.hasBoat && !v.militia && v.cart == null && v.tradeTo == null && v.fetching == null;
+        // With the game run fast there is no time to be seen stooping.
+        if (laden != v.laden && fresh && v.alive() && !v.hasBoat && !v.militia && v.cart == null && pace < 3f) {
+            v.hoist = 1f;
+            v.hoistUp = laden;
+        }
+        v.laden = laden;
+        v.laying = Math.max(0f, v.laying - frameTime / LAY);
+        if (!fresh || !v.alive() || v.militia || v.home.alarm > 0f || Math.hypot(v.holdX - v.x, v.holdZ - v.z) > 6.0) {
+            v.hoist = 0f;
+            v.holdX = v.x;
+            v.holdZ = v.z;
+            return;
+        }
+        if (v.hoist > 0f) {
+            v.hoist = Math.max(0f, v.hoist - (halted ? 0f : frameTime * pace / HOIST));
+        } else {
+            // On his way already: he makes up the ground at a brisk step.
+            float dx = v.x - v.holdX, dz = v.z - v.holdZ, d = (float) Math.sqrt(dx * dx + dz * dz);
+            float left = Math.max(0f, d - (halted ? 0f : frameTime * pace * Math.max(1.2f, d * 1.3f)));
+            v.holdX = d < 1e-4f ? v.x : v.x - dx / d * left;
+            v.holdZ = d < 1e-4f ? v.z : v.z - dz / d * left;
+        }
+        out[0] = v.holdX;
+        out[1] = v.holdZ;
+    }
+
+    private final float[] drawnSpot = new float[2];
 
     /** A lord in the saddle: his blows as on foot, his legs the horse's. */
     private Frame riding(Unit u, com.crownandblade.world.Mounts.Mount m) {
@@ -1296,6 +1375,13 @@ public final class WorldSprites {
         }
         u.settle(frameTime);
         sink(u);
+        if (u instanceof Settlement.Villager) {
+            drawnSpot[0] = px;
+            drawnSpot[1] = pz;
+            loads((Settlement.Villager) u, drawnSpot);
+            px = drawnSpot[0];
+            pz = drawnSpot[1];
+        }
         if (u.alive()) {
             u.turned = Unit.turn(u.turned, u.facing, frameTime);
         }
