@@ -544,6 +544,13 @@ public final class Raster {
                     ny = -ny;
                     nz = -nz;
                 }
+                if (m.grain != null) {
+                    // On a flat piece: across it on the level, and up it, or along the ground.
+                    double gx = w0 * p0.x + w1 * p1.x + w2 * p2.x, gz = w0 * p0.z + w1 * p1.z + w2 * p2.z;
+                    double flat = Math.sqrt(nx * nx + nz * nz);
+                    grainU = flat < 0.05 ? gx : (gx * nz - gz * nx) / flat;
+                    grainV = flat < 0.05 ? gz : w0 * p0.y + w1 * p1.y + w2 * p2.y;
+                }
                 write(i, z,
                         w0 * p0.x + w1 * p1.x + w2 * p2.x,
                         w0 * p0.y + w1 * p1.y + w2 * p2.y,

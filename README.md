@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update167** (2026-12-29)
+Ostatnia aktualizacja: **update168** (2026-12-29)
 
 ---
 
@@ -456,6 +456,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Budynki (update168)**
+
+- **Gęstość** (`Sprites.SCALE`): budynki, drzewa i rzeczy mają 72 piksele na jednostkę zamiast 40. Najbliższy zoom pokazuje ich 39 na ekranie 1080p, 51 na 1440p i 77 na 4K. Przy małej pamięci Javy (poniżej 3,3 GB) zostaje 40.
+- **Powierzchnie** (`Structures`): strzecha w warstwach z postrzępionym brzegiem, mchem i siwymi łatami; kamienie różnej długości i barwy ze spoiną i mchem przy ziemi; deski ze słojami, sękami i gwoździami; tynk z zaciekami, pęknięciami i miejscami odsłoniętą plecionką; łupek i gont (`slates`) z obsuniętymi płytkami. Wzór idzie wzdłuż ściany, więc jest równy także na domach stojących ukośnie.
+- **Szkielet chaty** (`frame`): kwadratowe belki z kołkami w czterech układach zastrzałów. Środkowy słup nie przechodzi już przez drzwi.
+- **Okna i drzwi**: szybki w ołowiu, ramy, parapety, okiennice z listwami, a przy drzwiach futryna, zawiasy, kołatka i kamienny stopień.
+- **Dachy**: snopki na okapach i szczytach, kalenica przyszyta prętami leszczyny, wałki na narożach, końce płatwi pod szczytem, trawa i kwiaty na darni.
+- **Przy domach**: beczki na deszczówkę, ławy, drewno na opał, drabina, koło od wozu, skrzynki z kwiatami, warkocze cebuli, bluszcz, a przy stodole wyciąg z liną i rozsypane siano.
+- Domy rzemiosł, młyn, fort, ruina i studnia mają nowe powierzchnie i dachy.
+- Pamięć karty 1055 MB, plik `sprites.cache` 327 MB.
+
 **Wieśniacy (update167)**
 
 - **Strój według zajęcia** (`Figure.trade`, `headwear`): rolnik ma słomkowy kapelusz i chustę na szyi, drwal skórzany kubrak i czapkę, myśliwy z łukiem kaptur z peleryną, rybak czerwoną czapkę i woskowany fartuch, kowal skórzany fartuch i opaskę, pasterz filcowy kapelusz, baranicę i torbę, a powołany pod broń przeszywanicę i skórzaną czapkę. O stroju decyduje to, co ma w ręku.
@@ -905,7 +916,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update164 | Pasterze z kosturem, gwizdem na psa i fujarką; rybacy wyciągają ryby i sieci, z przerwami. |
 | update165 | Łodzie cumujące i wyciągnięte na brzeg, śnieg na nich i na stosach broni w obozie. |
 | update166 | Postacie dwa razy gęstsze, faktura materiałów, twarze i dłonie, nowe uzbrojenie żołnierzy i lorda. |
-| **update167** | Wieśniacy w strojach swoich zajęć, druga para postaci, fryzury i brody, dokładniejsze narzędzia i ładunki. |
+| update167 | Wieśniacy w strojach swoich zajęć, druga para postaci, fryzury i brody, dokładniejsze narzędzia i ładunki. |
+| **update168** | Budynki prawie dwa razy gęstsze, nowe powierzchnie, szkielety, okna, dachy i drobiazgi przy ścianach. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1017,9 +1029,10 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Budynki**: większa gęstość, belki, strzecha, okna, drzwi, kominy, ślady zużycia, drobiazgi przy ścianach.
-2. **Koń i zwierzęta**: umięśnienie, sierść, grzywa, rząd koński.
-3. **Pozostałe**: wozy, namioty, mury, drzewa, teren.
+1. **Koń i zwierzęta**: umięśnienie, sierść, grzywa, rząd koński.
+2. **Drzewa i uprawy**: kora, gałęzie, liście, podszyt.
+3. **Pozostałe**: domy rzemiosł, wozy, namioty, mury, studnia, pomnik.
+4. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
 
 ---
 

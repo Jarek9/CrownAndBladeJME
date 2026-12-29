@@ -55,12 +55,15 @@ public final class Sprites {
 
     private static final Logger LOG = Logger.getLogger(Sprites.class.getName());
 
+    /** Whether there is memory enough to draw everything as finely as it can be seen. */
+    private static final boolean FINE = Runtime.getRuntime().maxMemory() >= 3_300L << 20;
     /**
-     * Atlas pixels per world unit, for buildings, trees and things: enough
-     * for the closest zoom on a full-HD screen. There are few of them beside
-     * the people, so their fineness costs little.
+     * Atlas pixels per world unit, for buildings, trees and things: the
+     * closest zoom shows 39 of them on a full-HD screen, 51 on one of 1440
+     * lines and 77 on a 4K one. There are few of them beside the people, so
+     * their fineness costs little.
      */
-    public static final double SCALE = 40.0;
+    public static final double SCALE = FINE ? 72.0 : 40.0;
     /**
      * People and animals are drawn larger than their model
      * (WorldSprites.FIGURE_SCALE), and at the closest zoom on a full-HD
@@ -79,7 +82,7 @@ public final class Sprites {
                 LOG.log(Level.WARNING, "Not a number: -Dsprites.figures={0}", asked);
             }
         }
-        return Runtime.getRuntime().maxMemory() >= 3_300L << 20 ? 64.0 : 36.0;
+        return FINE ? 64.0 : 36.0;
     }
 
     /** Width of the dark contour round people and animals, in atlas pixels: finer than it was on the coarse ones. */
@@ -760,7 +763,7 @@ public final class Sprites {
             r.weathered = weathered();
             r.snowed = key.endsWith(SNOWED);
             if (scale == SCALE) {
-                r.inkReach = 4;
+                r.inkReach = FINE ? 5 : 4;
             }
             draw.into(r);
             int[] full = new int[r.width * r.height];
@@ -1381,7 +1384,7 @@ public final class Sprites {
                 continue;
             }
             alike.add(j);
-            int pad = j.scale >= SCALE ? PAD_FINE : PAD;
+            int pad = j.scale >= 40 ? PAD_FINE : PAD;
             int w = j.w + pad * 2, h = j.h + pad * 2;
             if (x + w > PAGE) {
                 x = 0;
