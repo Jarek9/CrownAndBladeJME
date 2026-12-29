@@ -54,9 +54,9 @@ public final class Animals {
         out[0] = 0.93 * k;
         out[1] = 0.90 * k;
         out[2] = 0.83 * k;
-    });
-    private static final Mat FACE = Mat.of(0x3A3430);
-    private static final Mat LEG = Mat.of(0x2E2824);
+    }).as(Mat.Grain.FLEECE);
+    private static final Mat FACE = Mat.of(0x453C36).as(Mat.Grain.COAT);
+    private static final Mat LEG = Mat.of(0x3A322C).as(Mat.Grain.COAT);
     private static final Mat EAR = Mat.of(0x4A4038);
 
     private Animals() {
@@ -333,14 +333,51 @@ public final class Animals {
         return p;
     }
 
+    /**
+     * Four legs: the muscle at the top of each, the joints, and a cloven
+     * hoof, or a paw where there is none.
+     */
     private static void legs(Raster r, Pose p, double foreTop, double hindTop, double mid, double low, Mat m, Mat hoof) {
         for (int i = 0; i < 4; i++) {
-            r.capsule(p.g(p.hip[i]), p.g(p.joint[i]), i < 2 ? foreTop : hindTop, mid, m);
-            r.capsule(p.g(p.joint[i]), p.g(p.foot[i]), mid, low, m);
+            double top = i < 2 ? foreTop : hindTop;
+            V hip = p.hip[i], joint = p.joint[i], foot = p.foot[i];
+            r.capsule(p.g(hip), p.g(joint), top, mid, m);
+            // The forearm, or the gaskin: full above, and gone before the joint.
+            r.capsule(p.g(hip.lerp(joint, 0.12).add(V.of(0, 0, i < 2 ? 0.012 : -0.020))), p.g(hip.lerp(joint, 0.62)), top * 1.10, mid * 1.02, m);
+            r.sphere(p.g(joint), mid * 1.10, m);
+            r.capsule(p.g(joint), p.g(foot), mid * 0.92, low, m);
+            r.sphere(p.g(joint.lerp(foot, 0.82)), low * 1.14, m);
             if (hoof != null) {
-                r.sphere(p.g(p.foot[i]), low * 1.25, hoof);
+                for (int e = -1; e <= 1; e += 2) {
+                    V toe = foot.add(V.of(e * low * 0.55, 0, 0));
+                    r.capsule(p.g(toe.add(V.of(0, low * 0.9, -low * 0.2))), p.g(toe.add(V.of(0, 0, low * 0.8))), low * 0.72, low * 0.66, hoof);
+                }
+            } else {
+                for (int k = -1; k <= 1; k++) {
+                    r.capsule(p.g(foot.add(V.of(k * low * 0.65, 0, 0))), p.g(foot.add(V.of(k * low * 0.80, -low * 0.15, low * 1.5))), low * 0.62, low * 0.50, m);
+                }
             }
         }
+    }
+
+    /** An eye: dark, with a light in it, a lid over it. */
+    private static void eye(Raster r, Pose p, double x, double y, double z, double size, Mat iris, Mat lid) {
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(p.onHead(e * x, y, z), size, iris);
+            r.sphere(p.onHead(e * (x + size * 0.72), y + size * 0.42, z + size * 0.40), size * 0.36, GLINT);
+            r.capsule(p.onHead(e * x, y + size * 0.95, z - size * 1.1), p.onHead(e * x, y + size * 0.90, z + size * 1.1), size * 0.52, size * 0.42, lid);
+        }
+    }
+
+    /** Hair standing out from a body in a tuft, from {@code at} toward {@code to}. */
+    private static void tuft(Raster r, Pose p, V at, V to, double thick, Mat m) {
+        r.capsule(p.w(at), p.w(to), thick, thick * 0.22, m);
+    }
+
+    /** Evenly scattered over a ball: the k-th of n directions. */
+    private static V scattered(int k, int n) {
+        double y = 1 - 2 * (k + 0.5) / n, q = Math.sqrt(1 - y * y), a = k * 2.399963;
+        return V.of(Math.cos(a) * q, y, Math.sin(a) * q);
     }
 
     // ---------------------------------------------------------------- sheep
@@ -378,20 +415,49 @@ public final class Animals {
 
     public static void sheep(Raster r, Anim anim, int frame, int direction) {
         Pose p = pose(SHEEP, anim, frame, direction);
-        legs(r, p, 0.042, 0.046, 0.03, 0.025, LEG, null);
+        legs(r, p, 0.042, 0.046, 0.03, 0.022, LEG, HOOF);
+        for (int i = 0; i < 4; i++) {
+            // Wool to the knees.
+            r.capsule(p.g(p.hip[i]), p.g(p.hip[i].lerp(p.joint[i], 0.62)), 0.075, 0.055, WOOL);
+        }
         // Body and fleece.
         V c = V.of(0, p.by + 0.12, -0.12);
         r.ellipsoid(p.w(c), p.d(0.24, 0, 0), p.d(0, 0.21, 0), p.d(0, 0, 0.38 * p.stretch), WOOL);
         r.sphere(p.w(c.add(V.of(0, 0.12, 0.12))), 0.17, WOOL);
         r.sphere(p.w(c.add(V.of(0, 0.10, -0.18))), 0.16, WOOL);
+        // The fleece stands in locks all over it, no two the same.
+        int locks = 96;
+        for (int k = 0; k < locks; k++) {
+            V d = scattered(k, locks);
+            double size = 0.036 + 0.014 * Math.sin(k * 5.1);
+            V at = c.add(V.of(d.x * 0.225, d.y * 0.200 + (d.y > 0 ? 0.055 * (1 - d.z * d.z) : 0), d.z * 0.370 * p.stretch));
+            r.sphere(p.w(at), size, WOOL.shade(0.93 + 0.10 * Math.sin(k * 2.7)));
+        }
         V dock = V.of(0, p.by + 0.17, -0.47 * p.stretch);
         r.capsule(p.w(dock), p.w(dock.add(V.of(0.04 * p.wag, -0.13, -0.03 - 0.05 * p.stream))), 0.05, 0.035, WOOL);
         r.capsule(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.3)), 0.11, 0.08, WOOL);
-        r.ellipsoid(p.w(p.head), p.headAxis(0.075, 0, 0), p.headAxis(0, 0.08, 0), p.headAxis(0, 0, 0.125), FACE);
-        r.sphere(p.onHead(0, 0.065, -0.04), 0.075, WOOL);
+        for (int k = 0; k < 12; k++) {
+            double a = k * 2.4, u = k / 12.0;
+            V at = p.neck.lerp(p.head, 0.75 * u);
+            r.sphere(p.w(at.add(V.of(Math.cos(a) * (0.095 - 0.03 * u), Math.sin(a) * (0.090 - 0.03 * u), 0))), 0.034, WOOL.shade(0.95 + 0.08 * Math.sin(k * 3.3)));
+        }
+        // A long face, a Roman nose, a jaw.
+        r.ellipsoid(p.w(p.head), p.headAxis(0.070, 0, 0), p.headAxis(0, 0.075, 0), p.headAxis(0, 0, 0.105), FACE);
+        r.capsule(p.onHead(0, 0.012, 0.04), p.onHead(0, -0.012, 0.118), 0.052, 0.036, FACE);
+        r.capsule(p.onHead(0, -0.040, 0.0), p.onHead(0, -0.036, 0.095), 0.042, 0.026, FACE);
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(p.onHead(e * 0.017, 0.004, 0.150), 0.0085, NOSE);
+        }
+        eye(r, p, 0.060, 0.026, 0.042, 0.0125, DARK_EYE, FACE);
+        for (int k = 0; k < 7; k++) {
+            // The topknot.
+            double a = k * 0.9;
+            r.sphere(p.onHead(0.038 * Math.cos(a), 0.070 + 0.012 * (k % 2), -0.035 + 0.034 * Math.sin(a)), 0.036, WOOL);
+        }
         for (int e = -1; e <= 1; e += 2) {
             double f = e > 0 ? p.flick : 0;
-            r.capsule(p.onHead(e * 0.07, 0.035, -0.04), p.onHead(e * 0.16, 0.01 + 0.07 * f, -0.06), 0.025, 0.02, EAR);
+            r.capsule(p.onHead(e * 0.07, 0.035, -0.04), p.onHead(e * 0.12, 0.030 + 0.04 * f, -0.045), 0.020, 0.026, EAR);
+            r.capsule(p.onHead(e * 0.12, 0.030 + 0.04 * f, -0.045), p.onHead(e * 0.165, 0.005 + 0.075 * f, -0.055), 0.026, 0.009, EAR);
         }
     }
 
@@ -404,10 +470,10 @@ public final class Animals {
         out[0] = 0.55 + belly * 0.5 + dapple;
         out[1] = 0.35 + belly * 0.45 + dapple;
         out[2] = 0.20 + belly * 0.4 + dapple;
-    });
-    private static final Mat RUMP = Mat.of(0xE8DCC8);
+    }).as(Mat.Grain.COAT);
+    private static final Mat RUMP = Mat.of(0xE8DCC8).as(Mat.Grain.COAT);
     private static final Mat HOOF = Mat.of(0x2A221C);
-    private static final Mat ANTLER = Mat.of(0xBFA982);
+    private static final Mat ANTLER = Mat.of(0xBFA982).as(Mat.Grain.TIMBER), TINE = Mat.of(0xE6D8B8), DARK_EYE = Mat.of(0x15110E).shine(0.8), GLINT = Mat.of(0xF4F0E8);
     private static final Mat MUZZLE = Mat.of(0x2B2420);
 
     private static final Build DEER = new Build();
@@ -474,13 +540,34 @@ public final class Animals {
         r.ellipsoid(p.w(V.of(0, by + 0.10, -0.02)), p.d(0.17, 0, 0), p.d(0, 0.19, 0), p.d(0, 0, 0.44 * s), HIDE);
         r.sphere(p.w(V.of(0, by + 0.12, 0.26 * s)), 0.17, HIDE);
         r.sphere(p.w(V.of(0, by + 0.12, -0.36 * s)), 0.14, RUMP);
+        for (int e = -1; e <= 1; e += 2) {
+            // Shoulder and haunch stand out from the barrel; the flank is drawn in between them.
+            r.ellipsoid(p.w(V.of(e * 0.095, by + 0.06, 0.27 * s)), p.d(0.070, 0, 0), p.d(0, 0.165, -0.03), p.d(0, 0.02, 0.095), HIDE);
+            r.ellipsoid(p.w(V.of(e * 0.085, by + 0.07, -0.30 * s)), p.d(0.078, 0, 0), p.d(0, 0.170, 0.02), p.d(0, -0.03, 0.125), HIDE);
+            r.capsule(p.w(V.of(e * 0.075, by + 0.22, -0.40 * s)), p.w(V.of(e * 0.070, by - 0.02, -0.455 * s)), 0.046, 0.030, RUMP);
+        }
+        // A pale belly, a dark line along the back.
+        r.ellipsoid(p.w(V.of(0, by - 0.015, -0.03)), p.d(0.120, 0, 0), p.d(0, 0.095, 0), p.d(0, 0, 0.34 * s), RUMP.shade(0.90));
+        r.capsule(p.w(V.of(0, by + 0.282, 0.22 * s)), p.w(V.of(0, by + 0.270, -0.34 * s)), 0.016, 0.014, MUZZLE.shade(1.8));
         // The scut goes up white when it runs.
         V scut = V.of(0, by + 0.20, -0.47 * s);
         r.capsule(p.w(scut), p.w(scut.add(V.of(0.03 * p.wag, -0.06 + 0.15 * p.stream, -0.04))), 0.05, 0.04, RUMP);
         // Neck up and forward; grazing brings the muzzle to the grass.
         r.capsule(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.08)), 0.10, 0.055, HIDE);
-        r.ellipsoid(p.w(p.head), p.headAxis(0.06, 0, 0), p.headAxis(0, 0.07, 0), p.headAxis(0, 0, 0.14), HIDE);
-        r.sphere(p.onHead(0, 0, 0.13), 0.035, MUZZLE);
+        // A fine wedge of a head, pale at the chin and throat, wet at the nose.
+        r.ellipsoid(p.w(p.head), p.headAxis(0.060, 0, 0), p.headAxis(0, 0.068, 0), p.headAxis(0, 0, 0.095), HIDE);
+        r.capsule(p.onHead(0, 0.004, 0.04), p.onHead(0, -0.008, 0.120), 0.048, 0.030, HIDE);
+        r.capsule(p.onHead(0, -0.036, 0.0), p.onHead(0, -0.030, 0.105), 0.032, 0.021, RUMP);
+        r.sphere(p.onHead(0, 0, 0.140), 0.024, MUZZLE);
+        eye(r, p, 0.050, 0.024, 0.030, 0.0145, DARK_EYE, HIDE);
+        if (stag) {
+            // The rough mane under a stag's throat.
+            for (int k = 0; k < 14; k++) {
+                double u = 0.08 + 0.06 * k, x = 0.050 * Math.sin(k * 2.1);
+                V at = p.neck.lerp(p.head, u);
+                tuft(r, p, at.add(V.of(x, -0.040, 0.030)), at.add(V.of(x * 1.5, -0.150 + 0.05 * u, 0.045)), 0.036, HIDE.shade(0.74 + 0.12 * (k % 3)));
+            }
+        }
         if (open > 0) {
             // The jaw dropped, and the rough mane of the season under the throat.
             r.capsule(p.onHead(0, -0.04, 0.02), p.onHead(0, -0.05 - 0.07 * open, 0.13), 0.032, 0.024, MUZZLE);
@@ -489,7 +576,8 @@ public final class Animals {
         for (int e = -1; e <= 1; e += 2) {
             double f = e > 0 ? p.flick : 0;
             r.capsule(p.onHead(e * 0.05, 0.06, -0.06), p.onHead(e * (0.15 - 0.05 * f), 0.12, -0.09 + 0.10 * f),
-                    0.03, 0.015, HIDE);
+                    0.030, 0.010, HIDE);
+            r.capsule(p.onHead(e * 0.062, 0.070, -0.045), p.onHead(e * (0.130 - 0.045 * f), 0.112, -0.070 + 0.10 * f), 0.017, 0.006, RUMP);
         }
         if (stag) {
             for (int e = -1; e <= 1; e += 2) {
@@ -501,6 +589,16 @@ public final class Animals {
                 antler(r, p, mid, top, 0.016, 0.01);
                 antler(r, p, fork, fork.add(V.of(0, 0.06, 0.12)), 0.012, 0.008);
                 antler(r, p, mid, mid.add(V.of(e * 0.02, 0.07, 0.10)), 0.012, 0.008);
+                // Brow tine, and a crown of three at the top; all worn white at the points.
+                V brow = base.add(V.of(e * 0.012, 0.03, 0.02)), tip = brow.add(V.of(e * 0.02, 0.05, 0.13));
+                antler(r, p, brow, tip, 0.014, 0.007);
+                r.sphere(p.onHead(base.x, base.y, base.z), 0.027, ANTLER);
+                V[] ends = {top, top.add(V.of(e * 0.065, 0.055, 0.02)), top.add(V.of(-e * 0.015, 0.085, 0.03)), top.add(V.of(e * 0.02, 0.05, -0.07))};
+                for (int k = 1; k < 4; k++) {
+                    antler(r, p, top, ends[k], 0.0115, 0.006);
+                    r.sphere(p.onHead(ends[k].x, ends[k].y, ends[k].z), 0.0075, TINE);
+                }
+                r.sphere(p.onHead(tip.x, tip.y, tip.z), 0.0085, TINE);
             }
         }
     }
@@ -519,7 +617,7 @@ public final class Animals {
         out[0] = k * 1.05;
         out[1] = k * 0.98;
         out[2] = k * 0.90;
-    });
+    }).as(Mat.Grain.COAT);
     private static final Mat PANNIER = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         // Wicker: a weave of light and dark bands.
         double weave = 0.5 + 0.5 * Math.sin(y * 90) * Math.sin(z * 70 + x * 40);
@@ -528,8 +626,8 @@ public final class Animals {
         out[1] = 0.47 * k;
         out[2] = 0.26 * k;
     });
-    private static final Mat BALE = Mat.of(0x8C7A58);
-    private static final Mat STRAP = Mat.of(0x3C2A1C);
+    private static final Mat BALE = Mat.of(0x9C8862).as(Mat.Grain.CLOTH), CORD = Mat.of(0xD0BE90);
+    private static final Mat STRAP = Mat.of(0x4A3322).as(Mat.Grain.HIDE);
     private static final Mat BRASS = Mat.metal(0xC79A3C);
 
     private static final Build MULE_BUILD = new Build();
@@ -578,14 +676,41 @@ public final class Animals {
         legs(r, p, 0.058, 0.066, 0.042, 0.032, MULE, HOOF);
         // Barrel of a body.
         r.ellipsoid(p.w(V.of(0, by + 0.10, -0.02)), p.d(0.19, 0, 0), p.d(0, 0.19, 0), p.d(0, 0, 0.42), MULE);
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(p.w(V.of(e * 0.105, by + 0.07, 0.26)), p.d(0.080, 0, 0), p.d(0, 0.170, -0.03), p.d(0, 0.02, 0.105), MULE);
+            r.ellipsoid(p.w(V.of(e * 0.100, by + 0.09, -0.29)), p.d(0.088, 0, 0), p.d(0, 0.175, 0.02), p.d(0, -0.02, 0.135), MULE);
+        }
+        // The dark stripe down the back, and the cross of it over the shoulders.
+        r.capsule(p.w(V.of(0, by + 0.288, 0.20)), p.w(V.of(0, by + 0.270, -0.36)), 0.018, 0.016, MUZZLE);
+        r.capsule(p.w(V.of(-0.14, by + 0.17, 0.24)), p.w(V.of(0, by + 0.284, 0.22)), 0.014, 0.016, MUZZLE);
+        r.capsule(p.w(V.of(0, by + 0.284, 0.22)), p.w(V.of(0.14, by + 0.17, 0.24)), 0.016, 0.014, MUZZLE);
         // Neck carried low and forward, a big head with long ears.
         r.capsule(p.w(p.neck), p.w(p.head), 0.11, 0.08, MULE);
-        r.capsule(p.w(p.head), p.onHead(0, 0, 0.20), 0.08, 0.065, MULE);
-        r.sphere(p.onHead(0, 0, 0.22), 0.06, RUMP);
+        r.capsule(p.w(p.head), p.onHead(0, 0, 0.18), 0.080, 0.056, MULE);
+        r.ellipsoid(p.onHead(0, -0.030, 0.02), p.headAxis(0.066, 0, 0), p.headAxis(0, 0.070, 0), p.headAxis(0, 0, 0.085), MULE);
+        r.ellipsoid(p.onHead(0, -0.004, 0.215), p.headAxis(0.054, 0, 0), p.headAxis(0, 0.052, 0), p.headAxis(0, 0, 0.056), RUMP);
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(p.onHead(e * 0.028, 0.016, 0.258), 0.0115, NOSE);
+        }
+        r.capsule(p.onHead(-0.034, -0.026, 0.252), p.onHead(0.034, -0.026, 0.252), 0.0065, MUZZLE);
+        eye(r, p, 0.068, 0.030, 0.050, 0.0155, DARK_EYE, MULE);
+        // A stiff mane, clipped short.
+        for (int k = 0; k < 13; k++) {
+            V at = p.neck.add(V.of(0, 0.085, -0.045)).lerp(p.head.add(V.of(0, 0.070, -0.045)), k / 12.0);
+            tuft(r, p, at, at.add(V.of(0.008 * (k % 2 == 0 ? 1 : -1), 0.070, -0.022)), 0.024, MUZZLE);
+        }
+        // The halter.
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(p.onHead(e * 0.074, 0.050, -0.010), p.onHead(e * 0.066, -0.004, 0.120), 0.011, STRAP);
+            r.sphere(p.onHead(e * 0.068, -0.004, 0.120), 0.017, BRASS);
+        }
+        r.capsule(p.onHead(-0.064, 0.012, 0.122), p.onHead(0, 0.066, 0.118), 0.011, STRAP);
+        r.capsule(p.onHead(0, 0.066, 0.118), p.onHead(0.064, 0.012, 0.122), 0.011, STRAP);
         for (int e = -1; e <= 1; e += 2) {
             double f = e > 0 ? p.flick : 0;
             r.capsule(p.onHead(e * 0.05, 0.05, -0.04), p.onHead(e * (0.11 + 0.06 * f), 0.25 - 0.06 * f, -0.08 - 0.08 * f),
-                    0.03, 0.018, MULE);
+                    0.030, 0.012, MULE);
+            r.capsule(p.onHead(e * 0.058, 0.080, -0.022), p.onHead(e * (0.106 + 0.055 * f), 0.205 - 0.05 * f, -0.054 - 0.07 * f), 0.017, 0.006, RUMP.shade(0.82));
         }
         // The bell under its throat, which is heard before the pedlar is seen.
         V throat = p.neck.lerp(p.head, 0.55).add(V.of(0, -0.13, 0.02));
@@ -609,8 +734,30 @@ public final class Animals {
         for (int e = -1; e <= 1; e += 2) {
             V c = V.of(e * 0.27, by + 0.02 + e * roll, -0.02);
             r.box(p.w(c), p.d(0.07, 0, 0), p.d(0, 0.14, 0), p.d(0, 0, 0.17), PANNIER);
+            // A plaited rim and corner withies; what he sells shows at the top.
+            for (int k = -1; k <= 1; k += 2) {
+                r.capsule(p.w(c.add(V.of(0.072 * k, 0.142, -0.17))), p.w(c.add(V.of(0.072 * k, 0.142, 0.17))), 0.019, STRAP);
+                r.capsule(p.w(c.add(V.of(-0.072, 0.142, 0.17 * k))), p.w(c.add(V.of(0.072, 0.142, 0.17 * k))), 0.019, STRAP);
+                r.capsule(p.w(c.add(V.of(0.072 * e, -0.14, 0.168 * k))), p.w(c.add(V.of(0.072 * e, 0.14, 0.168 * k))), 0.015, STRAP);
+                r.capsule(p.w(c.add(V.of(0.074 * e, 0.0, 0.075 * k))), p.w(c.add(V.of(-0.20 * e, 0.30, 0.075 * k))), 0.012, CORD);
+            }
+            int[] wares = {0xA8483A, 0x3E6A86, 0xC8A24A, 0x9A5A38};
+            for (int k = 0; k < 4; k++) {
+                V at = c.add(V.of(0.012 * (k % 2 == 0 ? 1 : -1), 0.150, -0.115 + 0.076 * k));
+                r.ellipsoid(p.w(at), p.d(0.046, 0, 0), p.d(0, 0.044, 0), p.d(0, 0, 0.038), Mat.of(wares[(k + (e > 0 ? 2 : 0)) & 3]).as(Mat.Grain.CLOTH));
+            }
         }
         r.ellipsoid(p.w(V.of(roll, by + 0.33, -0.02)), p.d(0.15, 0, 0), p.d(0, 0.09, 0), p.d(0, 0, 0.20), BALE);
+        for (int k = -1; k <= 1; k++) {
+            // Corded round, and a blanket rolled on top.
+            for (int i = 0; i < 6; i++) {
+                double a0 = i * Math.PI / 6, a1 = a0 + Math.PI / 6;
+                double q = Math.sqrt(1 - 0.30 * k * k);
+                r.capsule(p.w(V.of(roll + 0.155 * q * Math.cos(a0), by + 0.33 + 0.095 * q * Math.sin(a0), -0.02 + 0.105 * k)),
+                        p.w(V.of(roll + 0.155 * q * Math.cos(a1), by + 0.33 + 0.095 * q * Math.sin(a1), -0.02 + 0.105 * k)), 0.011, CORD);
+            }
+        }
+        r.capsule(p.w(V.of(roll - 0.13, by + 0.445, -0.02)), p.w(V.of(roll + 0.13, by + 0.445, -0.02)), 0.045, Mat.of(0x7A3A34).as(Mat.Grain.CLOTH));
         r.capsule(p.w(V.of(0.2, by + 0.12, 0.10)), p.w(V.of(-0.2, by + 0.12, 0.10)), 0.02, STRAP);
     }
 
@@ -664,12 +811,12 @@ public final class Animals {
 
     /** Bay, and grey; body, mane and tail, lower legs. */
     private static final Mat[][] HORSE = {
-        {coat(0.44, 0.24, 0.13, 0.05), Mat.of(0x1E1612), Mat.of(0x241A15)},
-        {coat(0.80, 0.79, 0.77, 0.07), Mat.of(0x8C8A88), Mat.of(0x6E6C6C)}};
-    private static final Mat SADDLE = Mat.of(0x5A3218);
-    private static final Mat CLOTH = Mat.team(0.95);
+        {coat(0.47, 0.26, 0.14, 0.03).as(Mat.Grain.COAT), Mat.of(0x2A1E18).as(Mat.Grain.HAIR), Mat.of(0x2C201A).as(Mat.Grain.COAT)},
+        {coat(0.78, 0.77, 0.76, 0.03).as(Mat.Grain.DAPPLE), Mat.of(0x9A9896).as(Mat.Grain.HAIR), Mat.of(0x74727A).as(Mat.Grain.COAT)}};
+    private static final Mat SADDLE = Mat.of(0x6E4020).as(Mat.Grain.HIDE), SADDLE_EDGE = Mat.of(0x3A2012);
+    private static final Mat CLOTH = Mat.team(0.95).as(Mat.Grain.CLOTH);
     private static final Mat CLOTH_EDGE = Mat.team(0.62);
-    private static final Mat REIN = Mat.of(0x2E1E14);
+    private static final Mat REIN = Mat.of(0x3C281A), STIRRUP = Mat.metal(0x9098A2);
 
     private static final Build HORSE_BUILD = horse(new Build());
     /** The same horse in a fight: it treads the ground and tosses its head, and goes nowhere. */
@@ -817,54 +964,163 @@ public final class Animals {
         double by = p.by, s = p.stretch;
         for (int i = 0; i < 4; i++) {
             boolean fore = i < 2;
-            r.capsule(p.g(p.hip[i]), p.g(p.joint[i]), fore ? 0.085 : 0.115, fore ? 0.050 : 0.055, hide);
-            r.capsule(p.g(p.joint[i]), p.g(p.foot[i].add(V.of(0, 0.05, 0))), 0.044, 0.034, shin);
-            r.capsule(p.g(p.foot[i].add(V.of(0, 0.04, -0.01))), p.g(p.foot[i].add(V.of(0, 0, 0.015))), 0.038, 0.046, HOOF);
+            V hip = p.hip[i], joint = p.joint[i], foot = p.foot[i], pastern = foot.add(V.of(0, 0.05, 0));
+            r.capsule(p.g(hip), p.g(joint), fore ? 0.085 : 0.115, fore ? 0.050 : 0.055, hide);
+            // Forearm and gaskin, swelling out and drawn in to the knee and the hock.
+            r.capsule(p.g(hip.lerp(joint, 0.10).add(V.of(0, 0, fore ? 0.022 : -0.030))), p.g(hip.lerp(joint, 0.66).add(V.of(0, 0, fore ? 0.008 : -0.012))),
+                    fore ? 0.088 : 0.118, fore ? 0.058 : 0.064, hide);
+            r.sphere(p.g(joint.add(V.of(0, 0, fore ? 0.008 : -0.008))), 0.054, fore ? shin : hide);
+            r.capsule(p.g(joint), p.g(joint.lerp(pastern, 0.78)), 0.043, 0.030, shin);
+            // The sinew behind the cannon bone, the fetlock, and the hair at the heel.
+            r.capsule(p.g(joint.lerp(pastern, 0.12).add(V.of(0, 0, -0.026))), p.g(joint.lerp(pastern, 0.78).add(V.of(0, 0, -0.022))), 0.016, 0.014, shin);
+            boolean sock = coat == 0 && (i == 2 || i == 1);
+            V fetlock = joint.lerp(pastern, 0.80);
+            r.sphere(p.g(fetlock), 0.041, sock ? SOCKS : shin);
+            r.capsule(p.g(fetlock), p.g(foot.add(V.of(0, 0.035, 0.010))), 0.034, 0.036, sock ? SOCKS : shin);
+            for (int k = -1; k <= 1; k++) {
+                r.capsule(p.g(fetlock.add(V.of(0.014 * k, 0, -0.026))), p.g(foot.add(V.of(0.020 * k, 0.030, -0.052))), 0.017, 0.006, sock ? SOCKS : mane);
+            }
+            r.capsule(p.g(foot.add(V.of(0, 0.040, -0.004))), p.g(foot.add(V.of(0, 0.002, 0.022))), 0.038, 0.050, HOOF);
         }
         // A deep chest, a round barrel, strong quarters.
         r.ellipsoid(p.w(V.of(0, by + 0.09, -0.02)), p.d(0.205, 0, 0), p.d(0, 0.215, 0), p.d(0, 0, 0.47 * s), hide);
-        r.sphere(p.w(V.of(0, by + 0.10, 0.28 * s)), 0.205, hide);
-        r.sphere(p.w(V.of(0, by + 0.13, -0.34 * s)), 0.205, hide);
-        // An arched neck, thick at the root.
+        r.sphere(p.w(V.of(0, by + 0.10, 0.28 * s)), 0.200, hide);
+        r.sphere(p.w(V.of(0, by + 0.13, -0.32 * s)), 0.195, hide);
+        for (int e = -1; e <= 1; e += 2) {
+            // The blade of the shoulder and the arm under it, the breast, the two halves of the croup, the thigh.
+            r.ellipsoid(p.w(V.of(e * 0.112, by + 0.10, 0.27 * s)), p.d(0.098, 0, 0), p.d(0, 0.205, -0.070), p.d(0, 0.035, 0.110), hide);
+            r.ellipsoid(p.w(V.of(e * 0.120, by - 0.03, 0.34 * s)), p.d(0.080, 0, 0), p.d(0, 0.095, 0.020), p.d(0, -0.02, 0.100), hide);
+            r.sphere(p.w(V.of(e * 0.072, by + 0.03, 0.425 * s)), 0.092, hide);
+            r.ellipsoid(p.w(V.of(e * 0.082, by + 0.175, -0.34 * s)), p.d(0.118, 0, 0), p.d(0, 0.150, 0.03), p.d(0, -0.04, 0.180), hide);
+            r.ellipsoid(p.w(V.of(e * 0.115, by + 0.02, -0.37 * s)), p.d(0.092, 0, 0), p.d(0, 0.180, 0.035), p.d(0, -0.03, 0.135), hide);
+            // Ribs just showing behind the saddle cloth.
+            for (int k = 0; k < 3; k++) {
+                double z = -0.205 - 0.032 * k;
+                r.capsule(p.w(V.of(e * 0.170, by + 0.17, z * s)), p.w(V.of(e * 0.178, by + 0.01, (z + 0.018) * s)), 0.021, 0.015, hide);
+            }
+        }
+        r.capsule(p.w(V.of(0, by + 0.265, 0.20 * s)), p.w(V.of(0, by + 0.285, 0.10 * s)), 0.062, 0.040, hide);
+        // An arched neck, thick at the root, the windpipe under it.
         V crest = p.neck.lerp(p.head, 0.55).add(V.of(0, 0.05, -0.03));
         r.capsule(p.w(p.neck.add(V.of(0, -0.02, -0.06))), p.w(crest), 0.165, 0.105, hide);
         r.capsule(p.w(crest), p.w(p.head), 0.105, 0.078, hide);
-        // A long head, fine at the muzzle.
-        r.capsule(p.w(p.head), p.onHead(0, 0, 0.21), 0.080, 0.052, hide);
-        r.sphere(p.onHead(0, -0.005, 0.225), 0.050, shin);
-        r.capsule(p.onHead(0, 0.066, 0.02), p.onHead(0, 0.050, 0.17), 0.016, 0.012, coat == 0 ? SOCKS : hide);
+        r.capsule(p.w(p.neck.add(V.of(0, -0.08, 0.075))), p.w(p.head.add(V.of(0, -0.075, -0.035))), 0.075, 0.046, hide);
+        // A long dry head: round jaw, straight nose, wide nostrils, lips.
+        r.capsule(p.w(p.head), p.onHead(0, 0.006, 0.185), 0.076, 0.046, hide);
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(p.onHead(e * 0.036, -0.030, 0.012), p.headAxis(0.036, 0, 0), p.headAxis(0, 0.072, 0), p.headAxis(0, 0, 0.076), hide);
+            r.capsule(p.onHead(e * 0.030, 0.050, 0.035), p.onHead(e * 0.022, 0.034, 0.165), 0.022, 0.016, hide);
+        }
+        r.ellipsoid(p.onHead(0, -0.002, 0.212), p.headAxis(0.048, 0, 0), p.headAxis(0, 0.047, 0), p.headAxis(0, 0, 0.050), shin);
+        r.sphere(p.onHead(0, -0.042, 0.196), 0.026, shin);
+        r.capsule(p.onHead(-0.030, -0.026, 0.236), p.onHead(0.030, -0.026, 0.236), 0.0065, NOSE);
+        r.capsule(p.onHead(0, 0.066, 0.02), p.onHead(0, 0.050, 0.17), 0.018, 0.012, coat == 0 ? SOCKS : hide);
+        eye(r, p, 0.064, 0.030, 0.052, 0.0165, DARK_EYE, hide);
         for (int e = -1; e <= 1; e += 2) {
             double f = (e > 0 ? p.flick : 0) + 0.7 * p.stream;
-            r.capsule(p.onHead(e * 0.04, 0.07, -0.05), p.onHead(e * (0.055 + 0.03 * f), 0.165 - 0.03 * f, -0.05 - 0.07 * f),
-                    0.026, 0.008, hide);
-            r.sphere(p.onHead(e * 0.066, 0.03, 0.05), 0.014, NOSE);
+            V root = V.of(e * 0.040, 0.070, -0.050), tip = V.of(e * (0.055 + 0.03 * f), 0.170 - 0.03 * f, -0.05 - 0.07 * f);
+            r.capsule(p.onHead(root.x, root.y, root.z), p.onHead(tip.x, tip.y, tip.z), 0.028, 0.007, hide);
+            r.capsule(p.onHead(root.x, root.y + 0.018, root.z + 0.018), p.onHead(tip.x, tip.y - 0.022, tip.z + 0.012), 0.014, 0.005, shin);
+            r.sphere(p.onHead(e * 0.030, 0.012, 0.246), 0.0125, NOSE);
         }
-        // The mane falls to the off side; a forelock between the ears.
-        for (int i = 0; i <= 6; i++) {
-            double u = i / 6.0;
-            V at = u < 0.6 ? p.neck.add(V.of(0, 0.12, -0.12)).lerp(crest.add(V.of(0, 0.09, -0.03)), u / 0.6)
-                    : crest.add(V.of(0, 0.09, -0.03)).lerp(p.head.add(V.of(0, 0.08, -0.05)), (u - 0.6) / 0.4);
-            r.capsule(p.w(at), p.w(at.add(V.of(-0.085, -0.13, -0.02 - 0.09 * p.stream))), 0.036, 0.022, mane);
+        // The mane falls to the off side in locks, with one or two astray; a forelock between the ears.
+        V low = p.neck.add(V.of(0, 0.12, -0.12)), high = crest.add(V.of(0, 0.09, -0.03)), poll = p.head.add(V.of(0, 0.08, -0.05));
+        for (int i = 0; i <= 17; i++) {
+            double u = i / 17.0, wave = Math.sin(i * 2.3);
+            V at = u < 0.6 ? low.lerp(high, u / 0.6) : high.lerp(poll, (u - 0.6) / 0.4);
+            V mid = at.add(V.of(-0.075, -0.055, -0.015 - 0.050 * p.stream + 0.008 * wave));
+            V end = at.add(V.of(-0.105 - 0.012 * wave, -0.185 - 0.020 * wave, -0.025 - 0.120 * p.stream + 0.020 * wave));
+            Mat lock = i % 3 == 1 ? mane.shade(1.28) : mane;
+            r.capsule(p.w(at.add(V.of(0.012, 0, 0))), p.w(mid), 0.027, 0.023, lock);
+            r.capsule(p.w(mid), p.w(end), 0.023, 0.006, lock);
         }
-        r.capsule(p.onHead(0, 0.085, -0.04), p.onHead(0.01, 0.075, 0.06), 0.022, 0.010, mane);
-        // Tail: down and swinging, or streaming behind.
+        for (int k = -1; k <= 1; k++) {
+            r.capsule(p.onHead(0.006 * k, 0.088, -0.045), p.onHead(0.018 * k, 0.074, 0.060 - 0.012 * Math.abs(k)), 0.020, 0.006, k == 0 ? mane.shade(1.2) : mane);
+        }
+        // Tail: down and swinging, or streaming behind, thick at the dock and parted at the end.
         V dock = V.of(0, by + 0.22, -0.52 * s);
         V fall = dock.add(V.of(0.05 * p.wag, -0.10 + 0.08 * p.stream, -0.11));
         V end = dock.add(V.of(0.13 * p.wag, -0.60 + 0.40 * p.stream, -0.13 - 0.32 * p.stream));
-        r.capsule(p.w(dock), p.w(fall), 0.036, 0.052, mane);
-        r.capsule(p.w(fall), p.w(end), 0.056, 0.022, mane);
-        // The cloth in its lord's colours, with a dark hem; saddle and girth.
-        r.ellipsoid(p.w(V.of(0, by + 0.085, -0.05)), p.d(0.222, 0, 0), p.d(0, 0.225, 0), p.d(0, 0, 0.25), CLOTH_EDGE);
-        r.ellipsoid(p.w(V.of(0, by + 0.095, -0.05)), p.d(0.228, 0, 0), p.d(0, 0.224, 0), p.d(0, 0, 0.215), CLOTH);
-        r.ellipsoid(p.w(V.of(0, by + 0.29, -0.03)), p.d(0.125, 0, 0), p.d(0, 0.055, 0), p.d(0, 0, 0.17), SADDLE);
-        r.capsule(p.w(V.of(-0.09, by + 0.34, -0.19)), p.w(V.of(0.09, by + 0.34, -0.19)), 0.040, SADDLE);
-        r.capsule(p.w(V.of(0, by + 0.31, 0.12)), p.w(V.of(0, by + 0.38, 0.14)), 0.036, SADDLE);
-        // Breast strap and the straps of the bridle.
-        for (int e = -1; e <= 1; e += 2) {
-            r.capsule(p.w(V.of(e * 0.20, by + 0.12, 0.16 * s)), p.w(V.of(e * 0.10, by + 0.06, 0.47 * s)), 0.018, REIN);
-            r.capsule(p.onHead(e * 0.070, 0.055, -0.01), p.onHead(e * 0.060, -0.01, 0.16), 0.010, REIN);
+        r.capsule(p.w(dock), p.w(fall), 0.036, 0.050, mane);
+        for (int k = 0; k < 7; k++) {
+            double a = k * 0.898, x = 0.030 * Math.cos(a), z = 0.030 * Math.sin(a);
+            V mid = fall.lerp(end, 0.48).add(V.of(x * 1.35, 0, z * 1.35));
+            r.capsule(p.w(fall.add(V.of(x * 0.6, 0, z * 0.6))), p.w(mid), 0.034, 0.028, k % 3 == 0 ? mane.shade(1.25) : mane);
+            r.capsule(p.w(mid), p.w(end.add(V.of(x * 1.1, 0.045 * (k % 3), z * 1.1))), 0.028, 0.006, k % 3 == 0 ? mane.shade(1.25) : mane);
         }
-        r.sphere(p.w(V.of(0, by + 0.04, 0.485 * s)), 0.030, BRASS);
+        tack(r, p);
+    }
+
+    /** Cloth, saddle and stirrups, breast strap and crupper hung with bosses, and the bridle. */
+    private static void tack(Raster r, Pose p) {
+        double by = p.by, s = p.stretch;
+        // The cloth in its lord's colours, with a dark hem worked in gold and a fringe.
+        r.ellipsoid(p.w(V.of(0, by + 0.085, -0.05)), p.d(0.230, 0, 0), p.d(0, 0.225, 0), p.d(0, 0, 0.25), CLOTH_EDGE);
+        r.ellipsoid(p.w(V.of(0, by + 0.095, -0.05)), p.d(0.236, 0, 0), p.d(0, 0.224, 0), p.d(0, 0, 0.215), CLOTH);
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = 0; k <= 8; k++) {
+                double z = -0.05 + 0.185 * (k / 4.0 - 1), q = Math.sqrt(Math.max(0, 1 - Math.pow((z + 0.05) / 0.25, 2)));
+                V hem = V.of(e * 0.226 * q, by + 0.035, z);
+                r.sphere(p.w(hem), 0.0105, BRASS);
+                r.capsule(p.w(hem.add(V.of(0, -0.020, 0))), p.w(hem.add(V.of(e * 0.004, -0.072, 0))), 0.013, 0.007, k % 2 == 0 ? BRASS : CLOTH_EDGE);
+            }
+            // His badge on it: a lozenge.
+            V at = V.of(e * 0.228, by + 0.135, -0.155);
+            r.ellipsoid(p.w(at), p.d(0.012, 0, 0), p.d(0, 0.036, 0.036), p.d(0, -0.022, 0.022), SOCKS);
+        }
+        // A war saddle, high before and behind, edged and studded.
+        r.ellipsoid(p.w(V.of(0, by + 0.29, -0.03)), p.d(0.125, 0, 0), p.d(0, 0.055, 0), p.d(0, 0, 0.17), SADDLE);
+        for (int k = -2; k <= 2; k++) {
+            double x = 0.046 * k, drop = 0.010 * k * k;
+            r.capsule(p.w(V.of(x, by + 0.30 - drop, -0.180)), p.w(V.of(x * 1.05, by + 0.385 - drop, -0.215)), 0.030, 0.026, SADDLE);
+            r.sphere(p.w(V.of(x * 1.05, by + 0.408 - drop, -0.222)), 0.015, SADDLE_EDGE);
+            r.capsule(p.w(V.of(x * 0.8, by + 0.29 - drop, 0.115)), p.w(V.of(x * 0.75, by + 0.375 - drop, 0.140)), 0.027, 0.022, SADDLE);
+            r.sphere(p.w(V.of(x * 0.75, by + 0.395 - drop, 0.144)), 0.013, SADDLE_EDGE);
+            r.sphere(p.w(V.of(x, by + 0.355 - drop, -0.236)), 0.008, BRASS);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            // The flap, the leather, and the iron with a foot's room in it.
+            r.ellipsoid(p.w(V.of(e * 0.222, by + 0.135, 0.015)), p.d(0.022, 0.010 * e, 0), p.d(0, 0.115, 0), p.d(0, 0, 0.085), SADDLE);
+            V top = V.of(e * 0.256, by + 0.06, 0.055), low = V.of(e * 0.290, by - 0.120, 0.100);
+            r.capsule(p.w(V.of(e * 0.225, by + 0.22, 0.03)), p.w(top), 0.013, REIN);
+            r.capsule(p.w(top), p.w(low), 0.013, REIN);
+            V a = low.add(V.of(-0.050, -0.105, 0)), b = low.add(V.of(0.050, -0.105, 0));
+            r.capsule(p.w(low), p.w(a), 0.010, STIRRUP);
+            r.capsule(p.w(low), p.w(b), 0.010, STIRRUP);
+            r.capsule(p.w(a), p.w(b), 0.013, STIRRUP);
+            // Girth, breast strap, crupper.
+            r.capsule(p.w(V.of(e * 0.212, by + 0.02, 0.075)), p.w(V.of(e * 0.090, by - 0.125, 0.085)), 0.017, REIN);
+            V chest = V.of(e * 0.10, by + 0.06, 0.505 * s), side = V.of(e * 0.215, by + 0.12, 0.25 * s);
+            r.capsule(p.w(V.of(e * 0.215, by + 0.17, 0.10 * s)), p.w(side), 0.016, REIN);
+            r.capsule(p.w(side), p.w(chest), 0.018, REIN);
+            r.capsule(p.w(chest), p.w(V.of(0, by + 0.035, 0.525 * s)), 0.018, REIN);
+            for (int k = 0; k < 3; k++) {
+                V at = side.lerp(chest, 0.25 + 0.30 * k);
+                r.capsule(p.w(at.add(V.of(e * 0.010, -0.010, 0.006))), p.w(at.add(V.of(e * 0.014, -0.048, 0.008))), 0.008, 0.006, REIN);
+                r.sphere(p.w(at.add(V.of(e * 0.016, -0.062, 0.010))), 0.019, BRASS);
+            }
+            V hip = V.of(e * 0.200, by + 0.175, -0.36 * s), tail = V.of(e * 0.045, by + 0.215, -0.525 * s);
+            r.capsule(p.w(V.of(e * 0.216, by + 0.20, -0.20 * s)), p.w(hip), 0.014, REIN);
+            r.capsule(p.w(hip), p.w(tail), 0.014, REIN);
+            for (int k = 0; k < 2; k++) {
+                V at = hip.lerp(tail, 0.45 * k);
+                r.sphere(p.w(at.add(V.of(e * 0.010, 0, -0.004))), 0.017, BRASS);
+                r.capsule(p.w(at.add(V.of(e * 0.012, -0.018, -0.006))), p.w(at.add(V.of(e * 0.012, -0.075, -0.010))), 0.014, 0.007, CLOTH);
+            }
+            // The bridle: cheek strap, brow band, nose band, and the ring of the bit.
+            r.capsule(p.onHead(e * 0.070, 0.062, -0.020), p.onHead(e * 0.066, -0.008, 0.150), 0.0095, REIN);
+            r.capsule(p.onHead(e * 0.070, 0.056, 0.012), p.onHead(0, 0.086, 0.016), 0.0095, REIN);
+            r.capsule(p.onHead(e * 0.058, 0.006, 0.120), p.onHead(0, 0.058, 0.118), 0.0095, REIN);
+            r.capsule(p.onHead(e * 0.072, 0.040, -0.010), p.onHead(e * 0.030, -0.092, 0.0), 0.0085, REIN);
+            r.sphere(p.onHead(e * 0.070, 0.056, 0.012), 0.015, BRASS);
+            for (int k = 0; k < 6; k++) {
+                double a0 = k * Math.PI / 3, a1 = a0 + Math.PI / 3;
+                r.capsule(p.onHead(e * 0.062, -0.015 + 0.021 * Math.sin(a0), 0.170 + 0.021 * Math.cos(a0)),
+                        p.onHead(e * 0.062, -0.015 + 0.021 * Math.sin(a1), 0.170 + 0.021 * Math.cos(a1)), 0.0065, BRASS);
+            }
+        }
+        r.sphere(p.onHead(0, 0.080, 0.040), 0.018, BRASS);
+        r.sphere(p.w(V.of(0, by + 0.030, 0.540 * s)), 0.032, BRASS);
     }
 
     // ------------------------------------------------------- wolf and dog
@@ -878,7 +1134,7 @@ public final class Animals {
         out[0] = k * 1.02;
         out[1] = k * 0.98;
         out[2] = k * 0.92;
-    });
+    }).as(Mat.Grain.SHAG);
     private static final Mat NOSE = Mat.of(0x1C1A18);
     private static final Mat EYE = Mat.of(0xD8B040);
 
@@ -927,20 +1183,53 @@ public final class Animals {
         // Chest deep, loins narrow; a ruff over the shoulders.
         r.ellipsoid(p.w(V.of(0, by + 0.08, 0.0)), p.d(0.17, 0, 0), p.d(0, 0.16, 0), p.d(0, 0, 0.42 * s), PELT);
         r.sphere(p.w(V.of(0, by + 0.11, 0.24 * s)), 0.19, PELT);
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(p.w(V.of(e * 0.095, by + 0.05, 0.22 * s)), p.d(0.070, 0, 0), p.d(0, 0.150, -0.02), p.d(0, 0.02, 0.095), PELT);
+            r.ellipsoid(p.w(V.of(e * 0.085, by + 0.06, -0.27 * s)), p.d(0.075, 0, 0), p.d(0, 0.150, 0.02), p.d(0, -0.03, 0.125), PELT);
+        }
+        // Hackles: the ruff stands out round the neck, and a dark ridge goes down the back.
+        V ruff = p.neck.lerp(p.head, 0.12);
+        for (int k = 0; k < 22; k++) {
+            double a = k * 2.399, u = (k % 4) * 0.030;
+            V out = V.of(Math.cos(a), Math.sin(a), 0);
+            V at = ruff.add(out.mul(0.085)).add(V.of(0, 0, -u));
+            tuft(r, p, at, at.add(out.mul(0.070)).add(V.of(0, -0.010, -0.090)), 0.040, PELT.shade(out.y > 0.3 ? 0.70 : out.y < -0.3 ? 1.22 : 0.95));
+        }
+        for (int k = 0; k < 9; k++) {
+            V at = V.of(0.010 * (k % 2 == 0 ? 1 : -1), by + 0.235 - 0.004 * k, (0.17 - 0.062 * k) * s);
+            tuft(r, p, at, at.add(V.of(0, 0.030, -0.075)), 0.030, PELT.shade(0.60));
+        }
         // Tail low and bushy, swinging with the gait, straight out at a run.
         V root = V.of(0, by + 0.12, -0.38 * s);
         V tip = root.add(V.of(0.08 * p.wag, -0.30 + 0.27 * p.stream, -0.24 - 0.14 * p.stream));
-        r.capsule(p.w(root), p.g(grounded(p.rocked(tip))), 0.06, 0.035, PELT);
+        r.capsule(p.w(root), p.g(grounded(p.rocked(tip))), 0.05, 0.035, PELT);
+        for (int k = 0; k < 10; k++) {
+            double u = 0.10 + 0.085 * k, a = k * 2.4;
+            V at = root.lerp(tip, u), end = root.lerp(tip, Math.min(1.12, u + 0.30)).add(V.of(0.055 * Math.cos(a), 0.045 * Math.sin(a), 0));
+            r.capsule(p.g(grounded(p.rocked(at))), p.g(grounded(p.rocked(end))), 0.044, 0.010, PELT.shade(k > 7 ? 0.45 : 0.82 + 0.16 * (k % 3)));
+        }
         // Head: forward and level, or down at the ground.
         r.capsule(p.w(p.neck), p.w(p.head), 0.10, 0.08, PELT);
         r.sphere(p.w(p.head), 0.09, PELT);
-        r.capsule(p.w(p.head), p.onHead(0, 0, 0.16), 0.055, 0.03, PELT);
-        r.sphere(p.onHead(0, 0, 0.16), 0.025, NOSE);
+        r.capsule(p.onHead(0, 0.010, 0.03), p.onHead(0, 0.006, 0.150), 0.046, 0.026, PELT);
+        // Pale cheeks and lower jaw, the line of the mouth, a fang.
+        r.capsule(p.onHead(0, -0.026, 0.02), p.onHead(0, -0.020, 0.135), 0.036, 0.018, PELT.shade(1.45));
+        r.sphere(p.onHead(0, 0.010, 0.166), 0.020, NOSE);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(p.onHead(e * 0.034, -0.012, 0.060), p.onHead(e * 0.018, -0.008, 0.150), 0.0065, 0.005, NOSE);
+            r.capsule(p.onHead(e * 0.021, -0.008, 0.128), p.onHead(e * 0.021, -0.028, 0.130), 0.0055, 0.002, GLINT);
+            for (int k = 0; k < 3; k++) {
+                r.capsule(p.onHead(e * 0.066, -0.010 - 0.022 * k, 0.0), p.onHead(e * 0.100, -0.040 - 0.026 * k, -0.062), 0.028, 0.006, PELT.shade(1.30 - 0.12 * k));
+            }
+        }
         for (int e = -1; e <= 1; e += 2) {
             // Ears laid back at a run.
             double back = 0.05 * p.stream + (e > 0 ? 0.04 * p.flick : 0);
             r.capsule(p.onHead(e * 0.05, 0.07, -0.03), p.onHead(e * 0.07, 0.16 - back, -0.04 - back), 0.03, 0.006, PELT);
-            r.sphere(p.onHead(e * 0.045, 0.03, 0.06), 0.012, EYE);
+            r.capsule(p.onHead(e * 0.054, 0.085, -0.012), p.onHead(e * 0.068, 0.140 - back, -0.024 - back), 0.015, 0.004, PELT.shade(0.55));
+            r.sphere(p.onHead(e * 0.045, 0.030, 0.062), 0.0135, EYE);
+            r.sphere(p.onHead(e * 0.049, 0.031, 0.073), 0.0065, NOSE);
+            r.capsule(p.onHead(e * 0.056, 0.048, 0.046), p.onHead(e * 0.030, 0.040, 0.076), 0.0095, 0.007, PELT.shade(0.62));
         }
     }
 
@@ -950,8 +1239,8 @@ public final class Animals {
     }
 
     /** Coat of the dog, coloured as it is drawn: no two villages keep quite the same one. */
-    private static final Mat COAT = Mat.team(0.92);
-    private static final Mat SOCKS = Mat.of(0xE6E0D2);
+    private static final Mat COAT = Mat.team(0.92).as(Mat.Grain.SHAG);
+    private static final Mat SOCKS = Mat.of(0xE6E0D2).as(Mat.Grain.COAT);
 
     private static final Build DOG = new Build();
 
@@ -995,22 +1284,48 @@ public final class Animals {
         double by = p.by, s = p.stretch;
         for (int i = 0; i < 4; i++) {
             r.capsule(p.g(p.hip[i]), p.g(p.joint[i]), i < 2 ? 0.042 : 0.052, 0.028, COAT);
-            r.capsule(p.g(p.joint[i]), p.g(p.foot[i]), 0.026, 0.023, SOCKS);
+            r.capsule(p.g(p.joint[i]), p.g(p.foot[i]), 0.026, 0.021, SOCKS);
+            r.capsule(p.g(p.hip[i]), p.g(p.hip[i].lerp(p.joint[i], 0.6)), i < 2 ? 0.050 : 0.066, 0.034, COAT);
+            for (int k = -1; k <= 1; k++) {
+                r.capsule(p.g(p.foot[i].add(V.of(0.013 * k, 0, 0))), p.g(p.foot[i].add(V.of(0.016 * k, -0.004, 0.030))), 0.014, 0.011, SOCKS);
+            }
         }
         r.ellipsoid(p.w(V.of(0, by + 0.07, -0.01)), p.d(0.13, 0, 0), p.d(0, 0.125, 0), p.d(0, 0, 0.32 * s), COAT);
         r.sphere(p.w(V.of(0, by + 0.09, 0.17 * s)), 0.135, COAT);
         // The white bib.
         r.sphere(p.w(V.of(0, by + 0.06, 0.225 * s)), 0.105, SOCKS);
+        // Long in the coat: a collar of it, feathering under the belly and behind the thighs.
+        V ruff = p.neck.lerp(p.head, 0.10);
+        for (int k = 0; k < 18; k++) {
+            double a = k * 2.399;
+            V out = V.of(Math.cos(a), Math.sin(a), 0), at = ruff.add(out.mul(0.066)).add(V.of(0, 0, -0.025 * (k % 3)));
+            tuft(r, p, at, at.add(out.mul(0.050)).add(V.of(0, -0.020, -0.055)), 0.030, out.y < -0.15 ? SOCKS : COAT);
+        }
+        for (int k = 0; k < 8; k++) {
+            for (int e = -1; e <= 1; e += 2) {
+                V at = V.of(e * 0.085, by + 0.005, (0.15 - 0.052 * k) * s);
+                tuft(r, p, at, at.add(V.of(e * 0.012, -0.075 + 0.004 * k, -0.030)), 0.028, COAT.shade(k % 2 == 0 ? 0.86 : 1.06));
+            }
+        }
         // The tail up and waving, or streaming out behind.
         V root = V.of(0, by + 0.12, -0.30 * s);
         V mid = root.add(V.of(0.07 * p.wag, 0.05 - 0.05 * p.stream, -0.13));
         V tip = root.add(V.of(0.17 * p.wag, 0.17 - 0.16 * p.stream, -0.19 - 0.08 * p.stream));
         r.capsule(p.w(root), p.w(mid), 0.035, 0.045, COAT);
-        r.capsule(p.w(mid), p.w(tip), 0.045, 0.02, SOCKS);
+        r.capsule(p.w(mid), p.w(tip), 0.040, 0.016, SOCKS);
+        for (int k = 0; k < 7; k++) {
+            V at = root.lerp(mid, 0.3 + 0.10 * k), end = mid.lerp(tip, 0.12 * k);
+            tuft(r, p, at, end.add(V.of(0.016 * (k % 2 == 0 ? 1 : -1), -0.060 + 0.030 * p.stream, -0.020)), 0.034, k > 3 ? SOCKS : COAT);
+        }
         r.capsule(p.w(p.neck), p.w(p.head), 0.085, 0.065, COAT);
         r.sphere(p.w(p.head), 0.078, COAT);
-        r.capsule(p.onHead(0, 0.0, 0.03), p.onHead(0, -0.01, 0.13), 0.05, 0.03, SOCKS);
-        r.sphere(p.onHead(0, 0, 0.145), 0.022, NOSE);
+        r.capsule(p.onHead(0, 0.0, 0.03), p.onHead(0, -0.004, 0.125), 0.046, 0.027, SOCKS);
+        r.capsule(p.onHead(0, -0.026, 0.03), p.onHead(0, -0.024, 0.108), 0.028, 0.016, SOCKS);
+        r.capsule(p.onHead(0, 0.072, 0.0), p.onHead(0, 0.044, 0.055), 0.013, 0.016, SOCKS);
+        r.sphere(p.onHead(0, 0.004, 0.145), 0.019, NOSE);
+        eye(r, p, 0.043, 0.030, 0.056, 0.0125, DARK_EYE, COAT);
+        // A bit of red tongue.
+        r.capsule(p.onHead(0.006, -0.036, 0.100), p.onHead(0.010, -0.058, 0.118), 0.0115, 0.0095, COMB);
         for (int e = -1; e <= 1; e += 2) {
             double back = 0.03 * p.stream + (e > 0 ? 0.03 * p.flick : 0);
             V prick = V.of(e * 0.065, 0.115 - back, -0.025 - back);
@@ -1039,11 +1354,11 @@ public final class Animals {
         out[1] = 0.15 * k;
         out[2] = 0.17 * k;
     });
-    private static final Mat STARLING_WING = Mat.of(0x2A2622);
-    private static final Mat DOVE = Mat.of(0xE9E9EE);
-    private static final Mat DOVE_WING = Mat.of(0xD2D4DE);
-    private static final Mat CROW = Mat.of(0x22222A);
-    private static final Mat CROW_WING = Mat.of(0x101014);
+    private static final Mat STARLING_WING = Mat.of(0x2A2622).as(Mat.Grain.FEATHER);
+    private static final Mat DOVE = Mat.of(0xE9E9EE).as(Mat.Grain.FEATHER);
+    private static final Mat DOVE_WING = Mat.of(0xD2D4DE).as(Mat.Grain.FEATHER);
+    private static final Mat CROW = Mat.of(0x22222A).as(Mat.Grain.FEATHER);
+    private static final Mat CROW_WING = Mat.of(0x101014).as(Mat.Grain.FEATHER);
     private static final Mat BILL_YELLOW = Mat.of(0xC8A030);
     private static final Mat BILL_BLACK = Mat.of(0x1A1A1A);
     private static final Mat BIRD_LEG = Mat.of(0x5A4030);
@@ -1221,19 +1536,19 @@ public final class Animals {
     public static final int FOWL_DABBLES = 13;
     public static final int EAGLE_LEFT = 11, EAGLE_RIGHT = 12, EAGLE_FRAMES = 13;
 
-    private static final Mat GULL_WHITE = Mat.of(0xEDEEF0), GULL_GREY = Mat.of(0x9AA6B2), GULL_TIP = Mat.of(0x24262C);
+    private static final Mat GULL_WHITE = Mat.of(0xEDEEF0).as(Mat.Grain.FEATHER), GULL_GREY = Mat.of(0x9AA6B2).as(Mat.Grain.FEATHER), GULL_TIP = Mat.of(0x24262C);
     private static final Mat GULL_BILL = Mat.of(0xD8A828), GULL_LEG = Mat.of(0xC98A70), FOWL_EYE = Mat.of(0x101014);
-    private static final Mat DRAKE_BODY = Mat.of(0xA8A49C), DRAKE_WING = Mat.of(0x7E7468), DRAKE_HEAD = Mat.of(0x1E5A3C);
-    private static final Mat DRAKE_BREAST = Mat.of(0x5E3626), DUCK_BILL = Mat.of(0xB8A040), SPECULUM = Mat.of(0x3A56A0);
+    private static final Mat DRAKE_BODY = Mat.of(0xA8A49C).as(Mat.Grain.FEATHER), DRAKE_WING = Mat.of(0x7E7468).as(Mat.Grain.FEATHER), DRAKE_HEAD = Mat.of(0x1E5A3C);
+    private static final Mat DRAKE_BREAST = Mat.of(0x5E3626).as(Mat.Grain.FEATHER), DUCK_BILL = Mat.of(0xB8A040), SPECULUM = Mat.of(0x3A56A0);
     private static final Mat DUCK_BROWN = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         double k = 1.0 + 0.28 * Math.sin(x * 61 + Math.sin(z * 47) * 2) * Math.sin(z * 53 + y * 31);
         out[0] = 0.47 * k;
         out[1] = 0.35 * k;
         out[2] = 0.23 * k;
     });
-    private static final Mat DUCK_WING = Mat.of(0x5E4834);
-    private static final Mat EAGLE_BROWN = Mat.of(0x4E3622), EAGLE_WING = Mat.of(0x3C2A1C), EAGLE_TIP = Mat.of(0x1E1712);
-    private static final Mat EAGLE_NAPE = Mat.of(0xA87C42), EAGLE_BILL = Mat.of(0xC8A440);
+    private static final Mat DUCK_WING = Mat.of(0x5E4834).as(Mat.Grain.FEATHER);
+    private static final Mat EAGLE_BROWN = Mat.of(0x4E3622).as(Mat.Grain.FEATHER), EAGLE_WING = Mat.of(0x3C2A1C).as(Mat.Grain.FEATHER), EAGLE_TIP = Mat.of(0x1E1712);
+    private static final Mat EAGLE_NAPE = Mat.of(0xA87C42).as(Mat.Grain.FEATHER), EAGLE_BILL = Mat.of(0xC8A440);
 
     /** One of the {@link Fowl}, in the air (drawn {@link #BIRD_FLY_Y} over its anchor), afloat or on its feet. */
     public static void fowl(Raster r, Fowl kind, int frame, int direction) {
@@ -1404,7 +1719,7 @@ public final class Animals {
         out[0] = 0.76 * k;
         out[1] = 0.53 * k * (1 - 0.10 * mud);
         out[2] = 0.45 * k * (1 - 0.25 * mud);
-    });
+    }).as(Mat.Grain.COAT);
     private static final Mat PIG_SNOUT = Mat.of(0xC98478);
 
     /** A pig: long in the snout and lean, as they were before they were bred for bacon. */
@@ -1414,10 +1729,29 @@ public final class Animals {
         double by = p.by;
         r.ellipsoid(p.w(V.of(0, by + 0.10, -0.03)), p.d(0.165, 0, 0), p.d(0, 0.165, 0), p.d(0, 0, 0.37 * p.stretch), PIG_HIDE);
         r.sphere(p.w(V.of(0, by + 0.10, -0.24)), 0.155, PIG_HIDE);
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(p.w(V.of(e * 0.080, by + 0.05, 0.20)), p.d(0.080, 0, 0), p.d(0, 0.130, -0.02), p.d(0, 0.02, 0.100), PIG_HIDE);
+            r.ellipsoid(p.w(V.of(e * 0.078, by + 0.06, -0.26)), p.d(0.085, 0, 0), p.d(0, 0.140, 0.02), p.d(0, -0.02, 0.120), PIG_HIDE);
+        }
+        // Bristles along the back, and a black patch or two.
+        for (int k = 0; k < 16; k++) {
+            V at = V.of(0.012 * (k % 2 == 0 ? 1 : -1), by + 0.250 - 0.0010 * (k - 6) * (k - 6), 0.24 - 0.036 * k);
+            tuft(r, p, at, at.add(V.of(0, 0.050, -0.035)), 0.016, MUZZLE.shade(1.6));
+        }
+        r.ellipsoid(p.w(V.of(0.110, by + 0.155, -0.06)), p.d(0.055, 0.030, 0), p.d(-0.030, 0.062, 0), p.d(0, 0, 0.085), MUZZLE.shade(1.7));
+        r.ellipsoid(p.w(V.of(-0.095, by + 0.165, -0.24)), p.d(0.050, -0.030, 0), p.d(0.030, 0.058, 0), p.d(0, 0, 0.070), MUZZLE.shade(1.7));
         r.capsule(p.w(p.neck), p.w(p.head), 0.125, 0.095, PIG_HIDE);
         r.sphere(p.w(p.head), 0.095, PIG_HIDE);
+        r.capsule(p.onHead(0, -0.052, -0.02), p.onHead(0, -0.050, 0.110), 0.060, 0.030, PIG_HIDE);
         r.capsule(p.onHead(0, -0.01, 0.05), p.onHead(0, -0.03, 0.17), 0.060, 0.042, PIG_HIDE);
-        r.sphere(p.onHead(0, -0.03, 0.19), 0.040, PIG_SNOUT);
+        r.ellipsoid(p.onHead(0, -0.030, 0.196), p.headAxis(0.042, 0, 0), p.headAxis(0, 0.038, 0), p.headAxis(0, 0, 0.018), PIG_SNOUT);
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(p.onHead(e * 0.015, -0.028, 0.211), 0.0085, NOSE);
+        }
+        for (int k = 0; k < 2; k++) {
+            // The snout is wrinkled.
+            r.capsule(p.onHead(-0.034, 0.012, 0.125 + 0.028 * k), p.onHead(0.034, 0.012, 0.125 + 0.028 * k), 0.007, PIG_SNOUT.shade(0.78));
+        }
         for (int e = -1; e <= 1; e += 2) {
             double f = e > 0 ? 0.03 * p.flick : 0;
             r.capsule(p.onHead(e * 0.055, 0.075, -0.01), p.onHead(e * 0.085, 0.10 + f, 0.075), 0.034, 0.014, PIG_SNOUT);
@@ -1439,10 +1773,10 @@ public final class Animals {
         out[0] = 0.55 * k;
         out[1] = 0.30 * k;
         out[2] = 0.14 * k;
-    });
-    private static final Mat HEN_WHITE = Mat.of(0xE4DCCB), HACKLE = Mat.of(0xC8862C), COCK_TAIL = Mat.of(0x1E3A34);
+    }).as(Mat.Grain.FEATHER);
+    private static final Mat HEN_WHITE = Mat.of(0xE4DCCB).as(Mat.Grain.FEATHER), HACKLE = Mat.of(0xC8862C).as(Mat.Grain.FEATHER), COCK_TAIL = Mat.of(0x1E3A34).as(Mat.Grain.FEATHER);
     private static final Mat COMB = Mat.of(0xC02A20), SHANK = Mat.of(0xC89A3A), GOOSE_BILL = Mat.of(0xDC7E28);
-    private static final Mat GOOSE_GREY = Mat.of(0x8E8A84), GOOSE_WHITE = Mat.of(0xEAE8E2);
+    private static final Mat GOOSE_GREY = Mat.of(0x8E8A84).as(Mat.Grain.FEATHER), GOOSE_WHITE = Mat.of(0xEAE8E2).as(Mat.Grain.FEATHER);
 
     /** One of the {@link Poultry}, its feet on the ground at the anchor; in world units. */
     public static void poultry(Raster r, Poultry kind, int frame, int direction) {
@@ -1462,7 +1796,12 @@ public final class Animals {
             double lift = walks || flees ? Math.max(0, Math.cos(2 * Math.PI * u)) * 0.05 * k : 0;
             V hip = V.of(e * 0.045 * k, y - 0.06 * k, 0), foot = V.of(e * 0.05 * k, 0.012 + lift, 0.09 * k * swing);
             r.capsule(w.apply(hip), w.apply(foot), 0.018 * k, 0.013 * k, goose ? GOOSE_BILL : SHANK);
-            r.capsule(w.apply(foot), w.apply(foot.add(V.of(0, 0, 0.055 * k))), 0.012 * k, 0.010 * k, goose ? GOOSE_BILL : SHANK);
+            Mat shank = goose ? GOOSE_BILL : SHANK;
+            for (int t = -1; t <= 1; t++) {
+                r.capsule(w.apply(foot), w.apply(foot.add(V.of(0.026 * k * t, -0.002, 0.055 * k - 0.010 * Math.abs(t)))), 0.009 * k, 0.006 * k, shank);
+            }
+            r.capsule(w.apply(foot), w.apply(foot.add(V.of(0, 0, -0.026 * k))), 0.008 * k, 0.005 * k, shank);
+            r.capsule(w.apply(hip.add(V.of(0, 0.012 * k, 0))), w.apply(hip.lerp(foot, 0.42)), 0.036 * k, 0.018 * k, body);
         }
         // Pecking, the whole bird tips over its legs.
         double tip = 0.5 * low;
@@ -1473,9 +1812,20 @@ public final class Animals {
             V a = aft.add(V.of(0, 0.06, -0.05)), b = a.add(V.of(0, 0.17, -0.09)), c = b.add(V.of(0, -0.03, -0.12));
             r.capsule(w.apply(a), w.apply(b), 0.050, 0.044, COCK_TAIL);
             r.capsule(w.apply(b), w.apply(c), 0.044, 0.014, COCK_TAIL);
+            for (int q = 0; q < 5; q++) {
+                double x = 0.020 * (q - 2), up = 0.03 * (q % 3);
+                V m = a.add(V.of(x, 0.19 + up, -0.06 - 0.022 * q)), z = m.add(V.of(x * 0.6, -0.05 - 0.02 * q, -0.12));
+                r.capsule(w.apply(a), w.apply(m), 0.022, 0.017, q % 2 == 0 ? COCK_TAIL.shade(1.5) : COCK_TAIL);
+                r.capsule(w.apply(m), w.apply(z), 0.017, 0.004, q % 2 == 0 ? COCK_TAIL.shade(1.5) : COCK_TAIL);
+            }
         } else {
             V a = aft.add(V.of(0, 0.03 * k, -0.06 * k));
             r.capsule(w.apply(a), w.apply(a.add(V.of(0, (goose ? 0.03 : 0.10) * k, -0.10 * k))), 0.055 * k, 0.022 * k, wing);
+            for (int q = -2; q <= 2; q++) {
+                // The tail feathers, spread like a hand of cards.
+                r.capsule(w.apply(a.add(V.of(0.010 * q, 0.01 * k, 0))), w.apply(a.add(V.of(0.026 * q * k, (goose ? 0.035 : 0.125 - 0.012 * Math.abs(q)) * k, -0.135 * k))),
+                        0.020 * k, 0.012 * k, q % 2 == 0 ? wing.shade(0.86) : wing);
+            }
         }
         for (int e = -1; e <= 1; e += 2) {
             if (flees) {
@@ -1486,6 +1836,11 @@ public final class Animals {
             } else {
                 r.ellipsoid(w.apply(V.of(e * 0.085 * k + roll, y + 0.045 * k, -0.02 * k)), w.apply(V.of(0.028 * k, 0, 0)),
                         w.apply(V.of(0, 0.062 * k, 0)), w.apply(V.of(0, -0.02 * k, 0.12 * k)), wing);
+                for (int q = 0; q < 4; q++) {
+                    // Flight feathers folded one over another along the side.
+                    V from = V.of(e * (0.103 - 0.003 * q) * k + roll, y + (0.065 - 0.026 * q) * k, 0.03 * k);
+                    r.capsule(w.apply(from), w.apply(from.add(V.of(-e * 0.016 * k, 0.012 * k, (-0.175 + 0.022 * q) * k))), 0.015 * k, 0.007 * k, wing.shade(q % 2 == 0 ? 0.78 : 0.94));
+                }
             }
         }
         // The neck: thrust out and drawn back with each step.

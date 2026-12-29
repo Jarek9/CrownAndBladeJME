@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update168** (2026-12-29)
+Ostatnia aktualizacja: **update169** (2026-12-29)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Koń i zwierzęta (update169)**
+
+- **Sierść i pióra** (`Mat.Grain`): `COAT` (krótka sierść), `DAPPLE` (jabłkowity siwy koń gracza), `SHAG` (kudły wilka i psa), `FEATHER` (pióra). Idą razem z ciałem, jak kolczuga.
+- **Koń** (`Animals.saddled`, `tack`): łopatka, pierś, zad, żebra, stawy, ścięgna, szczotki na pęcinach i skarpetki; głowa z ganaszami, chrapami i okiem; grzywa z 18 pasm, ogon z 7.
+- **Rząd koński**: czaprak ze złotym obszyciem i frędzlami, wysokie siodło z ćwiekami, strzemiona pod stopami lorda, napierśnik i podogonie z guzami, ogłowie z kółkiem wędzidła.
+- **Inne zwierzęta**: owca z runem w kosmykach, jeleń z grzywą i koroną poroża, muł z towarem w koszach i kantarem, wilk z najeżonym karkiem, pies z kołnierzem i językiem, świnia ze szczeciną i łatami, drób z lotkami, sterówkami i palcami.
+- **Nogi** (`Animals.legs`): mięśnie, stawy, racice albo palce.
+- Ptaki w locie i na wodzie mają tylko nową fakturę piór. Pamięć karty 1058 MB.
 
 **Budynki (update168)**
 
@@ -917,7 +926,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update165 | Łodzie cumujące i wyciągnięte na brzeg, śnieg na nich i na stosach broni w obozie. |
 | update166 | Postacie dwa razy gęstsze, faktura materiałów, twarze i dłonie, nowe uzbrojenie żołnierzy i lorda. |
 | update167 | Wieśniacy w strojach swoich zajęć, druga para postaci, fryzury i brody, dokładniejsze narzędzia i ładunki. |
-| **update168** | Budynki prawie dwa razy gęstsze, nowe powierzchnie, szkielety, okna, dachy i drobiazgi przy ścianach. |
+| update168 | Budynki prawie dwa razy gęstsze, nowe powierzchnie, szkielety, okna, dachy i drobiazgi przy ścianach. |
+| **update169** | Koń z mięśniami, grzywą i rzędem, sierść i pióra, dokładniejsze zwierzęta hodowlane i dzikie. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1029,10 +1039,10 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Koń i zwierzęta**: umięśnienie, sierść, grzywa, rząd koński.
-2. **Drzewa i uprawy**: kora, gałęzie, liście, podszyt.
-3. **Pozostałe**: domy rzemiosł, wozy, namioty, mury, studnia, pomnik.
-4. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
+1. **Drzewa i uprawy**: kora, gałęzie, liście, podszyt.
+2. **Pozostałe**: domy rzemiosł, wozy, namioty, mury, studnia, pomnik.
+3. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
+4. **Czas wypiekania**: szybsze pierwsze uruchomienie.
 
 ---
 

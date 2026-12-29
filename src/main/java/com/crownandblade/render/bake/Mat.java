@@ -79,6 +79,41 @@ public final class Mat {
                 return 1 + 0.17 * Math.sin(u * 88 + 2.4 * Math.sin(v * 51)) * Math.sin(v * 93 + 2.1 * Math.sin(u * 47));
             }
         },
+        /** A short coat, brushed by the wind one way. */
+        COAT {
+            @Override
+            double at(double u, double v) {
+                return 1 + 0.055 * Math.sin(u * 150 + 2.6 * Math.sin(v * 24)) + 0.045 * Math.sin(u * 41 - v * 19 + Math.sin(v * 37));
+            }
+        },
+        /** The coat of a grey horse: paler rounds in it, set like cobbles. */
+        DAPPLE {
+            @Override
+            double at(double u, double v) {
+                double row = Math.floor(v / 0.066), a = u / 0.074 + (((long) row & 1) == 0 ? 0 : 0.5);
+                double x = a - Math.floor(a) - 0.5, y = v / 0.066 - row - 0.5;
+                double d = Math.sqrt(x * x + y * y) * 2;
+                return COAT.at(u, v) * (d < 0.62 ? 1.06 : 1.06 - 0.24 * Math.min(1, (d - 0.62) * 2.2));
+            }
+        },
+        /** Long rough hair lying in tufts. */
+        SHAG {
+            @Override
+            double at(double u, double v) {
+                double tuft = v / 0.060 + 0.35 * Math.sin(u * 60), f = tuft - Math.floor(tuft);
+                return 0.84 + 0.34 * f + 0.13 * Math.sin(u * 120 + 3 * Math.floor(tuft));
+            }
+        },
+        /** Feathers, each over the edge of the next. */
+        FEATHER {
+            @Override
+            double at(double u, double v) {
+                double row = Math.floor(v / 0.040), a = u / 0.044 + (((long) row & 1) == 0 ? 0 : 0.5);
+                double x = (a - Math.floor(a) - 0.5) * 2, y = v / 0.040 - row;
+                double rim = y - 0.55 * (1 - x * x);
+                return rim < 0 ? 1.12 - 0.12 * Math.abs(x) : rim < 0.16 ? 0.68 : 0.94;
+            }
+        },
         /** Leather: scuffed and creased. */
         HIDE {
             @Override
