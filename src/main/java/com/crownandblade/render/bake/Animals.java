@@ -1277,4 +1277,153 @@ public final class Animals {
             }
         }
     }
+
+    // --------------------------------------------------------------- the yard
+
+    private static final Build PIG = new Build();
+
+    static {
+        Build b = PIG;
+        b.stand = 0.36;
+        b.lie = 0.08;
+        b.drop = 0.2;
+        b.over = 0.2;
+        b.foreX = b.hindX = 0.10;
+        b.foreZ = 0.22;
+        b.hindZ = -0.26;
+        b.step = 0.11;
+        b.down = 0.62;
+        b.lift = 0.05;
+        b.leap = 0.20;
+        b.leapDown = 0.40;
+        b.leapLift = 0.07;
+        b.bounce = 0.05;
+        b.rock = 0.10;
+        b.knee = 0.02;
+        b.hock = -0.04;
+        b.nod = 0.02;
+        b.neck = V.of(0, 0.10, 0.28);
+        b.carry = V.of(0, 0.08, 0.44);
+        b.feed = V.of(0, 0.13, 0.46);
+        b.sleep = V.of(0.03, 0.10, 0.48);
+        b.look = V.of(0, -0.35, 1).norm();
+        b.feedLook = V.of(0, -0.75, 0.66).norm();
+        b.sleepLook = V.of(0.1, -0.08, 1).norm();
+    }
+
+    private static final Mat PIG_HIDE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        // A rough village pig: pinkish, bristled dark along the back, with mud to the elbows.
+        double ridge = Math.max(0, ny - 0.55) * 1.1 * (0.7 + 0.3 * Math.sin(z * 90));
+        double mud = Math.max(0, 1 - y / 0.22) * 0.55, k = 1 - 0.55 * Math.min(1, ridge) - mud * 0.6;
+        out[0] = 0.76 * k;
+        out[1] = 0.53 * k * (1 - 0.10 * mud);
+        out[2] = 0.45 * k * (1 - 0.25 * mud);
+    });
+    private static final Mat PIG_SNOUT = Mat.of(0xC98478);
+
+    /** A pig: long in the snout and lean, as they were before they were bred for bacon. */
+    public static void pig(Raster r, Anim anim, int frame, int direction) {
+        Pose p = pose(PIG, anim, frame, direction);
+        legs(r, p, 0.052, 0.062, 0.034, 0.026, PIG_HIDE, HOOF);
+        double by = p.by;
+        r.ellipsoid(p.w(V.of(0, by + 0.10, -0.03)), p.d(0.165, 0, 0), p.d(0, 0.165, 0), p.d(0, 0, 0.37 * p.stretch), PIG_HIDE);
+        r.sphere(p.w(V.of(0, by + 0.10, -0.24)), 0.155, PIG_HIDE);
+        r.capsule(p.w(p.neck), p.w(p.head), 0.125, 0.095, PIG_HIDE);
+        r.sphere(p.w(p.head), 0.095, PIG_HIDE);
+        r.capsule(p.onHead(0, -0.01, 0.05), p.onHead(0, -0.03, 0.17), 0.060, 0.042, PIG_HIDE);
+        r.sphere(p.onHead(0, -0.03, 0.19), 0.040, PIG_SNOUT);
+        for (int e = -1; e <= 1; e += 2) {
+            double f = e > 0 ? 0.03 * p.flick : 0;
+            r.capsule(p.onHead(e * 0.055, 0.075, -0.01), p.onHead(e * 0.085, 0.10 + f, 0.075), 0.034, 0.014, PIG_SNOUT);
+            r.sphere(p.onHead(e * 0.062, 0.03, 0.06), 0.012, FOWL_EYE);
+        }
+        V dock = V.of(0, by + 0.17, -0.39 * p.stretch);
+        r.capsule(p.w(dock), p.w(dock.add(V.of(0.05 * p.wag + 0.03, 0.04, -0.04))), 0.014, 0.010, PIG_HIDE);
+        r.capsule(p.w(dock.add(V.of(0.05 * p.wag + 0.03, 0.04, -0.04))), p.w(dock.add(V.of(0.05 * p.wag - 0.02, 0.0, -0.07))), 0.010, 0.007, PIG_HIDE);
+    }
+
+    /** The birds of the yard. */
+    public enum Poultry { HEN, WHITE_HEN, COCK, GOOSE }
+
+    /** Frames of a yard bird: six of its walk, four of pecking, standing, looking aside, and two of fleeing with its wings out. */
+    public static final int YARD_WALK = 6, YARD_PECK = 6, YARD_STANDS = 10, YARD_LOOKS = 11, YARD_FLAPS = 12, YARD_FRAMES = 14;
+
+    private static final Mat HEN_BROWN = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double k = 1.0 + 0.22 * Math.sin(z * 70 + Math.sin(y * 60) * 2);
+        out[0] = 0.55 * k;
+        out[1] = 0.30 * k;
+        out[2] = 0.14 * k;
+    });
+    private static final Mat HEN_WHITE = Mat.of(0xE4DCCB), HACKLE = Mat.of(0xC8862C), COCK_TAIL = Mat.of(0x1E3A34);
+    private static final Mat COMB = Mat.of(0xC02A20), SHANK = Mat.of(0xC89A3A), GOOSE_BILL = Mat.of(0xDC7E28);
+    private static final Mat GOOSE_GREY = Mat.of(0x8E8A84), GOOSE_WHITE = Mat.of(0xEAE8E2);
+
+    /** One of the {@link Poultry}, its feet on the ground at the anchor; in world units. */
+    public static void poultry(Raster r, Poultry kind, int frame, int direction) {
+        V fwd = View.facing(direction), left = V.UP.cross(fwd).norm();
+        java.util.function.Function<V, V> w = p -> left.mul(p.x).add(V.UP, p.y).add(fwd, p.z);
+        boolean goose = kind == Poultry.GOOSE, cock = kind == Poultry.COCK;
+        Mat body = goose ? GOOSE_WHITE : kind == Poultry.HEN || cock ? HEN_BROWN : HEN_WHITE;
+        Mat wing = goose ? GOOSE_GREY : cock ? COCK_TAIL : body;
+        double k = goose ? 1.55 : cock ? 1.15 : 1.0;
+        boolean walks = frame < YARD_WALK, pecks = frame >= YARD_PECK && frame < YARD_STANDS, flees = frame >= YARD_FLAPS;
+        double ph = walks ? frame / (double) YARD_WALK : flees ? (frame - YARD_FLAPS) * 0.5 : 0;
+        double low = pecks ? new double[]{0.55, 1.0, 0.8, 1.0}[frame - YARD_PECK] : 0;
+        double roll = goose && walks ? 0.03 * Math.sin(2 * Math.PI * ph) : 0;
+        double y = 0.235 * k - 0.02 * low * k;
+        for (int e = -1; e <= 1; e += 2) {
+            double u = ph + (e > 0 ? 0.5 : 0), swing = walks || flees ? Math.sin(2 * Math.PI * u) : 0;
+            double lift = walks || flees ? Math.max(0, Math.cos(2 * Math.PI * u)) * 0.05 * k : 0;
+            V hip = V.of(e * 0.045 * k, y - 0.06 * k, 0), foot = V.of(e * 0.05 * k, 0.012 + lift, 0.09 * k * swing);
+            r.capsule(w.apply(hip), w.apply(foot), 0.018 * k, 0.013 * k, goose ? GOOSE_BILL : SHANK);
+            r.capsule(w.apply(foot), w.apply(foot.add(V.of(0, 0, 0.055 * k))), 0.012 * k, 0.010 * k, goose ? GOOSE_BILL : SHANK);
+        }
+        // Pecking, the whole bird tips over its legs.
+        double tip = 0.5 * low;
+        V fore = V.of(roll, y + (0.05 - 0.10 * tip) * k, 0.10 * k), aft = V.of(roll, y + (0.02 + 0.07 * tip) * k, -0.10 * k);
+        r.capsule(w.apply(aft), w.apply(fore), 0.105 * k, 0.095 * k, body);
+        if (cock) {
+            // A sickle of dark feathers up and over.
+            V a = aft.add(V.of(0, 0.06, -0.05)), b = a.add(V.of(0, 0.17, -0.09)), c = b.add(V.of(0, -0.03, -0.12));
+            r.capsule(w.apply(a), w.apply(b), 0.050, 0.044, COCK_TAIL);
+            r.capsule(w.apply(b), w.apply(c), 0.044, 0.014, COCK_TAIL);
+        } else {
+            V a = aft.add(V.of(0, 0.03 * k, -0.06 * k));
+            r.capsule(w.apply(a), w.apply(a.add(V.of(0, (goose ? 0.03 : 0.10) * k, -0.10 * k))), 0.055 * k, 0.022 * k, wing);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            if (flees) {
+                double up = frame == YARD_FLAPS ? 0.16 : -0.02;
+                V root = V.of(e * 0.08 * k, y + 0.09 * k, 0.03 * k), end = V.of(e * 0.33 * k, y + (0.10 + up) * k, -0.02 * k);
+                r.triangle(w.apply(root), w.apply(end), w.apply(root.add(V.of(0, -0.02, -0.17 * k))), wing);
+                r.capsule(w.apply(root), w.apply(end), 0.022 * k, 0.012 * k, wing);
+            } else {
+                r.ellipsoid(w.apply(V.of(e * 0.085 * k + roll, y + 0.045 * k, -0.02 * k)), w.apply(V.of(0.028 * k, 0, 0)),
+                        w.apply(V.of(0, 0.062 * k, 0)), w.apply(V.of(0, -0.02 * k, 0.12 * k)), wing);
+            }
+        }
+        // The neck: thrust out and drawn back with each step.
+        double bob = walks ? 0.03 * Math.cos(4 * Math.PI * ph) : 0, turn = frame == YARD_LOOKS ? 1.1 : 0;
+        V up = goose ? V.of(roll, flees ? 0.74 : 0.95, flees ? 0.46 : 0.27) : V.of(0, (cock ? 0.50 : 0.42), 0.17 + bob);
+        V down = goose ? V.of(0.02, 0.08, 0.48) : V.of(0.01, 0.07, 0.27 * k);
+        V head = up.lerp(down, low), look = V.of(Math.sin(turn), -0.10 - 0.9 * low, Math.cos(turn) * (1 - 0.4 * low)).norm();
+        if (goose) {
+            V bend = fore.lerp(head, 0.5).add(V.of(0, 0.02, 0.05));
+            r.capsule(w.apply(fore), w.apply(bend), 0.075, 0.042, body);
+            r.capsule(w.apply(bend), w.apply(head), 0.042, 0.038, body);
+            r.sphere(w.apply(head), 0.050, body);
+            r.capsule(w.apply(head.add(look, 0.03)), w.apply(head.add(look, 0.125)), 0.028, 0.014, GOOSE_BILL);
+        } else {
+            r.capsule(w.apply(fore.add(V.of(0, 0.03, 0))), w.apply(head), 0.072 * k, 0.040 * k, cock ? HACKLE : body);
+            r.sphere(w.apply(head), 0.044 * k, cock ? HACKLE : body);
+            r.capsule(w.apply(head.add(look, 0.03 * k)), w.apply(head.add(look, 0.080 * k)), 0.015 * k, 0.006 * k, SHANK);
+            double comb = cock ? 0.034 : 0.020;
+            r.capsule(w.apply(head.add(V.of(0, 0.045 * k, 0.015))), w.apply(head.add(V.of(0, 0.05 * k, -0.03))), comb, comb * 0.7, COMB);
+            r.sphere(w.apply(head.add(look, 0.035 * k).add(V.of(0, -0.045 * k, 0))), comb * 0.9, COMB);
+        }
+        V side = V.UP.cross(look).norm();
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(w.apply(head.add(look, 0.022).add(side, e * 0.036 * (goose ? 1.1 : k)).add(V.UP, 0.012)), 0.010, FOWL_EYE);
+        }
+    }
 }

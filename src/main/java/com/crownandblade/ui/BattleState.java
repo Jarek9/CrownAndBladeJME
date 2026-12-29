@@ -1613,6 +1613,13 @@ public class BattleState extends BaseAppState {
                         call[3] * (0.15f + 0.85f * (float) Math.sqrt(near)), panOf(call[1], call[2]));
             }
         }
+        for (float[] call : worldSprites.drainYardCalls()) {
+            float near = earshot(call[1], call[2]);
+            if (near > 0.02f) {
+                Sfx.play(call[0] == 0f ? Sfx.Cue.CLUCK : call[0] == 1f ? Sfx.Cue.HONK : Sfx.Cue.GRUNT, call[3] * near,
+                        panOf(call[1], call[2]));
+            }
+        }
         for (float[] at : birds.drainRings()) {
             if (earshot(at[0], at[1]) > 0f) {
                 ripples.splash(at[0], at[1], at[2]);

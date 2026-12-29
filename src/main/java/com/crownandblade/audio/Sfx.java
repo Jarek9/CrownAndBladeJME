@@ -96,7 +96,9 @@ public final class Sfx {
         /** Canvas shaken out and drawn tight, and a mallet on a peg. */
         CANVAS,
         /** A ram against a palisade: the boom of the trunk, and the stakes jumping in their holes. */
-        RAM
+        RAM,
+        /** The yard: a hen's clucking, a goose, a pig at its rooting. */
+        CLUCK, HONK, GRUNT
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -583,6 +585,9 @@ public final class Sfx {
             case RAVEN:
             case SCREE:
             case DUCK:
+            case CLUCK:
+            case HONK:
+            case GRUNT:
             case BITTERN:
             case STAG:
             case BOUGH:
@@ -667,6 +672,9 @@ public final class Sfx {
             case RAVEN:
             case SCREE:
             case DUCK:
+            case CLUCK:
+            case HONK:
+            case GRUNT:
             case BITTERN:
             case STAG:
             case BOUGH:
@@ -804,6 +812,12 @@ public final class Sfx {
                 return 0.13f;
             case DUCK:
                 return 0.12f;
+            case CLUCK:
+                return 0.07f;
+            case HONK:
+                return 0.10f;
+            case GRUNT:
+                return 0.09f;
             case BITTERN:
                 return 0.20f;
             case STAG:
@@ -1138,6 +1152,57 @@ public final class Sfx {
                 Synth.bandPass(grit, 2400, 0.8);
                 Synth.mix(s, grit, 0, 0.5);
                 Synth.reverb(s, 0.8, 0.45, 0.25, false);
+                return s;
+            }
+
+            case CLUCK: {
+                // Three or four short clucks and, at the end, one drawn out and raised.
+                int calls = 4 + take;
+                s = Synth.buffer(calls * 0.24 + 0.7);
+                double at = 0;
+                for (int k = 0; k < calls; k++) {
+                    boolean last = k == calls - 1;
+                    double size = last ? 0.24 : 0.055;
+                    float[] v = Synth.buffer(size + 0.02);
+                    Synth.voiced(v, 0, size, last ? 560 : 470 + 14 * (k % 2), new double[]{1.0, 0.7, 0.55, 0.35, 0.22, 0.12},
+                            last ? 17 : 0, last ? 0.03 : 0, last ? -0.18 : 0.22, last ? 6 : 22, 0.10, 0.5, 0.18, 0.9);
+                    Synth.mix(s, Synth.formants(v, new double[]{850, 1700, 2900}, new double[]{1.0, 0.7, 0.25}, 4.0), at, last ? 1.0 : 0.7);
+                    at += size + (last ? 0 : 0.10 + 0.05 * ((k + take) % 2));
+                }
+                Synth.lowPass(s, 3600);
+                Synth.reverb(s, 0.4, 0.6, 0.10, false);
+                return s;
+            }
+
+            case HONK: {
+                // Two or three brassy cries that break upward in the middle.
+                int calls = 2 + take % 2;
+                s = Synth.buffer(calls * 0.40 + 0.7);
+                for (int k = 0; k < calls; k++) {
+                    double size = 0.24 + 0.03 * ((k + take) % 2), f = 330 + 14 * take;
+                    float[] v = Synth.buffer(size + 0.02);
+                    Synth.voiced(v, 0, size * 0.42, f, new double[]{0.7, 1.0, 0.9, 0.75, 0.6, 0.45, 0.3, 0.2}, 0, 0, 0.05, 10, 0.10, 0.25, 0.16, 0.8);
+                    Synth.voiced(v, size * 0.36, size * 0.64, f * 1.5, new double[]{0.8, 1.0, 0.8, 0.6, 0.4, 0.25}, 0, 0, 0.06, 9, 0.08, 0.45, 0.14, 0.9);
+                    Synth.mix(s, Synth.formants(v, new double[]{700, 1350, 2700}, new double[]{0.9, 1.0, 0.35}, 4.5), k * 0.38, 1.0 - 0.15 * k);
+                }
+                Synth.lowPass(s, 3600);
+                Synth.reverb(s, 0.5, 0.55, 0.14, false);
+                return s;
+            }
+
+            case GRUNT: {
+                // Low and rough, two or three together, breath in every one.
+                int calls = 2 + take % 2;
+                s = Synth.buffer(calls * 0.30 + 0.6);
+                for (int k = 0; k < calls; k++) {
+                    double size = 0.13 + 0.04 * ((k + take) % 2);
+                    float[] v = Synth.buffer(size + 0.02);
+                    Synth.voiced(v, 0, size, 88 - 5 * k + 6 * take, new double[]{0.8, 1.0, 0.95, 0.85, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25},
+                            27, 0.07, 0.14, 10, 0.12, 0.45, 0.35, 1.0);
+                    Synth.mix(s, Synth.formants(v, new double[]{330, 780, 1500}, new double[]{1.0, 0.7, 0.3}, 3.5), k * (0.26 + 0.03 * take), 1.0 - 0.15 * k);
+                }
+                Synth.lowPass(s, 2200);
+                Synth.reverb(s, 0.35, 0.6, 0.08, false);
                 return s;
             }
 

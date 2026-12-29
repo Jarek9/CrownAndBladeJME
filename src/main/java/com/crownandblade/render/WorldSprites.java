@@ -860,6 +860,8 @@ public final class WorldSprites {
             }
             ColorRGBA cloth = villagerCloth(s.owner);
             if (near) {
+                yard(map, s, bands, cloth);
+                cloth = villagerCloth(s.owner);
                 afterDark(map, s, cloth, realTime);
             }
             for (Settlement.Villager v : s.villagers) {
@@ -1545,6 +1547,71 @@ public final class WorldSprites {
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
                         0.38f + 0.37f * hearth, 0.88f, 0f);
             }
+        }
+    }
+
+    private final Yard yard = new Yard();
+
+    /** Voices of the hens, geese and pigs since the last call: {0 hen, 1 goose or 2 pig, x, z, how loud}. */
+    public List<float[]> drainYardCalls() {
+        return yard.drainCalls();
+    }
+
+    /** Children and beasts about the square of a village in view. */
+    private void yard(BattleMap map, Settlement s, List<Warband> bands, ColorRGBA cloth) {
+        boolean stall = s.prosperity > 0.4f && s.alarm <= 0f && s.population() > 0;
+        Yard.Life l = yard.update(s, map, halted ? 0f : frameTime * Math.min(2f, pace), stall, night, Math.max(rain, snowFalls * 0.7f),
+                snowLies, bands, dogs);
+        for (int i = 0; i < l.children.size(); i++) {
+            Yard.Child c = l.children.get(i);
+            if (c.seen <= 0f) {
+                continue;
+            }
+            c.turned = Unit.turn(c.turned, c.facing, frameTime);
+            Sprites.FigureSheet sheet = sprites.figure(c.girl ? Figure.Body.GIRL : Figure.Body.BOY, Figure.Item.NONE);
+            Figure.Anim anim = Figure.Anim.IDLE;
+            float time = lastRealTime * 3f + c.look;
+            if (l.on && l.game == Yard.Game.RING) {
+                anim = Figure.Anim.RING;
+                time = (l.spin > 0f ? c.ran : -c.ran) * 9f + 8000f;
+            } else if (c.running) {
+                anim = Figure.Anim.RUN;
+                // Two steps of four fifths of his reach, and the flight between them.
+                time = c.ran * 8f / (2.35f * c.size);
+            } else if (c.moving) {
+                anim = Figure.Anim.WALK;
+                time = c.ran * Unit.FRAMES_PER_UNIT / (0.66f * c.size);
+            } else if (l.on && l.game == Yard.Game.BONES && i < 3) {
+                anim = Figure.Anim.SQUAT;
+                time = lastRealTime * 6f + i * 2.7f;
+            } else if (l.on && l.game == Yard.Game.HENS && i == 0) {
+                anim = Figure.Anim.SCATTER;
+                time = lastRealTime * 4.5f;
+            } else if (l.on && l.game == Yard.Game.WATCH && (c.look & 1) == 0 && ((int) (lastRealTime * 0.4f) + c.look) % 4 == 0) {
+                anim = Figure.Anim.WAVE;
+                time = lastRealTime * 9f;
+            }
+            batch.add(sheet.frame(anim, Unit.heading(c.turned, c.facing), time), c.x, map.elevationAt(c.x, c.z), c.z,
+                    FIGURE_SCALE * c.size, fade(tint(cloth, c.look), c.seen), LIFT_FIGURE * 0.7f);
+        }
+        for (Yard.Bird b : l.birds) {
+            if (b.seen <= 0f) {
+                continue;
+            }
+            b.turned = Unit.turn(b.turned, b.facing, frameTime);
+            int beat = (int) (lastRealTime * 5f + b.phase);
+            int f = b.fright > 0f && b.moving ? Animals.YARD_FLAPS + ((int) (lastRealTime * 16f + b.phase) & 1)
+                    : b.moving ? (int) (b.walked * (b.kind == Animals.Poultry.GOOSE ? 11f : 17f)) % Animals.YARD_WALK
+                    : b.pecks ? Animals.YARD_PECK + (beat & 3) : (beat / 7 & 1) == 0 ? Animals.YARD_STANDS : Animals.YARD_LOOKS;
+            batch.add(sprites.poultry(b.kind, Unit.heading(b.turned, b.facing), f), b.x, map.elevationAt(b.x, b.z), b.z, b.size * 1.15f,
+                    1f, 1f, 1f, b.seen, LIFT_FIGURE * 0.5f);
+        }
+        for (Yard.Pig p : l.pigs) {
+            p.turned = Unit.turn(p.turned, p.facing, frameTime);
+            p.posture.update(frameTime, p.moving, false, (p.walked - p.drawn) * 13f / p.size, p.rests && !p.moving, 0.7f);
+            p.drawn = p.walked;
+            batch.add(sprites.pig(animOf(p.posture), Unit.heading(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
+                    1.45f * p.size, 1f, 1f, 1f, 1f, LIFT_FIGURE);
         }
     }
 

@@ -18,7 +18,9 @@ public final class Figure {
     public enum Body {
         MAN(1.00), WOMAN(0.95), SOLDIER(1.04), CAPTAIN(1.16),
         /** A soldier in a wool cloak from the villages' flocks. */
-        CLOAKED(1.04);
+        CLOAKED(1.04),
+        /** Children of the village, dressed as their elders. */
+        BOY(0.66), GIRL(0.64);
 
         public final double scale;
 
@@ -73,7 +75,9 @@ public final class Figure {
         /** Struck in the body, and from behind; HIT snaps the head back. */
         BENT(8, 8), LURCH(8, 8),
         /** Spun round and down on his left side or his right. */
-        DEATH_LEFT(14, 8), DEATH_RIGHT(14, 8);
+        DEATH_LEFT(13, 8), DEATH_RIGHT(13, 8),
+        /** Children at play: running, dancing sideways hand in hand, squatting over a game, feeding hens, waving. */
+        RUN(12, 8), RING(10, 8), SQUAT(6, 8), SCATTER(12, 8), WAVE(6, 8);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -703,6 +707,16 @@ public final class Figure {
                 return bent(item, t);
             case LURCH:
                 return lurch(item, t);
+            case RUN:
+                return run(t);
+            case RING:
+                return ring(t);
+            case SQUAT:
+                return squat(t);
+            case SCATTER:
+                return scatter(t);
+            case WAVE:
+                return wave(t);
             case ROW:
                 return row(t);
             case ANGLE:
@@ -940,6 +954,84 @@ public final class Figure {
         } else {
             restItem(p, item, Math.sin(ph));
         }
+        return p;
+    }
+
+    /** A child at a run: off the ground between steps, heels flying up behind, elbows going. */
+    private static Pose run(double t) {
+        Pose p = new Pose();
+        V[] foot = new V[2];
+        double[] ahead = new double[2];
+        for (int i = 0; i < 2; i++) {
+            double u = t + i * 0.5;
+            u -= Math.floor(u);
+            double z, y = 0.06;
+            if (u < 0.36) {
+                z = 0.40 - 0.80 * u / 0.36;
+            } else {
+                double k = (u - 0.36) / 0.64;
+                z = -0.40 + 0.80 * ease(k);
+                y += 0.34 * Math.sin(Math.PI * Math.pow(k, 0.75));
+            }
+            ahead[i] = z / 0.40;
+            foot[i] = V.of(i == 0 ? 0.08 : -0.08, y, z);
+        }
+        p.footL = foot[0];
+        p.footR = foot[1];
+        p.pelvis = V.of(0, 0.87 + 0.04 * Math.cos(4 * Math.PI * (t - 0.43)), 0.04);
+        p.lean = 0.24;
+        p.headPitch = -0.12;
+        p.twist = 0.12 * (ahead[0] - ahead[1]);
+        p.handL = V.of(0.24, 1.06 + 0.12 * Math.max(0, ahead[1]), 0.12 + 0.28 * ahead[1]);
+        p.handR = V.of(-0.24, 1.06 + 0.12 * Math.max(0, ahead[0]), 0.12 + 0.28 * ahead[0]);
+        return p;
+    }
+
+    /** Hand in hand in a ring, sideways to the left: a step apart, a step together, with a hop in it. */
+    private static Pose ring(double t) {
+        Pose p = new Pose();
+        double open = 0.5 - 0.5 * Math.cos(2 * Math.PI * t), hop = Math.abs(Math.sin(2 * Math.PI * t));
+        p.footL = V.of(0.07 + 0.17 * open, 0.06 + (t < 0.5 ? 0.12 * hop : 0), 0.02);
+        p.footR = V.of(-0.07 - 0.17 * open, 0.06 + (t < 0.5 ? 0 : 0.12 * hop), 0.02);
+        p.pelvis = V.of(0, 0.87 + 0.04 * hop, 0);
+        p.lean = -0.04;
+        p.headPitch = -0.06;
+        p.handL = V.of(0.50, 1.10 + 0.05 * hop, 0.10);
+        p.handR = V.of(-0.50, 1.10 + 0.05 * hop, 0.10);
+        return p;
+    }
+
+    /** Down on the heels over knucklebones: one hand on a knee, the other tossing and catching. */
+    private static Pose squat(double t) {
+        Pose p = new Pose();
+        double toss = Math.max(0, Math.sin(2 * Math.PI * t));
+        p.pelvis = V.of(0, 0.32, -0.10);
+        p.lean = 0.52;
+        p.headPitch = 0.14 - 0.30 * toss;
+        p.footL = V.of(0.15, 0.06, 0.12);
+        p.footR = V.of(-0.15, 0.06, 0.04);
+        p.handL = V.of(0.18, 0.46, 0.26);
+        p.handR = V.of(-0.10, 0.20 + 0.34 * toss, 0.46);
+        return p;
+    }
+
+    /** A fold of the apron held up in one hand, grain taken from it and thrown out in a sweep. */
+    private static Pose scatter(double t) {
+        Pose p = idle(Item.NONE, t);
+        double dip = ease(t / 0.22) * (1 - ease((t - 0.34) / 0.16)), out = ease((t - 0.36) / 0.18) * (1 - ease((t - 0.70) / 0.28));
+        p.handL = V.of(0.08, 0.92, 0.26);
+        p.handR = V.of(-0.24, 0.78, 0.10).lerp(V.of(-0.02, 0.92, 0.27), dip).lerp(V.of(-0.42, 0.98, 0.42), out);
+        p.twist = 0.12 * dip - 0.26 * out;
+        p.lean = 0.08 + 0.12 * out;
+        p.headPitch = 0.16;
+        return p;
+    }
+
+    private static Pose wave(double t) {
+        Pose p = idle(Item.NONE, t);
+        p.handR = V.of(-0.30 + 0.12 * Math.sin(2 * Math.PI * t), 1.82, 0.10);
+        p.headPitch = -0.10;
+        p.pelvis = p.pelvis.add(V.of(0, 0.02 * Math.abs(Math.sin(2 * Math.PI * t)), 0));
         return p;
     }
 
@@ -1924,7 +2016,10 @@ public final class Figure {
     // ------------------------------------------------------------ dressing
 
     private void render(Body body, Item item, Pose p, int variant) {
-        boolean woman = body == Body.WOMAN;
+        boolean child = body == Body.BOY || body == Body.GIRL;
+        boolean woman = body == Body.WOMAN || body == Body.GIRL;
+        // A child's head is large for the rest of him.
+        double hk = child ? 1.30 : 1;
         boolean armoured = body == Body.SOLDIER || body == Body.CAPTAIN || body == Body.CLOAKED;
 
         if (p.pool > 0) {
@@ -1956,7 +2051,7 @@ public final class Figure {
         V shoulderL = pelvis.add(torso(V.of(0.185, 0.43, 0), p.lean, p.twist));
         V shoulderR = pelvis.add(torso(V.of(-0.185, 0.43, 0), p.lean, p.twist));
         V neck = pelvis.add(torso(V.of(0, 0.52, 0.01), p.lean, p.twist));
-        V head = pelvis.add(torso(V.of(0, 0.665, 0.015), p.lean + p.headPitch, p.twist * 0.5));
+        V head = pelvis.add(torso(V.of(0, 0.665 + 0.10 * (hk - 1), 0.015), p.lean + p.headPitch, p.twist * 0.5));
         V up = torso(V.of(0, 1, 0), p.lean, p.twist);
         V side = torso(V.of(1, 0, 0), p.lean, p.twist);
         V front = torso(V.of(0, 0, 1), p.lean, p.twist);
@@ -2087,14 +2182,14 @@ public final class Figure {
             // A mail coif round the neck, under the helmet.
             ell(neck.add(up.mul(0.01)), side.mul(0.085), up.mul(0.05), front.mul(0.085), MAIL);
         }
-        ball(head, 0.105, SKIN);
+        ball(head, 0.105 * hk, SKIN);
         // A face, so a head reads as a head and shows which way it looks:
         // ears, a nose, two dark eyes under the brow.
-        ball(head.add(side, 0.100).add(up, -0.005), 0.024, SKIN.shade(0.9));
-        ball(head.add(side, -0.100).add(up, -0.005), 0.024, SKIN.shade(0.9));
-        ball(head.add(front, 0.102).add(up, -0.018), 0.022, SKIN.shade(0.94));
-        ball(head.add(front, 0.088).add(up, 0.018).add(side, 0.038), 0.013, EYE);
-        ball(head.add(front, 0.088).add(up, 0.018).add(side, -0.038), 0.013, EYE);
+        ball(head.add(side, 0.100 * hk).add(up, -0.005), 0.024 * hk, SKIN.shade(0.9));
+        ball(head.add(side, -0.100 * hk).add(up, -0.005), 0.024 * hk, SKIN.shade(0.9));
+        ball(head.add(front, 0.102 * hk).add(up, -0.018), 0.022, SKIN.shade(0.94));
+        ball(head.add(front, 0.088 * hk).add(up, 0.018).add(side, 0.038 * hk), 0.013 * hk, EYE);
+        ball(head.add(front, 0.088 * hk).add(up, 0.018).add(side, -0.038 * hk), 0.013 * hk, EYE);
         if (body == Body.MAN && variant % 3 == 1) {
             // Some men are bearded.
             ell(head.add(front, 0.065).add(up, -0.062), side.mul(0.072), up.mul(0.052), front.mul(0.045),
@@ -2183,6 +2278,19 @@ public final class Figure {
                 V base = head.add(up.mul(0.13));
                 cap(base, base.add(up.mul(0.10)).add(front, -0.16), 0.05, 0.035, PLUME);
                 cap(base.add(front, -0.05), base.add(up.mul(0.04)).add(front, -0.26), 0.04, 0.02, PLUME);
+                break;
+            }
+            case BOY:
+                ell(head.add(up.mul(0.045)).add(front, -0.028), side.mul(0.145), up.mul(0.112), front.mul(0.143), HAIR_FAIR);
+                break;
+            case GIRL: {
+                // Bareheaded, two plaits down her back.
+                ell(head.add(up.mul(0.045)).add(front, -0.030), side.mul(0.146), up.mul(0.112), front.mul(0.144), HAIR_DARK);
+                for (int e = -1; e <= 1; e += 2) {
+                    V root = head.add(side, 0.105 * e).add(front, -0.09).add(up, -0.05);
+                    cap(root, root.add(up.mul(-0.24)).add(side, 0.03 * e).add(front, -0.03), 0.036, 0.024, HAIR_DARK);
+                    ball(root.add(up.mul(-0.26)).add(side, 0.03 * e).add(front, -0.03), 0.028, SCARF);
+                }
                 break;
             }
             case MAN:

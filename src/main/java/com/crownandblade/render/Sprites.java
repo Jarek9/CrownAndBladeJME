@@ -456,6 +456,15 @@ public final class Sprites {
         return sheets.get("bird")[(((crow ? 2 : 0) + (flying ? 1 : 0)) * 8 + (direction & 7)) * Animals.BIRD_STRIDE + f];
     }
 
+    /** A bird of the yard; the frames are described in {@link Animals#poultry}. */
+    public Frame poultry(Animals.Poultry kind, int direction, int frame) {
+        return sheets.get("poultry")[(kind.ordinal() * 8 + (direction & 7)) * Animals.YARD_FRAMES + frame];
+    }
+
+    public Frame pig(Animals.Anim anim, int direction, float time) {
+        return sheets.get("pig")[beast(anim.ordinal(), anim, direction, time)];
+    }
+
     /** A gull, a duck or an eagle; the frames are described in {@link Animals#fowl}. */
     public Frame fowl(Animals.Fowl kind, int direction, int frame) {
         return sheets.get("fowl")[(kind.ordinal() * 8 + (direction & 7)) * Animals.FOWL_FRAMES + frame];
@@ -606,7 +615,8 @@ public final class Sprites {
         /** People and beasts take the contour and the harder light. */
         boolean living() {
             return key.startsWith("fig:") || key.equals("sheep") || key.equals("wolf") || key.equals("dog") || key.equals("litter") || key.equals("horse") || key.equals("rider")
-                    || key.equals("mule") || key.equals("draught") || key.equals("cart") || key.equals("deer") || key.equals("roar");
+                    || key.equals("mule") || key.equals("draught") || key.equals("cart") || key.equals("deer") || key.equals("roar")
+                    || key.equals("pig") || key.equals("poultry");
         }
 
         /**
@@ -762,6 +772,8 @@ public final class Sprites {
         Figure.Anim.BENT, Figure.Anim.LURCH, Figure.Anim.DEATH_LEFT, Figure.Anim.DEATH_RIGHT};
     private static final Figure.Anim[] STRUCK_ANIMS = {Figure.Anim.BENT, Figure.Anim.LURCH, Figure.Anim.DEATH_LEFT,
         Figure.Anim.DEATH_RIGHT};
+    private static final Figure.Anim[] CHILD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.RUN, Figure.Anim.RING,
+        Figure.Anim.SQUAT, Figure.Anim.SCATTER, Figure.Anim.WAVE};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -825,6 +837,8 @@ public final class Sprites {
         planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, CLIMB_ONLY);
         planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, BENCH_ANIMS);
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
+        planFigure(jobs, Figure.Body.BOY, Figure.Item.NONE, CHILD_ANIMS);
+        planFigure(jobs, Figure.Body.GIRL, Figure.Item.NONE, CHILD_ANIMS);
     }
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
@@ -1061,6 +1075,22 @@ public final class Sprites {
                     jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.4, 1.5, FIGURE_SCALE,
                             r -> Animals.wolf(r, anim, fr, d)));
                 }
+            }
+        }
+        for (Animals.Poultry kind : Animals.Poultry.values()) {
+            boolean goose = kind == Animals.Poultry.GOOSE;
+            for (int i = 0; i < 8 * Animals.YARD_FRAMES; i++) {
+                final int dir = i / Animals.YARD_FRAMES, fr = i % Animals.YARD_FRAMES;
+                jobs.add(new Job("poultry", kind.ordinal() * 8 * Animals.YARD_FRAMES + i, goose ? 0.85 : 0.6, goose ? 1.3 : 0.8,
+                        FIGURE_SCALE, r -> Animals.poultry(r, kind, fr, dir)));
+            }
+        }
+        for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE, Animals.Anim.DOWN,
+            Animals.Anim.LIE}) {
+            for (int i = 0; i < 8 * anim.frames; i++) {
+                final int dir = i / anim.frames, fr = i % anim.frames;
+                jobs.add(new Job("pig", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + fr, 1.0, 1.0, FIGURE_SCALE,
+                        r -> Animals.pig(r, anim, fr, dir)));
             }
         }
         for (Animals.Fowl kind : Animals.Fowl.values()) {
