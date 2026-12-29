@@ -79,7 +79,7 @@ public final class Sprites {
                 LOG.log(Level.WARNING, "Not a number: -Dsprites.figures={0}", asked);
             }
         }
-        return Runtime.getRuntime().maxMemory() >= 2_800L << 20 ? 64.0 : 36.0;
+        return Runtime.getRuntime().maxMemory() >= 3_300L << 20 ? 64.0 : 36.0;
     }
 
     /** Width of the dark contour round people and animals, in atlas pixels: finer than it was on the coarse ones. */
@@ -291,6 +291,9 @@ public final class Sprites {
 
     private FigureSheet findFigure(Figure.Body body, Figure.Item item) {
         FigureSheet s = figures.get(body + ":" + item);
+        if (s == null) {
+            s = figures.get(body.plain() + ":" + item);
+        }
         if (s == null) {
             s = figures.get(Figure.Body.MAN + ":" + item);
         }
@@ -892,8 +895,8 @@ public final class Sprites {
     private static final Figure.Anim[] TUMBLE_ANIMS = {Figure.Anim.TUMBLE_LEFT, Figure.Anim.TUMBLE_RIGHT};
     private static final Figure.Anim[] CHILD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.RUN, Figure.Anim.RING,
         Figure.Anim.SQUAT, Figure.Anim.SCATTER, Figure.Anim.WAVE};
-    /** With his basket he looks as a fisher does with his, and is drawn from that sheet. */
-    private static final Figure.Anim[] SHEPHERD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.RISE, Figure.Anim.LEAN, Figure.Anim.LEAN_IN, Figure.Anim.WHISTLE, Figure.Anim.PIPING,
+    private static final Figure.Anim[] SHEPHERD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.CARRY, Figure.Anim.DEATH,
+        Figure.Anim.LIFT, Figure.Anim.RISE, Figure.Anim.LEAN, Figure.Anim.LEAN_IN, Figure.Anim.WHISTLE, Figure.Anim.PIPING,
         Figure.Anim.PIPE_UP};
     private static final Figure.Anim[] BOAT_ANIMS = {Figure.Anim.HAUL, Figure.Anim.STOW, Figure.Anim.LET_GO, Figure.Anim.SWIG};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
@@ -911,6 +914,19 @@ public final class Sprites {
             }
             for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.ROD, Figure.Item.KNIFE, Figure.Item.BOW}) {
                 planFigure(jobs, body, item, LIFT_ONLY);
+            }
+        }
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
+            // The commonest work only; for the rest, and under arms, they look as the others do.
+            planFigure(jobs, body, Figure.Item.NONE, new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.SIT});
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
+                planFigure(jobs, body, item, TOOL_ANIMS);
+                planFigure(jobs, body, item, ROUND_WORK);
+                planFigure(jobs, body, item, LIFT_ONLY);
+            }
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.SCYTHE, Figure.Item.FLAIL}) {
+                planFigure(jobs, body, item, WORK_ONLY);
+                planFigure(jobs, body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
             }
         }
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};

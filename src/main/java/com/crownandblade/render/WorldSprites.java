@@ -175,6 +175,14 @@ public final class WorldSprites {
     /** A merchant from beyond the region dresses like nobody in it: a dyed madder red. */
     public static final ColorRGBA PEDLAR_CLOTH = new ColorRGBA(0.62f, 0.22f, 0.18f, 1f);
 
+    /** Every other villager is of the other look; under arms, or with work done by few, he is not told apart (Sprites). */
+    private static Figure.Body lookOf(Settlement.Villager v) {
+        boolean other = (v.variant & 1) == 1 && !v.militia;
+        return v.female ? other ? Figure.Body.MAID : Figure.Body.WOMAN : other ? Figure.Body.NEIGHBOUR : Figure.Body.MAN;
+    }
+
+    private static final Figure.Body[] FOLK = {Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID};
+
     /** The frame a unit shows right now. */
     public Frame frameOf(Unit u) {
         if (u instanceof Warband.Captain && ((Warband.Captain) u).mounted()) {
@@ -192,7 +200,7 @@ public final class WorldSprites {
         Figure.Item item;
         if (u instanceof Settlement.Villager) {
             Settlement.Villager v = (Settlement.Villager) u;
-            body = v.female ? Figure.Body.WOMAN : Figure.Body.MAN;
+            body = lookOf(v);
             item = v.militia ? itemOf(v.weapon)
                     // Empty-handed: his load is in the cart.
                     : v.cart != null ? Figure.Item.NONE
@@ -271,9 +279,6 @@ public final class WorldSprites {
                 return f;
             }
         }
-        if (act == Unit.Act.CARRY && item == Figure.Item.CROOK) {
-            sheet = sprites.figure(body, Figure.Item.ROD);
-        }
         return sheet.frame(ANIM[act.ordinal()],
                 Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
     }
@@ -290,7 +295,7 @@ public final class WorldSprites {
             // An orchard picker goes home as a farmer does, with a sack.
             Figure.Item with = v.picking ? Figure.Item.HOE : v.job == Settlement.Job.HUNTER
                     ? v.weapon == Settlement.Weapon.BOW ? Figure.Item.BOW : Figure.Item.KNIFE : toolOf(v.job);
-            Sprites.FigureSheet up = sprites.figure(body, with == Figure.Item.CROOK ? Figure.Item.ROD : with);
+            Sprites.FigureSheet up = sprites.figure(body, with);
             if (up.has(Figure.Anim.LIFT)) {
                 float k = v.hoistUp ? 1f - v.hoist : v.hoist;
                 return up.frame(Figure.Anim.LIFT, dir, Math.min(0.999f, k) * Figure.Anim.LIFT.cycle);
@@ -1810,7 +1815,7 @@ public final class WorldSprites {
                 if (here <= 0f) {
                     continue;
                 }
-                Figure.Body body = (i + seed & 1) == 0 ? Figure.Body.MAN : Figure.Body.WOMAN;
+                Figure.Body body = FOLK[i + seed & 3];
                 batch.add(sprites.figure(body, Figure.Item.NONE).frame(Figure.Anim.SIT,
                                 Unit.direction(w.fireX - x, w.fireZ - z), realTime * 1.1f + i * 1.3f),
                         x, map.elevationAt(x, z), z, FIGURE_SCALE, fade(tint(cloth, (byte) (i * 5 + seed)), here), LIFT_FIGURE);

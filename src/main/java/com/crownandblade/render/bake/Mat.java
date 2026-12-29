@@ -61,6 +61,24 @@ public final class Mat {
                 return 1 + 0.24 * Math.sin(u * 130 + 2.2 * Math.sin(v * 22)) + 0.10 * Math.sin(v * 60 + u * 25);
             }
         },
+        /** Straw, rushes, withies: over one and under the next. */
+        WOVEN {
+            @Override
+            double at(double u, double v) {
+                double a = u / 0.050, b = v / 0.030;
+                double x = a - Math.floor(a), y = b - Math.floor(b);
+                boolean over = ((long) Math.floor(a) + (long) Math.floor(b) & 1) == 0;
+                double across = Math.abs((over ? y : x) - 0.5) * 2;
+                return (over ? 1.16 : 0.90) - 0.42 * across * across;
+            }
+        },
+        /** A fleece, in curls. */
+        FLEECE {
+            @Override
+            double at(double u, double v) {
+                return 1 + 0.17 * Math.sin(u * 88 + 2.4 * Math.sin(v * 51)) * Math.sin(v * 93 + 2.1 * Math.sin(u * 47));
+            }
+        },
         /** Leather: scuffed and creased. */
         HIDE {
             @Override
