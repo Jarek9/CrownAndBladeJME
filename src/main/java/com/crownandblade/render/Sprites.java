@@ -143,8 +143,9 @@ public final class Sprites {
             // Written on the side: the game can go on with what it has. The
             // lists are copied, since the pages leave them for the card.
             Sprites made = s;
-            List<byte[]> colour = new ArrayList<>(s.pages), aux = new ArrayList<>(s.auxPages);
-            Thread save = new Thread(() -> made.save(cache, key, colour, aux), "sprites-save");
+            List<byte[]> colour = new ArrayList<>(s.pages), aux = new ArrayList<>(s.auxPages),
+                    shade = new ArrayList<>(s.shadowPages);
+            Thread save = new Thread(() -> made.save(cache, key, colour, aux, shade), "sprites-save");
             // Not cut short when the game is closed: the next start needs it.
             save.setDaemon(false);
             save.setPriority(Thread.NORM_PRIORITY);
@@ -240,11 +241,15 @@ public final class Sprites {
     private final Map<String, Frame[]> sheets = new HashMap<>();
     /**
      * The pages as the card reads them (BlockCodec), bottom row first, every
-     * mip level after the last: colour with coverage, and the two masks.
+     * mip level after the last: colour with coverage, and where the faction
+     * colour or the snow goes.
      */
     private final List<byte[]> pages = new ArrayList<>();
     private final List<byte[]> auxPages = new ArrayList<>();
     private final List<Integer> pageHeights = new ArrayList<>();
+    /** The shadows, one mask at half the size. */
+    private final List<byte[]> shadowPages = new ArrayList<>();
+    private final List<Integer> shadowHeights = new ArrayList<>();
     private int frameCount;
 
     private Material[] bodyMaterials;
@@ -609,6 +614,10 @@ public final class Sprites {
         int[] argb;
         byte[] team, shadow;
         double originX, originY;
+        /** The shadow at half the size: its measure, and the anchor from its corner in pixels of the full one. */
+        int sw, sh;
+        double shadowX, shadowY;
+        int shadowPage = -1, atX, atY;
         int hitX0, hitX1, hitY0, hitY1;
         Frame frame;
 
@@ -640,7 +649,6 @@ public final class Sprites {
         void empty() {
             argb = null;
             team = null;
-            shadow = null;
         }
 
         /** Roughly how long it takes to draw, in no particular unit. */
@@ -667,17 +675,25 @@ public final class Sprites {
             byte[] s = new byte[full.length];
             r.resolve(full, t, s);
             // Tight crop: the canvas is generous, the content is not.
+            // Body and shadow part here: a shadow is as broad again as the
+            // man, and together they were mostly empty corners.
             int x0 = r.width, y0 = r.height, x1 = -1, y1 = -1;
             int bx0 = r.width, by0 = r.height, bx1 = -1, by1 = -1;
+            int sx0 = r.width, sy0 = r.height, sx1 = -1, sy1 = -1;
             for (int y = 0; y < r.height; y++) {
                 for (int x = 0; x < r.width; x++) {
                     int i = y * r.width + x;
-                    boolean body = (full[i] >>> 24) > 0;
-                    if (body || s[i] != 0) {
+                    if ((full[i] >>> 24) > 0) {
                         x0 = Math.min(x0, x);
                         y0 = Math.min(y0, y);
                         x1 = Math.max(x1, x);
                         y1 = Math.max(y1, y);
+                    }
+                    if (s[i] != 0) {
+                        sx0 = Math.min(sx0, x);
+                        sy0 = Math.min(sy0, y);
+                        sx1 = Math.max(sx1, x);
+                        sy1 = Math.max(sy1, y);
                     }
                     if ((full[i] >>> 24) >= 128) {
                         bx0 = Math.min(bx0, x);
@@ -701,11 +717,27 @@ public final class Sprites {
             h = y1 - y0 + 1;
             argb = new int[w * h];
             team = new byte[w * h];
-            shadow = new byte[w * h];
             for (int y = 0; y < h; y++) {
                 System.arraycopy(full, (y + y0) * r.width + x0, argb, y * w, w);
                 System.arraycopy(t, (y + y0) * r.width + x0, team, y * w, w);
-                System.arraycopy(s, (y + y0) * r.width + x0, shadow, y * w, w);
+            }
+            if (sx1 >= 0) {
+                // Of one colour and seen lying on the ground: at half the size only its edge is a little softer.
+                sw = (sx1 - sx0) / 2 + 1;
+                sh = (sy1 - sy0) / 2 + 1;
+                shadow = new byte[sw * sh];
+                for (int y = 0; y < sh; y++) {
+                    for (int x = 0; x < sw; x++) {
+                        int sum = 0;
+                        for (int k = 0; k < 4; k++) {
+                            int px = sx0 + x * 2 + (k & 1), py = sy0 + y * 2 + (k >> 1);
+                            sum += px < r.width && py < r.height ? s[py * r.width + px] & 255 : 0;
+                        }
+                        shadow[y * sw + x] = (byte) (sum + 2 >> 2);
+                    }
+                }
+                shadowX = r.originX - sx0;
+                shadowY = r.originY - sy0;
             }
             originX = r.originX - x0;
             originY = r.originY - y0;
@@ -1226,7 +1258,7 @@ public final class Sprites {
             Job twin = null;
             for (Job o : alike) {
                 if (o.w == j.w && o.h == j.h && java.util.Arrays.equals(o.argb, j.argb)
-                        && java.util.Arrays.equals(o.team, j.team) && java.util.Arrays.equals(o.shadow, j.shadow)) {
+                        && java.util.Arrays.equals(o.team, j.team)) {
                     twin = o;
                     break;
                 }
@@ -1249,7 +1281,7 @@ public final class Sprites {
                     seal(colour, aux, Math.min(PAGE, y + shelf), (float) (before / all));
                 }
                 colour = new int[PAGE * PAGE];
-                aux = new byte[PAGE * PAGE * 2];
+                aux = new byte[PAGE * PAGE];
                 page++;
                 x = 0;
                 y = 0;
@@ -1258,14 +1290,9 @@ public final class Sprites {
             int ox = x + pad, oy = y + pad;
             for (int row = 0; row < j.h; row++) {
                 System.arraycopy(j.argb, row * j.w, colour, (oy + row) * PAGE + ox, j.w);
-                for (int col = 0; col < j.w; col++) {
-                    int src = row * j.w + col;
-                    int dst = ((oy + row) * PAGE + ox + col) * 2;
-                    aux[dst] = j.team[src];
-                    aux[dst + 1] = j.shadow[src];
-                }
+                System.arraycopy(j.team, row * j.w, aux, (oy + row) * PAGE + ox, j.w);
             }
-            j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, null);
             x += w;
             shelf = Math.max(shelf, h);
         }
@@ -1273,6 +1300,76 @@ public final class Sprites {
             j.empty();
         }
         seal(colour, aux, Math.min(PAGE, y + shelf), 1f);
+        packShadows(jobs);
+    }
+
+    /** Room round a shadow, in its own half-size pixels. */
+    private static final int PAD_SHADOW = 2;
+
+    /** The shadows on pages of their own, equal ones once: a man casts much the same one whatever he wears. */
+    private void packShadows(List<Job> jobs) {
+        List<Job> order = new ArrayList<>();
+        for (Job j : jobs) {
+            if (j.shadow != null) {
+                order.add(j);
+            }
+        }
+        order.sort(Comparator.comparingInt((Job j) -> -j.sh).thenComparingInt(j -> -j.sw));
+        Map<Long, List<Job>> kept = new HashMap<>();
+        byte[] page = new byte[PAGE * PAGE];
+        int x = 0, y = 0, shelf = 0;
+        for (Job j : order) {
+            List<Job> alike = kept.computeIfAbsent(31L * java.util.Arrays.hashCode(j.shadow) + j.sw, k -> new ArrayList<>(1));
+            Job twin = null;
+            for (Job o : alike) {
+                if (o.sw == j.sw && o.sh == j.sh && java.util.Arrays.equals(o.shadow, j.shadow)) {
+                    twin = o;
+                    break;
+                }
+            }
+            if (twin != null) {
+                j.shadowPage = twin.shadowPage;
+                j.atX = twin.atX;
+                j.atY = twin.atY;
+                continue;
+            }
+            alike.add(j);
+            int w = j.sw + PAD_SHADOW * 2, h = j.sh + PAD_SHADOW * 2;
+            if (x + w > PAGE) {
+                x = 0;
+                y += shelf;
+                shelf = 0;
+            }
+            if (y + h > PAGE) {
+                sealShadows(page, y + shelf);
+                page = new byte[PAGE * PAGE];
+                x = 0;
+                y = 0;
+                shelf = 0;
+            }
+            j.shadowPage = shadowPages.size();
+            j.atX = x + PAD_SHADOW;
+            j.atY = y + PAD_SHADOW;
+            for (int row = 0; row < j.sh; row++) {
+                System.arraycopy(j.shadow, row * j.sw, page, (j.atY + row) * PAGE + j.atX, j.sw);
+            }
+            x += w;
+            shelf = Math.max(shelf, h);
+        }
+        for (Job j : order) {
+            j.shadow = null;
+        }
+        sealShadows(page, Math.max(4, y + shelf));
+    }
+
+    private void sealShadows(byte[] page, int height) {
+        int h = Math.min(PAGE, height + 3 & ~3);
+        byte[] a = new byte[PAGE * h];
+        for (int row = 0; row < h; row++) {
+            System.arraycopy(page, row * PAGE, a, (h - 1 - row) * PAGE, PAGE);
+        }
+        shadowHeights.add(h);
+        shadowPages.add(BlockCodec.packMask(a, PAGE, h));
     }
 
     /**
@@ -1286,17 +1383,17 @@ public final class Sprites {
         // Image rows run bottom-up in GL; the page is flipped so that v = 1
         // is its first row.
         int[] c = new int[PAGE * h];
-        byte[] a = new byte[PAGE * h * 2];
+        byte[] a = new byte[PAGE * h];
         for (int row = 0; row < height; row++) {
             System.arraycopy(colour, row * PAGE, c, (h - 1 - row) * PAGE, PAGE);
-            System.arraycopy(aux, row * PAGE * 2, a, (h - 1 - row) * PAGE * 2, PAGE * 2);
+            System.arraycopy(aux, row * PAGE, a, (h - 1 - row) * PAGE, PAGE);
         }
         float from = packing;
         java.util.concurrent.atomic.AtomicInteger rows = new java.util.concurrent.atomic.AtomicInteger();
         pages.add(BlockCodec.packColour(c, PAGE, h,
                 () -> packing = from + (share - from) * Math.min(1f, rows.incrementAndGet() * 4f / h)));
         packing = share;
-        auxPages.add(BlockCodec.packPair(a, PAGE, h));
+        auxPages.add(BlockCodec.packMask(a, PAGE, h));
     }
 
     /** Converts pixel rectangles to texture coordinates and world extents. */
@@ -1316,9 +1413,20 @@ public final class Sprites {
             float top = (float) (j.originY / s), bottom = (float) ((j.originY - j.h) / s);
             Frame f = new Frame(j.frame.page, u0, v0, u1, v1, left, right, bottom, top,
                     (float) ((j.hitX0 - j.originX) / s), (float) ((j.hitX1 - j.originX) / s),
-                    (float) ((j.originY - j.hitY1) / s), (float) ((j.originY - j.hitY0) / s), footOf(j.key));
+                    (float) ((j.originY - j.hitY1) / s), (float) ((j.originY - j.hitY0) / s), footOf(j.key),
+                    j.shadowPage, shadowOf(j));
             register(j.key, j.index, sizes.get(j.key), f);
         }
+    }
+
+    /** Where a shadow lies on its page and how far it goes from the anchor, as {@link Frame} takes it; null for none. */
+    private float[] shadowOf(Job j) {
+        if (j.shadowPage < 0) {
+            return null;
+        }
+        float pageH = shadowHeights.get(j.shadowPage), s = (float) j.scale;
+        return new float[]{j.atX / (float) PAGE, 1f - (j.atY + j.sh) / pageH, (j.atX + j.sw) / (float) PAGE, 1f - j.atY / pageH,
+            (float) (-j.shadowX / s), (float) ((j.sw * 2 - j.shadowX) / s), (float) ((j.shadowY - j.sh * 2) / s), (float) (j.shadowY / s)};
     }
 
     private final List<String> keys = new ArrayList<>();
@@ -1346,7 +1454,7 @@ public final class Sprites {
 
     // ---------------------------------------------------------------- cache
 
-    private static final int MAGIC = 0x434E4254;
+    private static final int MAGIC = 0x434E4255;
 
     /**
      * Identifies one version of everything that decides how sprites look.
@@ -1377,7 +1485,7 @@ public final class Sprites {
         return h ^ Double.doubleToLongBits(SCALE);
     }
 
-    private void save(File file, long key, List<byte[]> pages, List<byte[]> auxPages) {
+    private void save(File file, long key, List<byte[]> pages, List<byte[]> auxPages, List<byte[]> shadowPages) {
         if (key == 0L) {
             return;
         }
@@ -1395,6 +1503,12 @@ public final class Sprites {
                 out.write(pages.get(p));
                 out.write(auxPages.get(p));
             }
+            out.writeInt(shadowPages.size());
+            for (int p = 0; p < shadowPages.size(); p++) {
+                out.writeInt(shadowHeights.get(p));
+                out.writeInt(shadowPages.get(p).length);
+                out.write(shadowPages.get(p));
+            }
             out.writeInt(frames.size());
             for (int i = 0; i < frames.size(); i++) {
                 Frame f = frames.get(i);
@@ -1403,7 +1517,9 @@ public final class Sprites {
                 out.writeInt(slots.get(i)[1]);
                 out.writeInt(f.page);
                 float[] v = {f.u0, f.v0, f.u1, f.v1, f.left, f.right, f.bottom, f.top,
-                    f.hitLeft, f.hitRight, f.hitBottom, f.hitTop};
+                    f.hitLeft, f.hitRight, f.hitBottom, f.hitTop,
+                    f.su0, f.sv0, f.su1, f.sv1, f.shadowLeft, f.shadowRight, f.shadowBottom, f.shadowTop};
+                out.writeInt(f.shadowPage);
                 for (float x : v) {
                     out.writeFloat(x);
                 }
@@ -1437,11 +1553,18 @@ public final class Sprites {
                 int h = in.readInt();
                 byte[] colour = new byte[in.readInt()];
                 in.readFully(colour);
-                byte[] aux = new byte[colour.length];
+                byte[] aux = new byte[colour.length / 2];
                 in.readFully(aux);
                 s.pages.add(colour);
                 s.auxPages.add(aux);
                 s.pageHeights.add(h);
+            }
+            n = in.readInt();
+            for (int p = 0; p < n; p++) {
+                s.shadowHeights.add(in.readInt());
+                byte[] shade = new byte[in.readInt()];
+                in.readFully(shade);
+                s.shadowPages.add(shade);
             }
             int count = in.readInt();
             for (int i = 0; i < count; i++) {
@@ -1449,12 +1572,14 @@ public final class Sprites {
                 int index = in.readInt();
                 int size = in.readInt();
                 int page = in.readInt();
-                float[] v = new float[12];
-                for (int j = 0; j < 12; j++) {
+                int shadowPage = in.readInt();
+                float[] v = new float[20];
+                for (int j = 0; j < v.length; j++) {
                     v[j] = in.readFloat();
                 }
                 s.register(k, index, size, new Frame(page, v[0], v[1], v[2], v[3], v[4], v[5],
-                        v[6], v[7], v[8], v[9], v[10], v[11], footOf(k)));
+                        v[6], v[7], v[8], v[9], v[10], v[11], footOf(k), shadowPage,
+                        java.util.Arrays.copyOfRange(v, 12, 20)));
             }
             s.frameCount = count;
             return s;
@@ -1507,8 +1632,12 @@ public final class Sprites {
         return pages.size();
     }
 
+    public int shadowPageCount() {
+        return shadowPages.size();
+    }
+
     /**
-     * The material for one atlas page, created on first use on the render
+     * The material for one page of bodies, or of shadows, created on first use on the render
      * thread.
      */
     public Material material(AssetManager assets, int page, boolean shadow) {
@@ -1533,7 +1662,7 @@ public final class Sprites {
         }
         if (swayBodies == null || swayBodies.length < bodyMaterials.length) {
             swayBodies = new Material[bodyMaterials.length];
-            swayShadows = new Material[bodyMaterials.length];
+            swayShadows = new Material[shadowMaterials.length];
         }
         Material[] set = shadow ? swayShadows : swayBodies;
         if (set[page] == null) {
@@ -1727,37 +1856,33 @@ public final class Sprites {
     private void upload(AssetManager assets) {
         int n = pages.size();
         bodyMaterials = new Material[n];
-        shadowMaterials = new Material[n];
+        shadowMaterials = new Material[shadowPages.size()];
         for (int p = 0; p < n; p++) {
             int h = textureHeight(p);
             Texture2D ct, at;
             if (packed) {
                 int[] levels = BlockCodec.levelSizes(PAGE, h);
                 ct = texture(new Image(Image.Format.BC7_UNORM, PAGE, h, direct(pages.get(p)), levels, ColorSpace.Linear));
-                at = texture(new Image(Image.Format.RGTC2, PAGE, h, direct(auxPages.get(p)), levels.clone(), ColorSpace.Linear));
+                at = mask(auxPages.get(p), h);
             } else {
                 ByteBuffer cb = BufferUtils.createByteBuffer(PAGE * h * 4);
-                ByteBuffer ab = BufferUtils.createByteBuffer(PAGE * h * 2);
                 BlockCodec.unpackColour(pages.get(p), PAGE, h, cb);
-                BlockCodec.unpackPair(auxPages.get(p), PAGE, h, ab);
                 ct = texture(new Image(Image.Format.RGBA8, PAGE, h, cb, ColorSpace.Linear));
-                at = texture(new Image(Image.Format.Luminance8Alpha8, PAGE, h, ab, ColorSpace.Linear));
+                at = mask(auxPages.get(p), h);
             }
 
             Material body = new Material(assets, "MatDefs/Sprite.j3md");
             body.setVector2("Texel", new com.jme3.math.Vector2f(1f / PAGE, 1f / h));
             body.setTexture("ColorMap", ct);
             body.setTexture("AuxMap", at);
-            body.setBoolean("AuxPair", packed);
             body.setColor("Tint", ColorRGBA.White);
             body.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
             body.getAdditionalRenderState().setBlendMode(BlendMode.Off);
             bodyMaterials[p] = body;
-
+        }
+        for (int p = 0; p < shadowMaterials.length; p++) {
             Material shade = new Material(assets, "MatDefs/Sprite.j3md");
-            shade.setTexture("ColorMap", ct);
-            shade.setTexture("AuxMap", at);
-            shade.setBoolean("AuxPair", packed);
+            shade.setTexture("AuxMap", mask(shadowPages.get(p), shadowHeights.get(p)));
             shade.setBoolean("ShadowPass", true);
             shade.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
             shade.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
@@ -1767,6 +1892,17 @@ public final class Sprites {
         // The CPU copies are no longer needed once the images own the data.
         pages.replaceAll(a -> new byte[0]);
         auxPages.replaceAll(a -> new byte[0]);
+        shadowPages.replaceAll(a -> new byte[0]);
+    }
+
+    /** A page of one mask, read as red either way. */
+    private Texture2D mask(byte[] page, int h) {
+        if (packed) {
+            return texture(new Image(Image.Format.RGTC1, PAGE, h, direct(page), BlockCodec.maskSizes(PAGE, h), ColorSpace.Linear));
+        }
+        ByteBuffer b = BufferUtils.createByteBuffer(PAGE * h);
+        BlockCodec.unpackMask(page, PAGE, h, b);
+        return texture(new Image(Image.Format.Luminance8, PAGE, h, b, ColorSpace.Linear));
     }
 
     private static Texture2D texture(Image image) {

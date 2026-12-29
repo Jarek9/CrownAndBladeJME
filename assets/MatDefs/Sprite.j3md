@@ -8,8 +8,6 @@ MaterialDef CnbSprite {
         // How shadows fall: length, turn, darkness; and how much brighter fire is drawn (render.Daylight).
         Vector4 Sun : 1.0 0.0 1.0 0.0
         Float Blaze : 1.0
-        // The masks as red and green rather than luminance and alpha.
-        Boolean AuxPair
         Float Time
         Float Clouds
         Float Mist
@@ -37,7 +35,6 @@ MaterialDef CnbSprite {
 
         Defines {
             SHADOW_PASS : ShadowPass
-            AUX_PAIR : AuxPair
             HAS_TINT : Tint
             SWAY : Sway
         }

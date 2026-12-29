@@ -5,10 +5,10 @@ import java.util.stream.IntStream;
 
 /**
  * Packs the sprite atlas into the block formats graphics cards read directly:
- * BC7 for colour and coverage, RGTC2 (BC5) for the pair of masks.
+ * BC7 for colour and coverage, RGTC1 (BC4) for a mask.
  *
- * Either takes one byte a pixel where the plain pages took four and two. BC7
- * describes each square of 4x4 pixels as one or two short lines through
+ * They take one byte a pixel and half a byte where the plain pages took four
+ * and one. BC7 describes each square of 4x4 pixels as one or two short lines through
  * colour space and a position along them for every pixel. Four of its eight
  * modes are written here, those that suit sprites: 6 for smooth surfaces, 1
  * for two materials meeting, 7 for the edge of a figure against nothing, and
@@ -111,12 +111,21 @@ public final class BlockCodec {
         return out;
     }
 
-    /** Packs a page of byte pairs with all its mip levels. */
-    public static byte[] packPair(byte[] pair, int w, int h) {
-        int[] sizes = levelSizes(w, h);
+    /** Bytes of each mip level of a mask: half a byte a pixel. */
+    public static int[] maskSizes(int w, int h) {
+        int[] out = levelSizes(w, h);
+        for (int i = 0; i < out.length; i++) {
+            out[i] /= 2;
+        }
+        return out;
+    }
+
+    /** Packs a page of one byte a pixel with all its mip levels. */
+    public static byte[] packMask(byte[] mask, int w, int h) {
+        int[] sizes = maskSizes(w, h);
         byte[] out = new byte[total(sizes)];
         int at = 0;
-        byte[] level = pair;
+        byte[] level = mask;
         for (int l = 0; l < sizes.length; l++) {
             int lw = Math.max(1, w >> l), lh = Math.max(1, h >> l), base = at;
             int across = (lw + 3) / 4;
@@ -124,18 +133,16 @@ public final class BlockCodec {
             IntStream.range(0, (lh + 3) / 4).parallel().forEach(by -> {
                 int[] v = new int[16];
                 for (int bx = 0; bx < across; bx++) {
-                    for (int k = 0; k < 2; k++) {
-                        for (int i = 0; i < 16; i++) {
-                            int x = Math.min(lw - 1, bx * 4 + (i & 3)), y = Math.min(lh - 1, by * 4 + (i >> 2));
-                            v[i] = src[(y * lw + x) * 2 + k] & 255;
-                        }
-                        channel(v, out, base + (by * across + bx) * 16 + k * 8);
+                    for (int i = 0; i < 16; i++) {
+                        int x = Math.min(lw - 1, bx * 4 + (i & 3)), y = Math.min(lh - 1, by * 4 + (i >> 2));
+                        v[i] = src[y * lw + x] & 255;
                     }
+                    channel(v, out, base + (by * across + bx) * 8);
                 }
             });
             at += sizes[l];
             if (l + 1 < sizes.length) {
-                level = halfPair(level, lw, lh);
+                level = halfMask(level, lw, lh);
             }
         }
         return out;
@@ -160,17 +167,15 @@ public final class BlockCodec {
         return out;
     }
 
-    private static byte[] halfPair(byte[] src, int w, int h) {
+    private static byte[] halfMask(byte[] src, int w, int h) {
         int nw = Math.max(1, w / 2), nh = Math.max(1, h / 2);
-        byte[] out = new byte[nw * nh * 2];
+        byte[] out = new byte[nw * nh];
         IntStream.range(0, nh).parallel().forEach(y -> {
             int y0 = Math.min(h - 1, y * 2) * w, y1 = Math.min(h - 1, y * 2 + 1) * w;
             for (int x = 0; x < nw; x++) {
                 int x0 = Math.min(w - 1, x * 2), x1 = Math.min(w - 1, x * 2 + 1);
-                for (int k = 0; k < 2; k++) {
-                    out[(y * nw + x) * 2 + k] = (byte) ((src[(y0 + x0) * 2 + k] & 255) + (src[(y0 + x1) * 2 + k] & 255)
-                            + (src[(y1 + x0) * 2 + k] & 255) + (src[(y1 + x1) * 2 + k] & 255) + 2 >> 2);
-                }
+                out[y * nw + x] = (byte) ((src[y0 + x0] & 255) + (src[y0 + x1] & 255)
+                        + (src[y1 + x0] & 255) + (src[y1 + x1] & 255) + 2 >> 2);
             }
         });
         return out;
@@ -195,19 +200,17 @@ public final class BlockCodec {
         });
     }
 
-    /** Unpacks the finest level of a page of masks to rows of byte pairs. */
-    public static void unpackPair(byte[] packed, int w, int h, ByteBuffer pairs) {
+    /** Unpacks the finest level of a page of one mask to rows of bytes. */
+    public static void unpackMask(byte[] packed, int w, int h, ByteBuffer mask) {
         int across = (w + 3) / 4;
         IntStream.range(0, (h + 3) / 4).parallel().forEach(by -> {
             int[] v = new int[16];
             for (int bx = 0; bx < across; bx++) {
-                for (int k = 0; k < 2; k++) {
-                    unchannel(packed, (by * across + bx) * 16 + k * 8, v);
-                    for (int i = 0; i < 16; i++) {
-                        int x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
-                        if (x < w && y < h) {
-                            pairs.put((y * w + x) * 2 + k, (byte) v[i]);
-                        }
+                unchannel(packed, (by * across + bx) * 8, v);
+                for (int i = 0; i < 16; i++) {
+                    int x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
+                    if (x < w && y < h) {
+                        mask.put(y * w + x, (byte) v[i]);
                     }
                 }
             }

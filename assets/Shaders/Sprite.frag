@@ -1,11 +1,13 @@
 #import "Common/ShaderLib/GLSLCompat.glsllib"
 
-// Baked sprite: colour map with coverage alpha, and an aux map holding the
-// faction-colour weight (luminance) and the ground shadow (alpha). The
+// Baked sprite: colour map with coverage alpha, and a mask, read as red: the
+// weight of the faction colour or, in the shadow pass, the shadow. The
 // faction colour arrives per instance in the vertex colour; its alpha fades
 // the whole figure, for corpses and the dying.
 
+#ifndef SHADOW_PASS
 uniform sampler2D m_ColorMap;
+#endif
 uniform sampler2D m_AuxMap;
 #ifdef HAS_TINT
 uniform vec4 m_Tint;
@@ -36,10 +38,6 @@ varying vec4 firelight;
 
 void main() {
     vec4 aux = texture2D(m_AuxMap, texCoord, SHARPEN_BIAS);
-#ifdef AUX_PAIR
-    // Packed, the two masks come as red and green.
-    aux = aux.rrrg;
-#endif
     // Alpha carries three things: 0..1 fades the figure, the part past one
     // is a hit flash, and three or more asks for a rim round it.
     float a = teamColour.a;
@@ -49,7 +47,7 @@ void main() {
         a -= 3.0;
     }
 #ifdef SHADOW_PASS
-    float s = aux.a * min(1.0, a) * m_Sun.z;
+    float s = aux.r * min(1.0, a) * m_Sun.z;
     if (s < 0.01) {
         discard;
     }

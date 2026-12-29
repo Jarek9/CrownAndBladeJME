@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update161** (2026-12-29)
+Ostatnia aktualizacja: **update162** (2026-12-29)
 
 ---
 
@@ -456,6 +456,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Lżejszy atlas (update162)**
+
+- **Cienie osobno** (`Sprites.packShadows`, `Frame.shadow*`): postać i jej cień miały wspólny prostokąt, w większości pusty. Teraz ciała są przycięte ciasno, a cienie leżą na własnych stronach w połowie rozmiaru, jednakowe tylko raz.
+- **Pamięć karty**: 245 MB zamiast ok. 445 MB. Strony ciał: 8 zamiast 10 (ósma ma 1413 z 4096 wierszy), do tego jedna pełna i jedna mała strona cieni.
+- **Formaty**: kolor w BC7 (bajt na piksel), maska barw i śniegu oraz cienie w RGTC1 (pół bajta). `BlockCodec.packMask` zastąpił `packPair`.
+- **Mniej rysowania**: `FrameBatch` ma osobne siatki ciał i cieni, a cienie idą w jednym lub dwóch wywołaniach zamiast po jednym na stronę.
+- Wygląd postaci się nie zmienił, brzegi cieni są odrobinę miększe. Karty bez BC7 działają jak dotąd, na stronach rozpakowanych.
+
 **Dzieci i zwierzęta domowe (update161)**
 
 - **Dzieci** (`render/Yard.java`, `Figure.Body.BOY`, `GIRL`): bawią się w berka, tańczą w kole, grają w kości, karmią kury, stoją i patrzą. Gdy przez wioskę przechodzi drużyna jej właściciela, przerywają zabawę i machają.
@@ -463,7 +471,6 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Kury z kogutem, gęsi i świnie** (`Animals.poultry`, `Animals.pig`): dziobią, ryją, kładą się na noc, a przed biegnącym dzieckiem i psem uciekają, trzepocząc. Gęsi są tylko w wioskach nad wodą.
 - Liczba zależy od ludności: dziecko na czterech dorosłych (do 6), do 6 kur, do 3 gęsi i 2 świń.
 - **Dźwięki**: gdakanie, gęganie i chrząkanie dochodzą od konkretnego zwierzęcia (`Sfx.Cue.CLUCK`, `HONK`, `GRUNT`). Dzieci są nieme.
-- Atlas ma nadal 10 stron, ostatnia jest prawie pełna (3990 z 4096 wierszy).
 
 **Walka z bliska (update160)**
 
@@ -845,7 +852,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update158 | Widoczne mewy, kaczki i orły z własnymi głosami, ryk konkretnego jelenia na jesieni. |
 | update159 | Praca w wiosce: drugi sposób pracy, przerwy, sięganie po narzędzie, podnoszenie i odkładanie ładunku. |
 | update160 | Walka z bliska: ciosy przechodzące jeden w drugi, postawa, praca nóg, nowe reakcje na trafienie i upadki na bok. |
-| **update161** | Dzieci bawiące się na placu, kury, gęsi i świnie z własnymi głosami. |
+| update161 | Dzieci bawiące się na placu, kury, gęsi i świnie z własnymi głosami. |
+| **update162** | Atlas o 45% mniejszy w pamięci karty: cienie na własnych stronach, ciaśniejsze klatki, mniej wywołań rysowania. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -953,9 +961,9 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Lżejszy atlas**: oszczędności w teksturach postaci, żeby zrobić miejsce na kolejne animacje.
-2. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
-3. **Lord na koniu**: nowe ciosy i reakcje także w siodle.
+1. **Lord na koniu**: nowe ciosy i reakcje także w siodle.
+2. **Rybacy i pasterze**: drugi sposób pracy i przerwy, jak u innych.
+3. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
 
 ---
 
