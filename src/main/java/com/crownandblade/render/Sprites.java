@@ -549,6 +549,16 @@ public final class Sprites {
                 : sheets.get((kind == Camps.TENT ? "tent" : "shelter") + under)[(direction & 7) * Structures.TENT_STAGES + stage];
     }
 
+    /** A boat with nobody in it: at its mooring, or drawn up on the bank and turned over. */
+    public Frame idleBoat(int direction, boolean ashore) {
+        return sheets.get(ashore ? "hauled" : "moored")[direction & 7];
+    }
+
+    /** The stacked arms of a camp as they stand under snow. */
+    public Frame snowedArms() {
+        return sheets.get("camp" + SNOWED)[0];
+    }
+
     /** Things about a camp: 0 the stacked arms, 1 the pot over the fire, 2 the ashes left behind. */
     public Frame camp(int kind) {
         return sheets.get("camp")[kind];
@@ -594,7 +604,8 @@ public final class Sprites {
 
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
             "styled", "hall", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
-            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart"));
+            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart",
+            "moored", "hauled"));
 
     /**
      * The instance colour of whatever gathers snow: a red below zero, which
@@ -971,6 +982,7 @@ public final class Sprites {
             jobs.add(new Job("pavilion" + SNOWED, st, 3.6, 5.4, SCALE, r -> Structures.pavilion(r, stage)));
         }
         jobs.add(new Job("camp", 0, 1.8, 4.0, SCALE, Structures::armsStack));
+        jobs.add(new Job("camp" + SNOWED, 0, 1.8, 4.0, SCALE, Structures::armsStack));
         jobs.add(new Job("camp", 1, 1.6, 3.0, SCALE, Structures::pot));
         jobs.add(new Job("camp", 2, 1.7, 1.0, SCALE, Structures::ashes));
         jobs.add(new Job("stall", 0, 1.9, 2.8, SCALE, Structures::stall));
@@ -1095,6 +1107,8 @@ public final class Sprites {
         }
         for (int dir = 0; dir < 8; dir++) {
             final int d = dir;
+            jobs.add(new Job("moored", dir, 2.4, 1.0, SCALE, r -> Structures.moored(r, d)));
+            jobs.add(new Job("hauled", dir, 1.7, 1.2, SCALE, r -> Structures.hauled(r, d)));
             jobs.add(new Job("boat:back", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, false)));
             jobs.add(new Job("boat:front", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, true)));
             for (int st = 0; st < Structures.TENT_STAGES; st++) {
@@ -1615,6 +1629,8 @@ public final class Sprites {
             case "boulder":
             case "well":
             case "beacon":
+            case "moored":
+            case "hauled":
             case "boat:back":
             case "boat:front":
                 return 0.9f;

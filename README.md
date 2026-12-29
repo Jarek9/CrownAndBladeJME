@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update164** (2026-12-29)
+Ostatnia aktualizacja: **update165** (2026-12-29)
 
 ---
 
@@ -456,6 +456,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Łodzie i broń pod śniegiem (update165)**
+
+- **Łodzie przy brzegu** (`render/Landing.java`, `Structures.moored`, `hauled`): wolne kadłuby wioski (`Settlement.boats`) i łodzie rybaków, którzy są na lądzie. Dotąd nie było ich widać wcale. Jedne stoją na linie dziobem do brzegu, z wiosłami, siecią i czerpakiem, inne leżą na brzegu dnem do góry, na dwóch belkach, z garnkiem smoły.
+- Gdy rybak wypływa, ostatnia łódź znika z miejsca, a gdy wraca, pojawia się znowu. Tylko wygląd: liczba łodzi i handel nimi bez zmian.
+- **Śnieg na łodziach**: zbiera się jak na dachach (maska `WEATHERED`), od pierwszego opadu po roztopy. Zimą cumująca łódź prawie nie kołysze się w lodzie.
+- **Stosy broni w obozie** (`camp:snow`, `Structures.armsStack`): śnieg narasta razem z namiotami, na rantach tarcz, węźle i ziemi pod włóczniami. Barwy rodu na tarczach zostają czytelne.
+- Atlas: 8 stron (ósma 3606 z 4096 wierszy), pamięć karty 262 MB.
+
 **Pasterze i rybacy (update164)**
 
 - **Pasterz** (`Settlements.watch`, `WorldSprites.watching`): na warcie przy stadzie opiera się na kosturze, gwiżdże na psa albo siada i gra na fujarce (nie zimą i nie w ulewie). Przed końcem warty wstaje. Sposób losuje się na każdą wartę, poza generatorem świata.
@@ -874,7 +882,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update161 | Dzieci bawiące się na placu, kury, gęsi i świnie z własnymi głosami. |
 | update162 | Atlas o 45% mniejszy w pamięci karty: cienie na własnych stronach, ciaśniejsze klatki, mniej wywołań rysowania. |
 | update163 | Lord w siodle: dwa ciosy płynnie po sobie, zasłona i reakcje na trafienia, żywy koń w walce, upadek z konia, koń dęba po zwycięstwie. |
-| **update164** | Pasterze z kosturem, gwizdem na psa i fujarką; rybacy wyciągają ryby i sieci, z przerwami. |
+| update164 | Pasterze z kosturem, gwizdem na psa i fujarką; rybacy wyciągają ryby i sieci, z przerwami. |
+| **update165** | Łodzie cumujące i wyciągnięte na brzeg, śnieg na nich i na stosach broni w obozie. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -982,8 +991,12 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 
 Od update138 priorytetem jest oprawa: grafika, animacja i dźwięk. Nowe mechaniki są wstrzymane.
 
-1. **Śnieg**: na łodziach przy brzegu i na stosach broni w obozie.
-2. **Handlarze**: postój, rozładunek i juczenie muła zamiast samego marszu.
+Od update166 najważniejsze są złożoność, detal, dokładność i ostrość modeli.
+
+1. **Żołnierze i ostrość**: gęstsze klatki postaci, twarze, dłonie, kolczuga, pasy i sprzączki, dokładniejsza broń i tarcze.
+2. **Wieśniacy**: stroje, fartuchy, kaptury, buty, narzędzia, odmiany twarzy i włosów.
+3. **Budynki**: belki, strzecha, okna, drzwi, kominy, ślady zużycia, drobiazgi przy ścianach.
+4. **Pozostałe**: lord i koń, zwierzęta, wozy, namioty, mury, drzewa.
 
 ---
 

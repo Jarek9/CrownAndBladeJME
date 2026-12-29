@@ -906,6 +906,7 @@ public final class WorldSprites {
                 fields(map, s);
                 structures(map, s, realTime);
             }
+            landing(map, s);
             if (s.orchard != null) {
                 orchard(map, s);
             }
@@ -1385,6 +1386,33 @@ public final class WorldSprites {
         }
     }
 
+    private final Landing landing = new Landing();
+
+    /** The boats of a village that nobody is out in. */
+    private void landing(BattleMap map, Settlement s) {
+        if (s.shores.isEmpty() || !seen(s.x, s.z, 130f)) {
+            return;
+        }
+        List<Landing.Berth> berths = landing.of(s, map, halted ? 0f : frameTime);
+        for (int i = 0; i < berths.size(); i++) {
+            Landing.Berth b = berths.get(i);
+            if (b.shown <= 0f || !seen(b.x, b.z, 3f)) {
+                continue;
+            }
+            float y, roll = 0f;
+            if (b.ashore) {
+                y = map.elevationAt(b.x, b.z);
+            } else {
+                // On its rope it lies quieter than a boat that is under way, and held fast in the ice of deep winter.
+                float own = b.x * 1.7f + b.z, swell = (0.5f + 0.8f * wind) * (1f - 0.9f * snowLies);
+                y = SettlementMesh.surface(map, b.x, b.z) + 0.04f * swell * (float) Math.sin(lastRealTime * 1.5f + own);
+                roll = 0.028f * swell * (float) (Math.sin(lastRealTime * 1.1f + own * 1.7f) + 0.4 * Math.sin(lastRealTime * 2.7f + own));
+            }
+            batch.add(sprites.idleBoat(b.dir, b.ashore), b.x, y, b.z, BOAT_SIZE, Sprites.SCENERY.r, Sprites.SCENERY.g,
+                    Sprites.SCENERY.b, b.shown, LIFT_FIGURE - 0.45f, roll);
+        }
+    }
+
     private final Camps camps = new Camps();
     private boolean halted;
 
@@ -1428,7 +1456,11 @@ public final class WorldSprites {
                     batch.add(sprites.cart(com.crownandblade.world.Carts.GRAIN, 2, 0f), t.x, ty, t.z, MULE_SCALE,
                             Sprites.SCENERY.r, Sprites.SCENERY.g, Sprites.SCENERY.b, Math.min(1f, t.up * 2f), LIFT_FIGURE);
                 } else if (t.kind == Camps.ARMS) {
-                    batch.add(sprites.camp(0), t.x, ty, t.z, 1f, fade(colour, Math.min(1f, t.up * 2f)), LIFT_FIGURE);
+                    batch.add(t.snow >= 1f ? sprites.snowedArms() : sprites.camp(0), t.x, ty, t.z, 1f,
+                            fade(colour, Math.min(1f, t.up * 2f)), LIFT_FIGURE);
+                    if (t.snow > 0.02f && t.snow < 1f) {
+                        batch.add(sprites.snowedArms(), t.x, ty, t.z, 1f, fade(colour, t.snow), LIFT_FIGURE + 0.03f);
+                    }
                 } else {
                     float size = t.kind == Camps.PAVILION ? 1.1f : 1.15f;
                     batch.add(sprites.tent(t.kind, t.dir, t.up, t.snow >= 1f), t.x, ty, t.z, size, colour, LIFT_FIGURE);

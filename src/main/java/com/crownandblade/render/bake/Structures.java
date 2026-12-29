@@ -1249,6 +1249,8 @@ public final class Structures {
         r.ellipsoid(s.w(0, 0.03, -0.2), s.wd(1.2, 0, 0), s.wd(0, 0.09, 0), s.wd(0, 0, 0.65), Mat.of(0xA8904E));
     }
 
+    private static final Mat SNOW = Mat.of(0xE4EAF2);
+
     /** Spears stood together in a cone, shields leaned against them. */
     public static void armsStack(Raster r) {
         Structures s = new Structures(r, yaw(1));
@@ -1268,6 +1270,18 @@ public final class Structures {
             r.ellipsoid(s.w(c.x, c.y, c.z), s.wd(across.x * 0.50, 0, across.z * 0.50), s.wd(up.x * 0.50, up.y * 0.50, up.z * 0.50),
                     s.wd(out.x * 0.07, out.y * 0.07, out.z * 0.07), i == 1 ? Mat.of(0xD8CEB0) : Mat.team(1.0));
             r.sphere(s.w(c.x + out.x * 0.07, c.y + out.y * 0.07, c.z + out.z * 0.07), 0.11, Mat.metal(0x8A9098));
+            if (r.snowed) {
+                // A ridge along the upper rim, and what slid off it.
+                for (int k = -3; k <= 3; k++) {
+                    double b = k * 0.24, sn = Math.sin(b) * 0.50, cs = Math.cos(b) * 0.50;
+                    r.sphere(s.w(c.x + across.x * sn + up.x * cs, c.y + up.y * cs + 0.025, c.z + across.z * sn + up.z * cs), 0.075 - 0.010 * Math.abs(k), SNOW);
+                }
+                r.ellipsoid(s.w(c.x * 1.30, 0.02, c.z * 1.30), s.wd(0.42, 0, 0), s.wd(0, 0.11, 0), s.wd(0, 0, 0.42), SNOW);
+            }
+        }
+        if (r.snowed) {
+            r.ellipsoid(s.w(0, 0.02, 0), s.wd(0.80, 0, 0), s.wd(0, 0.15, 0), s.wd(0, 0, 0.80), SNOW);
+            r.ellipsoid(s.w(0, 2.20, 0), s.wd(0.20, 0, 0), s.wd(0, 0.10, 0), s.wd(0, 0, 0.17), SNOW);
         }
     }
 
@@ -1711,6 +1725,98 @@ public final class Structures {
                 r.box(local(left, fwd, 0, 0.26, tz), left.mul(half - 0.04), V.UP.mul(0.025), fwd.mul(0.09), THWART);
             }
         }
+    }
+
+    private static final Mat TAR = Mat.of(0x35281C), CORK = Mat.of(0xB88A50), MESH = Mat.of(0x9A8862);
+
+    /**
+     * Nobody's just now: the oars laid in along the benches, a net dropped
+     * in the bow, a bailer aft, and a rope from the stem to a stake.
+     */
+    public static void moored(Raster r, int direction) {
+        boat(r, direction, false);
+        V fwd = View.facing(direction), left = V.UP.cross(fwd).norm();
+        for (int e = -1; e <= 1; e += 2) {
+            V grip = local(left, fwd, e * 0.16, 0.34, -0.92), neck = local(left, fwd, e * 0.23, 0.36, 0.42);
+            r.capsule(grip, neck, 0.022, OAR);
+            // The blade lies flat, broadest near its end.
+            r.ellipsoid(local(left, fwd, e * 0.25, 0.37, 0.66), left.mul(0.060), V.UP.mul(0.014), fwd.mul(0.25), OAR);
+            // Rowlocks.
+            r.capsule(local(left, fwd, e * 0.515, 0.40, 0.24), local(left, fwd, e * 0.515, 0.49, 0.24), 0.016, TAR);
+            r.capsule(local(left, fwd, e * 0.515, 0.40, 0.34), local(left, fwd, e * 0.515, 0.49, 0.34), 0.016, TAR);
+        }
+        r.ellipsoid(local(left, fwd, 0, 0.22, 0.86), left.mul(0.20), V.UP.mul(0.12), fwd.mul(0.20), MESH);
+        for (int i = 0; i < 7; i++) {
+            double a = i * 0.9;
+            r.sphere(local(left, fwd, 0.17 * Math.cos(a), 0.29 - 0.02 * (i % 3), 0.86 + 0.17 * Math.sin(a)), 0.030, CORK);
+            r.capsule(local(left, fwd, 0.18 * Math.cos(a), 0.26, 0.86 + 0.18 * Math.sin(a)),
+                    local(left, fwd, 0.05 * Math.cos(a + 2), 0.35, 0.86 + 0.05 * Math.sin(a + 2)), 0.010, TAR);
+        }
+        r.capsule(local(left, fwd, 0.14, 0.10, -0.46), local(left, fwd, 0.14, 0.20, -0.46), 0.075, 0.085, CORK);
+        r.ellipsoid(local(left, fwd, 0.14, 0.275, -0.46), left.mul(0.065), V.UP.mul(0.012), fwd.mul(0.065), TAR);
+        // The stake on the bank, and the rope sagging to it.
+        V ring = local(left, fwd, 0, 0.46, BOAT_HALF_LENGTH * 1.02), stake = local(left, fwd, 0.10, 0.34, 2.02);
+        r.capsule(local(left, fwd, 0.10, 0, 2.02), local(left, fwd, 0.12, 0.56, 2.06), 0.045, 0.038, POLE);
+        V last = ring;
+        for (int i = 1; i <= 6; i++) {
+            double u = i / 6.0;
+            V next = ring.lerp(stake, u).add(V.UP, -0.16 * Math.sin(Math.PI * u));
+            r.capsule(last, next, 0.016, ROPE);
+            last = next;
+        }
+        r.capsule(stake.add(V.UP, -0.03).add(left, -0.05), stake.add(V.UP, 0.03).add(left, 0.05), 0.030, ROPE);
+    }
+
+    private static final Mat OAR = Mat.of(0xA07A4C);
+
+    /** Drawn up for repair or for the winter: keel to the sky across two logs, tarred along the seams, the oars leaned on it. */
+    public static void hauled(Raster r, int direction) {
+        V fwd = View.facing(direction), left = V.UP.cross(fwd).norm();
+        r.ink = 0.5;
+        int nz = 22, nt = 14;
+        double top = 0.66, length = BOAT_HALF_LENGTH;
+        V[][] at = new V[nz + 1][nt + 1], n = new V[nz + 1][nt + 1];
+        for (int i = 0; i <= nz; i++) {
+            double u = -1 + 2.0 * i / nz, au = Math.abs(u);
+            double half = 0.52 * Math.pow(Math.max(0, 1 - Math.pow(au, u > 0 ? 1.7 : 2.6)), 0.65);
+            double sheer = 0.40 + 0.12 * u * u;
+            for (int j = 0; j <= nt; j++) {
+                double th = Math.PI * j / nt, c = Math.cos(th), sn = Math.sin(th);
+                double y = sheer - (sheer + 0.12) * Math.pow(sn, 0.7);
+                at[i][j] = local(left, fwd, half * c, top - y, u * length);
+                n[i][j] = left.mul(c).add(V.UP, sn * 0.8 + 0.05).add(fwd, u * 0.3).norm();
+            }
+        }
+        for (int i = 0; i < nz; i++) {
+            for (int j = 0; j < nt; j++) {
+                r.triangle(at[i][j], at[i + 1][j], at[i + 1][j + 1], n[i][j], n[i + 1][j], n[i + 1][j + 1], PLANK);
+                r.triangle(at[i][j], at[i + 1][j + 1], at[i][j + 1], n[i][j], n[i + 1][j + 1], n[i][j + 1], PLANK);
+            }
+            for (int side : new int[]{0, nt}) {
+                r.capsule(at[i][side], at[i + 1][side], 0.035, GUNWALE);
+            }
+            // Two seams payed with tar.
+            for (int seam : new int[]{3, nt - 3}) {
+                r.capsule(at[i][seam].add(n[i][seam], -0.004), at[i + 1][seam].add(n[i + 1][seam], -0.004), 0.012, TAR);
+            }
+        }
+        // The keel, and the stem running down from it.
+        r.capsule(local(left, fwd, 0, top + 0.13, -length * 0.93), local(left, fwd, 0, top + 0.13, length * 0.90), 0.034, GUNWALE);
+        r.capsule(local(left, fwd, 0, top + 0.13, length * 0.90), local(left, fwd, 0, 0.14, length * 1.02), 0.036, GUNWALE);
+        r.capsule(local(left, fwd, 0, top + 0.13, -length * 0.93), local(left, fwd, 0, 0.18, -length * 1.00), 0.036, GUNWALE);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(local(left, fwd, -0.74, 0.085, e * 0.62), local(left, fwd, 0.74, 0.085, e * 0.62), 0.085, 0.075, POLE);
+        }
+        for (int e = 0; e < 2; e++) {
+            double z = -0.30 + 0.22 * e;
+            V foot = local(left, fwd, 0.80 + 0.05 * e, 0.04, z - 0.72), head = local(left, fwd, 0.40, 0.50, z + 0.42);
+            r.capsule(foot, head, 0.022, OAR);
+            V d = foot.sub(head).norm();
+            r.ellipsoid(foot.add(d, -0.20), left.mul(0.03).add(V.UP, 0.052), V.UP.mul(0.012).add(left, -0.008), d.mul(0.23), OAR);
+        }
+        // The tar pot, left standing.
+        r.ellipsoid(local(left, fwd, -0.86, 0.12, 0.10), left.mul(0.12), V.UP.mul(0.12), fwd.mul(0.12), Mat.of(0x34302E));
+        r.ellipsoid(local(left, fwd, -0.86, 0.21, 0.10), left.mul(0.10), V.UP.mul(0.02), fwd.mul(0.10), Mat.of(0x15110E));
     }
 
     private static V local(V left, V fwd, double x, double y, double z) {
