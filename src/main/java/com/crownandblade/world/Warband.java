@@ -126,6 +126,11 @@ public final class Warband implements java.io.Serializable {
             return mount != null && mount.ridden && alive();
         }
 
+        @Override
+        protected boolean inSaddle() {
+            return mount != null && mount.ridden && mount.climb >= 1f;
+        }
+
         /** How far he is up in the saddle, 0..1. */
         public float raised() {
             return mounted() ? mount.climb : 0f;

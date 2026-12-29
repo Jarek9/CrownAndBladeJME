@@ -30,6 +30,8 @@ public final class Mounts {
     private static final float PATIENCE = 2.4f;
     /** Seconds it takes to get up or down, and how much faster when the game runs fast. */
     private static final float CLIMB = 0.85f, CLIMBS_A_DAY = 8f;
+    /** Seconds a horse is up on its hind legs. */
+    private static final float REARS = 1.7f;
     /** Seconds of his time to a game day, where the game runs faster than that. */
     private static final float DAY = 7f;
     /** Units a second he walks from where he got down to his place. */
@@ -66,10 +68,15 @@ public final class Mounts {
         private boolean down;
         /** How far behind his place he rides, not yet made up. */
         private float behind;
+        /** Up on its hind legs, 1 just begun .. 0 over; for a victory. */
+        public float rearing;
         /** Fades out once it has run far enough. */
         public float fade = 1f;
 
         private boolean loose, moving;
+        /** His health when last looked at, and seconds until the horse may cry out again. */
+        private int hurt;
+        private float hush;
         private float tx, tz, waited;
         /** Seconds it goes on at a canter after the last fast step. */
         private float runs;
@@ -89,6 +96,15 @@ public final class Mounts {
 
     public List<Mount> all() {
         return all;
+    }
+
+    /** A lord's horse rears under him, if he sits it and is not about to fight. */
+    public void salute(Warband.Captain c) {
+        Mount m = mounts.get(c);
+        if (m != null && m.ridden && m.climb >= 1f && c.act != Unit.Act.ATTACK) {
+            m.rearing = 1f;
+            cries.add(new float[]{m.x, m.z});
+        }
     }
 
     private final List<float[]> saddles = new ArrayList<>();
@@ -192,6 +208,19 @@ public final class Mounts {
             }
         }
         boolean plays = gameDays > 0f;
+        m.hush -= seconds;
+        if (m.ridden && c.health < m.hurt && m.hush <= 0f && plays) {
+            // Not at every blow, and never twice running.
+            m.hush = 3f + 5f * rng.nextFloat();
+            if (rng.nextInt(3) == 0) {
+                cries.add(new float[]{m.x, m.z});
+            }
+        }
+        m.hurt = c.health;
+        if (m.rearing > 0f) {
+            // Called away, it comes down at once.
+            m.rearing = !m.ridden || m.moving || c.act == Unit.Act.ATTACK ? 0f : Math.max(0f, m.rearing - (plays ? seconds / REARS : 0f));
+        }
         // Getting up and down goes by the clock on the wall, or by the game's
         // when that is faster; and not at all while it is stopped.
         float climbs = plays ? Math.max(seconds / CLIMB, gameDays * CLIMBS_A_DAY) : 0f;

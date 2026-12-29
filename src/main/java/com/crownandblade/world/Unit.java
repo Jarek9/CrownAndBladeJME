@@ -379,6 +379,13 @@ public abstract class Unit implements java.io.Serializable {
 
     /** He was killed by a blow from in front, and lies on his back. */
     public boolean onBack;
+    /** He was in the saddle when he fell. */
+    public boolean unhorsed;
+
+    protected boolean inSaddle() {
+        return false;
+    }
+
     /** Spun round and down on his side: 1 the left, 2 the right, 0 neither. */
     public byte onSide;
 
@@ -436,6 +443,7 @@ public abstract class Unit implements java.io.Serializable {
             // From the flank he goes over to the far side; and a blow from in front spins some men round.
             double across = recoilX * fz - recoilZ * fx;
             onSide = (byte) (from != null && Math.abs(along) < 0.45 ? (across > 0 ? 1 : 2) : chance < 46 ? 1 + (chance & 1) : 0);
+            unhorsed = inSaddle();
             health = 0;
             deadDays = 0f;
             target = null;

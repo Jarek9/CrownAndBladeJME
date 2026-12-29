@@ -238,6 +238,10 @@ public final class WorldSprites {
                         lastRealTime * (how == Figure.Anim.SLEEP ? 1.1f : how == Figure.Anim.EAT ? 2.1f : 2.7f) + k * 2.63f);
             }
         }
+        if (act == Unit.Act.DEATH && u.unhorsed && sheet.has(Figure.Anim.TUMBLE_LEFT)) {
+            boolean left = u.onSide == 0 ? (System.identityHashCode(u) & 16) == 0 : u.onSide == 1;
+            return sheet.frame(left ? Figure.Anim.TUMBLE_LEFT : Figure.Anim.TUMBLE_RIGHT, Unit.heading(u.turned, u.facing), u.animTime);
+        }
         if (act == Unit.Act.DEATH && u.onSide != 0 && sheet.has(Figure.Anim.DEATH_LEFT)) {
             return sheet.frame(u.onSide == 1 ? Figure.Anim.DEATH_LEFT : Figure.Anim.DEATH_RIGHT,
                     Unit.heading(u.turned, u.facing), u.animTime);
@@ -350,11 +354,21 @@ public final class WorldSprites {
         }
         int dir = Unit.heading(u.turned, u.facing);
         if (u.showsReaction()) {
-            return sprites.rider(Animals.Ride.HIT, dir, 7.99f * (1f - u.reacting), m.coat);
+            return sprites.rider(u.reaction == Unit.PARRY ? Animals.Ride.PARRY : u.taken == 1 ? Animals.Ride.BENT
+                    : u.taken == 2 ? Animals.Ride.LURCH : Animals.Ride.HIT, dir, 7.99f * (1f - u.reacting), m.coat);
         }
         Unit.Act act = u.shownAct == null ? u.act : u.shownAct;
+        if (u.ready > 0f && u.ready < 1f && (act == Unit.Act.IDLE || act == Unit.Act.ATTACK && Math.abs(u.sinceBlow()) > 1.6f)) {
+            return sprites.rider(Animals.Ride.READY, dir, u.ready * 2.99f, m.coat);
+        }
         if (act == Unit.Act.ATTACK) {
-            return sprites.rider(Animals.Ride.CUT, dir, u.shownAct == null ? u.animTime : u.shownTime, m.coat);
+            float k = u.flowing();
+            return k >= 0f ? sprites.rider(u.flowsBack() ? Animals.Ride.FLOW_BACK : Animals.Ride.FLOW, dir, Math.min(5.99f, k * 6f), m.coat)
+                    : sprites.rider(u.otherBlow() ? Animals.Ride.CUT_NEAR : Animals.Ride.CUT, dir,
+                    u.shownAct == null ? u.animTime : u.shownTime, m.coat);
+        }
+        if (m.rearing > 0f) {
+            return sprites.rider(Animals.Ride.REAR, dir, (1f - m.rearing) * 17.99f, m.coat);
         }
         switch (m.posture.show) {
             case WALK:

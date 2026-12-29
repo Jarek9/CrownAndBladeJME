@@ -804,6 +804,7 @@ public final class Sprites {
         Figure.Anim.BENT, Figure.Anim.LURCH, Figure.Anim.DEATH_LEFT, Figure.Anim.DEATH_RIGHT};
     private static final Figure.Anim[] STRUCK_ANIMS = {Figure.Anim.BENT, Figure.Anim.LURCH, Figure.Anim.DEATH_LEFT,
         Figure.Anim.DEATH_RIGHT};
+    private static final Figure.Anim[] TUMBLE_ANIMS = {Figure.Anim.TUMBLE_LEFT, Figure.Anim.TUMBLE_RIGHT};
     private static final Figure.Anim[] CHILD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.RUN, Figure.Anim.RING,
         Figure.Anim.SQUAT, Figure.Anim.SCATTER, Figure.Anim.WAVE};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
@@ -836,6 +837,7 @@ public final class Sprites {
             }
         }
         planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, CLOSE_ANIMS);
+        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, TUMBLE_ANIMS);
         // Men under arms; a spear or sword also hunts, so those two carry
         // the work and carry poses as well.
         for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD}) {
@@ -875,7 +877,7 @@ public final class Sprites {
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
         String key = body + ":" + item;
-        double reach = (anims == ROW_ONLY || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
+        double reach = (anims == ROW_ONLY || anims == TUMBLE_ANIMS || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR) ? 2.4 : 1.6;
         for (Figure.Anim anim : anims) {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < anim.frames; f++) {
@@ -1191,7 +1193,7 @@ public final class Sprites {
                 for (Animals.Ride ride : Animals.Ride.values()) {
                     for (int f = 0; f < ride.frames; f++) {
                         final int fr = f;
-                        jobs.add(new Job("rider", riderIndex(ride, dir, f, coat), 1.9, 3.4, FIGURE_SCALE,
+                        jobs.add(new Job("rider", riderIndex(ride, dir, f, coat), 1.9, ride == Animals.Ride.REAR ? 4.1 : 3.4, FIGURE_SCALE,
                                 r -> Animals.rider(r, ride, fr, d, c)));
                     }
                 }

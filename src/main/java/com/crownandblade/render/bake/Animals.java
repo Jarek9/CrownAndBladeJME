@@ -621,9 +621,17 @@ public final class Animals {
         /** Standing: the horse looks about as in {@link Anim#IDLE}. */
         STAND(8, 8), TROT(16, 8), CANTER(12, 8),
         /** A cut down from the saddle, timed as Figure.Anim.ATTACK; and rocked by a blow. */
-        CUT(20, 8), HIT(8, 8),
+        CUT(16, 8), HIT(8, 8),
         /** Getting up, from standing at the horse's near side to sitting; backwards, getting down. */
-        MOUNT(16, 16);
+        MOUNT(16, 16),
+        /** The cut on the other side of the horse's neck, and from either into the other as Figure.Anim.FLOW. */
+        CUT_NEAR(16, 8), FLOW(6, 6), FLOW_BACK(6, 6),
+        /** The sword coming down from the shoulder to be ready; backwards, going up again. */
+        READY(3, 3),
+        /** A blow taken on the shield, one in the body and one from behind. */
+        PARRY(8, 8), BENT(8, 8), LURCH(8, 8),
+        /** The horse up on its hind legs, pawing, his sword held high: for a victory. */
+        REAR(18, 18);
 
         /** How far to the horse's left he stands in the first frame of {@link #MOUNT}. */
         public static final double SIDE = 0.54;
@@ -663,10 +671,19 @@ public final class Animals {
     private static final Mat CLOTH_EDGE = Mat.team(0.62);
     private static final Mat REIN = Mat.of(0x2E1E14);
 
-    private static final Build HORSE_BUILD = new Build();
+    private static final Build HORSE_BUILD = horse(new Build());
+    /** The same horse in a fight: it treads the ground and tosses its head, and goes nowhere. */
+    private static final Build WAR_HORSE = horse(new Build());
 
     static {
-        Build b = HORSE_BUILD;
+        WAR_HORSE.step = 0.075;
+        WAR_HORSE.down = 0.56;
+        WAR_HORSE.lift = 0.13;
+        WAR_HORSE.nod = 0.055;
+        WAR_HORSE.carry = V.of(0, 0.64, 0.66);
+    }
+
+    private static Build horse(Build b) {
         b.stand = 0.92;
         b.lie = 0.16;
         b.drop = 0.45;
@@ -692,6 +709,42 @@ public final class Animals {
         b.look = V.of(0, -0.60, 0.80).norm();
         b.feedLook = V.of(0, -0.75, 0.66).norm();
         b.sleepLook = V.of(0, -0.7, 0.7).norm();
+        return b;
+    }
+
+    /** Up on the hind legs: the quarters sink, the fore hooves are folded and strike out by turns. */
+    private static Pose reared(double t, int direction) {
+        Pose p = pose(HORSE_BUILD, Anim.IDLE, 0, direction);
+        double k = ease(t / 0.24) * (1 - ease((t - 0.72) / 0.28));
+        if (k <= 0) {
+            return p;
+        }
+        Build b = HORSE_BUILD;
+        p.pitch = 0.72 * k;
+        p.by = b.stand + 0.38 * Math.sin(p.pitch) - 0.10 * k;
+        p.wag = 0.8 * Math.sin(t * 4 * Math.PI) * k;
+        p.stream = 0.35 * k;
+        for (int i = 0; i < 4; i++) {
+            boolean fore = i < 2;
+            double side = p.hip[i].x < 0 ? -1 : 1;
+            V hip = p.rocked(V.of(side * (fore ? b.foreX : b.hindX), p.by - 0.05, fore ? b.foreZ : b.hindZ));
+            V joint, foot;
+            if (fore) {
+                double paw = Math.sin(t * 6 * Math.PI + (side > 0 ? 0 : Math.PI)) * k;
+                joint = hip.add(V.of(0, -0.13 + 0.09 * paw, 0.27 + 0.03 * paw));
+                foot = joint.add(V.of(0, -0.27 + 0.05 * paw, -0.09 + 0.17 * paw));
+            } else {
+                foot = V.of(side * b.hindX * 1.15, 0.03, hip.z + 0.05);
+                joint = hip.lerp(foot, 0.5).add(V.of(0, 0, -0.15));
+            }
+            // Out of the way it stood, and back to it.
+            p.hip[i] = hip;
+            p.joint[i] = p.joint[i].lerp(joint, k);
+            p.foot[i] = p.foot[i].lerp(foot, k);
+        }
+        p.neck = V.of(0, p.by + b.neck.y, b.neck.z);
+        p.head = V.of(0, p.by + b.carry.y, b.carry.z).lerp(V.of(0, p.by + 0.44, 0.84), k);
+        return p;
     }
 
     /** A saddled riding horse with nobody on it. */
@@ -704,10 +757,43 @@ public final class Animals {
 
     /** A lord in the saddle, in his colours, the horse's cloth in them too. */
     public static void rider(Raster r, Ride ride, int frame, int direction, int coat) {
-        Anim under = ride == Ride.TROT ? Anim.WALK : ride == Ride.CANTER ? Anim.RUN : Anim.IDLE;
-        Pose p = pose(HORSE_BUILD, under, ride == Ride.STAND || under != Anim.IDLE ? frame : 0, direction);
-        saddled(r, p, coat);
         double t = frame / (double) ride.frames;
+        Pose p;
+        switch (ride) {
+            case TROT:
+                p = pose(HORSE_BUILD, Anim.WALK, frame, direction);
+                break;
+            case CANTER:
+                p = pose(HORSE_BUILD, Anim.RUN, frame, direction);
+                break;
+            case STAND:
+                p = pose(HORSE_BUILD, Anim.IDLE, frame, direction);
+                break;
+            case CUT:
+            case CUT_NEAR:
+                p = pose(WAR_HORSE, Anim.WALK, frame, direction);
+                break;
+            case FLOW:
+            case FLOW_BACK: {
+                // It treads on in time while the one blow runs into the next.
+                double at = Figure.FLOWS_FROM + (1 + Figure.FLOWS_TO - Figure.FLOWS_FROM) * (frame + 1) / (ride.frames + 1.0);
+                p = pose(WAR_HORSE, Anim.WALK, (int) Math.round(at * Anim.WALK.frames) % Anim.WALK.frames, direction);
+                break;
+            }
+            case HIT:
+            case PARRY:
+            case BENT:
+            case LURCH:
+                p = pose(WAR_HORSE, Anim.WALK, frame * 2 % Anim.WALK.frames, direction);
+                break;
+            case REAR:
+                p = reared(frame / (ride.frames - 1.0), direction);
+                break;
+            default:
+                p = pose(HORSE_BUILD, Anim.IDLE, 0, direction);
+                break;
+        }
+        saddled(r, p, coat);
         // He rises to every other beat of the trot, and rides the canter from the hips.
         double rise = ride == Ride.TROT ? 0.035 * (1 + Math.cos(2 * Math.PI * (t - 0.2))) : 0;
         V seat = p.w(V.of(0, p.by + 0.36 + rise, -0.02));

@@ -2810,6 +2810,22 @@ public class BattleState extends BaseAppState {
                 Math.min(1f, fen * k * 2.5f), village);
     }
 
+    /** The lord who took the place, if he is by, has his horse up on its hind legs. */
+    private void salute(Faction side, float x, float z) {
+        com.crownandblade.world.Warband.Captain by = null;
+        double near = 34;
+        for (com.crownandblade.world.Warband b : regionState.bands) {
+            double far = Math.hypot(b.captain.x - x, b.captain.z - z);
+            if (b.faction == side && b.captain.mounted() && far < near) {
+                near = far;
+                by = b.captain;
+            }
+        }
+        if (by != null) {
+            mounts.salute(by);
+        }
+    }
+
     private Settlement nearestSettlement(float x, float z) {
         Settlement best = null;
         float bd = 40f * 40f;
@@ -3173,6 +3189,7 @@ public class BattleState extends BaseAppState {
                     if (won != null) {
                         worldSprites.celebrate(won, realTime);
                     }
+                    salute(e.faction, e.x, e.z);
                     if (e.faction == Faction.PLAYER) {
                         // Ours: horns and the men cheering, from where it is.
                         Sfx.play(Sfx.Cue.CAPTURE, Math.max(0.6f, ear), panOf(e.x, e.z));
@@ -3206,6 +3223,7 @@ public class BattleState extends BaseAppState {
                     if (saved != null) {
                         worldSprites.celebrate(saved, realTime);
                     }
+                    salute(e.faction, e.x, e.z);
                     Sfx.play(Sfx.Cue.CHEER, Math.max(0.5f, ear), panOf(e.x, e.z));
                     log.post(I18n.get("msg.relieved", e.subject), e.x, e.z);
                     break;

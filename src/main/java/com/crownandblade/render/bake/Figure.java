@@ -76,12 +76,15 @@ public final class Figure {
         BENT(8, 8), LURCH(8, 8),
         /** Spun round and down on his left side or his right. */
         DEATH_LEFT(13, 8), DEATH_RIGHT(13, 8),
+        /** Out of the saddle, dying, to his left or his right. */
+        TUMBLE_LEFT(14, 8), TUMBLE_RIGHT(14, 8),
         /** Children at play: running, dancing sideways hand in hand, squatting over a game, feeding hens, waving. */
         RUN(12, 8), RING(10, 8), SQUAT(6, 8), SCATTER(12, 8), WAVE(6, 8);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
-            return this == DEATH || this == DEATH_BACK || this == DEATH_LEFT || this == DEATH_RIGHT;
+            return this == DEATH || this == DEATH_BACK || this == DEATH_LEFT || this == DEATH_RIGHT
+                    || this == TUMBLE_LEFT || this == TUMBLE_RIGHT;
         }
 
         /** Most frames any animation has; the sheet's index stride. */
@@ -181,6 +184,8 @@ public final class Figure {
         /** Blood pool size, 0..1. */
         double pool;
         Load load = Load.NONE;
+        /** How far off the ground and to his left the whole of him is; null for not at all. */
+        V off;
         /** How far the load is from where it is carried, while it is being lifted. */
         V loadOff;
     }
@@ -244,24 +249,48 @@ public final class Figure {
         double breath = Math.sin(t * 4 * Math.PI);
         switch (ride) {
             case CUT:
-                p = slash(Item.SWORD, t);
-                // Down and out to the side of the horse, over its shoulder.
-                double low = Math.max(0, 1 - Math.abs(t - 0.62) / 0.24);
-                p.lean += 0.16 * low;
-                p.handR = p.handR.add(V.of(-0.20 * low, -0.06 * low, 0));
-                p.itemBase = p.handR;
+                p = cutDown(t);
+                break;
+            case CUT_NEAR:
+                p = cutNear(t);
+                break;
+            case FLOW:
+            case FLOW_BACK: {
+                double k = ease((t * ride.frames + 1) / (ride.frames + 1.0));
+                p = ride == Animals.Ride.FLOW ? blend(cutDown(FLOWS_FROM), cutNear(FLOWS_TO), k)
+                        : blend(cutNear(FLOWS_FROM), cutDown(FLOWS_TO), k);
+                break;
+            }
+            case READY:
+                p = blend(shouldered(0.03), cutDown(0), ease((t * ride.frames + 1) / (ride.frames + 1.0)));
                 break;
             case HIT:
                 p = hit(Item.SWORD, t);
                 break;
+            case BENT:
+                p = bent(Item.SWORD, t);
+                break;
+            case LURCH:
+                p = lurch(Item.SWORD, t);
+                break;
+            case PARRY:
+                p = parry(Body.CAPTAIN, Item.SWORD, t);
+                break;
+            case REAR: {
+                // Forward over its neck as it goes up, and the sword up for all to see.
+                double k = ease(t / 0.24) * (1 - ease((t - 0.72) / 0.28));
+                Pose high = shouldered(0.34);
+                high.handR = V.of(-0.20 + 0.03 * Math.sin(t * 6 * Math.PI), 1.86, 0.14);
+                high.itemBase = high.handR;
+                high.itemDir = V.of(0.06, 0.97, 0.20).norm();
+                high.twist = 0.20;
+                p = blend(shouldered(0.03), high, k);
+                break;
+            }
             default:
-                p = idle(Item.SWORD, 0);
+                p = shouldered(0);
                 p.lean = ride == Animals.Ride.CANTER ? 0.20 + 0.05 * Math.sin(2 * Math.PI * (t + 0.1))
                         : ride == Animals.Ride.TROT ? 0.09 : 0.03 + 0.008 * breath;
-                // Sword at the shoulder on the march.
-                p.handR = V.of(-0.27, 0.99, 0.17);
-                p.itemBase = p.handR;
-                p.itemDir = V.of(-0.10, 0.96, -0.22).norm();
                 break;
         }
         p.pelvis = V.of(0, 0.90, 0);
@@ -270,10 +299,59 @@ public final class Figure {
         p.footR = V.of(-0.29, 0.36, 0.13);
         // The reins held short over the pommel, giving with the horse's head.
         double give = ride == Animals.Ride.CANTER ? 0.05 * Math.sin(2 * Math.PI * t) : 0;
-        p.handL = V.of(0.09, 1.12, 0.33 + give);
+        V rein = V.of(0.09, 1.12, 0.33 + give);
+        if (ride != Animals.Ride.PARRY) {
+            p.handL = rein;
+        }
         f.seat = at.add(V.UP, -(p.pelvis.y - 0.05) * f.s);
         f.render(Body.CAPTAIN, Item.SWORD, p, 0);
-        return f.w(p.handL);
+        return f.w(rein);
+    }
+
+    /** Sword at the shoulder, on the march and at the halt. */
+    private static Pose shouldered(double lean) {
+        Pose p = idle(Item.SWORD, 0);
+        p.lean = lean;
+        p.handR = V.of(-0.27, 0.99, 0.17);
+        p.itemBase = p.handR;
+        p.itemDir = V.of(-0.10, 0.96, -0.22).norm();
+        return p;
+    }
+
+    /** From the saddle, down and out to the side of the horse, over its shoulder. */
+    private static Pose cutDown(double t) {
+        Pose p = slash(Item.SWORD, t);
+        double low = Math.max(0, 1 - Math.abs(t - 0.62) / 0.24);
+        p.lean += 0.16 * low;
+        p.handR = p.handR.add(V.of(-0.20 * low, -0.06 * low, 0));
+        p.itemBase = p.handR;
+        return p;
+    }
+
+    /** Across the horse's neck: drawn back over the rein arm, and out in front of it from the near side to the far. */
+    private static Pose cutNear(double t) {
+        Pose p = backhand(Item.SWORD, t);
+        double over = Math.max(0, 1 - Math.abs(t - 0.50) / 0.30);
+        p.lean += 0.12 * over;
+        // Above the mane and the rein hand.
+        p.handR = p.handR.add(V.of(0.03 * over, 0.17 * over, 0.02 * over));
+        p.itemBase = p.handR;
+        return p;
+    }
+
+    /** Struck out of the saddle: over sideways, a leg dragged after him, and down on that side. {@code to} is 1 for his left. */
+    private static Pose tumble(double t, int to) {
+        Pose from = shouldered(0.05);
+        from.footL = V.of(0.29, 0.36, 0.13);
+        from.footR = V.of(-0.29, 0.36, 0.13);
+        double k = ease(t / 0.42), drop = Math.min(1, t / 0.50);
+        Pose down = deathSide(Item.SWORD, Math.max(0, (t - 0.06) / 0.94), to), p = blend(from, down, k);
+        p.tilt = down.tilt;
+        p.pool = down.pool;
+        p.astride = t < 0.16;
+        // Sat on the horse he is that much higher than on his feet; he comes down clear of it.
+        p.off = V.of(to * 0.50 * ease(drop), 0.27 * (1 - drop * drop) + 0.10 * Math.sin(Math.PI * drop), 0);
+        return p;
     }
 
     /** Where the parts of a man getting up on his horse are, and when; see {@link #mount}. */
@@ -396,6 +474,9 @@ public final class Figure {
         Pose p = pose(body, item, anim, t);
         f.fallAngle = p.back ? p.fall : -p.fall;
         f.tilt = p.tilt;
+        if (p.off != null) {
+            f.seat = f.left.mul(p.off.x * f.s).add(V.UP, p.off.y * f.s);
+        }
         f.render(body, item, p, variant);
         if (anim == Anim.SAW) {
             f.sawhorse(p);
@@ -707,6 +788,10 @@ public final class Figure {
                 return bent(item, t);
             case LURCH:
                 return lurch(item, t);
+            case TUMBLE_LEFT:
+                return tumble(t, 1);
+            case TUMBLE_RIGHT:
+                return tumble(t, -1);
             case RUN:
                 return run(t);
             case RING:
@@ -2235,10 +2320,10 @@ public final class Figure {
             drawItem(item, p, handL, handR);
         }
         if (p.loadOff != null) {
-            V o = p.loadOff;
+            V o = p.loadOff, sat = seat;
             seat = left.mul(o.x * s).add(V.UP, o.y * s).add(fwd, o.z * s);
             drawLoad(p, up, front, side, head);
-            seat = null;
+            seat = sat;
         } else {
             drawLoad(p, up, front, side, head);
         }
