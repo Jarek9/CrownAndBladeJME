@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update169** (2026-12-29)
+Ostatnia aktualizacja: **update170** (2026-12-29)
 
 ---
 
@@ -455,6 +455,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Drzewa i uprawy (update170)**
+
+- **Liście** (`Trees.leaf`, `mass`): korony są złożone z osobnych liści zamiast gładkich brył, z ciemnym wnętrzem i jasnym wierzchem.
+- **Gatunki** (`Trees.broadleaf`, `conifer`): dąb, dzika czereśnia (wiosną kwitnie, jesienią czerwienieje), brzoza i buk, a wśród iglastych świerk z szyszkami i sosna. Gatunek wynika z wariantu drzewa, więc układ lasu się nie zmienia.
+- **Kora i pień** (`furrowed`, `trunk`, `bough`, `twigs`): osobna kora dla dębu, czereśni, buka, sosny i brzozy, korzenie przy ziemi, konary i gałązki widoczne zimą.
+- **Podszyt** (`underfoot`): trawa i paproć u stóp drzew, a jesienią także opadłe liście i muchomory.
+- **Martwe drzewa** (`withered`, `snag`): odłamany pień z drzazgami i hubami.
+- **Sad, krzewy, trzciny**: jabłoń z kwiatami i jabłkami, krzewy z liści, trzcina z wstęg z pałkami.
+- **Uprawy** (`Crops`): zboże ze źdźbłami, ziarnistym kłosem, ośćmi oraz makami i chabrami; rzepa z karbowanymi liśćmi i fioletowo-białym korzeniem; len z pięciopłatkowymi kwiatami; gęstsze ściernisko i snop przewiązany powrósłem.
+- Pamięć karty 1061 MB, plik `sprites.cache` 331 MB.
 
 **Koń i zwierzęta (update169)**
 
@@ -927,7 +938,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update166 | Postacie dwa razy gęstsze, faktura materiałów, twarze i dłonie, nowe uzbrojenie żołnierzy i lorda. |
 | update167 | Wieśniacy w strojach swoich zajęć, druga para postaci, fryzury i brody, dokładniejsze narzędzia i ładunki. |
 | update168 | Budynki prawie dwa razy gęstsze, nowe powierzchnie, szkielety, okna, dachy i drobiazgi przy ścianach. |
-| **update169** | Koń z mięśniami, grzywą i rzędem, sierść i pióra, dokładniejsze zwierzęta hodowlane i dzikie. |
+| update169 | Koń z mięśniami, grzywą i rzędem, sierść i pióra, dokładniejsze zwierzęta hodowlane i dzikie. |
+| **update170** | Drzewa z osobnych liści w sześciu gatunkach, kora, konary i podszyt, dokładniejsze zboże, rzepa i len. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1039,10 +1051,9 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Drzewa i uprawy**: kora, gałęzie, liście, podszyt.
-2. **Pozostałe**: domy rzemiosł, wozy, namioty, mury, studnia, pomnik.
-3. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
-4. **Czas wypiekania**: szybsze pierwsze uruchomienie.
+1. **Pozostałe**: domy rzemiosł, wozy, namioty, mury, studnia, pomnik.
+2. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
+3. **Czas wypiekania**: szybsze pierwsze uruchomienie.
 
 ---
 
