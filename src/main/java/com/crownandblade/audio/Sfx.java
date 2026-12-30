@@ -100,7 +100,36 @@ public final class Sfx {
         /** The yard: a hen's clucking, a goose, a pig at its rooting. */
         CLUCK, HONK, GRUNT,
         /** A shepherd: two notes through his fingers for the dog, and a phrase on a wooden pipe. */
-        WHISTLE, PIPE
+        WHISTLE, PIPE,
+        /** A foot set down: on turf, stone, snow, mud, in water, on planks. */
+        STEP, STEP_STONE, STEP_SNOW, STEP_MUD, STEP_WATER, STEP_WOOD,
+        /** Mail and buckles shifting on somebody who walks. */
+        MAIL,
+        /** A full sack let down, and a load of wood. */
+        SACK, LOGS,
+        /** A sword out of its scabbard. */
+        DRAWN,
+        /** A man come down on the ground, and one in mail. */
+        FALL, FALL_MAIL,
+        /** The ram's solid wheels on the way. */
+        ROLL,
+        /** A ladder thrown against the stakes. */
+        LADDER,
+        /** A banner slapping in the wind. */
+        FLAP,
+        /** A moored hull lifting on its rope, and the water under it. */
+        HULL,
+        /** A stone along a blade. */
+        WHET,
+        /** A mouthful of grass torn off. */
+        CROP,
+        /** A bow drawn to the ear. */
+        BEND
+    }
+
+    /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
+    private static boolean small(Cue cue) {
+        return cue.ordinal() >= Cue.STEP.ordinal() && cue.ordinal() <= Cue.MAIL.ordinal() || cue == Cue.CROP || cue == Cue.BEND;
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -328,7 +357,7 @@ public final class Sfx {
     private static void scheduleForest(Cue cue, int take, float gain, float pan, float pitch) {
         // A few trees about the place do nothing; it takes woodland.
         float f = Math.max(0f, Math.min(1f, (forest - 0.2f) / 0.6f));
-        if (f < 0.05f || gain < 0.08f) {
+        if (f < 0.05f || gain < 0.08f || small(cue)) {
             return;
         }
         synchronized (PENDING) {
@@ -579,7 +608,27 @@ public final class Sfx {
             case SADDLE:
             case CART:
             case SAW:
+            case STEP:
+            case STEP_STONE:
+            case STEP_SNOW:
+            case STEP_MUD:
+            case STEP_WATER:
+            case STEP_WOOD:
+            case MAIL:
+            case SACK:
+            case LOGS:
+            case FALL:
+            case FALL_MAIL:
+            case ROLL:
+            case LADDER:
+            case FLAP:
+            case HULL:
+            case CROP:
+            case BEND:
                 return 0.08f;
+            case DRAWN:
+            case WHET:
+                return 0.04f;
             case CUCKOO:
             case WOODPECKER:
             case LARK:
@@ -642,7 +691,28 @@ public final class Sfx {
             case WOUND:
             case HOE:
             case ANVIL:
+            case STEP:
+            case STEP_STONE:
+            case STEP_SNOW:
+            case STEP_MUD:
+            case STEP_WATER:
+            case STEP_WOOD:
+            case MAIL:
                 return 4;
+            case SACK:
+            case LOGS:
+            case FALL:
+            case FALL_MAIL:
+            case ROLL:
+            case FLAP:
+            case HULL:
+            case WHET:
+            case CROP:
+                return 3;
+            case DRAWN:
+            case LADDER:
+            case BEND:
+                return 2;
             case THRESH:
             case SCRAPE:
                 return 3;
@@ -838,6 +908,43 @@ public final class Sfx {
                 return 0.11f;
             case CANVAS:
                 return 0.15f;
+            case STEP:
+                return 0.055f;
+            case STEP_STONE:
+                return 0.10f;
+            case STEP_WOOD:
+                return 0.07f;
+            case STEP_SNOW:
+            case STEP_MUD:
+                return 0.065f;
+            case STEP_WATER:
+                return 0.08f;
+            case MAIL:
+                return 0.035f;
+            case SACK:
+                return 0.13f;
+            case LOGS:
+                return 0.15f;
+            case DRAWN:
+                return 0.12f;
+            case FALL:
+                return 0.20f;
+            case FALL_MAIL:
+                return 0.22f;
+            case ROLL:
+                return 0.17f;
+            case LADDER:
+                return 0.24f;
+            case FLAP:
+                return 0.08f;
+            case HULL:
+                return 0.08f;
+            case WHET:
+                return 0.07f;
+            case CROP:
+                return 0.05f;
+            case BEND:
+                return 0.07f;
             case RAM:
                 return 0.46f;
             case ARROW_HIT:
@@ -2228,6 +2335,326 @@ public final class Sfx {
                 }
                 Synth.lowPass(s, 3400);
                 Synth.reverb(s, 0.75, 0.55, 0.25, false);
+                return s;
+            }
+
+            case STEP: {
+                // Heel, then sole, in short grass: a dull press and blades brushed aside.
+                s = Synth.buffer(0.26);
+                knock(s, 0, 82 + 9 * take, 0.55, 0.020);
+                float[] blades = Synth.buffer(0.26);
+                Synth.tone(blades, 0.006, 0.17, 1, 0.55, Synth.Wave.NOISE, 0.022, 0.032);
+                for (int k = 0; k < 7; k++) {
+                    tick(blades, 0.01 + 0.10 * r.nextDouble(), 0.003, 0.35, r);
+                }
+                Synth.bandPass(blades, 1500 + 220 * take, 0.6);
+                Synth.mix(s, blades, 0, 0.8);
+                Synth.lowPass(s, 4200);
+                Synth.fadeEnds(s, 0.004);
+                return s;
+            }
+
+            case STEP_STONE: {
+                // A leather sole with nails in it: heel and toe, and a grain of grit under them.
+                s = Synth.buffer(0.24);
+                double toe = 0.062 + 0.010 * r.nextDouble();
+                for (int k = 0; k < 2; k++) {
+                    double at = k * toe, a = k == 0 ? 0.9 : 0.55;
+                    knock(s, at, 245 + 25 * take + 60 * k, a * 0.6, 0.011);
+                    knock(s, at, 1450 + 140 * take, a * 0.20, 0.005);
+                    tick(s, at, 0.0035, a * 0.55, r);
+                }
+                for (int k = 0; k < 6; k++) {
+                    tick(s, 0.02 + 0.09 * r.nextDouble(), 0.002, 0.16, r);
+                }
+                Synth.lowPass(s, 5200);
+                Synth.fadeEnds(s, 0.004);
+                return s;
+            }
+
+            case STEP_SNOW: {
+                // Snow packs down with a creak: a run of tiny grains giving way, quicker toward the end.
+                s = Synth.buffer(0.34);
+                float[] grains = Synth.buffer(0.34);
+                double when = 0;
+                for (int k = 0; k < 34; k++) {
+                    double u = k / 33.0;
+                    tick(grains, when, 0.0022, (0.35 + 0.65 * Math.sin(Math.PI * u)) * (0.6 + 0.4 * r.nextDouble()), r);
+                    when += 0.0095 - 0.0045 * u + 0.002 * r.nextDouble();
+                }
+                Synth.bandPass(grains, 2300 + 200 * take, 0.9);
+                Synth.mix(s, grains, 0, 1.0);
+                knock(s, 0, 96, 0.35, 0.026);
+                Synth.lowPass(s, 6000);
+                Synth.fadeEnds(s, 0.005);
+                return s;
+            }
+
+            case STEP_MUD: {
+                // Down with a slap, and out again with a suck of air.
+                s = Synth.buffer(0.42);
+                knock(s, 0, 105, 0.5, 0.022);
+                float[] slap = Synth.buffer(0.42);
+                Synth.tone(slap, 0, 0.12, 1, 0.8, Synth.Wave.NOISE, 0.003, 0.022);
+                Synth.bandPass(slap, 760 + 90 * take, 0.8);
+                Synth.mix(s, slap, 0, 0.9);
+                double up = 0.17 + 0.02 * r.nextDouble();
+                Synth.sweep(s, up, 0.075, 210 + 20 * take, 560 + 50 * take, 0.28, Synth.Wave.SINE);
+                float[] suck = Synth.buffer(0.42);
+                Synth.tone(suck, up, 0.13, 1, 0.5, Synth.Wave.NOISE, 0.05, 0.02);
+                Synth.bandPass(suck, 1100, 1.2);
+                Synth.mix(s, suck, 0, 0.55);
+                Synth.lowPass(s, 3600);
+                Synth.fadeEnds(s, 0.006);
+                return s;
+            }
+
+            case STEP_WATER: {
+                // A shin pushed through the shallows, and what runs off it.
+                s = Synth.buffer(0.60);
+                float[] push = Synth.buffer(0.60);
+                Synth.tone(push, 0, 0.34, 1, 0.9, Synth.Wave.NOISE, 0.030, 0.075);
+                Synth.bandPass(push, 900 + 120 * take, 0.7);
+                Synth.mix(s, push, 0, 1.0);
+                for (int k = 0; k < 7; k++) {
+                    double f0 = 620 + 900 * r.nextDouble();
+                    Synth.sweep(s, 0.10 + 0.05 * k + 0.03 * r.nextDouble(), 0.030, f0, f0 * 1.7, 0.20 - 0.02 * k, Synth.Wave.SINE);
+                }
+                Synth.lowPass(s, 4800);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case STEP_WOOD: {
+                // The plank answers, and the gap under it.
+                s = Synth.buffer(0.32);
+                double f = 138 + 14 * take;
+                knock(s, 0, f, 0.8, 0.034);
+                knock(s, 0, f * 2.76, 0.30, 0.016);
+                knock(s, 0.058 + 0.008 * r.nextDouble(), f * 1.12, 0.45, 0.028);
+                tick(s, 0, 0.003, 0.35, r);
+                Synth.lowPass(s, 3000);
+                Synth.reverb(s, 0.25, 0.6, 0.10, false);
+                Synth.fadeEnds(s, 0.006);
+                return s;
+            }
+
+            case MAIL: {
+                // Hundreds of small rings settling: a soft dry shiver, no one of them to be made out.
+                s = Synth.buffer(0.30);
+                for (int k = 0; k < 26; k++) {
+                    double at = 0.13 * Math.pow(r.nextDouble(), 0.8), f = 3300 + 3900 * r.nextDouble();
+                    Synth.tone(s, at, 0.07, f, 0.14 * (0.4 + 0.6 * r.nextDouble()), Synth.Wave.SINE, 0.0008, 0.010);
+                }
+                float[] rub = Synth.buffer(0.30);
+                Synth.tone(rub, 0, 0.18, 1, 0.35, Synth.Wave.NOISE, 0.04, 0.035);
+                Synth.bandPass(rub, 4300, 0.9);
+                Synth.mix(s, rub, 0, 0.8);
+                Synth.fadeEnds(s, 0.006);
+                return s;
+            }
+
+            case SACK: {
+                // Grain has weight and no spring: one flat thump, and it runs on inside for a moment.
+                s = Synth.buffer(0.55);
+                Synth.drum(s, 0, 72 + 6 * take, 0.9, 0.045, 0.5, 910 + take);
+                float[] grain = Synth.buffer(0.55);
+                Synth.tone(grain, 0.004, 0.40, 1, 0.55, Synth.Wave.NOISE, 0.008, 0.075);
+                Synth.bandPass(grain, 1250 + 160 * take, 0.6);
+                Synth.mix(s, grain, 0, 1.3);
+                Synth.lowPass(s, 3400);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case LOGS: {
+                // Billets rolling off a shoulder onto one another.
+                s = Synth.buffer(0.85);
+                double at = 0;
+                for (int k = 0; k < 5; k++) {
+                    double a = 0.9 * Math.pow(0.74, k), f = 190 + 130 * r.nextDouble();
+                    knock(s, at, f, a, 0.030);
+                    knock(s, at, f * 2.7, a * 0.35, 0.013);
+                    tick(s, at, 0.003, a * 0.35, r);
+                    at += 0.075 + 0.055 * r.nextDouble();
+                }
+                Synth.lowPass(s, 3800);
+                Synth.reverb(s, 0.3, 0.6, 0.10, false);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case DRAWN: {
+                // Steel along the locket of the scabbard, rising as the blade comes free, and then the blade alone.
+                s = Synth.buffer(1.0);
+                float[] slide = Synth.buffer(1.0);
+                int n = (int) (0.24 * Synth.RATE);
+                double phase = 0;
+                for (int i = 0; i < n; i++) {
+                    double u = i / (double) n;
+                    phase += 2 * Math.PI * (2100 + 2300 * u * u) / Synth.RATE;
+                    slide[i] = (float) ((0.8 * (r.nextDouble() * 2 - 1) + 0.35 * Math.sin(phase)) * Math.pow(u, 0.7) * (0.8 + 0.2 * Math.sin(u * 95)));
+                }
+                Synth.bandPass(slide, 3700 + 300 * take, 0.8);
+                Synth.mix(s, slide, 0, 0.8);
+                double[] ring = {2480, 4130, 5870};
+                for (int k = 0; k < ring.length; k++) {
+                    Synth.tone(s, 0.235, 0.7, ring[k] * (1 + 0.04 * take), 0.20 / (k + 1), Synth.Wave.SINE, 0.002, 0.17 - 0.04 * k);
+                }
+                Synth.reverb(s, 0.3, 0.4, 0.10, false);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case FALL:
+            case FALL_MAIL: {
+                // Knees or hip, then the shoulders: two dull weights on the turf, and an arm after them.
+                s = Synth.buffer(0.95);
+                double[] at = {0, 0.115 + 0.02 * r.nextDouble(), 0.27 + 0.03 * r.nextDouble()}, a = {0.75, 1.0, 0.35};
+                for (int k = 0; k < at.length; k++) {
+                    Synth.drum(s, at[k], 66 + 7 * take + 10 * k, a[k], 0.050, 0.35, 930 + 7 * take + k);
+                    float[] turf = Synth.buffer(0.2);
+                    Synth.tone(turf, 0, 0.14, 1, 0.5, Synth.Wave.NOISE, 0.006, 0.028);
+                    Synth.bandPass(turf, 850, 0.6);
+                    Synth.mix(s, turf, at[k], a[k] * 0.55);
+                    for (int j = 0; cue == Cue.FALL_MAIL && j < 16; j++) {
+                        double f = 2500 + 3600 * r.nextDouble();
+                        Synth.tone(s, at[k] + 0.09 * r.nextDouble(), 0.10, f, a[k] * 0.24 * (0.4 + 0.6 * r.nextDouble()),
+                                Synth.Wave.SINE, 0.0008, 0.018);
+                    }
+                }
+                Synth.lowPass(s, cue == Cue.FALL_MAIL ? 6200 : 2600);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case ROLL: {
+                // Wheels cut from whole planks, no tyre true: a grumble, a bump, and the axle groaning under the trunk.
+                s = Synth.buffer(1.0);
+                float[] grumble = Synth.buffer(1.0);
+                Synth.tone(grumble, 0, 0.98, 1, 0.8, Synth.Wave.NOISE, 0.20, 0.45);
+                Synth.lowPass(grumble, 170);
+                Synth.mix(s, grumble, 0, 1.6);
+                for (int k = 0; k < 4; k++) {
+                    knock(s, 0.06 + 0.22 * k + 0.05 * r.nextDouble(), 74 + 34 * r.nextDouble(), 0.5 + 0.3 * r.nextDouble(), 0.045);
+                }
+                double turn = 0;
+                for (int i = 0; i < 0.7 * Synth.RATE; i++) {
+                    double u = i / (0.7 * Synth.RATE), f = (178 + 24 * take) * (1 + 0.20 * Math.sin(Math.PI * u) + 0.03 * Math.sin(u * 140));
+                    turn += 2 * Math.PI * f / Synth.RATE;
+                    double creak = Math.sin(turn) + 0.6 * Math.sin(2 * turn) + 0.45 * Math.sin(3 * turn) + 0.25 * Math.sin(5 * turn);
+                    s[(int) (0.12 * Synth.RATE) + i] += (float) (0.16 * creak * Math.sin(Math.PI * u) * (0.55 + 0.45 * Math.sin(u * 190)));
+                }
+                Synth.lowPass(s, 1900);
+                Synth.fadeEnds(s, 0.05);
+                return s;
+            }
+
+            case LADDER: {
+                // Two poles on the points of the stakes, a skip sideways, and it holds.
+                s = Synth.buffer(0.8);
+                double[] at = {0, 0.030, 0.17, 0.25}, a = {1.0, 0.7, 0.5, 0.28};
+                for (int k = 0; k < at.length; k++) {
+                    double f = 260 + 70 * r.nextDouble() + 25 * take;
+                    knock(s, at[k], f, a[k] * 0.8, 0.032);
+                    knock(s, at[k], f * 2.4, a[k] * 0.35, 0.016);
+                    tick(s, at[k], 0.004, a[k] * 0.45, r);
+                }
+                Synth.lowPass(s, 3800);
+                Synth.reverb(s, 0.4, 0.55, 0.14, false);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case FLAP: {
+                // Cloth running out to its end: a soft crack, and the next fold after it.
+                s = Synth.buffer(0.75);
+                int folds = 3 + take % 2;
+                double at = 0.01;
+                for (int k = 0; k < folds; k++) {
+                    float[] fold = Synth.buffer(0.22);
+                    Synth.tone(fold, 0, 0.18, 1, 1.0, Synth.Wave.NOISE, 0.010, 0.030);
+                    float[] air = fold.clone();
+                    Synth.bandPass(fold, 720 + 130 * r.nextDouble() + 60 * take, 0.9);
+                    Synth.lowPass(air, 170);
+                    double a = 0.55 + 0.45 * r.nextDouble();
+                    Synth.mix(s, fold, at, a);
+                    Synth.mix(s, air, at, a * 0.9);
+                    at += 0.115 + 0.05 * r.nextDouble();
+                }
+                Synth.lowPass(s, 2600);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case HULL: {
+                // The bow nudges the bank, the rope takes the strain, water slaps under the strakes.
+                s = Synth.buffer(1.1);
+                knock(s, 0.02, 112 + 12 * take, 0.6, 0.050);
+                knock(s, 0.02, 298 + 20 * take, 0.18, 0.024);
+                float[] slap = Synth.buffer(1.1);
+                Synth.tone(slap, 0.20, 0.35, 1, 0.6, Synth.Wave.NOISE, 0.05, 0.07);
+                Synth.bandPass(slap, 620, 0.8);
+                Synth.mix(s, slap, 0, 0.6);
+                for (int k = 0; k < 5; k++) {
+                    double f0 = 330 + 380 * r.nextDouble();
+                    Synth.sweep(s, 0.30 + 0.10 * k + 0.05 * r.nextDouble(), 0.045, f0, f0 * 1.5, 0.16 - 0.02 * k, Synth.Wave.SINE);
+                }
+                Synth.lowPass(s, 2600);
+                Synth.reverb(s, 0.35, 0.6, 0.12, false);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case WHET: {
+                // The stone goes the length of the blade in one stroke; the steel hums a little while it does.
+                s = Synth.buffer(0.62);
+                float[] rasp = Synth.buffer(0.62);
+                int n = (int) (0.34 * Synth.RATE);
+                for (int i = 0; i < n; i++) {
+                    double u = i / (double) n;
+                    rasp[i] = (float) ((r.nextDouble() * 2 - 1) * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.8) * (0.75 + 0.25 * Math.sin(u * 160)));
+                }
+                float[] bright = rasp.clone();
+                Synth.bandPass(rasp, 2600 + 250 * take, 1.1);
+                Synth.bandPass(bright, 5200 + 300 * take, 2.2);
+                Synth.mix(s, rasp, 0, 0.8);
+                Synth.mix(s, bright, 0, 0.5);
+                Synth.tone(s, 0.10, 0.48, 1870 + 40 * take, 0.10, Synth.Wave.SINE, 0.12, 0.11);
+                Synth.tone(s, 0.10, 0.48, 3120 + 60 * take, 0.06, Synth.Wave.SINE, 0.12, 0.08);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case CROP: {
+                // A tuft gripped and torn: stems parting one after another in a tenth of a second.
+                s = Synth.buffer(0.26);
+                double when = 0.01;
+                for (int k = 0; k < 15; k++) {
+                    double u = k / 14.0;
+                    tick(s, when, 0.0035, 0.3 + 0.7 * u * (0.7 + 0.3 * r.nextDouble()), r);
+                    when += 0.011 - 0.006 * u;
+                }
+                Synth.bandPass(s, 1900 + 230 * take, 0.8);
+                Synth.lowPass(s, 4600);
+                Synth.fadeEnds(s, 0.004);
+                return s;
+            }
+
+            case BEND: {
+                // Yew under load: small dry creaks, closer together as the string comes back.
+                s = Synth.buffer(0.55);
+                double when = 0.02;
+                for (int k = 0; k < 19; k++) {
+                    double u = k / 18.0;
+                    double f = 420 + 260 * u + 40 * r.nextDouble();
+                    knock(s, when, f, 0.30 + 0.45 * u, 0.007);
+                    tick(s, when, 0.0015, 0.20 + 0.2 * u, r);
+                    when += 0.036 - 0.020 * u + 0.003 * r.nextDouble();
+                }
+                Synth.bandPass(s, 1050 + 120 * take, 0.6);
+                Synth.lowPass(s, 3600);
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

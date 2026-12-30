@@ -1,5 +1,6 @@
 package com.crownandblade.render;
 
+import com.crownandblade.audio.Sfx;
 import com.crownandblade.render.bake.Animals;
 import com.crownandblade.render.bake.Crops;
 import com.crownandblade.render.bake.Figure;
@@ -397,7 +398,12 @@ public final class WorldSprites {
             return;
         }
         if (v.hoist > 0f) {
+            float was = v.hoist, low = v.hoistUp ? 0.54f : 0.46f;
             v.hoist = Math.max(0f, v.hoist - (halted ? 0f : frameTime * pace / HOIST));
+            if (was > low && v.hoist <= low) {
+                // The load leaves the ground, or comes to it, with his back at its lowest.
+                hear(v.job == Settlement.Job.LUMBERJACK ? Sfx.Cue.LOGS : Sfx.Cue.SACK, v.x, v.z, v.hoistUp ? 0.4f : 1f);
+            }
         } else {
             // On his way already: he makes up the ground at a brisk step.
             float dx = v.x - v.holdX, dz = v.z - v.holdZ, d = (float) Math.sqrt(dx * dx + dz * dz);
@@ -851,6 +857,7 @@ public final class WorldSprites {
                        List<Unit> corpses, Fauna fauna, float realTime) {
         frameTime = Math.max(0f, Math.min(0.1f, realTime - lastRealTime));
         lastRealTime = realTime;
+        airs();
         batch.clear();
         torchesLit = 0;
         greenLit = false;
@@ -893,6 +900,9 @@ public final class WorldSprites {
             }
             if (l.owner != null && !beacon) {
                 // The holder's standard over the gate, rebuilt or not.
+                if (flaps) {
+                    hear(Sfx.Cue.FLAP, l.x, l.z, 1f);
+                }
                 batch.add(sprites.banner((int) air.flap() + (int) l.x), l.x + 0.5f,
                         map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
                         l.owner.colour(), LIFT_HOUSE + 0.5f);
@@ -1000,6 +1010,13 @@ public final class WorldSprites {
                     continue;
                 }
                 figure(s, groundOrHull(map, s.x, s.z, sailing), c, 1f, b == outlined && !s.deserted);
+                if (s.shownAct == Unit.Act.SIT && resting(s) == Figure.Anim.HONE) {
+                    // A blade over his knees, the stone along it with every stroke.
+                    float beat = (lastRealTime * 2.7f + (s.rank & 63) * 2.63f) % 8f;
+                    if (beat < frameTime * 2.7f) {
+                        hear(Sfx.Cue.WHET, s.x, s.z, 1f);
+                    }
+                }
             }
             if (b.captain.alive() && !b.captain.hidden && seen(b.captain.x, b.captain.z, 4f)) {
                 float cx = b.captain.seenX(), cz = b.captain.seenZ();
@@ -1016,6 +1033,9 @@ public final class WorldSprites {
                 }
                 // His standard, carried just behind him: the one thing that
                 // finds a captain in a crowd from any zoom.
+                if (flaps) {
+                    hear(Sfx.Cue.FLAP, cx, cz, b.lieutenant ? 0.7f : 1f);
+                }
                 float size = (b.lieutenant ? 0.62f : 0.78f + 0.17f * b.captain.raised()) * FIGURE_SCALE / 1.3f;
                 batch.add(sprites.banner((int) air.flap() + b.rank()), cx - 0.6f, g,
                         cz - 0.6f, size, colour, LIFT_FIGURE - 0.2f);
@@ -1237,6 +1257,10 @@ public final class WorldSprites {
         }
         if (w.ram != null) {
             Walls.Ram m = w.ram;
+            if (m.rolled - m.heard > 1.1f || m.rolled < m.heard) {
+                m.heard = m.rolled;
+                hear(Sfx.Cue.ROLL, m.x, m.z, 1f);
+            }
             batch.add(sprites.ram(m.dir, m.striking ? m.swing : -1f, m.rolled / 0.66f), m.x, map.elevationAt(m.x, m.z), m.z,
                     1.15f, 1f, 1f, 1f, Math.max(0f, m.seen), LIFT_FIGURE);
         }
@@ -1410,6 +1434,9 @@ public final class WorldSprites {
                 y = map.elevationAt(b.x, b.z);
             } else {
                 // On its rope it lies quieter than a boat that is under way, and held fast in the ice of deep winter.
+                if (lifts && b.shown >= 1f) {
+                    hear(Sfx.Cue.HULL, b.x, b.z, Math.min(1f, 0.5f + wind));
+                }
                 float own = b.x * 1.7f + b.z, swell = (0.5f + 0.8f * wind) * (1f - 0.9f * snowLies);
                 y = SettlementMesh.surface(map, b.x, b.z) + 0.04f * swell * (float) Math.sin(lastRealTime * 1.5f + own);
                 roll = 0.028f * swell * (float) (Math.sin(lastRealTime * 1.1f + own * 1.7f) + 0.4 * Math.sin(lastRealTime * 2.7f + own));
@@ -1485,6 +1512,69 @@ public final class WorldSprites {
 
     private float lastRealTime, frameTime;
 
+    /** What was seen to make a sound since the last call: {cue, x, z, how loud}; see audio.Foley. */
+    public List<float[]> drainHeard() {
+        if (heard.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new java.util.ArrayList<>(heard);
+        heard.clear();
+        return out;
+    }
+
+    private final List<float[]> heard = new java.util.ArrayList<>();
+    /** Seconds until the wind next slaps a banner out, or lifts a moored hull; and whether it does just now. */
+    private float flapWait = 1f, hullWait = 2f;
+    private boolean flaps, lifts;
+
+    private void hear(Sfx.Cue cue, float x, float z, float loud) {
+        if (!halted && heard.size() < 256) {
+            heard.add(new float[]{cue.ordinal(), x, z, loud});
+        }
+    }
+
+    private void airs() {
+        flapWait -= frameTime * Math.max(0f, wind - 0.10f) * 2.2f;
+        flaps = flapWait <= 0f;
+        if (flaps) {
+            flapWait = 0.7f + (float) Math.random() * 1.1f;
+        }
+        hullWait -= frameTime * (0.5f + wind) * (snowLies > 0.5f ? 0f : 1f);
+        lifts = hullWait <= 0f;
+        if (lifts) {
+            hullWait = 1.6f + (float) Math.random() * 2.4f;
+        }
+    }
+
+    /** What a fight and its end sound like from someone in it, beside the blows. */
+    private void arms(Unit u, boolean fights) {
+        if (!u.alive()) {
+            // He is on the ground some two thirds of the way through his fall.
+            if (!u.down && u.animTime >= DOWN_AT) {
+                u.down = true;
+                if (u.animTime < DOWN_AT + 2.5f) {
+                    boolean mailed = u instanceof Warband.Soldier || u instanceof Warband.Captain;
+                    hear(mailed ? Sfx.Cue.FALL_MAIL : Sfx.Cue.FALL, u.x, u.z, 1f);
+                }
+            }
+            return;
+        }
+        if (fights && u.weapon == Settlement.Weapon.SWORD || fights && u instanceof Warband.Captain) {
+            if (lastRealTime - u.bared > SHEATHED) {
+                hear(Sfx.Cue.DRAWN, u.x, u.z, 1f);
+            }
+            u.bared = lastRealTime;
+        }
+        float draw = u.weapon == Settlement.Weapon.BOW && u.shownAct == Unit.Act.ATTACK ? u.shownTime % 8f : 0f;
+        if (u.drew < DRAWS && draw >= DRAWS && draw < DRAWS + 2f) {
+            hear(Sfx.Cue.BEND, u.x, u.z, 1f);
+        }
+        u.drew = draw;
+    }
+
+    /** Ticks into a fall and into a shot at which it is heard, and seconds after a fight before a blade is put up. */
+    private static final float DOWN_AT = 5.3f, DRAWS = 2.0f, SHEATHED = 9f;
+
     /** How far a blow knocks a man back at the height of the stagger, in world units. */
     private static final float KNOCK = 0.55f;
     /** How far he goes in with a blow. */
@@ -1521,6 +1611,7 @@ public final class WorldSprites {
             u.turn(u.act == Unit.Act.WALK, frameTime);
         }
         boolean fights = u.shownAct == Unit.Act.ATTACK && !u.hunting;
+        arms(u, fights);
         u.ready = u.shownAct == Unit.Act.WALK ? 0f : fights ? Math.min(1f, u.ready + frameTime / ON_GUARD)
                 : Math.max(0f, u.ready - frameTime / AT_EASE);
         if (fights && u.alive() && u.target != null && u.weapon != Settlement.Weapon.BOW

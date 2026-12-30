@@ -66,9 +66,9 @@ public final class WorkSounds {
                     if (cue != Sfx.Cue.MOW || into < 5f || into > 19f) {
                         continue;
                     }
-                    cue = Sfx.Cue.SCRAPE;
+                    cue = Sfx.Cue.WHET;
                 }
-                float lands = cue == Sfx.Cue.SCRAPE ? STABBED : cue == Sfx.Cue.MOW ? SWEPT : cue == Sfx.Cue.SPLASH ? LANDED : SWUNG;
+                float lands = cue == Sfx.Cue.SCRAPE || cue == Sfx.Cue.WHET ? STABBED : cue == Sfx.Cue.MOW ? SWEPT : cue == Sfx.Cue.SPLASH ? LANDED : SWUNG;
                 if (Math.floor((before - lands) / STROKE) == Math.floor((v.animTime - lands) / STROKE)) {
                     continue;
                 }

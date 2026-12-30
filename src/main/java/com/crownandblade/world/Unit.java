@@ -119,6 +119,11 @@ public abstract class Unit implements java.io.Serializable {
     public transient boolean sunkKnown;
     /** How far into it he was when last listened to (audio.WorkSounds). */
     public transient float heard;
+    /** The same of his stride (audio.Foley), below 0 when he was not walking. */
+    public transient float trod = -1f;
+    /** Of what is heard of him in a fight: when his blade was last out, how far his bow was drawn, and that he has hit the ground. */
+    public transient float bared = -99f, drew;
+    public transient boolean down;
 
     /**
      * Moves the drawn motion on: someone who stops brings his back foot up

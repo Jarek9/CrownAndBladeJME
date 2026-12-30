@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update175** (2026-12-30)
+Ostatnia aktualizacja: **update176** (2026-12-30)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Dźwięki z bliska (update176)**
+
+- **Kroki** (`audio/Foley.java`): stopa słyszana w chwili, gdy dotyka ziemi. Inaczej brzmi trawa, bruk, śnieg, błoto, woda i deski mostu. U żołnierzy dochodzi szelest kolczugi. Marsz drużyny gracza nadal jest wspólnym tłem, więc jej kroki nie dublują się z nim.
+- **Ładunki**: worek i drewno podnoszone oraz kładzione na ziemi.
+- **Walka**: miecz wyciągany z pochwy na początku starcia, skrzypnięcie naciąganego łuku, ciało padające na ziemię (w kolczudze z brzękiem).
+- **Oblężenie**: toczący się taran i drabina oparta o palisadę (wcześniej zwykłe tąpnięcie).
+- **Otoczenie**: łopot sztandarów zależny od wiatru, zacumowane łodzie, osełka na kosie i na mieczu przy ognisku, trawa skubana przez owce, jelenie, konie i muły.
+- **Zasięg**: drobne dźwięki cichną między zoomem 24 a 58. Upadki i taran słychać tak daleko jak walkę. Naraz gra najgłośniejszy dźwięk każdego rodzaju, z krótką przerwą.
+- Zdarzenia zbiera `WorldSprites.drainHeard`. Obrazki się nie zmieniły, więc `sprites.cache` zostaje.
 
 **Płynność ruchu (update175)**
 
@@ -999,7 +1009,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update172 | Szczegółowy teren: źdźbła, kamyki, bruk, ściółka, skały i otoczaki na brzegach; głazy i kopalnia od nowa. |
 | update173 | Pierwsze wypiekanie grafiki około 2,5 raza szybsze. |
 | update174 | Ptaki z osobnych piór, haftowane sztandary, dokładne łodzie, taran, drabiny i stos sygnałowy. |
-| **update175** | Płynniejszy ruch: 16 kierunków w chodzie i jeździe, kurs z przebytej drogi, więcej klatek. |
+| update175 | Płynniejszy ruch: 16 kierunków w chodzie i jeździe, kurs z przebytej drogi, więcej klatek. |
+| **update176** | 19 nowych dźwięków z bliska: kroki na sześciu podłożach, ładunki, broń, upadki, taran, sztandary, łodzie. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1111,7 +1122,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Dźwięk**: odgłosy pasujące do nowych szczegółów.
+1. **Ruchome części budynków**: koło młyna, brama palisady, praca przy studni i kuźni.
 
 ---
 

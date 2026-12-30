@@ -41,6 +41,11 @@ public final class Posture {
         return striding;
     }
 
+    /** Head down in the grass, not on the way there. */
+    public boolean feeding() {
+        return show == Show.GRAZE && low >= 1f;
+    }
+
     /** On its feet entirely, or near enough to walk away. */
     public boolean standing() {
         return lying <= 0f;

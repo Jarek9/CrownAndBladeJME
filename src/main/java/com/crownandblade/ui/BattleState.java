@@ -1669,6 +1669,7 @@ public class BattleState extends BaseAppState {
                 focus.x, focus.z, Math.min(70f, zoom * 1.4f));
         beastSounds.setRut(clock.season() == GameClock.Season.AUTUMN && !clock.isPaused()
                 ? 0.45f + 0.55f * Math.max(daylight.night(), daylight.dawn()) : 0f);
+        beastSounds.setClose(com.crownandblade.audio.Foley.nearness(zoom));
         beastSounds.update(tpf, fauna, settlements.pedlars().all(), dogs, mounts, ear);
         map.tracks().advance(elapsed);
         soak(elapsed);
@@ -1778,6 +1779,8 @@ public class BattleState extends BaseAppState {
         ripples.update(tpf, settlements, regionState.bands, fauna, focus.x, focus.z, zoom * 1.5f, clock.isPaused());
         if (!clock.isPaused()) {
             work.update(tpf, settlements, focus.x, focus.z, zoom * 1.4f, ear);
+            foley.update(tpf, zoom, settlements, regionState.bands, band != null && band.isMarching() ? band : null,
+                    worldSprites.drainHeard(), floor, ear);
         }
         float[] oar = ripples.drainOar();
         if (oar != null) {
@@ -3914,6 +3917,18 @@ public class BattleState extends BaseAppState {
             com.crownandblade.render.WorldSprites.mountSide());
     private final com.crownandblade.audio.BeastSounds beastSounds = new com.crownandblade.audio.BeastSounds();
     private final com.crownandblade.audio.WorkSounds work = new com.crownandblade.audio.WorkSounds();
+    private final com.crownandblade.audio.Foley foley = new com.crownandblade.audio.Foley();
+    private final com.crownandblade.audio.Foley.Floor floor = new com.crownandblade.audio.Foley.Floor() {
+        @Override
+        public com.crownandblade.audio.Ambience.Ground under(float x, float z) {
+            return groundUnder(x, z);
+        }
+
+        @Override
+        public boolean planks(float x, float z) {
+            return map.onBridge(x, z) || map.onCauseway(x, z, 1.5f);
+        }
+    };
     private final com.crownandblade.audio.WorkSounds.Ear ear = new com.crownandblade.audio.WorkSounds.Ear() {
         @Override
         public float near(float x, float z) {
@@ -4025,7 +4040,7 @@ public class BattleState extends BaseAppState {
         for (float[] at : worldSprites.drainWalls()) {
             float near = ear.near(at[0], at[1]);
             if (at[2] == 2f) {
-                Sfx.play(Sfx.Cue.THUD, near * 0.5f, ear.pan(at[0], at[1]));
+                Sfx.play(Sfx.Cue.LADDER, near, ear.pan(at[0], at[1]));
                 continue;
             }
             Sfx.play(at[2] == 0f ? Sfx.Cue.RAM : Sfx.Cue.SNAP, near, ear.pan(at[0], at[1]));

@@ -57,7 +57,7 @@ final class Walls {
     }
 
     static final class Ram {
-        float x, z, rolled, swing, seen;
+        float x, z, rolled, swing, seen, heard;
         int dir;
         boolean striking;
         Faction owner;

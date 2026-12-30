@@ -68,6 +68,55 @@ public final class BeastSounds {
         }
         bleating(tpf, fauna, ear);
         roaring(tpf, fauna, ear);
+        cropping(tpf, fauna, pedlars, mounts, ear);
+    }
+
+    private float crop, close = 1f;
+
+    /** How much of the smallest sounds is heard from where the camera is, 0..1 (Foley.nearness). */
+    public void setClose(float value) {
+        close = value;
+    }
+
+    /** Grass torn by the nearest of those that graze; heard only from close by, one mouthful at a time. */
+    private void cropping(float tpf, Fauna fauna, Iterable<Pedlars.Pedlar> pedlars, Mounts mounts, WorkSounds.Ear ear) {
+        crop -= tpf;
+        if (crop > 0f) {
+            return;
+        }
+        float best = 0.30f, x = 0f, z = 0f;
+        for (Fauna.Sheep s : fauna.sheep()) {
+            float near = s.wolf || !feeds(s.posture) ? 0f : ear.near(s.x, s.z);
+            if (near > best) {
+                best = near;
+                x = s.x;
+                z = s.z;
+            }
+        }
+        for (Mounts.Mount m : mounts.all()) {
+            float near = m.gone || !feeds(m.posture) ? 0f : ear.near(m.x, m.z);
+            if (near > best) {
+                best = near;
+                x = m.x;
+                z = m.z;
+            }
+        }
+        for (Pedlars.Pedlar p : pedlars) {
+            float near = p.gone || !feeds(p.mulePosture) ? 0f : ear.near(p.muleX, p.muleZ);
+            if (near > best) {
+                best = near;
+                x = p.muleX;
+                z = p.muleZ;
+            }
+        }
+        if (best > 0.30f) {
+            Sfx.play(Sfx.Cue.CROP, best * close, ear.pan(x, z));
+        }
+        crop = 0.45f + 0.9f * rng.nextFloat();
+    }
+
+    private static boolean feeds(Posture p) {
+        return p != null && p.feeding();
     }
 
     /** Seconds a stag stands roaring. */
