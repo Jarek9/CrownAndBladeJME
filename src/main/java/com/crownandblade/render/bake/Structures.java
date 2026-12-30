@@ -997,30 +997,54 @@ public final class Structures {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
         Mat st = stone(0x8E877C, 0.28);
-        int n = 18;
-        double ro = 0.78, ri = 0.58, h = 0.75;
+        double ro = 0.78, ri = 0.58, h = 0.72;
+        // Flags laid round it, worn hollow, grass between them.
+        for (int i = 0; i < 17; i++) {
+            double a = i * 2 * Math.PI / 17, d = 1.02 + 0.09 * hash(i, 1, 141);
+            r.ellipsoid(s.w(d * Math.cos(a), 0.0, d * Math.sin(a)), s.wd(0.19 * Math.cos(a), 0, 0.19 * Math.sin(a)), s.wd(0, 0.045, 0),
+                    s.wd(-0.17 * Math.sin(a), 0, 0.17 * Math.cos(a)), Mat.of(0x9A9486).shade(0.80 + 0.30 * hash(i, 2, 141)).as(Mat.Grain.HIDE));
+            for (int k = 0; k < 3; k++) {
+                double b = a + 0.18 + 0.03 * k, g = 0.84 + 0.12 * hash(i, k, 143);
+                r.capsule(s.w(g * Math.cos(b), 0.0, g * Math.sin(b)), s.w((g + 0.04) * Math.cos(b), 0.12 + 0.06 * hash(k, i, 143), (g + 0.04) * Math.sin(b)), 0.012, 0.004, Mat.of(k == 1 ? 0x7E9A48 : 0x5E7C38));
+            }
+        }
+        s.drum(0, 0, 0, ro, ro - 0.02, h - 0.10, 0, false, st, null);
+        int n = 13;
         for (int i = 0; i < n; i++) {
-            double a0 = 2 * Math.PI * i / n, a1 = 2 * Math.PI * (i + 1) / n;
-            V o0 = V.of(Math.cos(a0) * ro, 0, Math.sin(a0) * ro), o1 = V.of(Math.cos(a1) * ro, 0, Math.sin(a1) * ro);
-            V n0 = V.of(Math.cos(a0), 0, Math.sin(a0)), n1 = V.of(Math.cos(a1), 0, Math.sin(a1));
-            V t0 = o0.add(V.of(0, h, 0)), t1 = o1.add(V.of(0, h, 0));
-            r.triangle(s.w(o0), s.w(o1), s.w(t1), s.wd(n0.x, 0, n0.z), s.wd(n1.x, 0, n1.z), s.wd(n1.x, 0, n1.z), st);
-            r.triangle(s.w(o0), s.w(t1), s.w(t0), s.wd(n0.x, 0, n0.z), s.wd(n1.x, 0, n1.z), s.wd(n0.x, 0, n0.z), st);
-            V i0 = V.of(Math.cos(a0) * ri, h, Math.sin(a0) * ri), i1 = V.of(Math.cos(a1) * ri, h, Math.sin(a1) * ri);
-            s.quad(t0, t1, i1, i0, stone(0x9E978C, 0.2));
-            V i0b = i0.add(V.of(0, -0.6, 0)), i1b = i1.add(V.of(0, -0.6, 0));
-            s.quad(i0, i1, i1b, i0b, Mat.of(0x403A34));
+            // The coping: a ring of single stones, each worn its own way.
+            double a0 = 2 * Math.PI * (i + 0.05) / n, a1 = 2 * Math.PI * (i + 0.95) / n, top = h + 0.025 * hash(i, 1, 145);
+            Mat m = Mat.of(0xA8A294).shade(0.84 + 0.26 * hash(i, 2, 145)).as(Mat.Grain.HIDE);
+            double o = ro + 0.055, in = ri - 0.02;
+            s.turned(0, 0, h - 0.11, o, top, o, a0, a1, m);
+            s.turned(0, 0, h - 0.50, in, top, in, a0, a1, Mat.of(0x4A443C));
+            V p = V.of(Math.cos(a0), 0, Math.sin(a0)), q = V.of(Math.cos(a1), 0, Math.sin(a1)), up = V.of(0, top, 0);
+            s.quad(p.mul(o).add(up), q.mul(o).add(up), q.mul(in).add(up), p.mul(in).add(up), m.shade(1.08));
         }
-        r.ellipsoid(s.w(0, h - 0.25, 0), s.wd(ri, 0, 0), s.wd(0, 0.01, 0), s.wd(0, 0, ri), WATER);
-        // Posts, little roof and the windlass.
+        r.ellipsoid(s.w(0, h - 0.30, 0), s.wd(ri, 0, 0), s.wd(0, 0.01, 0), s.wd(0, 0, ri), WATER.shine(0.6));
+        s.band(0.05, h - 0.285, 0.04, 0.20, 0.006, Mat.of(0x7E9CAC));
+        // Posts with knees, a windlass with its crank, the rope wound on it.
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(s.w(e * 0.7, 0.2, 0), s.w(e * 0.7, 1.75, 0), 0.06, POLE);
+            s.box(e * 0.70, 0.98, 0, 0.055, 0.78, 0.065, BEAM);
+            for (int k = -1; k <= 1; k += 2) {
+                r.capsule(s.w(e * 0.70, 1.36, 0), s.w(e * 0.70, 1.70, k * 0.34), 0.034, BEAM);
+            }
+            r.sphere(s.w(e * 0.77, 1.30, 0), 0.040, IRONWORK);
         }
-        r.capsule(s.w(-0.8, 1.35, 0), s.w(0.8, 1.35, 0), 0.06, Mat.of(0x6A4A2A));
-        r.capsule(s.w(0.1, 1.35, 0), s.w(0.1, 0.9, 0), 0.012, ROPE);
-        r.box(s.w(0.1, 0.82, 0), s.wd(0.1, 0, 0), s.wd(0, 0.09, 0), s.wd(0, 0, 0.1), Mat.of(0x6A4A2A));
+        r.capsule(s.w(-0.60, 1.30, 0), s.w(0.60, 1.30, 0), 0.075, Mat.of(0x8A6440).as(Mat.Grain.TIMBER));
+        r.capsule(s.w(0.60, 1.30, 0), s.w(0.90, 1.30, 0), 0.020, IRONWORK);
+        r.capsule(s.w(0.90, 1.30, 0), s.w(0.90, 1.08, 0.12), 0.018, IRONWORK);
+        r.capsule(s.w(0.90, 1.08, 0.12), s.w(1.06, 1.08, 0.12), 0.026, POLE);
+        for (int k = 0; k < 9; k++) {
+            hoop(r, s.w(-0.10 + 0.032 * k, 1.30, 0), s.wd(0.012, 0.088, 0), s.wd(0, 0, 0.088), 0.015, 12, ROPE.shade(0.88 + 0.06 * (k % 3)));
+        }
+        r.capsule(s.w(0.04, 1.30, 0.088), s.w(0.04, 1.02, 0.03), 0.011, ROPE);
+        s.bucket(0.04, 0.70, 0.02, 1.0, true);
+        s.bucket(-0.98, 0.03, 0.62, 1.15, true);
+        s.bucket(0.72, 0.03, 0.98, 1.05, false);
         s.roofGable(0.95, 0.75, 1.72, 0.55, thatch(0xB8924E, 0), true);
     }
+
+
 
     /**
      * A water mill on a river bank: a timber mill house under a thatched
@@ -1030,43 +1054,89 @@ public final class Structures {
     public static void mill(Raster r, int orientation) {
         Structures s = new Structures(r, yaw(orientation));
         r.ink = 0.5;
-        Mat plank = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            double grain = 0.88 + 0.12 * Math.sin(y * 31 + Math.sin(x * 3 + z * 3) * 2);
-            out[0] = 0.47 * grain;
-            out[1] = 0.33 * grain;
-            out[2] = 0.20 * grain;
-        });
-        Mat dark = Mat.of(0x3A2818);
+        Mat plank = Mat.of(0x7E5A36).as(Mat.Grain.TIMBER), wet = Mat.of(0x4E3E2A).as(Mat.Grain.TIMBER), dark = Mat.of(0x3A2818);
         Mat st = stone(0x8E877C, 0.28);
         // Stone footing, timber house.
         s.box(0, 0.25, 0, 1.25, 0.25, 1.05, st);
-        s.box(0, 1.2, -0.1, 1.15, 0.75, 0.9, plank);
-        s.box(0, 0.75, -1.01, 0.32, 0.55, 0.02, dark);
-        s.box(0.7, 1.45, -1.01, 0.18, 0.2, 0.02, dark);
+        s.box(0, 1.2, -0.1, 1.15, 0.75, 0.9, planks(0x8A6238, 0.15));
+        for (int i = 0; i < 4; i++) {
+            s.box((i & 1) == 0 ? -1.15 : 1.15, 1.2, (i & 2) == 0 ? -1.0 : 0.80, 0.07, 0.75, 0.07, BEAM);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            s.box(0, 0.55, e < 0 ? -1.0 : 0.80, 1.20, 0.055, 0.045, BEAM);
+            s.box(0, 1.32, e < 0 ? -1.0 : 0.80, 1.15, 0.040, 0.035, BEAM);
+            s.box(e * 1.15, 0.55, -0.1, 0.045, 0.055, 0.92, BEAM);
+            s.box(e * 1.15, 1.32, -0.1, 0.035, 0.040, 0.90, BEAM);
+            r.capsule(s.w(e * 1.17, 0.62, -0.92), s.w(e * 1.17, 1.28, -0.30), 0.036, BEAM);
+            r.capsule(s.w(e * 1.17, 0.62, 0.72), s.w(e * 1.17, 1.28, 0.10), 0.036, BEAM);
+            // A window in each end, shuttered.
+            s.box(e * 1.155, 1.62, -0.1, 0.012, 0.15, 0.15, GLASS);
+            s.box(e * 1.175, 1.62, -0.1, 0.014, 0.15, 0.014, BEAM);
+            s.box(e * 1.175, 1.62, -0.1, 0.014, 0.014, 0.15, BEAM);
+            s.box(e * 1.18, 1.45, -0.1, 0.035, 0.022, 0.19, BEAM);
+            for (int k = -1; k <= 1; k += 2) {
+                s.box(e * 1.175, 1.62, -0.1 + k * 0.245, 0.018, 0.165, 0.080, SHUTTER);
+            }
+        }
+        // The door side, away from the river: boards, straps, a step, sacks by it, an old stone leaned on the wall.
+        s.box(0, 0.98, -1.02, 0.31, 0.46, 0.02, planks(0x5E3E24, 0.12));
+        for (int k = 0; k < 2; k++) {
+            s.box(0, 0.74 + 0.46 * k, -1.045, 0.26, 0.024, 0.010, IRONWORK);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            s.box(e * 0.35, 0.98, -1.03, 0.045, 0.50, 0.04, BEAM);
+        }
+        s.box(0, 1.47, -1.03, 0.42, 0.045, 0.05, BEAM);
+        s.box(0, 0.32, -1.18, 0.40, 0.09, 0.14, stone(0x9A9284, 0.5));
+        s.box(0, 0.12, -1.34, 0.46, 0.12, 0.18, stone(0x9A9284, 0.5));
+        s.box(0.74, 1.10, -1.01, 0.17, 0.17, 0.02, dark);
+        s.sack(-0.72, 0, -1.30, 0.95, 0xD8CCB0);
+        s.sack(-1.05, 0, -1.22, 0.85, 0xCABC9C);
+        r.ellipsoid(s.w(1.0, 0.36, -1.18), s.wd(0.36, 0, 0), s.wd(0, 0.35, 0.09), s.wd(0, -0.02, 0.075), Mat.of(0xA49C8E).as(Mat.Grain.HIDE));
+        r.sphere(s.w(1.0, 0.36, -1.25), 0.060, DARK);
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4;
+            r.capsule(s.w(1.0 + 0.09 * Math.cos(a), 0.36 + 0.09 * Math.sin(a), -1.262 + 0.02 * Math.sin(a)), s.w(1.0 + 0.29 * Math.cos(a + 0.3), 0.36 + 0.29 * Math.sin(a + 0.3), -1.215 + 0.07 * Math.sin(a)), 0.009, Mat.of(0x6A6458));
+        }
         s.roofGable(1.4, 1.15, 1.95, 1.05, thatch(0xA88A50, 0), true);
         // The wheel stands out over the water on the river side, its axle
         // through the wall.
         double cz = 1.6, cy = 1.05, rad = 1.2;
-        r.capsule(s.w(0, cy, 0.7), s.w(0, cy, cz + 0.25), 0.07, dark);
-        int spokes = 8, rim = 16;
-        for (int i = 0; i < spokes; i++) {
-            double a = 2 * Math.PI * i / spokes;
-            double y = cy + Math.sin(a) * rad, xo = Math.cos(a) * rad;
-            // The wheel turns about the axle, which runs along local z;
-            // spokes and paddles lie in the x-y plane round it.
-            V hub = V.of(0, cy, cz);
-            V tip = V.of(xo, y, cz);
-            r.capsule(s.w(hub), s.w(tip), 0.04, plank);
-            r.box(s.w(tip), s.wd(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0), s.wd(-Math.sin(a) * 0.22, Math.cos(a) * 0.22, 0),
-                    s.wd(0, 0, 0.36), plank);
+        r.capsule(s.w(0, cy, 0.7), s.w(0, cy, cz + 0.25), 0.075, dark);
+        for (double z : new double[]{0.92, cz - 0.36, cz + 0.36}) {
+            hoop(r, s.w(0, cy, z), s.wd(0.085, 0, 0), s.wd(0, 0.085, 0), 0.015, 14, IRONWORK);
         }
-        // A rim at front and back of the paddles.
+        int spokes = 8, paddles = 16, rim = 32;
         for (int k = -1; k <= 1; k += 2) {
             double zz = cz + k * 0.32;
+            for (int i = 0; i < spokes; i++) {
+                double a = 2 * Math.PI * i / spokes;
+                r.capsule(s.w(0, cy, zz), s.w(Math.cos(a) * rad, cy + Math.sin(a) * rad, zz), 0.032, plank);
+            }
+            // The shrouds, in lengths, bolted where they meet; dark where they go through the water.
             for (int i = 0; i < rim; i++) {
                 double a0 = 2 * Math.PI * i / rim, a1 = 2 * Math.PI * (i + 1) / rim;
-                r.capsule(s.w(Math.cos(a0) * rad, cy + Math.sin(a0) * rad, zz),
-                        s.w(Math.cos(a1) * rad, cy + Math.sin(a1) * rad, zz), 0.045, plank);
+                Mat m = Math.sin(a0) < -0.35 ? wet : plank.shade(0.90 + 0.18 * hash(i / 4, k, 233));
+                for (double q : new double[]{rad * 0.90, rad}) {
+                    r.capsule(s.w(Math.cos(a0) * q, cy + Math.sin(a0) * q, zz), s.w(Math.cos(a1) * q, cy + Math.sin(a1) * q, zz), 0.040, m);
+                }
+                if (i % 4 == 0) {
+                    r.sphere(s.w(Math.cos(a0) * rad * 0.95, cy + Math.sin(a0) * rad * 0.95, zz + k * 0.045), 0.022, IRONWORK);
+                }
+            }
+        }
+        for (int i = 0; i < paddles; i++) {
+            // The wheel turns about the axle, which runs along local z.
+            double a = 2 * Math.PI * i / paddles, c = Math.cos(a), sn = Math.sin(a);
+            Mat m = sn < -0.35 ? wet : plank.shade(0.84 + 0.28 * hash(i, 1, 235));
+            r.box(s.w(c * rad * 0.99, cy + sn * rad * 0.99, cz), s.wd(c * 0.15, sn * 0.15, 0), s.wd(-sn * 0.022, c * 0.022, 0), s.wd(0, 0, 0.33), m);
+            if (sn < 0.2) {
+                // Weed trailing from it.
+                for (int k = 0; k < 3; k++) {
+                    double z = cz - 0.22 + 0.20 * k + 0.05 * hash(i, k, 237);
+                    V at = s.w(c * rad * 1.10, cy + sn * rad * 1.10, z);
+                    r.capsule(at, at.add(V.UP, -0.10 - 0.07 * hash(k, i, 239)), 0.020, 0.007, Mat.of(k == 1 ? 0x6A8A3C : 0x4A6A34));
+                }
             }
         }
     }
@@ -1098,6 +1168,21 @@ public final class Structures {
             V along = V.of(-Math.sin(am), 0, Math.cos(am)).mul(len);
             V out = V.of(Math.cos(am), 0, Math.sin(am)).mul(0.32);
             r.box(s.w(c), s.wd(along.x, 0, along.z), s.wd(0, h / 2, 0), s.wd(out.x, 0, out.z), wall);
+            // Courses still standing on it here and there, stones lying under them, ivy over the face.
+            for (int k = 0; k < 6; k++) {
+                double t = -0.85 + 0.34 * k, up = 0.10 + 0.22 * hash(i, k, 251);
+                if (hash(i, k, 253) > 0.45) {
+                    r.box(s.w(c.x + along.x * t, h + up / 2, c.z + along.z * t), s.wd(along.x * 0.16, 0, along.z * 0.16), s.wd(0, up / 2, 0), s.wd(out.x * 0.9, 0, out.z * 0.9), wall);
+                }
+                V lies = c.add(along.mul(t)).add(out.mul(1.6 + 1.2 * hash(i, k, 255)));
+                double q = 0.08 + 0.09 * hash(i, k, 257), turn = 3.1 * hash(k, i, 259);
+                r.box(s.w(lies.x, q * 0.6, lies.z), s.wd(q * 1.4 * Math.cos(turn), 0, q * 1.4 * Math.sin(turn)), s.wd(0, q * 0.8, 0), s.wd(-q * Math.sin(turn), 0, q * Math.cos(turn)), Mat.of(0x928C7E).shade(0.80 + 0.32 * hash(i, k, 261)).as(Mat.Grain.HIDE));
+            }
+            for (int k = 0; k < (i % 3 == 0 ? 90 : 26); k++) {
+                double t = -0.9 + 1.8 * hash(i, k, 263), y = (h + 0.10) * hash(i, k, 265), side = k % 2 == 0 ? 1.04 : -1.04;
+                V at = c.add(along.mul(t)).add(out.mul(side));
+                r.ellipsoid(s.w(at.x, y, at.z), s.wd(0.060, 0, 0), s.wd(0, 0.055, 0), s.wd(0, 0, 0.060), Mat.of(k % 3 == 0 ? 0x708C40 : k % 3 == 1 ? 0x3E5A2A : 0x4E6C32));
+            }
             // Turf on the broken top.
             r.box(s.w(c.x, h + 0.04, c.z), s.wd(along.x * 0.95, 0, along.z * 0.95), s.wd(0, 0.05, 0),
                     s.wd(out.x * 1.05, 0, out.z * 1.05), top);
@@ -1127,7 +1212,7 @@ public final class Structures {
             double a = hash(i * 3 + 11) * Math.PI * 2;
             double d = 1.0 + hash(i * 7 + 3) * 5.0;
             double sz = 0.15 + hash(i * 11 + 5) * 0.3;
-            r.sphere(s.w(Math.cos(a) * d, sz * 0.6, Math.sin(a) * d), sz, wall);
+            r.box(s.w(Math.cos(a) * d, sz * 0.5, Math.sin(a) * d), s.wd(sz * Math.cos(a * 3), sz * 0.16, sz * Math.sin(a * 3)), s.wd(0, sz * 0.62, 0), s.wd(-sz * 0.74 * Math.sin(a * 3), 0, sz * 0.74 * Math.cos(a * 3)), wall);
         }
     }
 
@@ -1140,8 +1225,8 @@ public final class Structures {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.5;
         Mat wall = stone(0x8A8478, 0.30);
-        Mat timber = Mat.of(0x6E4C2C);
-        Mat stake = Mat.of(0x7A5634);
+        Mat timber = Mat.of(0x6E4C2C).as(Mat.Grain.TIMBER);
+        Mat stake = Mat.of(0x80603A).as(Mat.Grain.TIMBER);
         int segs = 16;
         double rad = 5.2;
         for (int i = 0; i < segs; i++) {
@@ -1154,7 +1239,10 @@ public final class Structures {
             if (i == 4) {
                 // The gate: two timber posts and a plank door between them.
                 V c = V.of(Math.cos(am) * rad, 1.1, Math.sin(am) * rad);
-                r.box(s.w(c), s.wd(along.x * 0.9, 0, along.z * 0.9), s.wd(0, 1.1, 0), s.wd(out.x * 0.5, 0, out.z * 0.5), timber);
+                r.box(s.w(c), s.wd(along.x * 0.9, 0, along.z * 0.9), s.wd(0, 1.1, 0), s.wd(out.x * 0.5, 0, out.z * 0.5), planks(0x7A5430, 0.18));
+                for (int q = 0; q < 3; q++) {
+                    r.box(s.w(c.x, 0.40 + 0.70 * q, c.z), s.wd(along.x * 0.88, 0, along.z * 0.88), s.wd(0, 0.055, 0), s.wd(out.x * 0.62, 0, out.z * 0.62), IRONWORK);
+                }
                 for (int k = -1; k <= 1; k += 2) {
                     V p = c.add(along.mul(k * 1.05));
                     r.box(s.w(p.x, 1.4, p.z), s.wd(0.22, 0, 0), s.wd(0, 1.4, 0), s.wd(0, 0, 0.22), stake);
@@ -1170,7 +1258,13 @@ public final class Structures {
                 double t = (k + 0.5) / stakes * 2 - 1;
                 V p = c.add(along.mul(t));
                 double top = stoneH + (gap < 0.4 ? 1.5 : 0.55) + hash(i * 31 + k) * 0.15;
-                r.capsule(s.w(p.x, stoneH, p.z), s.w(p.x, top, p.z), 0.12, 0.06, stake);
+                r.capsule(s.w(p.x, stoneH, p.z), s.w(p.x, top - 0.14, p.z), 0.12, 0.115, stake.shade(0.84 + 0.30 * hash(i, k, 267)));
+                hewn(r, s.w(p.x, top - 0.14, p.z), V.UP, 0.117, 0.26, i * 5 + k);
+            }
+            for (int e = -1; e <= 1; e += 2) {
+                V a = c.add(along.mul(-0.95)).add(out.mul(e * 0.40)), b = c.add(along.mul(0.95)).add(out.mul(e * 0.40));
+                double y = stoneH + (gap < 0.4 ? 0.95 : 0.22);
+                r.capsule(s.w(a.x, y, a.z), s.w(b.x, y, b.z), 0.036, LASHING);
             }
         }
         // The keep, its walls whole again under a new roof.
@@ -1182,10 +1276,22 @@ public final class Structures {
         s.box(0, 0.75, -k - 0.31, 0.45, 0.75, 0.02, DARK);
         s.box(-0.7, 2.4, -k - 0.31, 0.16, 0.3, 0.02, DARK);
         s.box(0.7, 2.4, -k - 0.31, 0.16, 0.3, 0.02, DARK);
+        // The side that is seen: a door between dressed jambs, slits, a string course, a lord's shield over the way in.
+        s.quad(V.of(-0.42, 0, k + 0.315), V.of(0.42, 0, k + 0.315), V.of(0.42, 1.45, k + 0.315), V.of(-0.42, 1.45, k + 0.315), planks(0x6A4628, 0.14));
+        s.doorway(0, 0.02, 1.45, 0.42, k + 0.315);
+        for (int e = -1; e <= 1; e += 2) {
+            s.window(e * 1.05, 2.30, k + 0.31);
+            s.sideWindow(k + 0.31, 1.75, e * 0.75);
+            s.box(0, 1.72, e * (k + 0.02), k + 0.36, 0.05, 0.34, stone(0xA09A8C, 0.4));
+            s.box(e * (k + 0.02), 1.72, 0, 0.34, 0.05, k + 0.36, stone(0xA09A8C, 0.4));
+        }
+        r.ellipsoid(s.w(0, 2.35, k + 0.35), s.wd(0.25, 0, 0), s.wd(0, 0.31, 0), s.wd(0, 0, 0.05), GOLD);
+        r.ellipsoid(s.w(0, 2.35, k + 0.37), s.wd(0.21, 0, 0), s.wd(0, 0.27, 0), s.wd(0, 0, 0.05), Mat.of(0x8A2A28));
         s.roofGable(k + 0.5, k + 0.5, 3.2, 1.6, thatch(0x7A6040, 0), true);
         // Timber and firewood stacked in the yard.
         for (int i = 0; i < 4; i++) {
             r.capsule(s.w(3.0, 0.18 + i * 0.05, -1.5 + i * 0.35), s.w(4.3, 0.18 + i * 0.05, -1.2 + i * 0.35), 0.16, timber);
+            s.sawnEnd(4.45, 0.18 + i * 0.05, -1.17 + i * 0.35, 0.13, true, i);
         }
     }
 
@@ -1193,37 +1299,75 @@ public final class Structures {
     public static void stones(Raster r) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
-        Mat grey = stone(0x8C8A82, 0.35);
-        Mat lichen = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            double n = Math.sin(x * 17 + Math.sin(z * 13) * 2) * Math.sin(y * 21 + Math.sin(x * 11) * 2);
-            double moss = Math.max(0, n) * 0.5 + Math.max(0, ny - 0.5) * 0.6;
-            double k = 0.85 + 0.15 * Math.sin(x * 51 + y * 37);
-            out[0] = (0.55 - moss * 0.15) * k;
-            out[1] = (0.54 + moss * 0.05) * k;
-            out[2] = (0.50 - moss * 0.20) * k;
-        });
         int n = 11;
         double rad = 3.4;
         for (int i = 0; i < n; i++) {
             double a = 2 * Math.PI * i / n;
             double h = 1.3 + hash(i * 17 + 3) * 1.1;
             double lean = (hash(i * 5 + 9) - 0.5) * 0.35;
-            V base = V.of(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+            V out = V.of(Math.cos(a), 0, Math.sin(a)), tangent = V.of(-Math.sin(a), 0, Math.cos(a));
             if (i == 4) {
                 // Fallen: lying in the grass where it toppled outwards.
-                r.box(s.w(Math.cos(a) * (rad + 1.0), 0.25, Math.sin(a) * (rad + 1.0)),
-                        s.wd(Math.cos(a) * h * 0.5, 0, Math.sin(a) * h * 0.5), s.wd(0, 0.25, 0),
-                        s.wd(-Math.sin(a) * 0.35, 0, Math.cos(a) * 0.35), lichen);
+                s.menhir(out.mul(rad + 1.0 - h * 0.5).add(V.UP, 0.24), out, tangent, V.UP, h, 0.37, 0.24, i);
                 continue;
             }
-            V tangent = V.of(-Math.sin(a), 0, Math.cos(a));
-            V up = V.of(Math.cos(a) * lean, 1, Math.sin(a) * lean).norm();
-            V c = base.add(up.mul(h / 2));
-            r.box(s.w(c), s.wd(tangent.x * 0.38, 0, tangent.z * 0.38), s.wd(up.x * h / 2, up.y * h / 2, up.z * h / 2),
-                    s.wd(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22), i % 3 == 0 ? grey : lichen);
+            V up = V.of(out.x * lean, 1, out.z * lean).norm();
+            s.menhir(out.mul(rad).add(V.UP, -0.05), up, tangent, out, h, 0.40, 0.24, i);
+            // Grass round the foot of it, and a chip or two.
+            for (int k = 0; k < 14; k++) {
+                double b = k * 2 * Math.PI / 14;
+                V foot = out.mul(rad).add(tangent, 0.44 * Math.cos(b)).add(out, 0.29 * Math.sin(b)), tip = foot.add(V.UP, 0.12 + 0.12 * hash(i, k, 241)).add(tangent, 0.06 * Math.cos(b)).add(out, 0.05 * Math.sin(b));
+                r.capsule(s.w(foot), s.w(tip), 0.015, 0.004, Mat.of(k % 3 == 0 ? 0x86A04E : k % 3 == 1 ? 0x5E7E38 : 0x6E8E42));
+            }
         }
-        // The altar stone in the middle.
-        s.box(0, 0.22, 0, 0.9, 0.22, 0.5, grey);
+        // The altar stone in the middle, on two others; offerings on it.
+        for (int e = -1; e <= 1; e += 2) {
+            s.menhir(V.of(e * 0.58, -0.05, 0), V.UP, V.of(0, 0, 1), V.of(1, 0, 0), 0.38, 0.40, 0.17, 20 + e);
+        }
+        s.menhir(V.of(-0.98, 0.40, 0), V.of(1, 0, 0), V.of(0, 0, 1), V.UP, 1.96, 0.54, 0.13, 30);
+        s.drum(0.25, 0.51, 0.08, 0.075, 0.12, 0.08, 0.01, false, Mat.of(0x9A5A38).as(Mat.Grain.HIDE), Mat.of(0x5A1E1A));
+        for (int i = 0; i < 9; i++) {
+            double x = -0.42 + 0.36 * hash(i, 1, 243), z = -0.12 + 0.34 * hash(i, 2, 243);
+            r.capsule(s.w(x, 0.52, z), s.w(x + 0.13, 0.54, z + 0.06), 0.008, Mat.of(0x5C7C3A));
+            r.sphere(s.w(x + 0.14, 0.55, z + 0.065), 0.026, Mat.of(new int[]{0xE8C848, 0xC84038, 0xE8E4DC, 0x8A58B0}[i & 3]));
+        }
+    }
+
+    /** Weathered stone: pitted, streaked by the rain, grey and orange lichen in rounds on it, moss on what looks up. */
+    private static final Mat LICHENED = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double u = along(x, z, nx, nz), v = Math.abs(ny) > 0.8 ? z : y;
+        double coarse = noise(u * 4, v * 3, 3), fine = noise(u * 23, v * 23, 5), pit = noise(u * 38, v * 38, 9);
+        set(out, 0x8E8B82, (0.76 + 0.24 * coarse + 0.16 * fine) * (pit > 0.78 ? 0.74 : 1));
+        mix(out, 0x5E5C56, 0.45 * smooth((noise(u * 9, y * 0.8, 13) - 0.56) * 6));
+        mix(out, 0xBCC0A8, 0.60 * smooth((noise(u * 6 + 3, v * 6, 17) - 0.68) * 9));
+        mix(out, 0xC08A3A, 0.55 * smooth((noise(u * 8 + 7, v * 8, 19) - 0.76) * 9));
+        mix(out, 0x64783A, 0.70 * smooth((ny - 0.35) * 1.6) * smooth((fine + coarse - 0.75) * 3));
+        mix(out, 0x5A6A38, 0.45 * smooth(1 - y / 0.35));
+    });
+
+    /** A rough stone from its foot along {@code up}: eight-sided, no two sides alike, broken off at the top. */
+    private void menhir(V foot, V up, V wide, V deep, double tall, double hw, double hd, int salt) {
+        int n = 9, rows = 5;
+        V[][] p = new V[rows + 1][n];
+        for (int k = 0; k <= rows; k++) {
+            double t = k / (double) rows, slim = 1.04 - 0.30 * t * t - (k == rows ? 0.16 : 0);
+            for (int i = 0; i < n; i++) {
+                double a = i * 2 * Math.PI / n, c = Math.cos(a), q = Math.sin(a), sq = 1 / Math.max(Math.abs(c), Math.abs(q));
+                double k1 = (0.55 + 0.45 * sq) * slim * (0.90 + 0.20 * hash(i, k, 247 + salt));
+                p[k][i] = foot.add(up, tall * t + (k == rows ? tall * 0.09 * (hash(i, salt, 249) - 0.5) : 0)).add(wide, c * hw * k1).add(deep, q * hd * k1);
+            }
+        }
+        for (int k = 0; k < rows; k++) {
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                tri(p[k][i], p[k][j], p[k + 1][j], LICHENED);
+                tri(p[k][i], p[k + 1][j], p[k + 1][i], LICHENED);
+            }
+        }
+        V top = foot.add(up, tall * 1.04);
+        for (int i = 0; i < n; i++) {
+            tri(p[rows][i], p[rows][(i + 1) % n], top, LICHENED);
+        }
     }
 
     /**
@@ -1244,7 +1388,7 @@ public final class Structures {
         // Old ash inside the ring.
         r.ellipsoid(s.w(0, 0.02, 0), s.wd(1.15, 0, 0), s.wd(0, 0.04, 0), s.wd(0, 0, 1.15), ASH);
         r.capsule(s.w(0, 0, 0), s.w(0, 2.7, 0), 0.07, POLE);
-        Mat[] logs = {Mat.of(0x7A5636), Mat.of(0x8A6440), Mat.of(0x684628)};
+        Mat[] logs = {Mat.of(0x7A5636).as(Mat.Grain.TIMBER), Mat.of(0x8A6440).as(Mat.Grain.TIMBER), Mat.of(0x684628).as(Mat.Grain.TIMBER)};
         int n = stage == 0 ? 0 : stage == 1 ? 7 : 15;
         for (int i = 0; i < n; i++) {
             double a = i * 2.39996;
@@ -1270,31 +1414,110 @@ public final class Structures {
     /** One stall under a striped awning: food on the first, cloth and pots on the second. */
     private void awning(double x, double z, int k) {
         int[] dyes = {0xA84034, 0x3E6E8C};
-        Mat plank = Mat.of(0x8A6440), cloth = Mat.of(0xE2D8BE);
-        Mat dye = Mat.of(dyes[k]);
+        Mat plank = Mat.of(0x8A6440).as(Mat.Grain.TIMBER), cloth = Mat.of(0xE2D8BE).as(Mat.Grain.CLOTH);
+        Mat dye = Mat.of(dyes[k]).as(Mat.Grain.CLOTH);
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(w(x + e * 1.05, 0, z - 0.65), w(x + e * 1.05, 2.05, z - 0.65), 0.055, POLE);
-            r.capsule(w(x + e * 1.05, 0, z + 0.65), w(x + e * 1.05, 1.6, z + 0.65), 0.055, POLE);
-            box(x + e * 0.75, 0.36, z + 0.1, 0.05, 0.36, 0.35, plank);
-        }
-        box(x, 0.76, z + 0.1, 1.0, 0.05, 0.45, plank);
-        // The awning in seven strips, sloping to the front, with a scalloped edge.
-        for (int i = 0; i < 7; i++) {
-            double x0 = x - 1.2 + i * 2.4 / 7, x1 = x0 + 2.4 / 7;
-            Mat m = i % 2 == 0 ? dye : cloth;
-            quad(V.of(x0, 2.12, z - 0.8), V.of(x0, 1.58, z + 0.9), V.of(x1, 1.58, z + 0.9), V.of(x1, 2.12, z - 0.8), m);
-            quad(V.of(x0, 1.58, z + 0.9), V.of(x0, 1.36, z + 0.92), V.of(x1, 1.36, z + 0.92), V.of(x1, 1.58, z + 0.9), m);
-        }
-        // Loaves and apples on one, bolts of cloth and pots on the other.
-        for (int i = 0; i < 9; i++) {
-            double gx = x - 0.8 + i * 0.2, gz = z + 0.02 + 0.26 * hash(i * 5 + k);
-            if (k == 0) {
-                r.sphere(w(gx, 0.88, gz), 0.09, Mat.of(i % 3 == 0 ? 0xB8863C : i % 3 == 1 ? 0xB03A2A : 0x7E9A3C));
-            } else if (i % 2 == 0) {
-                box(gx, 0.88, gz, 0.09, 0.07, 0.22, Mat.of(i % 4 == 0 ? 0x4E7A4A : 0xB08A3A));
-            } else {
-                r.ellipsoid(w(gx, 0.92, gz), wd(0.09, 0, 0), wd(0, 0.12, 0), wd(0, 0, 0.09), Mat.of(0xA0603C));
+            r.capsule(w(x + e * 1.05, 0, z - 0.65), w(x + e * 1.05, 2.08, z - 0.65), 0.045, POLE);
+            r.capsule(w(x + e * 1.05, 0, z + 0.65), w(x + e * 1.05, 1.64, z + 0.65), 0.045, POLE);
+            r.capsule(w(x + e * 1.05, 2.02, z - 0.65), w(x + e * 1.05, 1.62, z + 0.65), 0.030, POLE);
+            for (int q = -1; q <= 1; q += 2) {
+                r.capsule(w(x + e * 0.75, 0.02, z + 0.1 + q * 0.34), w(x + e * 0.75, 0.70, z + 0.1 + q * 0.14), 0.032, plank);
             }
+            r.capsule(w(x + e * 0.75, 0.30, z - 0.14), w(x + e * 0.75, 0.30, z + 0.34), 0.024, plank);
+        }
+        r.capsule(w(x - 1.12, 2.06, z - 0.65), w(x + 1.12, 2.06, z - 0.65), 0.034, POLE);
+        r.capsule(w(x - 1.12, 1.62, z + 0.65), w(x + 1.12, 1.62, z + 0.65), 0.034, POLE);
+        // The counter, five boards, and a cloth hung down before it.
+        for (int i = 0; i < 5; i++) {
+            box(x, 0.76, z - 0.26 + i * 0.18, 1.0, 0.030, 0.084, plank.shade(0.88 + 0.26 * hash(i, k, 153)));
+        }
+        for (int i = 0; i < 12; i++) {
+            double x0 = x - 0.96 + i * 0.16, x1 = x0 + 0.16, f0 = 0.025 * Math.sin(i * 2.1), f1 = 0.025 * Math.sin((i + 1) * 2.1);
+            quad(V.of(x0, 0.75, z + 0.555), V.of(x1, 0.75, z + 0.555), V.of(x1, 0.30, z + 0.58 + f1), V.of(x0, 0.30, z + 0.58 + f0), cloth.shade(0.80 + 0.14 * (i & 1)));
+        }
+        // The awning in nine strips, sagging between the rails, with a scalloped edge bound in a cord.
+        for (int i = 0; i < 9; i++) {
+            double x0 = x - 1.2 + i * 2.4 / 9, x1 = x0 + 2.4 / 9, mid = (x0 + x1) / 2;
+            Mat m = i % 2 == 0 ? dye : cloth;
+            V prev0 = null, prev1 = null;
+            for (int j = 0; j <= 5; j++) {
+                double q = j / 5.0, y = 2.13 - 0.52 * q - 0.10 * 4 * q * (1 - q) * 0.6;
+                V a = V.of(x0, y, z - 0.8 + 1.7 * q), b = V.of(x1, y, z - 0.8 + 1.7 * q);
+                if (prev0 != null) {
+                    quad(prev0, a, b, prev1, m);
+                }
+                prev0 = a;
+                prev1 = b;
+            }
+            for (int j = 0; j < 6; j++) {
+                double a = Math.PI * j / 6, b = Math.PI * (j + 1) / 6, half = 1.2 / 9;
+                V p = V.of(mid - half * Math.cos(a), 1.50 - 0.13 * Math.sin(a), z + 0.92), q = V.of(mid - half * Math.cos(b), 1.50 - 0.13 * Math.sin(b), z + 0.92);
+                quad(V.of(p.x, 1.61, z + 0.9), V.of(q.x, 1.61, z + 0.9), q, p, m.shade(0.94));
+                r.capsule(w(p), w(q), 0.011, Mat.of(0xD8B860));
+            }
+        }
+        if (k == 0) {
+            // Loaves scored on top, cheeses, a crate of apples, one of greens, sausages and onions hung up.
+            for (int i = 0; i < 6; i++) {
+                double gx = x - 0.80 + (i % 3) * 0.17, gz = z + 0.02 + (i / 3) * 0.24;
+                Mat crust = Mat.of(i % 2 == 0 ? 0xB87E3C : 0xA86C30).as(Mat.Grain.HIDE);
+                r.ellipsoid(w(gx, 0.84, gz), wd(0.075, 0, 0), wd(0, 0.060, 0), wd(0, 0, 0.105), crust);
+                for (int c = -1; c <= 1; c++) {
+                    r.capsule(w(gx - 0.035, 0.895 - 0.008 * Math.abs(c), gz + c * 0.045), w(gx + 0.035, 0.895 - 0.008 * Math.abs(c), gz + c * 0.045 + 0.02), 0.009, Mat.of(0xE4C68C));
+                }
+            }
+            for (int i = 0; i < 3; i++) {
+                double y = 0.79 + (i == 2 ? 0.09 : 0), gx = x - 0.20 + (i == 2 ? 0.08 : i * 0.17);
+                drum(gx, y, z + 0.14, 0.088, 0.088, 0.085, 0.010, false, Mat.of(0xC88A30), Mat.of(0xE8C468));
+            }
+            quad(V.of(x - 0.18, 0.885, z + 0.24), V.of(x - 0.11, 0.885, z + 0.24), V.of(x - 0.11, 0.80, z + 0.245), V.of(x - 0.18, 0.80, z + 0.245), Mat.of(0xF0DC98));
+            heap(x + 0.28, z + 0.13, new int[]{0xC03828, 0xB84A2C, 0xD8A03C, 0xA82C28}, 0.040);
+            heap(x + 0.74, z + 0.13, new int[]{0x7E9A3C, 0x94AC50, 0x6A8834, 0xE0DCC0}, 0.052);
+            for (int i = 0; i < 9; i++) {
+                double gx = x - 0.80 + i * 0.19;
+                for (int c = 0; c < 3; c++) {
+                    if (i % 3 != 2) {
+                        r.capsule(w(gx, 1.54 - 0.085 * c, z + 0.63), w(gx + 0.012, 1.49 - 0.085 * c, z + 0.64), 0.026, Mat.of(0x9A4632));
+                    } else {
+                        r.sphere(w(gx + 0.018 * (c - 1), 1.52 - 0.060 * c, z + 0.63), 0.034, Mat.of(0xC8924C));
+                    }
+                }
+            }
+        } else {
+            // Bolts of cloth in rows, jugs and bowls, a pan or two hung up, a ribbon.
+            int[] bolts = {0x4E7A4A, 0xB08A3A, 0x7A3A5A, 0x3A5A8C, 0xC8B898, 0xA84A34};
+            for (int i = 0; i < 6; i++) {
+                double gx = x - 0.80 + (i % 4) * 0.15 + (i > 3 ? 0.075 : 0), y = i > 3 ? 0.945 : 0.845;
+                Mat m = Mat.of(bolts[i]).as(Mat.Grain.CLOTH);
+                r.capsule(w(gx, y, z - 0.12), w(gx, y, z + 0.32), 0.062, m);
+                for (double q : new double[]{0.030, 0.050}) {
+                    hoop(r, w(gx, y, z + 0.380), wd(q, 0, 0), wd(0, q, 0), 0.006, 10, m.shade(0.62));
+                }
+            }
+            for (int i = 0; i < 5; i++) {
+                double gx = x - 0.02 + i * 0.20, gz = z + 0.02 + 0.22 * (i & 1);
+                Mat clay = Mat.of(i % 3 == 0 ? 0xA8603A : i % 3 == 1 ? 0x6E7E5C : 0xC09868).as(Mat.Grain.HIDE).shine(0.3);
+                drum(gx, 0.79, gz, 0.045, 0.036, 0.17, 0.042, false, clay, DARK);
+                band(gx, 0.96, gz, 0.040, 0.012, clay.shade(1.12));
+                band(gx, 0.88, gz, 0.080, 0.006, clay.shade(0.62));
+                hoop(r, w(gx + 0.080, 0.90, gz), wd(0.032, 0, 0), wd(0, 0.042, 0), 0.010, 10, clay);
+            }
+            for (int i = 0; i < 4; i++) {
+                double gx = x - 0.60 + i * 0.42;
+                r.capsule(w(gx, 1.58, z + 0.63), w(gx, 1.42, z + 0.63), 0.009, IRONWORK);
+                r.ellipsoid(w(gx, 1.35, z + 0.63), wd(0.078, 0, 0), wd(0, 0.078, 0), wd(0, 0, 0.022), Mat.metal(i % 2 == 0 ? 0xB87440 : 0x70767C));
+            }
+        }
+    }
+
+    /** A crate on the counter heaped with something round. */
+    private void heap(double x, double z, int[] tones, double rad) {
+        box(x, 0.825, z, 0.19, 0.045, 0.22, planks(0x9A7446, 0.09));
+        box(x, 0.872, z, 0.165, 0.004, 0.195, DARK);
+        for (int i = 0; i < 34; i++) {
+            double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 34);
+            V at = w(x + 0.15 * q * Math.cos(a), 0.945 - 0.070 * q * q, z + 0.18 * q * Math.sin(a));
+            r.sphere(at, rad * (0.88 + 0.2 * hash(i, 1, 157)), Mat.of(tones[(int) (hash(i, 2, 157) * 3.99)]).shine(0.2));
         }
     }
 
@@ -1303,12 +1526,172 @@ public final class Structures {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
         s.awning(0, 0, 0);
-        r.ellipsoid(s.w(-0.9, 0.22, 1.1), s.wd(0.2, 0, 0), s.wd(0, 0.26, 0), s.wd(0, 0, 0.18), Mat.of(0xC2AC7C));
-        r.capsule(s.w(1.05, 0.18, 1.05), s.w(1.05, 0.46, 1.05), 0.19, plank2());
+        s.sack(-0.92, 0, 1.10, 1.05, 0xC2AC7C);
+        s.sack(-0.52, 0, 1.18, 0.90, 0xB49C6C);
+        s.cask(1.02, 0, 1.05, 0.19, 0.50, Mat.of(0xA87C4C));
     }
 
-    private static Mat plank2() {
-        return Mat.of(0x7E5A38);
+
+
+    // ---------------------------------------------------- pieces of all kinds
+
+    /** Flat round corners between two rings of points, lit as a round thing is. */
+    private void turned(double x, double z, double y0, double r0, double y1, double r1, double a0, double a1, Mat m) {
+        double c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        double tilt = (r0 - r1) / Math.max(0.01, y1 - y0);
+        V n0 = wd(c0, tilt, s0).norm(), n1 = wd(c1, tilt, s1).norm();
+        V a = w(x + c0 * r0, y0, z + s0 * r0), b = w(x + c1 * r0, y0, z + s1 * r0), c = w(x + c1 * r1, y1, z + s1 * r1), d = w(x + c0 * r1, y1, z + s0 * r1);
+        r.triangle(a, b, c, n0, n1, n1, m);
+        r.triangle(a, c, d, n0, n1, n0, m);
+    }
+
+    /**
+     * A round thing standing on its end, swelling by {@code belly} half way up.
+     *
+     * @param staved made of staves, no two of a tone
+     * @param top    what is seen in the end of it, or null for nothing
+     */
+    private void drum(double x, double y, double z, double low, double high, double tall, double belly, boolean staved, Mat side, Mat top) {
+        int n = 16, tiers = belly == 0 ? 1 : 4;
+        for (int i = 0; i < n; i++) {
+            double a0 = i * 2 * Math.PI / n, a1 = (i + 1) * 2 * Math.PI / n;
+            Mat m = staved ? side.shade(0.80 + 0.34 * hash(i, 7, 83)) : side;
+            for (int t = 0; t < tiers; t++) {
+                double q0 = t / (double) tiers, q1 = (t + 1) / (double) tiers;
+                turned(x, z, y + tall * q0, low + (high - low) * q0 + belly * 4 * q0 * (1 - q0),
+                        y + tall * q1, low + (high - low) * q1 + belly * 4 * q1 * (1 - q1), a0, a1, m);
+            }
+            if (top != null) {
+                tri(V.of(x, y + tall, z), V.of(x + Math.cos(a0) * high, y + tall, z + Math.sin(a0) * high),
+                        V.of(x + Math.cos(a1) * high, y + tall, z + Math.sin(a1) * high), top);
+            }
+        }
+    }
+
+    /** A ring of rod about c, through c + a and c + b; the points are the baker's, not the building's. */
+    private static void hoop(Raster r, V c, V a, V b, double thick, int n, Mat m) {
+        for (int i = 0; i < n; i++) {
+            double p = i * 2 * Math.PI / n, q = (i + 1) * 2 * Math.PI / n;
+            r.capsule(c.add(a, Math.cos(p)).add(b, Math.sin(p)), c.add(a, Math.cos(q)).add(b, Math.sin(q)), thick, m);
+        }
+    }
+
+    /** A hoop lying level. */
+    private void band(double x, double y, double z, double rad, double thick, Mat m) {
+        hoop(r, w(x, y, z), wd(rad, 0, 0), wd(0, 0, rad), thick, 16, m);
+    }
+
+    /** A cask on its end with iron round it; {@code top} is its lid, or what fills it. */
+    private void cask(double x, double y, double z, double rad, double tall, Mat top) {
+        drum(x, y, z, rad * 0.84, rad * 0.84, tall, rad * 0.16, true, Mat.of(0x8E663E).as(Mat.Grain.TIMBER), top);
+        for (double q : new double[]{0.10, 0.32, 0.70, 0.92}) {
+            band(x, y + tall * q, z, rad * (0.85 + 0.64 * q * (1 - q)), 0.013, IRONWORK);
+        }
+        band(x, y + tall, z, rad * 0.82, 0.016, BEAM);
+    }
+
+    /** A bucket with its bail. */
+    private void bucket(double x, double y, double z, double k, boolean full) {
+        drum(x, y, z, 0.095 * k, 0.125 * k, 0.21 * k, 0, true, Mat.of(0x9A7044).as(Mat.Grain.TIMBER), full ? WATER : DARK);
+        band(x, y + 0.05 * k, z, 0.105 * k, 0.010, IRONWORK);
+        band(x, y + 0.17 * k, z, 0.123 * k, 0.010, IRONWORK);
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 6, b = a + Math.PI / 6;
+            r.capsule(w(x + 0.125 * k * Math.cos(a), y + (0.20 + 0.15 * Math.sin(a)) * k, z), w(x + 0.125 * k * Math.cos(b), y + (0.20 + 0.15 * Math.sin(b)) * k, z), 0.008, IRONWORK);
+        }
+    }
+
+    /** A sack, tied at the neck, sagging where it stands. */
+    private void sack(double x, double y, double z, double k, int rgb) {
+        Mat m = Mat.of(rgb).as(Mat.Grain.CLOTH);
+        r.ellipsoid(w(x, y + 0.15 * k, z), wd(0.21 * k, 0, 0), wd(0, 0.17 * k, 0), wd(0, 0, 0.18 * k), m.shade(0.95));
+        r.ellipsoid(w(x, y + 0.27 * k, z), wd(0.17 * k, 0, 0), wd(0, 0.17 * k, 0), wd(0, 0, 0.145 * k), m);
+        r.capsule(w(x, y + 0.40 * k, z), w(x, y + 0.45 * k, z), 0.055 * k, 0.048 * k, m.shade(0.9));
+        band(x, y + 0.445 * k, z, 0.052 * k, 0.012, Mat.of(0x6E5636));
+        for (int i = 0; i < 5; i++) {
+            double a = i * 1.257;
+            r.capsule(w(x, y + 0.46 * k, z), w(x + 0.075 * k * Math.cos(a), y + 0.53 * k, z + 0.075 * k * Math.sin(a)), 0.030 * k, 0.020 * k, m.shade(1.06));
+        }
+        // A seam down the front, and a miller's mark.
+        r.capsule(w(x + 0.05 * k, y + 0.08 * k, z + 0.170 * k), w(x + 0.03 * k, y + 0.34 * k, z + 0.130 * k), 0.006, m.shade(0.62));
+    }
+
+    /** A rope or a line, hanging by {@code sag} in the middle. */
+    private void line(V a, V b, double sag, double thick, Mat m) {
+        V prev = a;
+        int n = sag == 0 ? 1 : 7;
+        for (int i = 1; i <= n; i++) {
+            double t = i / (double) n;
+            V at = a.lerp(b, t).add(V.UP, -4 * sag * t * (1 - t));
+            r.capsule(w(prev), w(at), thick, m);
+            prev = at;
+        }
+    }
+
+    /** A sheaf stood on its butt, tied round the waist. */
+    private void sheaf(double x, double y, double z, double tall) {
+        for (int i = 0; i < 34; i++) {
+            double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 34), tone = 0.80 + 0.36 * hash(i, 3, 91);
+            V foot = V.of(x + 0.17 * q * Math.cos(a), y, z + 0.17 * q * Math.sin(a)), waist = V.of(x + 0.075 * q * Math.cos(a), y + tall * 0.55, z + 0.075 * q * Math.sin(a)),
+                    ear = V.of(x + 0.20 * q * Math.cos(a), y + tall * (1.02 - 0.12 * q), z + 0.20 * q * Math.sin(a));
+            Mat m = Mat.of(0xD0AC56).shade(tone);
+            r.capsule(w(foot), w(waist), 0.014, m);
+            r.capsule(w(waist), w(ear), 0.012, m);
+            r.capsule(w(ear), w(ear.add(ear.sub(waist).norm(), 0.07)), 0.022, 0.010, Mat.of(0xE0BC62).shade(tone));
+        }
+        band(x, y + tall * 0.55, z, 0.085, 0.020, Mat.of(0xA8843C));
+    }
+
+    /** The sawn end of a trunk: bark round it, rings, a split from the heart. */
+    private void sawnEnd(double x, double y, double z, double rad, boolean aside, int salt) {
+        Mat m = Mat.of(0xD0A468).shade(0.88 + 0.20 * hash(salt, 1, 97));
+        r.ellipsoid(w(x, y, z), aside ? wd(0.016, 0, 0) : wd(rad, 0, 0), wd(0, rad, 0), aside ? wd(0, 0, rad) : wd(0, 0, 0.016), m);
+        double off = 0.014;
+        V a = aside ? wd(0, 0, 1) : wd(1, 0, 0), c = aside ? w(x + (x < 0 ? -off : off), y, z) : w(x, y, z + off);
+        for (double q : new double[]{0.28, 0.54, 0.80}) {
+            hoop(r, c, a.mul(rad * q), V.UP.mul(rad * q), 0.0055, 12, Mat.of(0x9A7242));
+        }
+        double s = salt * 1.7;
+        r.capsule(c, c.add(a, Math.cos(s) * rad * 0.72).add(V.UP, Math.sin(s) * rad * 0.72), 0.008, 0.004, Mat.of(0x5A4028));
+    }
+
+    /** A grindstone in its frame, with the crank and the trough. */
+    private void grindstone(double x, double z) {
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(w(x + e * 0.13, 0, z - 0.20), w(x + e * 0.10, 0.46, z), 0.026, POLE);
+            r.capsule(w(x + e * 0.13, 0, z + 0.20), w(x + e * 0.10, 0.46, z), 0.026, POLE);
+        }
+        for (int k = 0; k < 20; k++) {
+            double a = k * Math.PI / 10, b = a + Math.PI / 10;
+            r.capsule(w(x, 0.46 + 0.20 * Math.cos(a), z + 0.20 * Math.sin(a)), w(x, 0.46 + 0.20 * Math.cos(b), z + 0.20 * Math.sin(b)), 0.045, Mat.of(0xA8A090).shade(k % 5 == 0 ? 0.9 : 1));
+        }
+        r.ellipsoid(w(x, 0.46, z), wd(0.040, 0, 0), wd(0, 0.20, 0), wd(0, 0, 0.20), Mat.of(0x9C9484).as(Mat.Grain.HIDE));
+        r.capsule(w(x - 0.16, 0.46, z), w(x + 0.22, 0.46, z), 0.018, IRONWORK);
+        r.capsule(w(x + 0.22, 0.46, z), w(x + 0.22, 0.32, z + 0.07), 0.016, IRONWORK);
+        r.capsule(w(x + 0.22, 0.32, z + 0.07), w(x + 0.32, 0.32, z + 0.07), 0.022, POLE);
+    }
+
+    /** An axe with its bit sunk in at {@code head}, the helve going off to {@code hand}. */
+    private void axe(V head, V hand) {
+        V d = hand.sub(head).norm(), flat = d.cross(V.of(0, 0, 1)).norm();
+        r.capsule(w(head.add(d, -0.03)), w(hand), 0.019, 0.023, POLE);
+        V a = head.add(d, 0.05), b = head.add(d, -0.05);
+        double way = flat.y > 0 ? -1 : 1;
+        quad(a, b, b.add(d, -0.04).add(flat, 0.15 * way), a.add(d, 0.04).add(flat, 0.15 * way), Mat.metal(0xA0A8B0));
+        r.capsule(w(a), w(b), 0.026, IRONWORK);
+    }
+
+    /** Slats over a dark hole, to let the air through. */
+    private void louvre(double x, double y, double z, double wide, double high) {
+        quad(V.of(x - wide, y - high, z), V.of(x + wide, y - high, z), V.of(x + wide, y + high, z), V.of(x - wide, y + high, z), DARK);
+        for (int k = 0; k < 5; k++) {
+            double at = y - high + (k + 0.5) * high * 2 / 5;
+            quad(V.of(x - wide, at + 0.03, z + 0.005), V.of(x + wide, at + 0.03, z + 0.005), V.of(x + wide, at - 0.025, z + 0.05), V.of(x - wide, at - 0.025, z + 0.05), SHUTTER);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            box(x + e * (wide + 0.02), y, z + 0.02, 0.028, high + 0.04, 0.035, BEAM);
+            box(x, y + e * (high + 0.02), z + 0.02, wide + 0.04, 0.028, 0.040, BEAM);
+        }
     }
 
     // ------------------------------------------------------ trade houses
@@ -1349,181 +1732,394 @@ public final class Structures {
         Mat st = stone(0x9A9284, 0.25);
         for (int i = 0; i < 6; i++) {
             double px = -1.2 + (i % 3) * 1.2, pz = i < 3 ? -0.8 : 0.8;
-            r.capsule(w(px, 0, pz), w(px, 0.42, pz), 0.16, 0.11, st);
-            r.ellipsoid(w(px, 0.52, pz), wd(0.27, 0, 0), wd(0, 0.09, 0), wd(0, 0, 0.27), st);
+            drum(px, 0, pz, 0.18, 0.115, 0.44, 0, false, st, null);
+            r.ellipsoid(w(px, 0.50, pz), wd(0.28, 0, 0), wd(0, 0.085, 0), wd(0, 0, 0.28), st);
         }
-        double base = 0.62, wall = 1.5;
+        double base = 0.62, wall = 1.5, hx = 1.45, hz = 1.02;
         box(0, base + 0.05, 0, 1.55, 0.06, 1.12, BEAM);
-        box(0, base + 0.1 + wall / 2, 0, 1.45, wall / 2, 1.02, planks(0xA8804C, 0.2));
-        for (int i = 0; i < 4; i++) {
-            box((i & 1) == 0 ? -1.45 : 1.45, base + 0.1 + wall / 2, (i & 2) == 0 ? -1.02 : 1.02, 0.08, wall / 2, 0.08, BEAM);
+        for (int i = 0; i < 9; i++) {
+            box(-1.4 + i * 0.35, base - 0.05, 0, 0.045, 0.045, 1.17, BEAM);
         }
+        box(0, base + 0.1 + wall / 2, 0, hx, wall / 2, hz, planks(0xA8804C, 0.15));
+        frame(hx, hz, base + 0.10, wall - 0.02, 0);
         roofGable(1.85, 1.42, base + wall + 0.05, 1.5, thatch(0xD0A850, 0.02), true);
-        double z = 1.035;
-        quad(V.of(-0.4, base + 0.12, z), V.of(0.4, base + 0.12, z), V.of(0.4, base + 1.25, z), V.of(-0.4, base + 1.25, z), DOOR);
+        double z = hz + 0.035;
+        quad(V.of(-0.34, base + 0.14, z), V.of(0.34, base + 0.14, z), V.of(0.34, base + 1.22, z), V.of(-0.34, base + 1.22, z), planks(0x7A5230, 0.12));
+        doorway(0, base + 0.14, base + 1.22, 0.34, z);
+        louvre(-0.94, base + 0.96, hz + 0.02, 0.20, 0.17);
+        louvre(0.94, base + 0.96, hz + 0.02, 0.20, 0.17);
         // The ladder up to the door.
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(w(e * 0.24, 0.02, 1.75), w(e * 0.24, 0.8, 1.12), 0.035, POLE);
+            r.capsule(w(e * 0.24, 0.02, 1.75), w(e * 0.24, 0.86, 1.12), 0.035, POLE);
+        }
+        for (int i = 0; i < 5; i++) {
+            double t = (i + 0.7) / 5.2;
+            box(0, 0.86 * t, 1.75 - 0.63 * t, 0.24, 0.016, 0.050, POLE);
+        }
+        // The threshing floor: straw strewn on trodden earth, the flail left on it, sheaves waiting their turn.
+        r.ellipsoid(w(-1.0, 0.0, 1.70), wd(0.66, 0, 0), wd(0, 0.05, 0), wd(0, 0, 0.44), Mat.of(0x9C8252).as(Mat.Grain.HIDE));
+        for (int i = 0; i < 80; i++) {
+            double a = i * 2.399, d = 0.62 * Math.sqrt((i + 0.5) / 80), b = hash(i, 1, 71) * 6.28, len = 0.05 + 0.06 * hash(i, 2, 71);
+            double sx = -1.0 + Math.cos(a) * d, sz = 1.70 + Math.sin(a) * d * 0.66;
+            r.capsule(w(sx - len * Math.cos(b), 0.06, sz - len * Math.sin(b)), w(sx + len * Math.cos(b), 0.075, sz + len * Math.sin(b)), 0.010, 0.007,
+                    Mat.of(0xD8B860).shade(0.82 + 0.34 * hash(i, 3, 71)));
+        }
+        r.capsule(w(-1.35, 0.10, 1.95), w(-0.72, 0.10, 1.62), 0.022, POLE);
+        r.capsule(w(-0.72, 0.10, 1.62), w(-0.66, 0.10, 1.66), 0.012, ROPE);
+        r.capsule(w(-0.66, 0.10, 1.66), w(-0.40, 0.10, 1.90), 0.034, POLE);
+        sheaf(-1.62, 0, 1.34, 0.66);
+        sheaf(-1.34, 0, 1.26, 0.70);
+        sheaf(-1.06, 0, 1.30, 0.62);
+        rick(-2.45, 0.5, 0.72);
+        rick(2.4, -0.1, 0.62);
+        // A fork stuck in the one, a wooden shovel against the other.
+        r.capsule(w(-1.86, 0.03, 1.02), w(-2.02, 1.30, 0.78), 0.021, POLE);
+        for (int e = -1; e <= 1; e++) {
+            r.capsule(w(-2.02, 1.28, 0.78), w(-2.04 + e * 0.07, 1.52, 0.74), 0.012, 0.007, IRONWORK);
         }
         for (int i = 0; i < 4; i++) {
-            double t = (i + 0.7) / 4.4;
-            r.capsule(w(-0.24, 0.8 * t, 1.75 - 0.63 * t), w(0.24, 0.8 * t, 1.75 - 0.63 * t), 0.028, POLE);
+            sack(0.70 + i * 0.36, i == 3 ? 0.0 : 0.0, 1.62 - i * 0.10, 0.95 + 0.10 * hash(i, 3, 5), i % 2 == 0 ? 0xC2AC7C : 0xB49C6C);
         }
-        // The threshing floor: straw strewn on trodden earth before the ladder.
-        r.ellipsoid(w(-1.0, 0.0, 1.65), wd(0.62, 0, 0), wd(0, 0.05, 0), wd(0, 0, 0.42), Mat.of(0x9C8252));
+        sack(1.05, 0.40, 1.52, 0.90, 0xCAB688);
+        // Corn spilt from a split seam.
         for (int i = 0; i < 26; i++) {
-            double a = i * 2.399, d = 0.55 * Math.sqrt((i + 0.5) / 26);
-            double sx = -1.0 + Math.cos(a) * d, sz = 1.65 + Math.sin(a) * d * 0.7;
-            r.capsule(w(sx - 0.14 * Math.cos(a * 1.7), 0.07, sz - 0.14 * Math.sin(a * 1.7)),
-                    w(sx + 0.14 * Math.cos(a * 1.7), 0.09, sz + 0.14 * Math.sin(a * 1.7)), 0.024, 0.018,
-                    Mat.of(i % 3 == 0 ? 0xE4C874 : 0xCFAE58));
+            r.sphere(w(0.55 + 0.20 * hash(i, 1, 73), 0.02 + 0.03 * hash(i, 2, 73), 1.78 + 0.16 * hash(i, 3, 73)), 0.014, Mat.of(0xE2BC5C));
         }
-        // Ricks: straw stacked round a pole, a cap of thatch on top.
-        double[][] ricks = {{-2.45, 0.5, 0.72}, {2.4, -0.1, 0.62}};
-        for (double[] k : ricks) {
-            Mat hay = thatch(0xD8B860, 0);
-            r.capsule(w(k[0], 0.35, k[1]), w(k[0], 0.75, k[1]), k[2], k[2] * 0.95, thatch(0xC8A44E, 0));
-            r.capsule(w(k[0], 1.0, k[1]), w(k[0], 1.95, k[1]), k[2] * 0.92, 0.08, hay);
-            r.capsule(w(k[0], 1.9, k[1]), w(k[0], 2.3, k[1]), 0.04, POLE);
+    }
+
+    /** Straw stacked round a pole, layer on layer, a cap of thatch on top roped down with stones. */
+    private void rick(double x, double z, double rad) {
+        drum(x, 0, z, rad * 0.94, rad * 1.04, 0.95, 0, false, thatch(0xC8A44E, 0), null);
+        drum(x, 0.92, z, rad * 1.10, 0.07, 1.28, 0.05, false, thatch(0xD8B860, 0), null);
+        for (int ring = 0; ring < 6; ring++) {
+            double y = ring < 3 ? 0.30 + ring * 0.30 : 0.98 + (ring - 3) * 0.36, q = ring < 3 ? rad * (0.96 + 0.03 * ring) : rad * (1.10 - 0.29 * (ring - 3));
+            int n = (int) (q * 2 * Math.PI / 0.085);
+            for (int i = 0; i < n; i++) {
+                double a = i * 2 * Math.PI / n + ring, len = 0.10 + 0.09 * hash(i, ring, 61), c = Math.cos(a), s = Math.sin(a);
+                r.capsule(w(x + c * (q - 0.01), y, z + s * (q - 0.01)), w(x + c * (q + 0.045), y - len, z + s * (q + 0.045)), 0.030, 0.013,
+                        Mat.of(0xD4B258).shade(0.74 + 0.40 * hash(i, ring, 63)));
+            }
         }
-        for (int i = 0; i < 3; i++) {
-            r.ellipsoid(w(0.75 + i * 0.36, 0.2, 1.5 - i * 0.1), wd(0.18, 0, 0), wd(0, 0.24, 0), wd(0, 0, 0.16), Mat.of(0xC2AC7C));
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 3 + 0.3, c = Math.cos(a), s = Math.sin(a);
+            r.capsule(w(x + c * 0.09, 2.12, z + s * 0.09), w(x + c * rad * 1.16, 0.94, z + s * rad * 1.16), 0.012, ROPE);
+            r.capsule(w(x + c * rad * 1.16, 0.94, z + s * rad * 1.16), w(x + c * rad * 1.17, 0.70, z + s * rad * 1.17), 0.011, ROPE);
+            r.ellipsoid(w(x + c * rad * 1.17, 0.64, z + s * rad * 1.17), wd(0.055, 0, 0), wd(0, 0.065, 0), wd(0, 0, 0.055), Mat.of(0x8C877C));
         }
+        r.capsule(w(x, 1.9, z), w(x, 2.34, z), 0.035, POLE);
+        r.ellipsoid(w(x, 2.17, z), wd(0.10, 0, 0), wd(0, 0.075, 0), wd(0, 0, 0.10), Mat.of(0xB08C40).as(Mat.Grain.WOVEN));
     }
 
     /** A tarred net loft with fish drying on racks, nets hung out and a boat turned over. */
     private void fishHouse() {
         double hx = 1.35, hz = 1.0, wall = 1.45;
         box(0, 0.1, 0, hx + 0.06, 0.1, hz + 0.06, stone(0x8C8478, 0.3));
-        box(0, 0.2 + wall / 2, 0, hx, wall / 2, hz, planks(0x4A4038, 0.24));
-        roofGable(hx + 0.3, hz + 0.3, 0.15 + wall, 1.35, slates(0x828A90, 0.20, 0.17), false);
-        door(-0.35, hz);
-        window(0.75, 1.05, hz);
-        // The rack: two trestles, two rails, fish hung by the tail.
-        Mat fish = Mat.of(0xB8C0C4);
-        for (int e = 0; e < 2; e++) {
-            double x = 1.85 + e * 1.35;
-            r.capsule(w(x, 0, 0.95), w(x, 1.45, 0.55), 0.045, POLE);
-            r.capsule(w(x, 0, 0.15), w(x, 1.45, 0.55), 0.045, POLE);
-        }
-        for (int row = 0; row < 2; row++) {
-            double y = 1.38 - row * 0.52, z = row == 0 ? 0.55 : 0.72;
-            r.capsule(w(1.7, y, z), w(3.3, y, z), 0.035, POLE);
-            for (int i = 0; i < 7; i++) {
-                double x = 1.84 + i * 0.22;
-                r.capsule(w(x, y - 0.05, z + 0.03), w(x, y - 0.30, z + 0.05), 0.035, 0.06, fish);
+        // Boards laid one over the next, black with tar.
+        box(0, 0.2 + wall / 2, 0, hx - 0.03, wall / 2, hz - 0.03, Mat.of(0x3A322C));
+        for (int i = 0; i < 9; i++) {
+            double y = 0.27 + i * 0.165;
+            Mat m = Mat.of(0x50463C).as(Mat.Grain.TIMBER).shade(0.86 + 0.30 * hash(i, 1, 101));
+            for (int e = -1; e <= 1; e += 2) {
+                quad(V.of(-hx, y - 0.09, e * (hz + 0.030)), V.of(hx, y - 0.09, e * (hz + 0.030)), V.of(hx, y + 0.09, e * hz), V.of(-hx, y + 0.09, e * hz), m);
+                quad(V.of(e * (hx + 0.030), y - 0.09, -hz), V.of(e * (hx + 0.030), y - 0.09, hz), V.of(e * hx, y + 0.09, hz), V.of(e * hx, y + 0.09, -hz), m);
+                r.capsule(w(-hx, y - 0.09, e * (hz + 0.022)), w(hx, y - 0.09, e * (hz + 0.022)), 0.010, DARK);
+                r.capsule(w(e * (hx + 0.022), y - 0.09, -hz), w(e * (hx + 0.022), y - 0.09, hz), 0.010, DARK);
             }
         }
-        // A net spread on poles on the other side.
-        Mat net = Mat.of(0x9A8C6C);
-        for (int e = 0; e < 3; e++) {
-            r.capsule(w(-1.75 - e * 0.72, 0, 0.45), w(-1.75 - e * 0.72, 1.55, 0.35), 0.045, POLE);
-        }
-        for (int i = 0; i <= 8; i++) {
-            double x = -1.75 - i * 0.18;
-            r.capsule(w(x, 1.45, 0.36), w(x - 0.02, 0.35, 0.44), 0.014, net);
-        }
-        for (int i = 0; i <= 6; i++) {
-            double y = 1.45 - i * 0.18;
-            r.capsule(w(-1.75, y, 0.37), w(-3.19, y - 0.05, 0.37), 0.014, net);
-        }
         for (int i = 0; i < 4; i++) {
-            r.sphere(w(-1.9 - i * 0.38, 1.42, 0.40), 0.07, Mat.of(0xB05A34));
+            box((i & 1) == 0 ? -hx : hx, 0.2 + wall / 2, (i & 2) == 0 ? -hz : hz, 0.07, wall / 2, 0.07, Mat.of(0xB8B09C).as(Mat.Grain.TIMBER));
         }
-        // The boat, keel up in front of the door side.
-        Mat hull = planks(0x7E5A38, 0.2);
-        r.ellipsoid(w(0.95, 0.12, 1.95), wd(1.15, 0, 0.12), wd(0, 0.42, 0), wd(-0.05, 0, 0.45), hull);
-        r.capsule(w(-0.18, 0.2, 1.84), w(0.95, 0.56, 1.95), 0.04, BEAM);
-        r.capsule(w(0.95, 0.56, 1.95), w(2.08, 0.2, 2.07), 0.04, BEAM);
-        for (int i = 0; i < 2; i++) {
-            r.capsule(w(-0.95 - i * 0.34, 0.1, 1.45), w(-0.95 - i * 0.34, 0.34, 1.45), 0.15, Mat.of(0x8A6440));
+        roofGable(hx + 0.3, hz + 0.3, 0.15 + wall, 1.35, slates(0x828A90, 0.20, 0.17), false);
+        door(-0.35, hz + 0.03);
+        window(0.75, 1.05, hz + 0.03);
+        // The rack: two trestles, rails, fish hung by the tail to dry in the wind.
+        for (int e = 0; e < 2; e++) {
+            double x = 1.85 + e * 1.35;
+            r.capsule(w(x, 0, 0.95), w(x, 1.52, 0.52), 0.040, POLE);
+            r.capsule(w(x, 0, 0.15), w(x, 1.52, 0.58), 0.040, POLE);
+            r.capsule(w(x, 0.72, 0.34), w(x, 0.72, 0.76), 0.026, POLE);
+            band(x, 1.42, 0.55, 0.062, 0.016, ROPE);
         }
+        for (int row = 0; row < 2; row++) {
+            double y = 1.40 - row * 0.54, z = row == 0 ? 0.55 : 0.74;
+            r.capsule(w(1.7, y, z), w(3.3, y, z), 0.030, POLE);
+            for (int i = 0; i < 9; i++) {
+                hung(1.80 + i * 0.172, y - 0.02, z + 0.035, 0.92 + 0.20 * hash(i, row, 103), i + row * 9);
+            }
+        }
+        // A net spread on poles on the other side, corks along the head of it and leads along the foot.
+        Mat net = Mat.of(0xA89A78);
+        for (int e = 0; e < 3; e++) {
+            r.capsule(w(-1.75 - e * 0.72, 0, 0.45), w(-1.75 - e * 0.72, 1.60, 0.35), 0.038, POLE);
+        }
+        int wide = 14, deep = 10;
+        for (int i = 0; i < wide; i++) {
+            for (int k = 0; k < deep; k++) {
+                r.capsule(w(mesh(i, k, wide, deep)), w(mesh(i + 1, k + 1, wide, deep)), 0.0065, net);
+                r.capsule(w(mesh(i + 1, k, wide, deep)), w(mesh(i, k + 1, wide, deep)), 0.0065, net);
+            }
+            r.capsule(w(mesh(i, 0, wide, deep)), w(mesh(i + 1, 0, wide, deep)), 0.014, ROPE);
+            r.capsule(w(mesh(i, deep, wide, deep)), w(mesh(i + 1, deep, wide, deep)), 0.012, ROPE);
+            if (i % 2 == 0) {
+                r.sphere(w(mesh(i + 0.5, 0, wide, deep)), 0.050, Mat.of(0xB8643C).as(Mat.Grain.HIDE));
+            } else {
+                r.sphere(w(mesh(i + 0.5, deep, wide, deep)), 0.026, LEAD);
+            }
+        }
+        // The boat, keel up in front of the door side, its strakes lapped.
+        double bx = 0.95, by = 0.12, bz = 1.95;
+        Mat hull = Mat.of(0x86603C).as(Mat.Grain.TIMBER);
+        r.ellipsoid(w(bx, by, bz), wd(1.15, 0, 0.12), wd(0, 0.42, 0), wd(-0.05, 0, 0.45), planks(0x7E5A38, 0.2));
+        for (int s = 0; s < 5; s++) {
+            double up = 0.06 + 0.19 * s, in = Math.sqrt(1 - up * up);
+            for (int e = -1; e <= 1; e += 2) {
+                V prev = null;
+                for (int i = 0; i <= 14; i++) {
+                    double t = -0.98 + 1.96 * i / 14, side = e * in * Math.sqrt(1 - t * t);
+                    V at = V.of(bx + 1.15 * t * in - 0.05 * side, by + 0.42 * up, bz + 0.12 * t * in + 0.45 * side);
+                    if (prev != null) {
+                        r.capsule(w(prev), w(at), 0.017, hull.shade(s == 0 ? 0.7 : 0.80 + 0.10 * (s % 3)));
+                    }
+                    prev = at;
+                }
+            }
+        }
+        r.capsule(w(-0.18, 0.2, 1.84), w(0.95, 0.56, 1.95), 0.034, BEAM);
+        r.capsule(w(0.95, 0.56, 1.95), w(2.08, 0.2, 2.07), 0.034, BEAM);
+        // Oars against the wall, a cask of brine, one of fish, pots to catch crabs, an anchor.
+        for (int k = 0; k < 2; k++) {
+            double x = -0.98 - 0.16 * k;
+            r.capsule(w(x, 0.02, hz + 0.40), w(x + 0.06, 1.62, hz + 0.12), 0.022, POLE);
+            box(x + 0.055, 1.36, hz + 0.165, 0.055, 0.24, 0.012, Mat.of(k == 0 ? 0xB04A34 : 0xC8BC98));
+        }
+        cask(-1.02, 0, 1.62, 0.17, 0.46, WATER);
+        cask(-1.42, 0, 1.56, 0.17, 0.42, Mat.of(0x8E989C));
+        for (int i = 0; i < 9; i++) {
+            double a = i * 2.4, d = 0.036 * Math.sqrt(i);
+            r.ellipsoid(w(-1.42 + d * Math.cos(a), 0.44, 1.56 + d * Math.sin(a)), wd(0.065 * Math.cos(a), 0, 0.065 * Math.sin(a)), wd(0, 0.020, 0), wd(-0.022 * Math.sin(a), 0, 0.022 * Math.cos(a)),
+                    Mat.of(i % 2 == 0 ? 0xB8C4CA : 0x7E8E98).shine(0.5));
+        }
+        for (int k = 0; k < 3; k++) {
+            double x = -2.05 - 0.36 * (k % 2) + (k == 2 ? 0.18 : 0), y = k == 2 ? 0.34 : 0.02, z = 1.20 + (k == 1 ? 0.06 : 0);
+            r.ellipsoid(w(x, y + 0.10, z), wd(0.175, 0, 0), wd(0, 0.20, 0), wd(0, 0, 0.175), Mat.of(0x9A7E4E).as(Mat.Grain.WOVEN));
+            band(x, y + 0.05, z, 0.175, 0.016, BEAM);
+            band(x, y + 0.20, z, 0.145, 0.013, BEAM);
+            r.ellipsoid(w(x, y + 0.295, z), wd(0.055, 0, 0), wd(0, 0.014, 0), wd(0, 0, 0.055), DARK);
+        }
+        r.capsule(w(1.50, 0.05, 1.32), w(1.44, 0.66, 1.10), 0.024, IRONWORK);
+        hoop(r, w(1.435, 0.71, 1.085), wd(0.045, 0, 0), wd(0, 0.045, 0), 0.012, 10, IRONWORK);
+        r.capsule(w(1.33, 0.58, 1.13), w(1.56, 0.56, 1.13), 0.017, POLE);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(w(1.50, 0.05, 1.32), w(1.50 + e * 0.17, 0.12, 1.29), 0.022, IRONWORK);
+            r.capsule(w(1.50 + e * 0.17, 0.12, 1.29), w(1.50 + e * 0.21, 0.24, 1.25), 0.026, 0.008, IRONWORK);
+        }
+        for (int k = 0; k < 4; k++) {
+            band(0.30, 0.03 + 0.030 * k, 1.42, 0.15 - 0.012 * k, 0.018, ROPE);
+        }
+    }
+
+    /** Where a knot of the net is that hangs beside the fish house. */
+    private static V mesh(double i, double k, int wide, int deep) {
+        double u = i / wide, v = k / deep, bay = u * 2 - Math.floor(u * 2);
+        double sag = 0.16 * 4 * bay * (1 - bay);
+        return V.of(-1.75 - 1.44 * u, 1.50 - sag - (1.18 - 0.5 * sag) * v, 0.37 + 0.10 * v + 0.05 * Math.sin(u * 19) * v);
+    }
+
+    /** A split fish on the rack, tail up. */
+    private void hung(double x, double y, double z, double k, int salt) {
+        Mat back = Mat.of(salt % 3 == 0 ? 0x8898A0 : salt % 3 == 1 ? 0xA89C84 : 0x7C8C94).shine(0.35), belly = Mat.of(0xD8D6CA).shine(0.25);
+        r.capsule(w(x, y + 0.03, z - 0.03), w(x, y - 0.05, z), 0.008, ROPE);
+        tri(V.of(x - 0.048 * k, y + 0.01, z), V.of(x + 0.048 * k, y + 0.01, z), V.of(x, y - 0.085 * k, z + 0.004), back.shade(0.8));
+        r.ellipsoid(w(x, y - 0.205 * k, z), wd(0.047 * k, 0, 0), wd(0, 0.145 * k, 0), wd(0, 0, 0.026 * k), back);
+        r.ellipsoid(w(x + 0.014 * k, y - 0.215 * k, z + 0.010), wd(0.026 * k, 0, 0), wd(0, 0.110 * k, 0), wd(0, 0, 0.022 * k), belly);
+        r.ellipsoid(w(x, y - 0.325 * k, z), wd(0.036 * k, 0, 0), wd(0, 0.045 * k, 0), wd(0, 0, 0.026 * k), back.shade(0.72));
+        r.sphere(w(x - 0.006, y - 0.325 * k, z + 0.026 * k), 0.008, DARK);
     }
 
     /** A lodge of round logs with antlers over the door and hides stretched to dry. */
     private void lodge() {
         double hx = 1.6, hz = 1.1;
-        Mat log = Mat.of(0x6E4A2C).as(Mat.Grain.TIMBER), pale = Mat.of(0xB08A58);
+        Mat bark = Mat.of(0x74502F).as(Mat.Grain.TIMBER), clay = Mat.of(0xA49678).as(Mat.Grain.HIDE);
         box(0, 0.1, 0, hx + 0.1, 0.1, hz + 0.1, stone(0x7C766A, 0.3));
         box(0, 0.95, 0, hx - 0.03, 0.78, hz - 0.03, Mat.of(0x4E3420));
         for (int i = 0; i < 7; i++) {
             double y = 0.32 + i * 0.22;
             for (int e = -1; e <= 1; e += 2) {
-                r.capsule(w(-hx - 0.14, y, e * hz), w(hx + 0.14, y, e * hz), 0.115, log);
-                r.capsule(w(e * hx, y + 0.11, -hz - 0.14), w(e * hx, y + 0.11, hz + 0.14), 0.115, log);
-                r.sphere(w(e * (hx + 0.15), y, hz), 0.10, pale);
+                Mat a = bark.shade(0.84 + 0.30 * hash(i, e, 107)), b = bark.shade(0.84 + 0.30 * hash(i, e, 109));
+                r.capsule(w(-hx - 0.12, y, e * hz), w(hx + 0.12, y, e * hz), 0.113, a);
+                r.capsule(w(e * hx, y + 0.11, -hz - 0.12), w(e * hx, y + 0.11, hz + 0.12), 0.113, b);
+                // Moss and clay stuffed between the logs.
+                r.capsule(w(-hx, y + 0.11, e * (hz + 0.055)), w(hx, y + 0.11, e * (hz + 0.055)), 0.034, clay);
+                r.capsule(w(e * (hx + 0.055), y, -hz), w(e * (hx + 0.055), y, hz), 0.034, clay);
+                for (int k = -1; k <= 1; k += 2) {
+                    sawnEnd(k * (hx + 0.230), y, e * hz, 0.092, true, i * 5 + e + k);
+                }
+                sawnEnd(e * hx, y + 0.11, hz + 0.230, 0.092, false, i * 7 + e);
             }
         }
         roofGable(hx + 0.35, hz + 0.42, 1.78, 1.45, slates(0x6A5E3E, 0.17, 0.17), false);
         double z = hz + 0.13;
-        quad(V.of(-0.34, 0.22, z), V.of(0.34, 0.22, z), V.of(0.34, 1.42, z), V.of(-0.34, 1.42, z), DOOR);
+        quad(V.of(-0.34, 0.22, z), V.of(0.34, 0.22, z), V.of(0.34, 1.42, z), V.of(-0.34, 1.42, z), planks(0x6E4A2C, 0.13));
+        doorway(0, 0.22, 1.42, 0.34, z);
         window(-1.05, 1.05, hz + 0.11);
         window(1.05, 1.05, hz + 0.11);
-        // Antlers over the door, big enough to read from above.
-        Mat horn = Mat.of(0xE2D6B8);
+        // A stag's skull over the door with all its antlers, big enough to read from above.
+        Mat horn = Mat.of(0xD8CAA8).as(Mat.Grain.HIDE), bone = Mat.of(0xE8E0CC);
         for (int e = -1; e <= 1; e += 2) {
-            V a = V.of(e * 0.06, 1.72, z + 0.42), b = V.of(e * 0.42, 2.05, z + 0.50), c = V.of(e * 0.58, 2.5, z + 0.46);
-            r.capsule(w(a), w(b), 0.045, horn);
-            r.capsule(w(b), w(c), 0.04, 0.02, horn);
-            r.capsule(w(b), w(V.of(e * 0.72, 2.16, z + 0.62)), 0.035, 0.015, horn);
-            r.capsule(w(V.of(e * 0.26, 1.9, z + 0.46)), w(V.of(e * 0.24, 2.3, z + 0.6)), 0.035, 0.015, horn);
-        }
-        r.sphere(w(0, 1.7, z + 0.42), 0.1, horn);
-        // Hides laced into frames, one to either side.
-        int[] hides = {0xB88858, 0x96683E, 0xC8A070};
-        double[][] frames = {{-2.6, 0.55}, {2.55, 0.75}, {2.75, -0.75}};
-        for (int i = 0; i < frames.length; i++) {
-            double x = frames[i][0], fz = frames[i][1];
-            for (int e = -1; e <= 1; e += 2) {
-                r.capsule(w(x + e * 0.52, 0, fz + 0.12), w(x + e * 0.52, 1.6, fz - 0.12), 0.045, POLE);
-                r.capsule(w(x - 0.6, e < 0 ? 0.28 : 1.48, fz - e * 0.09), w(x + 0.6, e < 0 ? 0.28 : 1.48, fz - e * 0.09), 0.04, POLE);
+            V a = V.of(e * 0.06, 1.80, z + 0.42), b = V.of(e * 0.30, 1.98, z + 0.46), c = V.of(e * 0.50, 2.24, z + 0.50), d = V.of(e * 0.50, 2.58, z + 0.52);
+            r.capsule(w(a), w(b), 0.042, 0.038, horn);
+            r.capsule(w(b), w(c), 0.038, 0.032, horn);
+            r.capsule(w(c), w(d), 0.032, 0.010, horn);
+            V[][] tines = {{a.lerp(b, 0.35), V.of(e * 0.12, 1.98, z + 0.70)}, {b, V.of(e * 0.26, 2.24, z + 0.62)}, {b.lerp(c, 0.6), V.of(e * 0.68, 2.18, z + 0.66)},
+                {c, V.of(e * 0.74, 2.42, z + 0.56)}, {c.lerp(d, 0.4), V.of(e * 0.36, 2.60, z + 0.56)}};
+            for (V[] t : tines) {
+                r.capsule(w(t[0]), w(t[1]), 0.028, 0.008, horn);
             }
-            Mat hide = Mat.of(hides[i]);
-            quad(V.of(-0.3 + x, 0.4, fz + 0.1), V.of(0.3 + x, 0.4, fz + 0.1), V.of(0.42 + x, 0.9, fz + 0.03), V.of(-0.42 + x, 0.9, fz + 0.03), hide);
-            quad(V.of(-0.42 + x, 0.9, fz + 0.03), V.of(0.42 + x, 0.9, fz + 0.03), V.of(0.26 + x, 1.38, fz - 0.05), V.of(-0.26 + x, 1.38, fz - 0.05), hide);
+            r.ellipsoid(w(e * 0.055, 1.74, z + 0.50), wd(0.022, 0, 0), wd(0, 0.026, 0), wd(0, 0, 0.018), DARK);
         }
+        r.ellipsoid(w(0, 1.75, z + 0.42), wd(0.085, 0, 0), wd(0, 0.095, 0), wd(0, 0, 0.085), bone);
+        r.capsule(w(0, 1.70, z + 0.46), w(0, 1.52, z + 0.52), 0.055, 0.032, bone);
+        stretched(-2.6, 0.55, 0xB88858, 1);
+        stretched(2.55, 0.75, 0x96683E, 2);
+        stretched(2.75, -0.75, 0xC8A070, 3);
+        // By the wall: a bow and a quiver, spears for boar, firewood, a seat.
+        for (int i = 0; i < 8; i++) {
+            double t = -1 + i * 0.25, q = t + 0.25;
+            r.capsule(w(0.50 + 0.13 * (1 - t * t), 0.86 + t * 0.44, z + 0.10), w(0.50 + 0.13 * (1 - q * q), 0.86 + q * 0.44, z + 0.10), 0.015, Mat.of(0x9A6A38));
+        }
+        r.capsule(w(0.50, 0.42, z + 0.10), w(0.50, 1.30, z + 0.10), 0.004, ROPE);
+        woodpile(-1.12, hz + 0.48);
+        bench(1.18, hz + 0.50);
+        for (int k = 0; k < 2; k++) {
+            r.capsule(w(-0.50 - 0.09 * k, 0.02, z + 0.42), w(-0.48 - 0.07 * k, 1.62, z + 0.12), 0.017, POLE);
+            r.capsule(w(-0.48 - 0.07 * k, 1.62, z + 0.12), w(-0.48 - 0.07 * k, 1.84, z + 0.08), 0.032, 0.005, Mat.metal(0xB0B8C0));
+            r.capsule(w(-0.545 - 0.07 * k, 1.60, z + 0.125), w(-0.415 - 0.07 * k, 1.60, z + 0.125), 0.010, IRONWORK);
+        }
+    }
+
+    /** A hide laced into a frame of poles to dry. */
+    private void stretched(double x, double z, int rgb, int salt) {
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(w(x + e * 0.52, 0, z + 0.12), w(x + e * 0.52, 1.62, z - 0.12), 0.036, POLE);
+            r.capsule(w(x - 0.62, e < 0 ? 0.24 : 1.50, z - e * 0.09), w(x + 0.62, e < 0 ? 0.24 : 1.50, z - e * 0.09), 0.033, POLE);
+            for (int k = -1; k <= 1; k += 2) {
+                r.sphere(w(x + e * 0.52, k < 0 ? 0.24 : 1.50, z - k * 0.10 + 0.02), 0.052, ROPE);
+            }
+        }
+        // As it came off the beast: neck, four legs, tail.
+        double[][] rim = {{0, 1.36}, {0.13, 1.30}, {0.17, 1.17}, {0.38, 1.28}, {0.40, 1.14}, {0.25, 1.00}, {0.27, 0.70}, {0.41, 0.52}, {0.37, 0.40}, {0.18, 0.50}, {0.05, 0.36}};
+        Mat m = Mat.of(rgb).as(Mat.Grain.HIDE), lace = Mat.of(0xD8CCA8);
+        int n = rim.length;
+        V heart = V.of(x, 0.86, z + 0.035);
+        for (int e = -1; e <= 1; e += 2) {
+            for (int i = 0; i + 1 < n; i++) {
+                V a = hide(x, z, e, rim[i], salt), b = hide(x, z, e, rim[i + 1], salt);
+                tri(heart, a, b, m.shade(0.92 + 0.12 * hash(i, salt, e)));
+                r.capsule(w(a), w(b), 0.013, m.shade(0.70));
+            }
+            for (int i : new int[]{1, 3, 4, 6, 7, 8}) {
+                V a = hide(x, z, e, rim[i], salt);
+                double y = Math.max(0.30, Math.min(1.46, a.y + (i == 1 ? 0.18 : i == 8 ? -0.15 : 0)));
+                V to = i == 1 || i == 8 ? V.of(a.x, i == 1 ? 1.50 : 0.24, z + (i == 1 ? -0.09 : 0.09)) : V.of(x + e * 0.52, y, z + 0.12 - 0.148 * y);
+                r.capsule(w(a), w(to), 0.0075, lace);
+            }
+        }
+        r.capsule(w(x, 0.45, z + 0.062), w(x, 1.28, z - 0.050), 0.030, 0.022, m.shade(0.66));
+    }
+
+    private static V hide(double x, double z, int e, double[] p, int salt) {
+        double k = 0.94 + 0.10 * hash((int) (p[0] * 100), (int) (p[1] * 100) + e, salt);
+        return V.of(x + e * p[0] * k, p[1], z + 0.12 - 0.148 * p[1] + 0.012);
     }
 
     /** An open saw shed: a trunk on trestles under the roof, logs piled one side, boards the other. */
     private void sawmill() {
-        Mat bark = Mat.of(0x5E4630).as(Mat.Grain.TIMBER), cut = Mat.of(0xD0A468), board = Mat.of(0xC09458);
+        Mat bark = BARK, board = Mat.of(0xC09458).as(Mat.Grain.TIMBER);
         for (int i = 0; i < 6; i++) {
             double px = -1.5 + (i % 3) * 1.5, pz = i < 3 ? -1.0 : 1.0;
-            box(px, 0.95, pz, 0.09, 0.95, 0.09, BEAM);
+            box(px, 0.06, pz, 0.15, 0.06, 0.15, stone(0x8E877C, 0.3));
+            box(px, 0.98, pz, 0.085, 0.90, 0.085, BEAM);
+            // Knees from the post up to the plate.
+            for (int e = -1; e <= 1; e += 2) {
+                if (Math.abs(px + e * 0.4) < 1.6) {
+                    r.capsule(w(px, 1.42, pz), w(px + e * 0.36, 1.82, pz), 0.045, BEAM);
+                }
+            }
+            r.capsule(w(px, 1.46, pz), w(px, 1.86, pz * 0.62), 0.045, BEAM);
         }
-        box(0, 0.55, -1.0, 1.5, 0.5, 0.05, planks(0x7E5C3A, 0.2));
+        for (int e = -1; e <= 1; e += 2) {
+            box(0, 1.84, e * 1.0, 1.62, 0.065, 0.075, BEAM);
+        }
+        box(0, 0.62, -1.0, 1.42, 0.50, 0.04, planks(0x7E5C3A, 0.17));
+        // Saws and a rope hung on the back wall.
+        for (int k = 0; k < 2; k++) {
+            quad(V.of(-1.1 + k * 1.3, 0.98, -0.945), V.of(-0.3 + k * 1.3, 0.98, -0.945), V.of(-0.35 + k * 1.3, 0.86, -0.945), V.of(-1.05 + k * 1.3, 0.80, -0.945), Mat.metal(0x9AA2AA));
+            r.capsule(w(-1.12 + k * 1.3, 0.82, -0.93), w(-1.12 + k * 1.3, 1.04, -0.93), 0.022, POLE);
+        }
         roofGable(1.95, 1.4, 1.85, 1.0, slates(0x9A7448, 0.18, 0.18), false);
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(w(e * 0.8 - 0.25, 0, 0.35), w(e * 0.8 + 0.2, 0.75, 0.35), 0.05, POLE);
-            r.capsule(w(e * 0.8 + 0.25, 0, 0.35), w(e * 0.8 - 0.2, 0.75, 0.35), 0.05, POLE);
+            for (int k = -1; k <= 1; k += 2) {
+                r.capsule(w(e * 0.8 - 0.25, 0, 0.35 + k * 0.13), w(e * 0.8 + 0.2, 0.80, 0.35 + k * 0.13), 0.040, POLE);
+                r.capsule(w(e * 0.8 + 0.25, 0, 0.35 + k * 0.13), w(e * 0.8 - 0.2, 0.80, 0.35 + k * 0.13), 0.040, POLE);
+            }
+            r.capsule(w(e * 0.8, 0.40, 0.16), w(e * 0.8, 0.40, 0.54), 0.028, POLE);
         }
-        r.capsule(w(-1.35, 0.82, 0.35), w(1.35, 0.82, 0.35), 0.17, bark);
-        r.sphere(w(1.42, 0.82, 0.35), 0.15, cut);
-        // The saw, standing in the cut.
-        quad(V.of(0.16, 0.45, 0.62), V.of(0.16, 0.45, 0.05), V.of(0.16, 1.45, 0.05), V.of(0.16, 1.45, 0.62), Mat.metal(0xA8B0B8));
-        r.capsule(w(0.16, 1.48, 0.0), w(0.16, 1.48, 0.68), 0.045, POLE);
-        // The log pile, ends toward the viewer.
+        r.capsule(w(-1.27, 0.84, 0.35), w(1.27, 0.84, 0.35), 0.17, bark);
+        sawnEnd(1.435, 0.84, 0.35, 0.150, true, 3);
+        sawnEnd(-1.435, 0.84, 0.35, 0.150, true, 4);
+        // Squared as far as the saw has come.
+        box(0.78, 0.985, 0.35, 0.60, 0.018, 0.135, Mat.of(0xDCB478).as(Mat.Grain.TIMBER));
+        r.capsule(w(0.18, 1.005, 0.35), w(1.38, 1.005, 0.35), 0.008, Mat.of(0x7A5A34));
+        // The saw, standing in the cut: a toothed blade strained in a wooden frame.
+        quad(V.of(0.16, 0.42, 0.42), V.of(0.16, 0.42, 0.28), V.of(0.16, 1.50, 0.28), V.of(0.16, 1.50, 0.42), Mat.metal(0xB0B8C0));
+        for (int i = 0; i < 18; i++) {
+            double y = 0.45 + i * 0.058;
+            tri(V.of(0.16, y, 0.42), V.of(0.16, y + 0.055, 0.42), V.of(0.16, y + 0.010, 0.475), Mat.metal(0xC8D0D8));
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(w(0.16, 0.96 + e * 0.56, 0.02), w(0.16, 0.96 + e * 0.56, 0.70), 0.034, POLE);
+            r.capsule(w(0.16, 0.40, 0.36 + e * 0.32), w(0.16, 1.52, 0.36 + e * 0.32), 0.026, POLE);
+        }
+        // The log pile, ends toward the viewer, between two stakes.
         int k = 0;
         for (int row = 0; row < 3; row++) {
             for (int i = 0; i < 4 - row; i++, k++) {
-                double x = 2.15 + (i + row * 0.5) * 0.40 - 0.05, y = 0.2 + row * 0.34;
-                r.capsule(w(x, y, -0.85), w(x, y, 1.0), 0.195, bark);
-                r.ellipsoid(w(x, y, 1.12), wd(0.165, 0, 0), wd(0, 0.165, 0), wd(0, 0, 0.09), k % 3 == 0 ? cut.shade(0.88) : cut);
+                double x = 2.10 + (i + row * 0.5) * 0.40, y = 0.2 + row * 0.34, rad = 0.175 + 0.020 * hash(k, 1, 113);
+                r.capsule(w(x, y, -0.85), w(x, y, 0.98), rad, bark);
+                sawnEnd(x, y, 0.985 + rad, rad * 0.90, false, k);
+                if (k % 3 == 1) {
+                    r.capsule(w(x + 0.10, y + 0.12, 0.3), w(x + 0.17, y + 0.24, 0.34), 0.042, 0.034, bark);
+                }
             }
         }
-        // Boards stacked crosswise to season.
-        for (int layer = 0; layer < 5; layer++) {
-            for (int i = 0; i < 3; i++) {
-                box(-2.35, 0.1 + layer * 0.16, -0.35 + i * 0.36, 0.62, 0.045, 0.15, layer % 2 == 0 ? board : board.shade(0.9));
+        r.capsule(w(1.84, 0, 0.6), w(1.82, 0.86, 0.6), 0.040, POLE);
+        r.capsule(w(3.58, 0, 0.6), w(3.62, 0.86, 0.6), 0.040, POLE);
+        // Boards stacked crosswise to season, no two of a tone, their ends uneven.
+        for (int layer = 0; layer < 6; layer++) {
+            double y = 0.09 + layer * 0.135;
+            for (int i = 0; i < 5; i++) {
+                double slip = 0.07 * (hash(layer, i, 117) - 0.5);
+                box(-2.35 + slip, y, -0.48 + i * 0.215, 0.64, 0.030, 0.098, board.shade(0.82 + 0.34 * hash(i, layer, 119)));
+                box(-2.35 + slip - 0.645, y, -0.48 + i * 0.215, 0.006, 0.028, 0.096, Mat.of(0xE0BC84));
+                box(-2.35 + slip + 0.645, y, -0.48 + i * 0.215, 0.006, 0.028, 0.096, Mat.of(0xE0BC84));
             }
-            box(-2.35 - 0.4, 0.18 + layer * 0.16, 0.0, 0.05, 0.035, 0.55, POLE);
-            box(-2.35 + 0.4, 0.18 + layer * 0.16, 0.0, 0.05, 0.035, 0.55, POLE);
+            for (int e = -1; e <= 1; e += 2) {
+                box(-2.35 + e * 0.42, y + 0.068, -0.05, 0.035, 0.036, 0.54, POLE);
+            }
         }
-        // Sawdust under the trestles, a stump with an axe in it.
-        r.ellipsoid(w(0.2, 0.02, 0.6), wd(0.8, 0, 0), wd(0, 0.07, 0), wd(0, 0, 0.5), Mat.of(0xD8B880));
-        r.capsule(w(-1.2, 0, 1.75), w(-1.2, 0.34, 1.75), 0.24, bark);
-        r.ellipsoid(w(-1.2, 0.42, 1.75), wd(0.22, 0, 0), wd(0, 0.12, 0), wd(0, 0, 0.22), cut);
-        r.capsule(w(-1.2, 0.5, 1.75), w(-0.85, 1.02, 1.85), 0.032, POLE);
+        // Sawdust under the trestles, shavings, slabs of bark, a stump with an axe in it.
+        r.ellipsoid(w(0.2, 0.02, 0.6), wd(0.82, 0, 0), wd(0, 0.07, 0), wd(0, 0, 0.5), Mat.of(0xD8B880).as(Mat.Grain.HIDE));
+        r.ellipsoid(w(0.16, 0.05, 0.42), wd(0.34, 0, 0), wd(0, 0.16, 0), wd(0, 0, 0.26), Mat.of(0xE2C48C).as(Mat.Grain.HIDE));
+        for (int i = 0; i < 30; i++) {
+            double x = -1.1 + 2.3 * hash(i, 1, 121), z = 0.75 + 0.85 * hash(i, 2, 121), a = 6.28 * hash(i, 3, 121);
+            r.capsule(w(x, 0.03, z), w(x + 0.08 * Math.cos(a), 0.045, z + 0.08 * Math.sin(a)), 0.018, 0.008, Mat.of(i % 4 == 0 ? 0x7A5A3A : 0xE0C084));
+        }
+        drum(-1.2, 0, 1.75, 0.27, 0.22, 0.38, 0, false, bark, Mat.of(0xD0A468));
+        for (double q : new double[]{0.07, 0.13, 0.185}) {
+            band(-1.2, 0.382, 1.75, q, 0.006, Mat.of(0x9A7242));
+        }
+        axe(V.of(-1.16, 0.46, 1.75), V.of(-0.78, 0.98, 1.84));
+        grindstone(-1.85, 1.35);
     }
 
     /** Where the forge's fire and its chimney are, in the smithy's own axes: x, y, z. */
@@ -1532,40 +2128,101 @@ public final class Structures {
     /** A smithy of dark stone, its forge open to the square under a lean-to, anvil in front. */
     private void smithy() {
         double hx = 1.65, hz = 1.0, wall = 1.6;
-        Mat st = stone(0x807A70, 0.3), slate = slates(0x5A626E, 0.22, 0.16);
+        Mat st = stone(0x807A70, 0.3), slate = slates(0x5A626E, 0.22, 0.16), dressed = stone(0x938C80, 0.2), iron = Mat.metal(0x5A6068);
         box(0, wall / 2, 0, hx, wall / 2, hz, st);
         for (int i = 0; i < 4; i++) {
-            box((i & 1) == 0 ? -hx : hx, wall / 2, (i & 2) == 0 ? -hz : hz, 0.12, wall / 2 + 0.02, 0.12, stone(0x938C80, 0.2));
+            // Quoins, long and short.
+            for (int k = 0; k < 7; k++) {
+                double wide = k % 2 == 0 ? 0.19 : 0.12, deep = k % 2 == 0 ? 0.12 : 0.19;
+                box((i & 1) == 0 ? -hx + wide - 0.04 : hx - wide + 0.04, 0.12 + k * 0.228, (i & 2) == 0 ? -hz + deep - 0.04 : hz - deep + 0.04, wide, 0.108, deep,
+                        Mat.of(0x989184).shade(0.88 + 0.22 * hash(i, k, 127)).as(Mat.Grain.HIDE));
+            }
         }
         // The roof covers the house; a lean-to in front covers the forge.
         roofGable(hx + 0.28, hz + 0.28, wall - 0.05, 1.3, slate, false);
-        Mat lean = slate;
-        quad(V.of(-0.15, 1.72, 1.15), V.of(-0.15, 1.35, 2.15), V.of(1.85, 1.35, 2.15), V.of(1.85, 1.72, 1.15), lean);
+        quad(V.of(-0.15, 1.72, 1.15), V.of(-0.15, 1.35, 2.15), V.of(1.85, 1.35, 2.15), V.of(1.85, 1.72, 1.15), slate);
+        quad(V.of(-0.15, 1.35, 2.15), V.of(1.85, 1.35, 2.15), V.of(1.85, 1.29, 2.14), V.of(-0.15, 1.29, 2.14), BEAM);
+        for (int i = 0; i < 6; i++) {
+            double x = -0.05 + i * 0.36;
+            r.capsule(w(x, 1.66, 1.15), w(x, 1.27, 2.20), 0.028, BEAM);
+        }
         for (int e = 0; e < 2; e++) {
-            r.capsule(w(e == 0 ? -0.05 : 1.75, 0, 2.05), w(e == 0 ? -0.05 : 1.75, 1.37, 2.05), 0.06, BEAM);
+            double x = e == 0 ? -0.05 : 1.75, way = e == 0 ? 1 : -1;
+            box(x, 0.05, 2.05, 0.11, 0.05, 0.11, dressed);
+            box(x, 0.70, 2.05, 0.055, 0.62, 0.055, BEAM);
+            r.capsule(w(x, 0.98, 2.05), w(x + way * 0.30, 1.28, 2.05), 0.034, BEAM);
+        }
+        box(0.85, 1.29, 2.05, 0.95, 0.045, 0.045, BEAM);
+        // Shoes, tongs and a chain hung along the beam.
+        for (int i = 0; i < 4; i++) {
+            double x = 0.36 + i * 0.15;
+            for (int k = 0; k < 7; k++) {
+                double a = Math.PI * (1.12 + k * 0.252 - 0.0), b = a + 0.252 * Math.PI * 0.86;
+                r.capsule(w(x + 0.048 * Math.cos(a), 1.12 + 0.060 * Math.sin(a), 2.115), w(x + 0.048 * Math.cos(b), 1.12 + 0.060 * Math.sin(b), 2.115), 0.012, iron);
+            }
+        }
+        for (int i = 0; i < 7; i++) {
+            r.ellipsoid(w(1.30, 1.18 - 0.055 * i, 2.11), wd(i % 2 == 0 ? 0.024 : 0.010, 0, 0), wd(0, 0.034, 0), wd(0, 0, i % 2 == 0 ? 0.010 : 0.024), iron);
         }
         door(-0.95, hz);
-        // The hearth: a stone block with coals in it.
-        box(0.85, 0.33, 1.4, 0.48, 0.33, 0.28, stone(0x5C574F, 0.3));
-        r.ellipsoid(w(0.85, 0.67, 1.42), wd(0.34, 0, 0), wd(0, 0.09, 0), wd(0, 0, 0.17), Mat.of(0xF08030));
-        r.ellipsoid(w(0.85, 0.72, 1.42), wd(0.18, 0, 0), wd(0, 0.07, 0), wd(0, 0, 0.09), Mat.of(0xFFD070));
+        // The hearth: dressed stone under a hood, coals heaped in it, a bar left in the fire.
+        box(0.85, 0.30, 1.40, 0.50, 0.30, 0.30, stone(0x5C574F, 0.24));
+        box(0.85, 0.62, 1.40, 0.54, 0.030, 0.34, dressed);
+        quad(V.of(0.42, 1.62, 1.12), V.of(1.28, 1.62, 1.12), V.of(1.34, 1.12, 1.28), V.of(0.36, 1.12, 1.28), Mat.of(0x4A4440).as(Mat.Grain.HIDE));
+        r.ellipsoid(w(0.85, 0.66, 1.42), wd(0.36, 0, 0), wd(0, 0.055, 0), wd(0, 0, 0.20), Mat.of(0x3A2A22));
+        for (int i = 0; i < 44; i++) {
+            double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 44);
+            int c = q < 0.38 ? 0xFFE08C : q < 0.62 ? 0xFFB048 : q < 0.82 ? 0xE86828 : i % 2 == 0 ? 0x8A3018 : 0x2C2220;
+            Mat m = Mat.of(c);
+            r.sphere(w(0.85 + 0.33 * q * Math.cos(a), 0.775 - 0.10 * q * q, 1.42 + 0.17 * q * Math.sin(a)), 0.030 + 0.012 * hash(i, 1, 131), q < 0.82 ? m.glowing() : m);
+        }
+        r.capsule(w(0.92, 0.79, 1.44), w(0.62, 0.74, 1.86), 0.016, iron);
+        r.capsule(w(0.92, 0.79, 1.44), w(0.85, 0.78, 1.53), 0.019, Mat.of(0xFFC060).glowing());
+        // Bellows beside it, their nose in the coals.
+        r.ellipsoid(w(1.50, 0.58, 1.50), wd(0.15, 0, 0), wd(0, 0.115, 0), wd(0, 0, 0.27), Mat.of(0x7A4A2C).as(Mat.Grain.QUILT));
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(w(1.50, 0.58 + e * 0.105, 1.50), wd(0.17, 0, 0), wd(0, 0.020, 0), wd(0, 0, 0.30), POLE);
+            r.capsule(w(1.50, 0.58 + e * 0.105, 1.78), w(1.50, 0.58 + e * 0.13, 1.96), 0.020, POLE);
+        }
+        r.capsule(w(1.42, 0.60, 1.38), w(1.20, 0.68, 1.40), 0.040, 0.022, iron);
+        box(1.50, 0.23, 1.50, 0.10, 0.23, 0.14, BEAM);
         // The great chimney.
         box(0.95, 1.75, 0, 0.36, 1.75, 0.36, st);
-        box(0.95, 3.55, 0, 0.44, 0.08, 0.44, stone(0x938C80, 0.2));
-        // Anvil on its block.
-        Mat iron = Mat.metal(0x5A6068);
-        r.capsule(w(-0.6, 0, 2.2), w(-0.6, 0.4, 2.2), 0.22, Mat.of(0x6A4A2E));
-        box(-0.6, 0.56, 2.2, 0.13, 0.08, 0.1, iron);
-        box(-0.6, 0.70, 2.2, 0.32, 0.07, 0.13, iron);
-        r.capsule(w(-0.9, 0.71, 2.2), w(-1.17, 0.73, 2.2), 0.07, 0.02, iron);
-        // Blades leaning on the wall, a quenching tub, a heap of charcoal.
-        for (int i = 0; i < 3; i++) {
-            r.capsule(w(-1.95 - i * 0.05, 0.05, 0.05 + i * 0.28), w(-1.72, 1.05, 0.05 + i * 0.28), 0.035, 0.015, Mat.metal(0xB8C0C8));
+        box(0.95, 3.42, 0, 0.40, 0.05, 0.40, dressed);
+        box(0.95, 3.55, 0, 0.45, 0.08, 0.45, dressed);
+        box(0.95, 3.636, 0, 0.28, 0.008, 0.28, CHAR);
+        // Anvil on its block: horn, heel and waist, with a hammer laid on it and tongs beside.
+        drum(-0.6, 0, 2.2, 0.25, 0.22, 0.42, 0, false, BARK, Mat.of(0xB08A58));
+        band(-0.6, 0.33, 2.2, 0.232, 0.016, IRONWORK);
+        box(-0.6, 0.45, 2.2, 0.17, 0.035, 0.12, iron);
+        box(-0.6, 0.55, 2.2, 0.095, 0.075, 0.075, iron);
+        box(-0.58, 0.68, 2.2, 0.25, 0.060, 0.115, iron);
+        box(-0.58, 0.742, 2.2, 0.24, 0.006, 0.105, Mat.metal(0x98A0A8));
+        r.capsule(w(-0.80, 0.70, 2.2), w(-1.08, 0.72, 2.2), 0.062, 0.012, iron);
+        r.capsule(w(-0.62, 0.77, 2.24), w(-0.34, 0.79, 2.30), 0.016, POLE);
+        box(-0.63, 0.785, 2.235, 0.030, 0.036, 0.062, iron);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(w(-0.34, 0.02, 2.42), w(-0.40 + e * 0.035, 0.44, 2.30), 0.012, iron);
         }
-        r.capsule(w(0.3, 0.1, 2.35), w(0.3, 0.42, 2.35), 0.24, Mat.of(0x7E5A38));
-        r.ellipsoid(w(0.3, 0.66, 2.35), wd(0.2, 0, 0), wd(0, 0.02, 0), wd(0, 0, 0.2), WATER);
-        r.ellipsoid(w(2.35, 0.1, 0.4), wd(0.5, 0, 0), wd(0, 0.32, 0), wd(0, 0, 0.45), CHAR);
-        r.sphere(w(2.15, 0.2, 0.75), 0.13, CHAR);
+        // Blades leaning on the wall, a quenching tub, a grindstone, a wheel to be tyred, a heap of charcoal.
+        for (int i = 0; i < 3; i++) {
+            double z = 0.05 + i * 0.28;
+            V tip = V.of(-1.95 - i * 0.05, 0.05, z), guard = V.of(-1.78, 0.82, z);
+            r.capsule(w(tip), w(guard), 0.012, 0.034, Mat.metal(0xC0C8D0));
+            r.capsule(w(guard.add(V.of(0, 0, -0.085))), w(guard.add(V.of(0, 0, 0.085))), 0.015, iron);
+            r.capsule(w(guard), w(-1.735, 1.02, z), 0.020, Mat.of(0x5A3420));
+            r.sphere(w(-1.728, 1.05, z), 0.030, iron);
+        }
+        cask(0.3, 0, 2.42, 0.23, 0.44, WATER);
+        r.capsule(w(0.38, 0.40, 2.42), w(0.52, 0.86, 2.36), 0.014, iron);
+        grindstone(-1.35, 1.75);
+        wheel(-0.25, hz + 0.24);
+        for (int i = 0; i < 90; i++) {
+            double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 90);
+            r.sphere(w(2.35 + 0.48 * q * Math.cos(a), 0.36 * (1 - q * q), 0.45 + 0.42 * q * Math.sin(a)), 0.060 + 0.030 * hash(i, 1, 137), Mat.of(i % 3 == 0 ? 0x3A3432 : 0x262220).shine(0.18));
+        }
+        r.capsule(w(2.05, 0.04, 0.95), w(2.30, 0.92, 0.62), 0.021, POLE);
+        quad(V.of(1.96, 0.02, 0.98), V.of(2.12, 0.02, 1.02), V.of(2.14, 0.24, 0.93), V.of(1.99, 0.24, 0.88), iron);
     }
 
     /**
@@ -1575,18 +2232,34 @@ public final class Structures {
     public static void market(Raster r) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
-        Mat plank = Mat.of(0x8A6440), sack = Mat.of(0xC2AC7C);
         double[][] stalls = {{-1.35, -0.7}, {1.25, 0.55}};
         for (int k = 0; k < 2; k++) {
             s.awning(stalls[k][0], stalls[k][1], k);
         }
         for (int i = 0; i < 3; i++) {
-            r.ellipsoid(s.w(-0.25 + i * 0.42, 0.24, 1.55 - i * 0.2), s.wd(0.22, 0, 0), s.wd(0, 0.28, 0), s.wd(0, 0, 0.2), sack);
+            s.sack(-0.25 + i * 0.42 - (i == 2 ? 0.1 : 0), 0, 1.65 - i * 0.05, 1.05 + 0.10 * (i & 1), i == 1 ? 0xB49C6C : 0xC2AC7C);
+        }
+        s.cask(0.15, 0, -1.35, 0.21, 0.56, Mat.of(0xA87C4C));
+        s.cask(0.65, 0, -1.20, 0.21, 0.56, Mat.of(0x6A2A34));
+        // Baskets on the ground before the first stall, one of eggs, one of roots, and a crate of hens.
+        int[][] fill = {{0xE8DCC0, 0xD8C4A0}, {0xC8703C, 0xD88848}};
+        for (int k = 0; k < 2; k++) {
+            double x = -1.85 + k * 0.48, z = 0.42;
+            s.drum(x, 0, z, 0.13, 0.18, 0.20, 0, false, Mat.of(0x9A7A4A).as(Mat.Grain.WOVEN), DARK);
+            s.band(x, 0.20, z, 0.18, 0.018, Mat.of(0x7E6238));
+            for (int i = 0; i < 20; i++) {
+                double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 20);
+                r.ellipsoid(s.w(x + 0.145 * q * Math.cos(a), 0.235 - 0.03 * q, z + 0.145 * q * Math.sin(a)), s.wd(0.030, 0, 0), s.wd(0, 0.028, 0), s.wd(0, 0, k == 0 ? 0.038 : 0.060), Mat.of(fill[k][i % 2]));
+            }
+        }
+        s.box(-0.72, 0.14, 0.46, 0.22, 0.13, 0.16, Mat.of(0x3A2C20));
+        for (int i = 0; i < 6; i++) {
+            r.capsule(s.w(-0.93 + i * 0.084, 0.01, 0.63), s.w(-0.93 + i * 0.084, 0.28, 0.63), 0.013, POLE);
+            r.capsule(s.w(-0.93 + i * 0.084, 0.285, 0.30), s.w(-0.93 + i * 0.084, 0.285, 0.63), 0.013, POLE);
         }
         for (int i = 0; i < 2; i++) {
-            double bx = 0.15 + i * 0.5, bz = -1.35 + i * 0.15;
-            r.capsule(s.w(bx, 0.2, bz), s.w(bx, 0.5, bz), 0.21, plank);
-            r.capsule(s.w(bx, 0.33, bz), s.w(bx, 0.37, bz), 0.225, DARK);
+            r.ellipsoid(s.w(-0.82 + i * 0.20, 0.15, 0.585), s.wd(0.07, 0, 0), s.wd(0, 0.075, 0), s.wd(0, 0, 0.04), Mat.of(i == 0 ? 0xD8C8A8 : 0x9A5A34).as(Mat.Grain.FEATHER));
+            r.sphere(s.w(-0.79 + i * 0.20, 0.235, 0.60), 0.026, Mat.of(0xB83A2C));
         }
     }
 
@@ -1610,19 +2283,51 @@ public final class Structures {
     public static void shrine(Raster r) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
-        Mat st = stone(0x9A9284, 0.25);
-        s.box(0, 0.25, 0, 0.42, 0.25, 0.42, st);
-        s.box(0, 0.95, 0, 0.12, 0.45, 0.12, Mat.of(0x6E4A2A));
-        // The niche: a box on the post with a figure in it.
-        s.box(0, 1.55, 0, 0.32, 0.28, 0.24, Mat.of(0x5A3A22));
-        s.box(0, 1.55, 0.25, 0.22, 0.2, 0.01, DARK);
-        r.capsule(s.w(0, 1.42, 0.24), s.w(0, 1.66, 0.24), 0.06, Mat.of(0xD8CCA8));
-        r.sphere(s.w(0, 1.7, 0.24), 0.05, Mat.of(0xD8CCA8));
-        s.roofGable(0.42, 0.34, 2.0, 0.22, thatch(0x7A5A3A, 0), true);
-        // A candle and a posy at the foot.
-        r.capsule(s.w(0.25, 0.5, 0.3), s.w(0.25, 0.62, 0.3), 0.03, Mat.of(0xF0E8D0));
-        r.sphere(s.w(-0.22, 0.55, 0.32), 0.07, Mat.of(0xC8A040));
-        r.sphere(s.w(-0.12, 0.55, 0.34), 0.05, Mat.of(0xB04848));
+        Mat pale = Mat.of(0xB0AA9C).as(Mat.Grain.HIDE), wood = Mat.of(0x6E4A2A).as(Mat.Grain.TIMBER);
+        s.box(0, 0.10, 0, 0.50, 0.10, 0.50, stone(0x8E887A, 0.30));
+        s.box(0, 0.33, 0, 0.38, 0.14, 0.38, stone(0x9A9284, 0.25));
+        s.box(0, 0.485, 0, 0.42, 0.025, 0.42, pale);
+        // The post, with a collar and four knees under the box.
+        s.box(0, 0.88, 0, 0.085, 0.40, 0.085, wood);
+        s.box(0, 0.56, 0, 0.115, 0.05, 0.115, wood.shade(0.85));
+        for (int i = 0; i < 4; i++) {
+            double a = i * Math.PI / 2;
+            r.capsule(s.w(0.08 * Math.cos(a), 1.02, 0.08 * Math.sin(a)), s.w(0.24 * Math.cos(a), 1.25, 0.20 * Math.sin(a)), 0.028, wood);
+        }
+        // The niche: a box with an arch, and in it a figure in a blue cloak with a gold ring round its head.
+        s.box(0, 1.55, -0.02, 0.32, 0.29, 0.22, wood.shade(0.85));
+        s.box(0, 1.55, 0.205, 0.22, 0.22, 0.006, Mat.of(0x2A3450));
+        for (int e = -1; e <= 1; e += 2) {
+            s.box(e * 0.25, 1.52, 0.235, 0.035, 0.24, 0.035, wood);
+            r.capsule(s.w(e * 0.25, 1.70, 0.24), s.w(0, 1.80, 0.24), 0.030, wood);
+            r.sphere(s.w(e * 0.25, 1.78, 0.25), 0.030, GOLD);
+        }
+        s.box(0, 1.30, 0.235, 0.31, 0.030, 0.060, wood);
+        r.capsule(s.w(0, 1.36, 0.25), s.w(0, 1.56, 0.25), 0.075, 0.050, Mat.of(0x3E5C98).as(Mat.Grain.CLOTH));
+        r.capsule(s.w(0, 1.38, 0.29), s.w(0, 1.55, 0.285), 0.030, 0.026, Mat.of(0xE0D8C4));
+        r.sphere(s.w(0, 1.645, 0.26), 0.042, Mat.of(0xE0B890));
+        hoop(r, s.w(0, 1.655, 0.235), s.wd(0.068, 0, 0), s.wd(0, 0.068, 0), 0.009, 14, GOLD);
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(s.w(e * 0.055, 1.52, 0.27), s.w(0, 1.50, 0.325), 0.018, Mat.of(0xE0B890));
+        }
+        s.roofGable(0.42, 0.34, 1.96, 0.26, slates(0x7A5A3A, 0.11, 0.09), false);
+        // Candles burnt down to different heights, a bowl, a jar of flowers, ribbons on the post.
+        for (int i = 0; i < 3; i++) {
+            double x = 0.20 + 0.075 * i, high = 0.15 - 0.045 * i;
+            r.capsule(s.w(x, 0.51, 0.30 - 0.05 * i), s.w(x, 0.51 + high, 0.30 - 0.05 * i), 0.020, Mat.of(0xF0E8D0));
+            r.ellipsoid(s.w(x, 0.51 + high + 0.045, 0.30 - 0.05 * i), s.wd(0.010, 0, 0), s.wd(0, 0.024, 0), s.wd(0, 0, 0.010), Mat.of(0xFFD070).glowing());
+        }
+        s.drum(-0.24, 0.51, 0.28, 0.045, 0.055, 0.10, 0.012, false, Mat.of(0xA8603A), DARK);
+        for (int i = 0; i < 12; i++) {
+            double a = i * 2.4, q = 0.10 * Math.sqrt((i + 0.5) / 12);
+            V head = s.w(-0.24 + q * Math.cos(a), 0.76 - q * 0.5, 0.28 + q * Math.sin(a));
+            r.capsule(s.w(-0.24, 0.60, 0.28), head, 0.007, Mat.of(0x5C7C3A));
+            r.sphere(head, 0.024, Mat.of(new int[]{0xE8C848, 0xC84038, 0xE8E4DC, 0x8A58B0}[i & 3]));
+        }
+        for (int i = 0; i < 3; i++) {
+            s.band(0, 0.80 + 0.07 * i, 0, 0.115, 0.010, Mat.of(new int[]{0xB83A34, 0xE0D8C0, 0x3E6E9C}[i]));
+            r.capsule(s.w(0.09, 0.80 + 0.07 * i, 0.09), s.w(0.17, 0.66 + 0.07 * i, 0.15), 0.012, 0.007, Mat.of(new int[]{0xB83A34, 0xE0D8C0, 0x3E6E9C}[i]));
+        }
     }
 
     private static double hash(int i) {
@@ -1635,11 +2340,15 @@ public final class Structures {
 
     /** Pictures of a tent from a bundle on the ground to standing. */
     public static final int TENT_STAGES = 5;
+    /** Canvas: the weave of it, rain marks running down, mud splashed up from the ground. */
     private static final Mat LINEN = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-        double k = 0.93 + 0.05 * Math.sin(x * 5.1 + z * 3.3) * Math.sin(y * 4.3) + 0.03 * Math.sin(y * 17 + x * 2);
+        double u = along(x, z, nx, nz);
+        double k = 0.93 + 0.05 * Math.sin(x * 5.1 + z * 3.3) * Math.sin(y * 4.3) + 0.05 * (noise(u * 26, y * 3, 5) - 0.5) + 0.05 * (noise(u * 55, y * 55, 7) - 0.5);
         out[0] = 0.84 * k;
         out[1] = 0.79 * k;
         out[2] = 0.66 * k;
+        mix(out, 0xA08A60, 0.28 * smooth((noise(u * 5, y * 0.9, 9) - 0.55) * 5));
+        mix(out, 0x6E5A3C, 0.42 * smooth(1 - y / 0.40) * (0.4 + 0.6 * noise(u * 8, y * 8, 3)));
     });
 
     /** Canvas not yet up: a heap with its poles beside it, or the bare poles. */
@@ -1647,18 +2356,45 @@ public final class Structures {
         if (stage == 0) {
             r.ellipsoid(w(0, 0.14, 0), wd(0.95, 0, 0), wd(0, 0.24, 0), wd(0, 0, 0.55), canvas);
             r.ellipsoid(w(0.35, 0.30, 0.1), wd(0.5, 0, 0), wd(0, 0.17, 0), wd(0, 0, 0.38), canvas);
+            // Folds in the heap, a cord still round part of it.
+            for (int i = 0; i < 9; i++) {
+                double a = i * 0.70, q = 0.55 + 0.3 * hash(i, 1, 161);
+                r.capsule(w(q * 0.9 * Math.cos(a), 0.20 + 0.10 * hash(i, 2, 161), q * 0.5 * Math.sin(a)), w(0.25 + 0.2 * Math.cos(a + 0.5), 0.38, 0.1 + 0.16 * Math.sin(a + 0.5)), 0.060, 0.030, canvas.shade(0.86 + 0.20 * hash(i, 3, 161)));
+            }
+            hoop(r, w(0.45, 0.24, 0.1), wd(0, 0.26, 0), wd(0, 0, 0.44), 0.014, 14, ROPE);
             r.capsule(w(-1.2, 0.06, 0.75), w(1.2, 0.06, 0.85), 0.045, POLE);
             r.capsule(w(-1.1, 0.06, 0.95), w(1.3, 0.06, 0.98), 0.045, POLE);
+            for (int i = 0; i < 6; i++) {
+                r.capsule(w(-0.9 + 0.08 * i, 0.03, 1.15 + 0.03 * (i % 2)), w(-0.84 + 0.08 * i, 0.03, 1.38), 0.020, 0.008, STAKE_TIP);
+            }
             return true;
         }
         if (stage == 1) {
             r.capsule(w(0, 0, half), w(0, tall, half), 0.05, POLE);
             r.capsule(w(0, 0, -half), w(0, tall, -half), 0.05, POLE);
             r.capsule(w(0, tall, half), w(0, tall, -half), 0.04, POLE);
+            for (int e = -1; e <= 1; e += 2) {
+                hoop(r, w(0, tall - 0.03, e * half), wd(0.060, 0, 0), wd(0, 0.020, 0.060), 0.018, 10, ROPE);
+                guy(V.of(0, tall, e * half), V.of(0.9, 0, e * (half + 0.45)));
+                guy(V.of(0, tall, e * half), V.of(-0.9, 0, e * (half + 0.45)));
+            }
             r.ellipsoid(w(0.4, 0.10, 0), wd(1.1, 0, 0), wd(0, 0.16, 0), wd(0, 0, 0.9), canvas);
+            for (int i = 0; i < 7; i++) {
+                double a = i * 0.9;
+                r.capsule(w(0.4 + 0.9 * Math.cos(a), 0.12, 0.7 * Math.sin(a)), w(0.4 + 0.2 * Math.cos(a + 0.6), 0.24, 0.2 * Math.sin(a + 0.6)), 0.050, 0.025, canvas.shade(0.88 + 0.16 * hash(i, 5, 161)));
+            }
             return true;
         }
         return false;
+    }
+
+    /** A rope drawn tight to a peg knocked in aslant. */
+    private void guy(V from, V to) {
+        r.capsule(w(from), w(to), 0.012, ROPE);
+        V d = to.sub(from);
+        V lean = V.of(d.x, 0, d.z).norm();
+        r.capsule(w(to.add(V.UP, -0.02)), w(to.add(lean, 0.07).add(V.UP, 0.13)), 0.018, 0.024, STAKE_TIP);
+        r.sphere(w(from.lerp(to, 0.72)), 0.024, POLE);
     }
 
     /** A soldiers' ridge tent, its open end to the front; the ridge and the hem in the lord's colour. */
@@ -1671,32 +2407,69 @@ public final class Structures {
         }
         // It hangs slack until the ropes are drawn.
         double h = stage == 2 ? 1.45 : stage == 3 ? 2.15 : tall, slack = stage == 2 ? 0.30 : stage == 3 ? 0.13 : 0.06;
-        Mat band = Mat.team(1.05);
+        Mat band = Mat.team(1.05).as(Mat.Grain.CLOTH), seam = Mat.of(0x9A8C6C);
         for (int e = -1; e <= 1; e += 2) {
-            int strips = 7;
+            int strips = 10;
             for (int i = 0; i < strips; i++) {
                 double z0 = -half + 2 * half * i / strips, z1 = -half + 2 * half * (i + 1) / strips;
                 double sag0 = slack * Math.sin(Math.PI * i / strips), sag1 = slack * Math.sin(Math.PI * (i + 1) / strips);
                 V a0 = V.of(0, h - sag0, z0), a1 = V.of(0, h - sag1, z1);
                 V b0 = V.of(e * wide * 0.16, h * 0.86 - sag0, z0), b1 = V.of(e * wide * 0.16, h * 0.86 - sag1, z1);
+                // The cloth falls in a little between the ridge and the ground.
+                V m0 = V.of(e * wide * 0.52, h * 0.47 - sag0 * 0.6, z0), m1 = V.of(e * wide * 0.52, h * 0.47 - sag1 * 0.6, z1);
                 V c0 = V.of(e * wide * 0.92, 0.18, z0), c1 = V.of(e * wide * 0.92, 0.18, z1);
                 V d0 = V.of(e * wide, 0, z0), d1 = V.of(e * wide, 0, z1);
                 s.quad(a0, a1, b1, b0, band);
-                s.quad(b0, b1, c1, c0, LINEN);
+                s.quad(b0, b1, m1, m0, LINEN);
+                s.quad(m0, m1, c1, c0, LINEN);
                 s.quad(c0, c1, d1, d0, band);
+                // Dags along the edge of the coloured band, a seam down every breadth.
+                V mid = b0.lerp(b1, 0.5);
+                s.tri(b0.add(V.of(e * 0.012, 0.01, 0)), b1.add(V.of(e * 0.012, 0.01, 0)), V.of(mid.x + e * wide * 0.075 + e * 0.012, mid.y - h * 0.078 + 0.01, mid.z), band);
+                if (i > 0 && i % 2 == 0) {
+                    r.capsule(s.w(b0), s.w(m0), 0.010, seam);
+                    r.capsule(s.w(m0), s.w(c0), 0.010, seam);
+                }
             }
             // The far end is closed; at the near one the flaps are tied back.
             s.quad(V.of(0, h, -half), V.of(e * wide, 0, -half), V.of(0, 0, -half), V.of(0, h * 0.5, -half), LINEN);
             s.quad(V.of(0, h, half), V.of(e * wide, 0, half), V.of(e * wide * 0.60, 0, half + 0.05), V.of(e * 0.04, h * 0.82, half + 0.02), LINEN);
-            r.capsule(s.w(e * wide * 0.8, 0.45, half * 0.95), s.w(e * (wide + 0.45), 0, half + 0.25), 0.014, ROPE);
-            r.capsule(s.w(e * wide * 0.8, 0.45, -half * 0.95), s.w(e * (wide + 0.45), 0, -half - 0.25), 0.014, ROPE);
+            // The flap rolled up along its edge, with two ties round the roll.
+            V top = V.of(e * 0.05, h * 0.80, half + 0.05), foot = V.of(e * wide * 0.58, 0.05, half + 0.09);
+            r.capsule(s.w(top), s.w(foot), 0.035, 0.055, LINEN.shade(1.04));
+            for (double q : new double[]{0.35, 0.68}) {
+                V at = top.lerp(foot, q);
+                hoop(r, s.w(at), s.wd(0.055, 0.020, 0), s.wd(0, 0, 0.055), 0.012, 10, ROPE);
+            }
+            for (int k = 0; k < 4; k++) {
+                double z = half * (-0.95 + 1.9 * k / 3), out = k == 0 ? -0.25 : k == 3 ? 0.25 : 0;
+                double q = 0.70;
+                s.guy(V.of(e * wide * (0.16 + 0.76 * q), 0.18 + (h * 0.86 - 0.18) * (1 - q) - 0.04, z), V.of(e * (wide + 0.45), 0, z + out));
+            }
         }
         s.quad(V.of(-wide * 0.6, 0, half - 0.12), V.of(wide * 0.6, 0, half - 0.12), V.of(0.03, h * 0.82, half - 0.10), V.of(-0.03, h * 0.82, half - 0.10), DARK);
         r.capsule(s.w(0, 0, half), s.w(0, h + 0.16, half), 0.05, POLE);
-        r.capsule(s.w(0, h, half), s.w(0, 0, half + 0.95), 0.014, ROPE);
+        r.capsule(s.w(0, h + 0.01, -half - 0.04), s.w(0, h + 0.01, half + 0.04), 0.028, ROPE);
+        r.sphere(s.w(0, h + 0.18, half), 0.055, GOLD);
+        r.sphere(s.w(0, h + 0.05, -half - 0.02), 0.045, GOLD);
+        s.guy(V.of(0, h, half), V.of(0, 0, half + 0.95));
+        // A patch let into one side, stitched round.
+        for (int k = 0; k < 4; k++) {
+            double[][] p = {{0.40, 0.2}, {0.40, 0.62}, {0.62, 0.62}, {0.62, 0.2}};
+            double[] a = p[k], b = p[(k + 1) % 4];
+            r.capsule(s.w(wide * (0.16 + 0.76 * a[0]) + 0.02, 0.18 + (h * 0.86 - 0.18) * (1 - a[0]) - 0.03, a[1]), s.w(wide * (0.16 + 0.76 * b[0]) + 0.02, 0.18 + (h * 0.86 - 0.18) * (1 - b[0]) - 0.03, b[1]), 0.011, seam.shade(0.72));
+        }
         if (stage == 4) {
-            // A bedroll by the door.
-            r.capsule(s.w(-1.0, 0.13, half + 0.42), s.w(-0.45, 0.13, half + 0.52), 0.13, Mat.of(0x7A6848));
+            // A bedroll by the door, strapped; a shield and a helmet, and a pack.
+            r.capsule(s.w(-1.0, 0.13, half + 0.42), s.w(-0.45, 0.13, half + 0.52), 0.13, Mat.of(0x7A6848).as(Mat.Grain.CLOTH));
+            for (double q : new double[]{0.25, 0.75}) {
+                hoop(r, s.w(-1.0 + 0.55 * q, 0.13, half + 0.42 + 0.10 * q), s.wd(0, 0.135, 0), s.wd(0, 0, 0.135), 0.014, 12, Mat.of(0x4A3020));
+            }
+            r.ellipsoid(s.w(0.88, 0.32, half + 0.17), s.wd(0.27, 0, 0), s.wd(0, 0.31, -0.10), s.wd(0, 0.02, 0.05), Mat.team(1.0));
+            hoop(r, s.w(0.88, 0.32, half + 0.18), s.wd(0.27, 0, 0), s.wd(0, 0.31, -0.10), 0.018, 18, IRONWORK);
+            r.sphere(s.w(0.88, 0.33, half + 0.23), 0.060, Mat.metal(0x9AA2AA));
+            r.ellipsoid(s.w(0.42, 0.09, half + 0.40), s.wd(0.105, 0, 0), s.wd(0, 0.13, 0), s.wd(0, 0, 0.115), Mat.metal(0x8A929A));
+            hoop(r, s.w(0.42, 0.05, half + 0.40), s.wd(0.112, 0, 0), s.wd(0, 0, 0.122), 0.013, 14, Mat.metal(0x70787F));
         }
     }
 
@@ -1709,39 +2482,102 @@ public final class Structures {
             return;
         }
         double k = stage == 2 ? 0.55 : stage == 3 ? 0.88 : 1;
-        Mat dyed = Mat.team(1.05);
+        Mat dyed = Mat.team(1.05).as(Mat.Grain.CLOTH), braid = Mat.of(0xD8B048);
         int panels = 16;
         for (int i = 0; i < panels; i++) {
-            double a0 = i * 2 * Math.PI / panels, a1 = (i + 1) * 2 * Math.PI / panels, mid = (a0 + a1) / 2;
+            double a0 = i * 2 * Math.PI / panels, a1 = (i + 1) * 2 * Math.PI / panels;
             Mat m = i % 2 == 0 ? dyed : LINEN;
-            V low0 = V.of(Math.cos(a0) * wide, 0, Math.sin(a0) * wide), low1 = V.of(Math.cos(a1) * wide, 0, Math.sin(a1) * wide);
-            V e0 = V.of(Math.cos(a0) * wide * 0.94, eaves * k, Math.sin(a0) * wide * 0.94);
-            V e1 = V.of(Math.cos(a1) * wide * 0.94, eaves * k, Math.sin(a1) * wide * 0.94);
-            // The door faces the fire, one panel looped aside.
+            // The door faces the fire, its two panels looped aside.
             boolean door = i == 3 || i == 4;
             if (!door) {
-                s.quad(low0, low1, e1, e0, m);
+                // Each breadth bellies out between its seams.
+                int n = 4;
+                for (int q = 0; q < n; q++) {
+                    double b0 = a0 + (a1 - a0) * q / n, b1 = a0 + (a1 - a0) * (q + 1) / n;
+                    double o0 = 1 + 0.030 * Math.sin(Math.PI * q / n), o1 = 1 + 0.030 * Math.sin(Math.PI * (q + 1) / n);
+                    s.quad(V.of(Math.cos(b0) * wide * o0, 0, Math.sin(b0) * wide * o0), V.of(Math.cos(b1) * wide * o1, 0, Math.sin(b1) * wide * o1),
+                            V.of(Math.cos(b1) * wide * 0.94 * o1, eaves * k, Math.sin(b1) * wide * 0.94 * o1), V.of(Math.cos(b0) * wide * 0.94 * o0, eaves * k, Math.sin(b0) * wide * 0.94 * o0), m);
+                }
             } else {
-                s.quad(low0.mul(0.90), low1.mul(0.90), e1.mul(0.95), e0.mul(0.95), DARK);
+                V low0 = V.of(Math.cos(a0) * wide * 0.90, 0, Math.sin(a0) * wide * 0.90), low1 = V.of(Math.cos(a1) * wide * 0.90, 0, Math.sin(a1) * wide * 0.90);
+                V e0 = V.of(Math.cos(a0) * wide * 0.89, eaves * k, Math.sin(a0) * wide * 0.89), e1 = V.of(Math.cos(a1) * wide * 0.89, eaves * k, Math.sin(a1) * wide * 0.89);
+                s.quad(low0, low1, e1, e0, DARK);
+                // The curtain: gathered in folds from the eaves to a cord at its waist, and falling loose below.
+                double side = i == 3 ? a0 : a1, way = i == 3 ? 1 : -1;
+                for (int f = 0; f < 6; f++) {
+                    double at = side + way * (a1 - a0) * f * 0.15, in = side + way * (a1 - a0) * (0.04 + f * 0.035), low = side + way * (a1 - a0) * (0.02 + f * 0.065);
+                    V p = V.of(Math.cos(at) * wide * 0.95, eaves * k, Math.sin(at) * wide * 0.95), waist = V.of(Math.cos(in) * wide * 1.00, eaves * k * 0.45, Math.sin(in) * wide * 1.00),
+                            hem = V.of(Math.cos(low) * wide * 1.01, 0.03, Math.sin(low) * wide * 1.01);
+                    r.capsule(s.w(p), s.w(waist), 0.055, 0.030, (f % 2 == 0 ? dyed : dyed.shade(0.84)));
+                    r.capsule(s.w(waist), s.w(hem), 0.030, 0.050, (f % 2 == 0 ? dyed : dyed.shade(0.84)));
+                }
+                double mid = side + way * (a1 - a0) * 0.13;
+                r.capsule(s.w(Math.cos(side) * wide * 1.03, eaves * k * 0.46, Math.sin(side) * wide * 1.03), s.w(Math.cos(mid + way * 0.05) * wide * 1.04, eaves * k * 0.45, Math.sin(mid + way * 0.05) * wide * 1.04), 0.026, braid);
             }
             V o0 = V.of(Math.cos(a0) * wide * 1.08, eaves * k + 0.02, Math.sin(a0) * wide * 1.08);
             V o1 = V.of(Math.cos(a1) * wide * 1.08, eaves * k + 0.02, Math.sin(a1) * wide * 1.08);
-            // The roof hollows a little between the wall and the pole.
-            V c0 = V.of(Math.cos(a0) * wide * 0.44, (eaves + (tall - eaves) * 0.46) * k, Math.sin(a0) * wide * 0.44);
-            V c1 = V.of(Math.cos(a1) * wide * 0.44, (eaves + (tall - eaves) * 0.46) * k, Math.sin(a1) * wide * 0.44);
-            V top = V.of(0, tall * k, 0);
-            s.quad(o0, o1, c1, c0, m);
-            s.quad(c0, c1, top, top, m);
-            V drop = V.of(Math.cos(mid) * wide * 1.09, eaves * k - 0.26, Math.sin(mid) * wide * 1.09);
-            s.quad(o0, o1, drop, drop, i % 2 == 0 ? LINEN : dyed);
+            // The roof hollows between the wall and the pole.
+            V p0 = o0, p1 = o1;
+            int rows = 5;
+            for (int q = 1; q <= rows; q++) {
+                double t = q / (double) rows, rad = 1.08 * (1 - t) - 0.13 * 4 * t * (1 - t) * 0.5, y = eaves + 0.02 + (tall - eaves - 0.02) * t;
+                rad = Math.max(0.02, rad);
+                V q0 = V.of(Math.cos(a0) * wide * rad, y * k, Math.sin(a0) * wide * rad), q1 = V.of(Math.cos(a1) * wide * rad, y * k, Math.sin(a1) * wide * rad);
+                s.quad(p0, p1, q1, q0, m);
+                r.capsule(s.w(p0), s.w(q0), 0.012, Mat.of(0xB8A478));
+                p0 = q0;
+                p1 = q1;
+            }
+            // The valance, cut in tongues, braided along the edge, a tassel to every one.
+            Mat edge = i % 2 == 0 ? LINEN : dyed;
+            int cuts = 6;
+            V last = null;
+            for (int q = 0; q <= cuts; q++) {
+                double a = a0 + (a1 - a0) * q / cuts, drop = 0.10 + 0.19 * Math.sin(Math.PI * q / cuts);
+                V up = V.of(Math.cos(a) * wide * 1.085, eaves * k + 0.01, Math.sin(a) * wide * 1.085), low = up.add(V.UP, -drop);
+                if (last != null) {
+                    double b = a0 + (a1 - a0) * (q - 1) / cuts;
+                    V was = V.of(Math.cos(b) * wide * 1.085, eaves * k + 0.01, Math.sin(b) * wide * 1.085);
+                    s.quad(was, up, low, last, edge);
+                    r.capsule(s.w(last), s.w(low), 0.012, braid);
+                    r.capsule(s.w(was), s.w(up), 0.022, braid);
+                }
+                if (q == cuts / 2) {
+                    r.capsule(s.w(low), s.w(low.add(V.UP, -0.075)), 0.012, 0.022, braid);
+                }
+                last = low;
+            }
             if (i % 2 == 0) {
-                r.capsule(s.w(o0.x, o0.y, o0.z), s.w(Math.cos(a0) * wide * 1.5, 0, Math.sin(a0) * wide * 1.5), 0.014, ROPE);
+                s.guy(o0, V.of(Math.cos(a0) * wide * 1.5, 0, Math.sin(a0) * wide * 1.5));
             }
         }
-        r.capsule(s.w(0, tall * k - 0.1, 0), s.w(0, tall * k + 0.75, 0), 0.035, POLE);
-        r.sphere(s.w(0, tall * k + 0.02, 0), 0.10, Mat.of(0xD8B048));
+        r.capsule(s.w(0, tall * k - 0.1, 0), s.w(0, tall * k + 0.75, 0), 0.030, POLE);
+        r.capsule(s.w(0, tall * k - 0.16, 0), s.w(0, tall * k - 0.02, 0), 0.12, 0.05, braid);
+        r.sphere(s.w(0, tall * k + 0.05, 0), 0.085, GOLD);
+        r.sphere(s.w(0, tall * k + 0.77, 0), 0.040, GOLD);
         if (stage == 4) {
-            s.quad(V.of(0, tall + 0.72, 0), V.of(0.75, tall + 0.60, 0.1), V.of(0.75, tall + 0.52, 0.1), V.of(0, tall + 0.36, 0), Mat.team(1.2));
+            // The pennon, in ripples, forked at the end.
+            Mat cloth = Mat.team(1.2);
+            V a = V.of(0, tall + 0.72, 0), b = V.of(0, tall + 0.36, 0);
+            for (int q = 1; q <= 8; q++) {
+                double t = q / 8.0, high = 0.36 - 0.24 * t, dip = 0.10 * t;
+                V c = V.of(0.86 * t, tall + 0.72 - dip, 0.075 * Math.sin(t * 8)), d = c.add(V.UP, -high);
+                s.quad(a, c, d, b, cloth);
+                a = c;
+                b = d;
+            }
+            // A carpet before the door, a chest, and a shield on its stand.
+            s.box(0, 0.015, wide + 0.32, 0.36, 0.015, 0.40, Mat.of(0x9A3430).as(Mat.Grain.WOVEN));
+            for (int e = -1; e <= 1; e += 2) {
+                s.box(e * 0.31, 0.034, wide + 0.32, 0.022, 0.004, 0.38, braid);
+                s.box(0, 0.034, wide + 0.32 + e * 0.35, 0.33, 0.004, 0.022, braid);
+            }
+            s.box(-0.95, 0.15, wide + 0.12, 0.22, 0.13, 0.14, planks(0x7A4E2C, 0.11));
+            r.capsule(s.w(-1.15, 0.29, wide + 0.12), s.w(-0.75, 0.29, wide + 0.12), 0.075, Mat.of(0x7A4E2C).as(Mat.Grain.TIMBER));
+            for (int e = -1; e <= 1; e += 2) {
+                s.box(-0.95 + e * 0.13, 0.17, wide + 0.265, 0.020, 0.14, 0.008, IRONWORK);
+            }
+            s.box(-0.95, 0.25, wide + 0.27, 0.032, 0.040, 0.010, GOLD);
         }
     }
 
@@ -1749,26 +2585,58 @@ public final class Structures {
     public static void shelter(Raster r, int stage, int orientation) {
         Structures s = new Structures(r, yaw(orientation));
         r.ink = 0.55;
-        Mat hide = Mat.of(0x7A5E40), dark = Mat.of(0x5E4630);
+        Mat hide = Mat.of(0x7A5E40).as(Mat.Grain.HIDE), dark = Mat.of(0x5E4630).as(Mat.Grain.HIDE), shag = Mat.of(0x6E5844).as(Mat.Grain.SHAG);
         if (s.raising(stage, 1.7, 1.1, hide)) {
             return;
         }
         double h = stage == 2 ? 1.1 : stage == 3 ? 1.6 : 1.8;
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(s.w(e * 1.45, 0, 0.75), s.w(e * 1.40, h + 0.1, 0.70), 0.055, POLE);
-            r.capsule(s.w(e * 1.40, h, 0.70), s.w(e * 1.45, 0, -1.35), 0.045, POLE);
+            r.capsule(s.w(e * 1.45, 0, 0.75), s.w(e * 1.40, h + 0.14, 0.70), 0.050, POLE);
+            r.capsule(s.w(e * 1.40, h, 0.70), s.w(e * 1.45, 0, -1.35), 0.040, POLE);
+            r.capsule(s.w(e * 1.40, h, 0.70), s.w(e * 1.18, h + 0.20, 0.66), 0.035, 0.024, POLE);
+            hoop(r, s.w(e * 1.40, h, 0.70), s.wd(0.075, 0.02, 0), s.wd(0, 0.075, 0.03), 0.018, 10, ROPE);
         }
-        r.capsule(s.w(-1.6, h, 0.70), s.w(1.6, h, 0.70), 0.05, POLE);
-        for (int i = 0; i < 6; i++) {
-            double x0 = -1.5 + i * 0.5, x1 = x0 + 0.52, low = 0.05 + 0.10 * hash(i + 3);
-            Mat m = i % 3 == 1 ? dark : i % 3 == 2 ? hide.shade(0.86) : hide;
-            s.quad(V.of(x0, h + 0.05, 0.74), V.of(x1, h + 0.05, 0.74), V.of(x1, low, -1.35), V.of(x0, low, -1.35), m);
+        r.capsule(s.w(-1.6, h, 0.70), s.w(1.6, h, 0.70), 0.045, POLE);
+        // Skins thrown over, one lapping the next, ragged at the edges, laced to the pole.
+        for (int i = 0; i < 7; i++) {
+            double x0 = -1.52 + i * 0.43, x1 = x0 + 0.50, low = 0.05 + 0.10 * hash(i + 3);
+            Mat m = i % 3 == 1 ? dark : i % 3 == 2 ? shag : hide.shade(0.92 + 0.14 * hash(i, 1, 163));
+            int rows = 5;
+            V pa = V.of(x0, h + 0.05, 0.76), pb = V.of(x1, h + 0.05 + 0.012, 0.76);
+            s.tri(pa, pb, V.of((x0 + x1) / 2 + 0.06 * (hash(i, 2, 163) - 0.5), h - 0.22 - 0.12 * hash(i, 3, 163), 0.80), m.shade(0.86));
+            for (int q = 1; q <= rows; q++) {
+                double t = q / (double) rows, y = h + 0.05 + (low - h - 0.05) * t - 0.05 * Math.sin(Math.PI * t), z = 0.74 - 2.09 * t;
+                V a = V.of(x0 + 0.07 * (hash(i, q, 165) - 0.5), y + 0.012 * (i & 1), z), b = V.of(x1 + 0.07 * (hash(i, q, 167) - 0.5), y + 0.012 * (i & 1), z);
+                s.quad(pa, pb, b, a, m);
+                r.capsule(s.w(pb), s.w(b), 0.013, m.shade(0.70));
+                pa = a;
+                pb = b;
+            }
+            hoop(r, s.w(x0 + 0.02, h, 0.70), s.wd(0, 0.075, 0), s.wd(0, 0, 0.090), 0.012, 10, ROPE);
         }
-        for (int i = 0; i < 7 && stage == 4; i++) {
-            double x = -1.4 + i * 0.46;
-            r.capsule(s.w(x, h * 0.78, 0.25), s.w(x + 0.25 * (hash(i) - 0.5), 0.08, -1.45), 0.05, 0.02, Mat.of(0x5A6234));
+        if (stage == 4) {
+            // Boughs of fir laid over it all, the needles still on them.
+            for (int i = 0; i < 8; i++) {
+                double x = -1.4 + i * 0.40, skew = 0.35 * (hash(i) - 0.5);
+                V top = V.of(x, h * 0.84, 0.32), foot = V.of(x + skew, 0.10, -1.45);
+                r.capsule(s.w(top), s.w(foot), 0.022, 0.012, Mat.of(0x5E4630));
+                for (int k = 0; k < 22; k++) {
+                    double t = (k + 0.5) / 22, wide = 0.19 * Math.sin(Math.PI * (0.15 + 0.80 * t));
+                    V at = top.lerp(foot, t).add(V.UP, 0.02);
+                    for (int e = -1; e <= 1; e += 2) {
+                        V tip = at.add(V.of(e * wide, 0.05 * hash(k, i, 169) - 0.06, -0.10));
+                        r.capsule(s.w(at), s.w(tip), 0.016, 0.007, Mat.of(0x4E6A34).shade(0.78 + 0.44 * hash(k, i, 171 + e)));
+                    }
+                }
+            }
+            // What they have: a cask, a sack that is not theirs, bones by the bed.
+            s.cask(1.02, 0, 0.98, 0.15, 0.38, Mat.of(0x9A7044));
+            s.sack(-1.02, 0, 0.98, 0.85, 0xB49C6C);
+            for (int i = 0; i < 3; i++) {
+                r.capsule(s.w(0.2 + 0.14 * i, 0.03, 1.02 - 0.05 * i), s.w(0.32 + 0.14 * i, 0.04, 1.10 + 0.03 * i), 0.016, Mat.of(0xDCD2B8));
+            }
         }
-        r.ellipsoid(s.w(0, 0.03, -0.2), s.wd(1.2, 0, 0), s.wd(0, 0.09, 0), s.wd(0, 0, 0.65), Mat.of(0xA8904E));
+        r.ellipsoid(s.w(0, 0.03, -0.2), s.wd(1.2, 0, 0), s.wd(0, 0.09, 0), s.wd(0, 0, 0.65), Mat.of(0xA8904E).as(Mat.Grain.SHAG));
     }
 
     private static final Mat SNOW = Mat.of(0xE4EAF2);
@@ -1792,6 +2660,15 @@ public final class Structures {
             r.ellipsoid(s.w(c.x, c.y, c.z), s.wd(across.x * 0.50, 0, across.z * 0.50), s.wd(up.x * 0.50, up.y * 0.50, up.z * 0.50),
                     s.wd(out.x * 0.07, out.y * 0.07, out.z * 0.07), i == 1 ? Mat.of(0xD8CEB0) : Mat.team(1.0));
             r.sphere(s.w(c.x + out.x * 0.07, c.y + out.y * 0.07, c.z + out.z * 0.07), 0.11, Mat.metal(0x8A9098));
+            V boss = c.add(out, 0.02);
+            hoop(r, s.w(boss), s.wd(across.x * 0.49, 0, across.z * 0.49), s.wd(up.x * 0.49, up.y * 0.49, up.z * 0.49), 0.022, 26, IRONWORK);
+            hoop(r, s.w(c.add(out, 0.075)), s.wd(across.x * 0.13, 0, across.z * 0.13), s.wd(up.x * 0.13, up.y * 0.13, up.z * 0.13), 0.014, 14, IRONWORK);
+            for (int k = 0; k < 8; k++) {
+                double b = k * Math.PI / 4 + 0.39;
+                V in = c.add(out, 0.074).add(across, 0.17 * Math.cos(b)).add(up, 0.17 * Math.sin(b)), far = c.add(out, 0.036).add(across, 0.44 * Math.cos(b)).add(up, 0.44 * Math.sin(b));
+                r.capsule(s.w(in), s.w(far), 0.013, i == 1 ? Mat.of(0x8A3A30) : Mat.of(0xE0D8C0));
+                r.sphere(s.w(far), 0.021, LEAD);
+            }
             if (r.snowed) {
                 // A ridge along the upper rim, and what slid off it.
                 for (int k = -3; k <= 3; k++) {
@@ -1848,84 +2725,144 @@ public final class Structures {
     /** A trader's two-wheeled cart, its shafts reaching forward to the mule; the origin is under the axle. */
     public static void cart(Raster r, int load, int turn, int direction) {
         V f = View.facing(direction), l = V.UP.cross(f).norm();
-        Mat wood = Mat.of(0x8A6038), dark = Mat.of(0x5C3E24), board = planks(0x9A7046, 0.09), tyre = Mat.of(0x4A4038);
+        Mat wood = Mat.of(0x8A6038).as(Mat.Grain.TIMBER), dark = Mat.of(0x5C3E24).as(Mat.Grain.TIMBER), board = Mat.of(0x9A7046).as(Mat.Grain.TIMBER), iron = Mat.metal(0x5A5C60);
         double hub = CART_WHEEL;
         for (int e = -1; e <= 1; e += 2) {
-            double x = e * 0.35;
-            V prev = null;
-            for (int i = 0; i <= 18; i++) {
-                double a = i * Math.PI / 9;
-                V at = local(l, f, x, hub + Math.cos(a) * (hub - 0.022), Math.sin(a) * (hub - 0.022));
-                if (prev != null) {
-                    r.capsule(prev, at, 0.026, tyre);
-                }
-                prev = at;
+            double x = e * 0.35, roll = turn / (double) CART_TURNS * 2 * Math.PI / SPOKES;
+            V c = local(l, f, x, hub, 0);
+            // Felloes in six lengths, an iron tyre shrunk on them.
+            for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI / 12 + roll, b = a + Math.PI / 12;
+                V p = V.UP.mul(Math.cos(a)).add(f, Math.sin(a)), q = V.UP.mul(Math.cos(b)).add(f, Math.sin(b));
+                r.capsule(c.add(p, hub - 0.036), c.add(q, hub - 0.036), 0.024, wood.shade(i % 4 == 0 ? 0.70 : 0.94 + 0.10 * hash(i / 4, e, 173)));
+                r.capsule(c.add(p, hub - 0.010), c.add(q, hub - 0.010), 0.013, iron);
             }
             for (int i = 0; i < SPOKES; i++) {
-                double a = (i + turn / (double) CART_TURNS) * 2 * Math.PI / SPOKES;
-                r.capsule(local(l, f, x, hub, 0), local(l, f, x, hub + Math.cos(a) * 0.30, Math.sin(a) * 0.30), 0.017, wood);
+                double a = i * 2 * Math.PI / SPOKES + roll;
+                V p = V.UP.mul(Math.cos(a)).add(f, Math.sin(a));
+                r.capsule(c.add(l, 0.012 * e), c.add(p, 0.285), 0.020, 0.014, wood);
             }
-            r.capsule(local(l, f, x - 0.03, hub, 0), local(l, f, x + 0.05 * e, hub, 0), 0.052, dark);
+            r.capsule(c.add(l, -0.035 * e), c.add(l, 0.045 * e), 0.056, 0.044, dark);
+            for (double q : new double[]{-0.020, 0.030}) {
+                hoop(r, c.add(l, q * e), V.UP.mul(0.054), f.mul(0.054), 0.009, 12, iron);
+            }
+            r.sphere(c.add(l, 0.082 * e), 0.021, iron);
         }
         r.capsule(local(l, f, -0.35, hub, 0), local(l, f, 0.35, hub, 0), 0.028, dark);
-        // The bed, railed at the sides, a board at the head.
-        r.box(local(l, f, 0, 0.42, -0.04), l.mul(0.27), V.UP.mul(0.022), f.mul(0.52), board);
-        for (int e = -1; e <= 1; e += 2) {
-            r.box(local(l, f, e * 0.27, 0.51, -0.04), l.mul(0.016), V.UP.mul(0.055), f.mul(0.52), board);
-            for (int i = 0; i < 3; i++) {
-                r.capsule(local(l, f, e * 0.285, 0.40, -0.50 + i * 0.46), local(l, f, e * 0.30, 0.66, -0.50 + i * 0.46), 0.020, dark);
-            }
-            r.capsule(local(l, f, e * 0.24, 0.41, 0.30), local(l, f, e * 0.22, 0.50, CART_SHAFTS + 0.16), 0.024, wood);
+        // The bed: five boards on two bearers, staves and two rails at the sides, a board at the head and a tail gate.
+        for (int i = 0; i < 5; i++) {
+            r.box(local(l, f, -0.216 + i * 0.108, 0.42, -0.04), l.mul(0.050), V.UP.mul(0.018), f.mul(0.52), board.shade(0.84 + 0.30 * hash(i, 1, 175)));
         }
-        r.box(local(l, f, 0, 0.53, 0.48), l.mul(0.27), V.UP.mul(0.09), f.mul(0.016), board);
+        for (int k = -1; k <= 1; k += 2) {
+            r.box(local(l, f, 0, 0.388, -0.04 + k * 0.34), l.mul(0.29), V.UP.mul(0.020), f.mul(0.026), dark);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = 0; k < 2; k++) {
+                r.box(local(l, f, e * (0.272 + 0.010 * k), 0.485 + 0.105 * k, -0.04), l.mul(0.011), V.UP.mul(0.036), f.mul(0.53), board.shade(k == 0 ? 0.92 : 1.06));
+            }
+            for (int i = 0; i < 5; i++) {
+                double z = -0.52 + i * 0.24;
+                r.capsule(local(l, f, e * 0.286, 0.40, z), local(l, f, e * 0.304, i == 0 || i == 4 ? 0.71 : 0.66, z), 0.015, dark);
+                r.sphere(local(l, f, e * 0.302, 0.59, z), 0.009, iron);
+            }
+            // Shafts, bent in a little, with the hooks for the traces.
+            V a = local(l, f, e * 0.24, 0.41, 0.28), b = local(l, f, e * 0.245, 0.45, 0.72), c = local(l, f, e * 0.22, 0.50, CART_SHAFTS + 0.16);
+            r.capsule(a, b, 0.026, 0.023, wood);
+            r.capsule(b, c, 0.023, 0.017, wood);
+            hoop(r, b, V.UP.mul(0.028), l.mul(0.028), 0.008, 10, iron);
+        }
+        r.box(local(l, f, 0, 0.53, 0.48), l.mul(0.27), V.UP.mul(0.09), f.mul(0.014), board);
+        r.box(local(l, f, 0, 0.60, 0.48), l.mul(0.28), V.UP.mul(0.014), f.mul(0.020), dark);
+        if (load != 2) {
+            r.box(local(l, f, 0, 0.50, -0.565), l.mul(0.26), V.UP.mul(0.055), f.mul(0.012), board.shade(0.9));
+        }
+        // A pail hung under the tail, a lantern at the head.
+        r.capsule(local(l, f, 0.10, 0.36, -0.46), local(l, f, 0.10, 0.27, -0.46), 0.006, ROPE);
+        r.capsule(local(l, f, 0.10, 0.20, -0.46), local(l, f, 0.10, 0.25, -0.46), 0.042, 0.052, wood.shade(0.82));
+        r.capsule(local(l, f, -0.29, 0.62, 0.50), local(l, f, -0.30, 0.78, 0.52), 0.010, iron);
+        r.box(local(l, f, -0.30, 0.73, 0.555), l.mul(0.024), V.UP.mul(0.034), f.mul(0.024), Mat.of(0xD8B870).shine(0.5));
+        r.box(local(l, f, -0.30, 0.772, 0.555), l.mul(0.030), V.UP.mul(0.010), f.mul(0.030), iron);
         switch (load) {
             case 1: {
-                Mat sack = Mat.of(0xC8B282), tie = Mat.of(0x6E5636);
+                Mat sack = Mat.of(0xC8B282).as(Mat.Grain.CLOTH), tie = Mat.of(0x6E5636);
                 double[][] at = {{-0.13, 0.55, 0.28}, {0.13, 0.55, 0.27}, {-0.13, 0.55, -0.06}, {0.13, 0.55, -0.08},
                     {0.0, 0.55, -0.38}, {0.02, 0.73, 0.10}};
                 for (int i = 0; i < at.length; i++) {
-                    r.ellipsoid(local(l, f, at[i][0], at[i][1], at[i][2]), l.mul(0.135), V.UP.mul(0.105), f.mul(0.175),
-                            i % 2 == 0 ? sack : sack.shade(0.9));
-                    r.sphere(local(l, f, at[i][0] * 1.1, at[i][1] + 0.05, at[i][2] - 0.17), 0.036, tie);
+                    Mat m = sack.shade(i % 2 == 0 ? 1.02 : 0.88);
+                    V c = local(l, f, at[i][0], at[i][1], at[i][2]);
+                    r.ellipsoid(c, l.mul(0.135), V.UP.mul(0.105), f.mul(0.175), m);
+                    r.capsule(c.add(f, -0.15).add(V.UP, 0.04), c.add(f, -0.20).add(V.UP, 0.065), 0.040, 0.032, m);
+                    hoop(r, c.add(f, -0.175).add(V.UP, 0.055), l.mul(0.036), V.UP.mul(0.036), 0.010, 10, tie);
+                    for (int k = -1; k <= 1; k += 2) {
+                        r.capsule(c.add(f, -0.20).add(V.UP, 0.065), c.add(f, -0.245).add(V.UP, 0.09).add(l, k * 0.035), 0.020, 0.013, m.shade(1.06));
+                    }
+                    r.capsule(c.add(V.UP, 0.104).add(f, 0.12), c.add(V.UP, 0.104).add(f, -0.09), 0.005, tie);
                 }
                 break;
             }
             case 2: {
-                Mat bark = Mat.of(0x5E4630).as(Mat.Grain.TIMBER), cut = Mat.of(0xD8AE70);
+                Mat bark = Mat.of(0x6A5036).as(Mat.Grain.TIMBER), cut = Mat.of(0xD8AE70);
                 double[][] at = {{-0.17, 0.53}, {0.0, 0.53}, {0.17, 0.53}, {-0.085, 0.67}, {0.085, 0.67}};
                 for (int i = 0; i < at.length; i++) {
                     double back = -0.74 + 0.06 * (i % 3), front = 0.42 + 0.03 * (i % 2);
-                    r.capsule(local(l, f, at[i][0], at[i][1], back), local(l, f, at[i][0], at[i][1], front), 0.082, bark);
-                    r.ellipsoid(local(l, f, at[i][0], at[i][1], back - 0.055), l.mul(0.070), V.UP.mul(0.070), f.mul(0.045), cut);
+                    r.capsule(local(l, f, at[i][0], at[i][1], back), local(l, f, at[i][0], at[i][1], front), 0.082, bark.shade(0.84 + 0.32 * hash(i, 1, 177)));
+                    for (int e = -1; e <= 1; e += 2) {
+                        V end = local(l, f, at[i][0], at[i][1], e < 0 ? back - 0.072 : front + 0.072);
+                        r.ellipsoid(end, l.mul(0.066), V.UP.mul(0.066), f.mul(0.014), cut.shade(0.9 + 0.16 * hash(i, e, 179)));
+                        for (double q : new double[]{0.020, 0.043}) {
+                            hoop(r, end.add(f, e * 0.012), l.mul(q), V.UP.mul(q), 0.0045, 10, Mat.of(0x9A7242));
+                        }
+                    }
+                    // A stub of a branch.
+                    r.capsule(local(l, f, at[i][0], at[i][1] + 0.06, -0.34 + 0.13 * i), local(l, f, at[i][0] + 0.02, at[i][1] + 0.115, -0.31 + 0.13 * i), 0.022, 0.017, bark);
                 }
-                r.capsule(local(l, f, -0.27, 0.60, -0.2), local(l, f, 0, 0.765, -0.2), 0.016, ROPE);
-                r.capsule(local(l, f, 0, 0.765, -0.2), local(l, f, 0.27, 0.60, -0.2), 0.016, ROPE);
+                for (double z : new double[]{-0.36, 0.14}) {
+                    r.capsule(local(l, f, -0.27, 0.60, z), local(l, f, -0.10, 0.758, z), 0.013, ROPE);
+                    r.capsule(local(l, f, -0.10, 0.758, z), local(l, f, 0.10, 0.758, z), 0.013, ROPE);
+                    r.capsule(local(l, f, 0.10, 0.758, z), local(l, f, 0.27, 0.60, z), 0.013, ROPE);
+                }
                 break;
             }
             case 3: {
-                Mat basket = Mat.of(0x9A7A4A);
+                Mat basket = Mat.of(0x9A7A4A).as(Mat.Grain.WOVEN);
                 for (int i = 0; i < 2; i++) {
                     double z = 0.22 - i * 0.48;
                     r.capsule(local(l, f, 0, 0.53, z), local(l, f, 0, 0.60, z), 0.20, 0.215, basket);
-                    for (int k = 0; k < 9; k++) {
-                        double a = k * 2.399, d = 0.055 * Math.sqrt(k);
-                        r.sphere(local(l, f, Math.cos(a) * d, 0.80 - 0.012 * k, z + Math.sin(a) * d), 0.062,
-                                Mat.of(k % 3 == 0 ? 0x8A4E34 : k % 3 == 1 ? 0x5A5658 : 0x6E3E2C));
+                    hoop(r, local(l, f, 0, 0.735, z), l.mul(0.178), f.mul(0.178), 0.020, 18, Mat.of(0x7E6238));
+                    for (int e = -1; e <= 1; e += 2) {
+                        hoop(r, local(l, f, e * 0.185, 0.755, z), f.mul(0.045), V.UP.mul(0.045), 0.012, 10, Mat.of(0x7E6238));
+                    }
+                    for (int k = 0; k < 30; k++) {
+                        double a = k * 2.399, q = Math.sqrt((k + 0.5) / 30), d = 0.155 * q;
+                        r.sphere(local(l, f, Math.cos(a) * d, 0.815 - 0.075 * q * q, z + Math.sin(a) * d), 0.030 + 0.016 * hash(k, i, 181),
+                                Mat.of(k % 4 == 0 ? 0x9A5636 : k % 4 == 1 ? 0x5A5658 : k % 4 == 2 ? 0x6E3E2C : 0x7A6A62).shine(0.2));
                     }
                 }
                 break;
             }
             case 4: {
-                Mat fleece = Mat.of(0xE8E0CC);
+                Mat fleece = Mat.of(0xE8E0CC).as(Mat.Grain.FLEECE);
                 for (int i = 0; i < 8; i++) {
                     double x = (i % 2 == 0 ? -0.12 : 0.12) * (i < 6 ? 1 : 0.4), z = 0.30 - (i / 2) * 0.30 + (i < 6 ? 0 : 0.42);
-                    r.sphere(local(l, f, x, i < 6 ? 0.56 : 0.72, z), 0.155, i % 3 == 0 ? fleece.shade(0.9) : fleece);
+                    V c = local(l, f, x, i < 6 ? 0.56 : 0.72, z);
+                    r.ellipsoid(c, l.mul(0.150), V.UP.mul(0.135), f.mul(0.158), i % 3 == 0 ? fleece.shade(0.9) : fleece);
+                    // Rolled with the clean side out and tied with a twist of its own wool.
+                    hoop(r, c, l.mul(0.151), V.UP.mul(0.137), 0.012, 14, Mat.of(0xB8A884));
                 }
+                r.capsule(local(l, f, -0.29, 0.63, 0.02), local(l, f, 0, 0.862, 0.02), 0.011, ROPE);
+                r.capsule(local(l, f, 0, 0.862, 0.02), local(l, f, 0.29, 0.63, 0.02), 0.011, ROPE);
                 break;
             }
             default:
-                // A halter and an empty sack thrown in the bottom.
-                r.ellipsoid(local(l, f, 0.08, 0.46, 0.22), l.mul(0.14), V.UP.mul(0.03), f.mul(0.16), Mat.of(0xB49E70));
+                // A halter and an empty sack thrown in the bottom, straws of the last load.
+                r.ellipsoid(local(l, f, 0.08, 0.46, 0.22), l.mul(0.14), V.UP.mul(0.03), f.mul(0.16), Mat.of(0xB49E70).as(Mat.Grain.CLOTH));
+                for (int k = 0; k < 3; k++) {
+                    hoop(r, local(l, f, -0.10, 0.450 + 0.012 * k, -0.16), l.mul(0.085 - 0.012 * k), f.mul(0.085 - 0.012 * k), 0.011, 12, ROPE);
+                }
+                for (int k = 0; k < 18; k++) {
+                    double x = 0.44 * (hash(k, 1, 183) - 0.5), z = -0.52 + 0.94 * hash(k, 2, 183), a = 6.28 * hash(k, 3, 183);
+                    r.capsule(local(l, f, x, 0.445, z), local(l, f, x + 0.05 * Math.cos(a), 0.447, z + 0.05 * Math.sin(a)), 0.0055, Mat.of(0xDCBC64));
+                }
                 break;
         }
     }
@@ -2009,21 +2946,87 @@ public final class Structures {
     public static void monument(Raster r) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
-        s.box(0, 0.15, 0, 1.0, 0.15, 1.0, stone(0x8A8478, 0.35));
-        s.box(0, 0.42, 0, 0.75, 0.12, 0.75, stone(0x948E82, 0.3));
-        s.box(0, 0.64, 0, 0.5, 0.10, 0.5, stone(0x9C968A, 0.25));
-        // Tapered obelisk.
-        double b = 0.32, t = 0.18, y0 = 0.74, y1 = 3.4;
-        Mat st = stone(0xA8A294, 0.3);
+        // Three steps, each stone of them seen, with a worn nosing.
+        double[][] steps = {{0.98, 0.0, 0.17}, {0.80, 0.17, 0.17}, {0.62, 0.34, 0.15}};
+        for (int k = 0; k < 3; k++) {
+            double half = steps[k][0], y = steps[k][1], high = steps[k][2];
+            s.box(0, y + high / 2, 0, half, high / 2, half, stone(0x8A8478 + 0x060606 * k, 0.34));
+            for (int e = -1; e <= 1; e += 2) {
+                r.capsule(s.w(-half, y + high - 0.018, e * half), s.w(half, y + high - 0.018, e * half), 0.026, Mat.of(0xA6A092).as(Mat.Grain.HIDE));
+                r.capsule(s.w(e * half, y + high - 0.018, -half), s.w(e * half, y + high - 0.018, half), 0.026, Mat.of(0xA6A092).as(Mat.Grain.HIDE));
+            }
+        }
+        // The die, with a moulding above and below and a bronze plate on each side seen.
+        Mat pale = Mat.of(0xB4AE9E).as(Mat.Grain.HIDE), bronze = Mat.metal(0x9A7038), cut = Mat.of(0x5A5648);
+        s.box(0, 0.53, 0, 0.50, 0.04, 0.50, pale.shade(0.92));
+        s.box(0, 0.80, 0, 0.42, 0.24, 0.42, stone(0xA09A8C, 0.42));
+        s.box(0, 1.06, 0, 0.47, 0.03, 0.47, pale);
+        s.box(0, 1.11, 0, 0.51, 0.03, 0.51, pale.shade(1.05));
+        for (int side = 0; side < 4; side++) {
+            boolean front = side < 2;
+            double e = side % 2 == 0 ? 1 : -1;
+            for (int k = 0; k < 5; k++) {
+                double y = 0.92 - k * 0.058, wide = k == 4 ? 0.13 : 0.22 - 0.02 * (k % 2);
+                V a = front ? V.of(-wide, y, e * 0.445) : V.of(e * 0.445, y, -wide), b = front ? V.of(wide, y, e * 0.445) : V.of(e * 0.445, y, wide);
+                r.capsule(s.w(a), s.w(b), 0.009, Mat.of(0xE0B860));
+            }
+            s.box(front ? 0 : e * 0.425, 0.80, front ? e * 0.425 : 0, front ? 0.29 : 0.012, 0.18, front ? 0.012 : 0.29, bronze);
+            for (int k = 0; k < 4; k++) {
+                double u = (k & 1) == 0 ? -0.26 : 0.26, y = 0.80 + ((k & 2) == 0 ? -0.15 : 0.15);
+                r.sphere(s.w(front ? u : e * 0.442, y, front ? e * 0.442 : u), 0.016, GOLD);
+            }
+        }
+        // The shaft: tapered, an arris on each edge, bands round it, a sword cut into two faces.
+        double b = 0.30, t = 0.17, y0 = 1.14, y1 = 3.35;
+        Mat st = stone(0xACA698, 0.44);
         V[] lo = {V.of(-b, y0, -b), V.of(b, y0, -b), V.of(b, y0, b), V.of(-b, y0, b)};
         V[] hi = {V.of(-t, y1, -t), V.of(t, y1, -t), V.of(t, y1, t), V.of(-t, y1, t)};
         for (int i = 0; i < 4; i++) {
             int j = (i + 1) % 4;
             s.quad(lo[i], lo[j], hi[j], hi[i], st);
+            r.capsule(s.w(lo[i]), s.w(hi[i]), 0.018, 0.013, pale.shade(1.08));
         }
-        V apex = V.of(0, y1 + 0.35, 0);
+        for (double q : new double[]{0.02, 0.17, 0.90}) {
+            double half = b + (t - b) * q + 0.018, y = y0 + (y1 - y0) * q;
+            s.box(0, y, 0, half, 0.032, half, q == 0.90 ? GOLD : pale);
+        }
+        for (int side = 0; side < 2; side++) {
+            V from = V.of(0, 1.68, b - (b - t) * 0.25 + 0.006), to = V.of(0, 2.62, b - (b - t) * 0.67 + 0.006), hilt = V.of(0, 2.92, b - (b - t) * 0.80 + 0.006);
+            V guard = from.lerp(to, 1), wide = V.of(0.13, 0, 0);
+            V[] p = {from, to, hilt, guard.add(wide), guard.sub(wide)};
+            if (side == 1) {
+                for (int i = 0; i < p.length; i++) {
+                    p[i] = V.of(p[i].z, p[i].y, p[i].x);
+                }
+            }
+            r.capsule(s.w(p[0]), s.w(p[1]), 0.010, 0.034, cut);
+            r.capsule(s.w(p[1]), s.w(p[2]), 0.018, cut);
+            r.capsule(s.w(p[3]), s.w(p[4]), 0.018, cut);
+            r.sphere(s.w(p[2]), 0.032, cut);
+        }
+        s.box(0, y1 + 0.02, 0, t + 0.05, 0.025, t + 0.05, pale);
+        V apex = V.of(0, y1 + 0.38, 0);
         for (int i = 0; i < 4; i++) {
-            s.tri(hi[i], hi[(i + 1) % 4], apex, GOLD);
+            V up = V.of(0, 0.045, 0);
+            s.tri(hi[i].add(up), hi[(i + 1) % 4].add(up), apex, GOLD);
+        }
+        // Wreaths and flowers laid on the steps, and moss in the corners.
+        for (int k = 0; k < 2; k++) {
+            V c = k == 0 ? V.of(-0.28, 0.44, 0.88) : V.of(0.88, 0.30, 0.20);
+            for (int i = 0; i < 22; i++) {
+                double a = i * 2 * Math.PI / 22;
+                V at = k == 0 ? c.add(V.of(0.135 * Math.cos(a), 0.135 * Math.sin(a) - 0.05, -0.05 * Math.sin(a))) : c.add(V.of(-0.05 * Math.sin(a), 0.135 * Math.sin(a) + 0.02, 0.135 * Math.cos(a)));
+                r.ellipsoid(s.w(at), s.wd(0.034, 0, 0), s.wd(0, 0.026, 0), s.wd(0, 0, 0.034), Mat.of(i % 3 == 0 ? 0x7C9A4A : 0x4C7034));
+                if (i % 5 == 0) {
+                    r.sphere(s.w(at.add(V.of(0.012, 0.012, 0.03))), 0.022, Mat.of(i % 2 == 0 ? 0xC03A34 : 0xE8E0D0));
+                }
+            }
+        }
+        for (int i = 0; i < 16; i++) {
+            double x = 0.30 + 0.24 * hash(i, 1, 151), z = 0.86 + 0.09 * hash(i, 2, 151);
+            V foot = s.w(x, 0.18, z), head = s.w(x + 0.05 * (hash(i, 3, 151) - 0.5), 0.27 + 0.05 * hash(i, 4, 151), z + 0.05);
+            r.capsule(foot, head, 0.008, Mat.of(0x5C7C3A));
+            r.sphere(head, 0.021, Mat.of(new int[]{0xE8C848, 0xC84038, 0xE8E4DC, 0x8A58B0}[i & 3]));
         }
     }
 
@@ -2511,27 +3514,86 @@ public final class Structures {
             double h = 2.15 + rng.nextDouble() * 0.35;
             double lean = (rng.nextDouble() - 0.5) * 0.10;
             V base = across.mul(off);
+            Mat log = Mat.of(0x80603A).as(Mat.Grain.TIMBER).shade(0.86 + 0.28 * hash(i, variant, 191));
             if (broken) {
                 double left = 0.25 + 0.45 * rng.nextDouble();
                 V stub = base.add(V.UP, left).add(out, 0.12 * (rng.nextDouble() - 0.5));
-                r.capsule(base, stub, 0.155, 0.14, STAKE);
-                r.capsule(stub, stub.add(V.UP, 0.16).add(across, 0.05), 0.09, 0.01, STAKE_TIP);
+                r.capsule(base, stub, 0.155, 0.14, log);
+                splinters(r, stub, V.UP, 0.125, 0.30, i * 11 + variant);
                 V lies = base.add(out, 0.55 + 0.35 * i * (i % 2 == 0 ? 1 : -1)).add(V.UP, 0.13);
                 V end = lies.add(out, (i % 2 == 0 ? 1 : -1) * 1.0).add(across, 0.7 * (rng.nextDouble() - 0.5));
-                r.capsule(lies, end, 0.13, 0.12, STAKE);
-                r.capsule(end, end.add(end.sub(lies).norm(), 0.26), 0.12, 0.01, STAKE_TIP);
+                V d = end.sub(lies).norm();
+                r.capsule(lies, end, 0.13, 0.12, log);
+                splinters(r, lies, d.mul(-1), 0.105, 0.22, i * 13 + variant);
+                hewn(r, end, d, 0.122, 0.27, i);
+                hoop(r, end.add(d, -0.22), d.cross(V.UP).norm().mul(0.135), V.UP.mul(0.135), 0.022, 12, LASHING);
                 continue;
             }
             V top = base.add(V.UP, h).add(across, lean);
-            r.capsule(base, top, 0.155, 0.135, STAKE);
-            r.capsule(top, top.add(V.UP, 0.30), 0.135, 0.01, STAKE_TIP);
+            r.capsule(base, top, 0.155, 0.135, log);
+            hewn(r, top, V.UP, 0.137, 0.32, i + variant);
+            // Knots, a strip of bark left on, a split running down.
+            for (int k = 0; k < 4; k++) {
+                double y = 0.35 + 1.6 * hash(i * 4 + k, variant, 193), a = Math.PI * 2 * hash(i * 4 + k, variant, 195);
+                V d = across.mul(Math.cos(a)).add(out, Math.sin(a)), at = base.lerp(top, y / h).add(d, 0.140);
+                r.ellipsoid(at, across.mul(0.026), V.UP.mul(0.034), out.mul(0.026), Mat.of(0x4A3420));
+            }
+            for (int e = -1; e <= 1; e += 2) {
+                double a = Math.PI / 2 * e + 0.9 * (hash(i, variant, 197 + e) - 0.5), y0 = 0.9 * hash(i, variant, 199 + e), y1 = y0 + 0.6 + 0.5 * hash(i, variant, 203 + e);
+                V d = across.mul(Math.cos(a)).add(out, Math.sin(a));
+                r.capsule(base.lerp(top, y0 / h).add(d, 0.150), base.lerp(top, y1 / h).add(d, 0.140), 0.014, 0.006, i % 2 == 0 ? Mat.of(0x3E2C1C) : Mat.of(0x5A4430));
+            }
+            // Bound to its neighbours: turns of cord round each log, above and below.
+            for (double y : new double[]{0.65, 1.75}) {
+                V at = base.lerp(top, y / h);
+                for (int k = -1; k <= 1; k++) {
+                    hoop(r, at.add(V.UP, k * 0.040), across.mul(0.162).add(V.UP, 0.012), out.mul(0.162), 0.019, 14, LASHING.shade(1.0 + 0.16 * k));
+                }
+            }
         }
         if (!broken) {
             for (int e = -1; e <= 1; e += 2) {
-                V a = across.mul(-0.62).add(out, e * 0.13), b = across.mul(0.62).add(out, e * 0.13);
-                r.capsule(a.add(V.UP, 1.75), b.add(V.UP, 1.75), 0.045, LASHING);
-                r.capsule(a.add(V.UP, 0.65), b.add(V.UP, 0.65), 0.045, LASHING);
+                V a = across.mul(-0.62).add(out, e * 0.165), b = across.mul(0.62).add(out, e * 0.165);
+                r.capsule(a.add(V.UP, 1.75), b.add(V.UP, 1.75), 0.036, LASHING);
+                r.capsule(a.add(V.UP, 0.65), b.add(V.UP, 0.65), 0.036, LASHING);
             }
+        }
+        // Earth trodden in at the foot, packing stones, grass.
+        for (int i = 0; i < 14; i++) {
+            double e = i % 2 == 0 ? 1 : -1, u = -0.58 + 1.16 * hash(i, variant, 205), d = 0.17 + 0.08 * hash(i, variant, 207);
+            V at = across.mul(u).add(out, e * d);
+            if (i % 3 == 0) {
+                double q = 0.05 + 0.04 * hash(i, variant, 209);
+                r.ellipsoid(at.add(V.UP, 0.02), across.mul(q * 1.3), V.UP.mul(q * 0.9), out.mul(q), Mat.of(0x8C877A).shade(0.84 + 0.3 * hash(i, 3, 211)));
+            } else {
+                for (int k = 0; k < 3; k++) {
+                    V tip = at.add(across, 0.07 * (k - 1)).add(V.UP, 0.13 + 0.07 * hash(i, k, 213)).add(out, e * 0.03);
+                    r.capsule(at, tip, 0.012, 0.004, Mat.of(k == 1 ? 0x7E9446 : 0x5E7638));
+                }
+            }
+        }
+    }
+
+    /** The point of a stake, hewn with an axe in five flats, the wood pale where it is cut. */
+    private static void hewn(Raster r, V at, V up, double rad, double high, int salt) {
+        V a = Math.abs(up.y) > 0.9 ? V.of(1, 0, 0) : up.cross(V.UP).norm(), b = up.cross(a).norm();
+        a = b.cross(up).norm();
+        int n = 5;
+        V tip = at.add(up, high).add(a, 0.03 * (hash(salt, 1, 215) - 0.5));
+        for (int i = 0; i < n; i++) {
+            double p = i * 2 * Math.PI / n + salt, q = (i + 1) * 2 * Math.PI / n + salt;
+            V c = at.add(a, Math.cos(p) * rad).add(b, Math.sin(p) * rad).add(up, -0.02 - 0.05 * hash(salt, i, 217)), d = at.add(a, Math.cos(q) * rad).add(b, Math.sin(q) * rad).add(up, -0.02 - 0.05 * hash(salt, (i + 1) % n, 217));
+            r.triangle(c, d, tip, STAKE_TIP.shade(0.86 + 0.22 * hash(salt, i, 219)));
+        }
+    }
+
+    /** Where a log has been snapped: the wood torn into slivers. */
+    private static void splinters(Raster r, V at, V up, double rad, double high, int salt) {
+        V a = Math.abs(up.y) > 0.9 ? V.of(1, 0, 0) : up.cross(V.UP).norm(), b = up.cross(a).norm();
+        for (int i = 0; i < 9; i++) {
+            double p = i * 2.4, q = rad * Math.sqrt((i + 0.5) / 9), high1 = high * (0.35 + 0.65 * hash(salt, i, 221));
+            V foot = at.add(a, Math.cos(p) * q).add(b, Math.sin(p) * q).add(up, 0.06);
+            r.capsule(foot, foot.add(up, high1).add(a, 0.04 * (hash(salt, i, 223) - 0.5)), 0.038, 0.005, STAKE_TIP.shade(0.80 + 0.34 * hash(salt, i, 225)));
         }
     }
 
@@ -2539,22 +3601,59 @@ public final class Structures {
     public static void palisadeGate(Raster r, int way, boolean shut) {
         r.ink = 0.6;
         V across = View.facing(way), out = V.UP.cross(across).norm();
-        Mat plank = planks(0x8A6440, 0.16);
+        Mat post = Mat.of(0x80603A).as(Mat.Grain.TIMBER), wood = Mat.of(0x8A6440).as(Mat.Grain.TIMBER);
         for (int e = -1; e <= 1; e += 2) {
             V foot = across.mul(e * 1.45);
-            r.capsule(foot, foot.add(V.UP, 3.35), 0.20, 0.18, STAKE);
-            r.capsule(foot.add(V.UP, 3.35), foot.add(V.UP, 3.70), 0.18, 0.02, STAKE_TIP);
-            V mid = shut ? across.mul(e * 0.66).add(V.UP, 1.12) : across.mul(e * 1.40).add(out, 0.62).add(V.UP, 1.12);
-            V wide = shut ? across.mul(0.62) : out.mul(0.62), thick = shut ? out.mul(0.06) : across.mul(0.06);
-            r.box(mid, wide, V.UP.mul(1.02), thick, plank);
-            for (int k = -1; k <= 1; k += 2) {
-                V bar = mid.add(V.UP, k * 0.62);
-                r.box(bar, wide.mul(0.98), V.UP.mul(0.075), thick.mul(1.9), LASHING);
+            r.capsule(foot, foot.add(V.UP, 3.35), 0.20, 0.18, post);
+            hewn(r, foot.add(V.UP, 3.35), V.UP, 0.182, 0.37, e + 3);
+            for (int k = 0; k < 7; k++) {
+                double a = k * 2 * Math.PI / 7 + e;
+                r.ellipsoid(foot.add(across, 0.25 * Math.cos(a)).add(out, 0.25 * Math.sin(a)).add(V.UP, 0.03), across.mul(0.10), V.UP.mul(0.085), out.mul(0.09), Mat.of(0x8C877A).shade(0.82 + 0.3 * hash(k, e, 227)));
             }
+            // The leaf: six boards, ledges and a brace behind iron straps, all of it studded.
+            V mid = shut ? across.mul(e * 0.66).add(V.UP, 1.12) : across.mul(e * 1.40).add(out, 0.62).add(V.UP, 1.12);
+            V wide = shut ? across : out, thick = shut ? out : across;
+            double hinge = shut ? e : -1;
+            for (int k = 0; k < 6; k++) {
+                r.box(mid.add(wide, -0.515 + k * 0.206).add(V.UP, 0.030 * (hash(k, e, 229) - 0.5)), wide.mul(0.098), V.UP.mul(1.02), thick.mul(0.050), wood.shade(0.80 + 0.32 * hash(k, e, 231)));
+            }
+            for (int side = -1; side <= 1; side += 2) {
+                for (int k = -1; k <= 1; k += 2) {
+                    V bar = mid.add(V.UP, k * 0.66).add(thick, side * 0.070);
+                    r.box(bar, wide.mul(0.60), V.UP.mul(0.085), thick.mul(0.022), wood.shade(0.70));
+                    r.box(bar.add(thick, side * 0.028).add(wide, hinge * 0.10), wide.mul(0.50), V.UP.mul(0.030), thick.mul(0.008), IRONWORK);
+                    for (int q = 0; q < 6; q++) {
+                        r.sphere(bar.add(thick, side * 0.040).add(wide, hinge * 0.10 - 0.44 + q * 0.176), 0.024, LEAD);
+                    }
+                }
+                r.capsule(mid.add(V.UP, -0.58).add(wide, hinge * 0.50).add(thick, side * 0.075), mid.add(V.UP, 0.58).add(wide, -hinge * 0.50).add(thick, side * 0.075), 0.050, wood.shade(0.66));
+                hoop(r, mid.add(wide, -hinge * 0.44).add(thick, side * 0.095).add(V.UP, 0.02), wide.mul(0.075), V.UP.mul(0.075), 0.016, 12, IRONWORK);
+            }
+            for (int k = -1; k <= 1; k += 2) {
+                r.capsule(foot.add(V.UP, 1.12 + k * 0.66 - 0.07), foot.add(V.UP, 1.12 + k * 0.66 + 0.07), 0.205, IRONWORK);
+            }
+            // Lashing where the beams cross the post, and a knee under them.
+            for (int k = 0; k < 5; k++) {
+                hoop(r, foot.add(V.UP, 2.86 + 0.085 * k), across.mul(0.205).add(V.UP, 0.03), out.mul(0.205), 0.024, 14, ROPE.shade(0.80 + 0.07 * (k % 3)));
+            }
+            r.capsule(foot.add(V.UP, 2.40), across.mul(e * 0.92).add(V.UP, 2.90), 0.070, post);
+        }
+        if (shut) {
+            r.box(V.UP.mul(1.12).add(out, -0.135), across.mul(1.05), V.UP.mul(0.075), out.mul(0.050), post);
         }
         V a = across.mul(-1.6).add(V.UP, 2.95), b = across.mul(1.6).add(V.UP, 2.95);
-        r.capsule(a, b, 0.14, STAKE);
-        r.capsule(a.add(V.UP, 0.26), b.add(V.UP, 0.26), 0.11, STAKE);
+        r.capsule(a, b, 0.14, post);
+        r.capsule(a.add(V.UP, 0.26), b.add(V.UP, 0.26), 0.11, post.shade(1.08));
+        for (int e = -1; e <= 1; e += 2) {
+            r.ellipsoid(across.mul(e * 1.735).add(V.UP, 2.95), across.mul(0.012), V.UP.mul(0.115), out.mul(0.115), STAKE_TIP);
+            r.ellipsoid(across.mul(e * 1.705).add(V.UP, 3.21), across.mul(0.012), V.UP.mul(0.090), out.mul(0.090), STAKE_TIP);
+        }
+        // A pair of horns over the way in.
+        for (int e = -1; e <= 1; e += 2) {
+            V h0 = V.UP.mul(3.36), h1 = across.mul(e * 0.17).add(V.UP, 3.40), h2 = across.mul(e * 0.24).add(V.UP, 3.60);
+            r.capsule(h0, h1, 0.040, 0.036, Mat.of(0xD8CCA8));
+            r.capsule(h1, h2, 0.036, 0.008, Mat.of(0xB8A888));
+        }
     }
 
     /** A scaling ladder: its foot at the origin, leaning the way it faces against stakes a stride and a half off. */

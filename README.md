@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update170** (2026-12-29)
+Ostatnia aktualizacja: **update171** (2026-12-29)
 
 ---
 
@@ -455,6 +455,22 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Domy rzemiosł, obóz, mury i wozy (update171)**
+
+Wszystko w `Structures`.
+
+- **Wspólne części**: `drum` (okrągłe rzeczy z klepek lub kamienia), `cask`, `bucket`, `sack`, `sheaf`, `sawnEnd` (słoje na ściętym pniu), `grindstone`, `axe`, `louvre`, `hoop`.
+- **Spichlerz** (`granary`, `rick`): szkielet z belek, żaluzje, klepisko z cepem, snopy, brogi ze słomy w warstwach, przywiązane linami z kamieniami.
+- **Dom rybaka** (`fishHouse`, `hung`, `mesh`): smołowane deski na zakładkę, ryby z ogonem, okiem i brzuchem, sieć z oczkami, korkami i ciężarkami, łódź z klepkami, wiosła, kosze na kraby, kotwica.
+- **Dom myśliwego** (`lodge`, `stretched`): bale ze słojami uszczelnione gliną, czaszka jelenia z porożem, skóry rozpięte sznurkami w ramach, łuk i włócznie.
+- **Tartak** (`sawmill`): piła z zębami w ramie, zastrzały, słoje na pniach, deski różnych odcieni, wióry, siekiera w pniu.
+- **Kuźnia** (`smithy`): narożniki z ciosów, palenisko z osobnych węgli pod okapem, miechy, kowadło z młotkiem, podkowy i łańcuch na belce, miecze z jelcem, koło i szlifierka.
+- **Studnia, pomnik, kapliczka, kram, targ, młyn, kamienny krąg, fort i ruina** także od nowa albo z nowymi detalami. Kamienie kręgu (`menhir`) są nieregularne, z porostami i mchem.
+- **Obóz** (`tent`, `pavilion`, `shelter`): szwy, zęby na kolorowym pasie, zrolowane poły, odciągi ze śledziami, łata, posłanie, tarcza i hełm. Pawilon ma wybrzuszone płótno, frędzle, upiętą zasłonę i dywan. Szałas ma skóry z postrzępionym brzegiem i gałęzie z igłami.
+- **Mury** (`stakes`, `palisadeGate`, `hewn`, `splinters`): ostrza ciosane siekierą, sęki, oploty na każdym palu, drzazgi po złamaniu, brama z okuciami, zastrzałami i ryglem.
+- **Wóz** (`cart`): koła z dzwon i żelaznej obręczy, skrzynia z osobnych desek, wiadro i latarnia, dokładniejsze ładunki.
+- Pamięć karty 1066 MB, plik `sprites.cache` 334 MB.
 
 **Drzewa i uprawy (update170)**
 
@@ -939,7 +955,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update167 | Wieśniacy w strojach swoich zajęć, druga para postaci, fryzury i brody, dokładniejsze narzędzia i ładunki. |
 | update168 | Budynki prawie dwa razy gęstsze, nowe powierzchnie, szkielety, okna, dachy i drobiazgi przy ścianach. |
 | update169 | Koń z mięśniami, grzywą i rzędem, sierść i pióra, dokładniejsze zwierzęta hodowlane i dzikie. |
-| **update170** | Drzewa z osobnych liści w sześciu gatunkach, kora, konary i podszyt, dokładniejsze zboże, rzepa i len. |
+| update170 | Drzewa z osobnych liści w sześciu gatunkach, kora, konary i podszyt, dokładniejsze zboże, rzepa i len. |
+| **update171** | Dokładne domy rzemiosł, namioty, palisada i brama, wozy, studnia, pomnik, kramy, młyn, kamienny krąg i fort. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1051,9 +1068,8 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Pozostałe**: domy rzemiosł, wozy, namioty, mury, studnia, pomnik.
-2. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
-3. **Czas wypiekania**: szybsze pierwsze uruchomienie.
+1. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
+2. **Czas wypiekania**: szybsze pierwsze uruchomienie.
 
 ---
 
