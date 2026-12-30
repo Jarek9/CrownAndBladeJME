@@ -956,6 +956,7 @@ public final class Sprites {
     private static final Figure.Anim[] BOAT_ANIMS = {Figure.Anim.HAUL, Figure.Anim.STOW, Figure.Anim.LET_GO, Figure.Anim.SWIG};
     /** For water, with a yoke. */
     private static final Figure.Anim[] WATER_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.CARRY, Figure.Anim.CRANK};
+    private static final Figure.Anim[] STILL_ANIMS = {Figure.Anim.EASE, Figure.Anim.FIDDLE, Figure.Anim.COLD};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -1037,6 +1038,22 @@ public final class Sprites {
         planFigure(jobs, Figure.Body.BOY, Figure.Item.NONE, CHILD_ANIMS);
         planFigure(jobs, Figure.Body.GIRL, Figure.Item.NONE, CHILD_ANIMS);
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.PAILS, WATER_ANIMS);
+        // Standing about, for all who are seen to stand about.
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
+                planFigure(jobs, body, item, STILL_ANIMS);
+            }
+        }
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
+            for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
+                planFigure(jobs, body, item, STILL_ANIMS);
+            }
+        }
+        for (Figure.Item item : new Figure.Item[]{Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
+            planFigure(jobs, Figure.Body.MAN, item, STILL_ANIMS);
+        }
+        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.BOW, STILL_ANIMS);
+        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, STILL_ANIMS);
     }
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {

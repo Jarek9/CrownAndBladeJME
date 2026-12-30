@@ -37,6 +37,8 @@ final class NightWatch {
         boolean walking;
         /** How far the fire has caught, and how much of the watchman is there: 0..1. */
         float fire, out;
+        /** Since when he has been standing still; below 0 he is on his way. */
+        float stood = -1f;
 
         private final float[][] beat = new float[CORNERS][];
         private int next, houses;

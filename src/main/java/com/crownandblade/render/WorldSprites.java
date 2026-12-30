@@ -284,8 +284,59 @@ public final class WorldSprites {
                 return f;
             }
         }
+        if (act == Unit.Act.IDLE && u.alive()) {
+            Frame f = stirring(sheet, System.identityHashCode(u), u.stood, Unit.heading(u.turned, u.facing));
+            if (f != null) {
+                return f;
+            }
+        }
         return sheet.frame(ANIM[act.ordinal()],
                 Unit.finely(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
+    }
+
+    /** Seconds the gestures of someone standing about take; those against the cold, to get to and for a round of them. */
+    private static final float EASES = 2.4f, FIDDLES = 2.5f, HUDDLES = 0.35f, STAMPS = 0.95f;
+    /** Seconds after the last blow struck in sight before anybody stands at ease. */
+    private static final float WARY = 8f;
+    /** The clock of all this, which stands when the game does; and when on it the last blow was struck. */
+    private float idleClock = 60f, lastBlow = -99f;
+
+    /**
+     * What someone standing about does now and then, or null while he merely
+     * stands. Time is cut into spells, no two people's alike, and a die thrown
+     * for each; a gesture is only begun by one who stood there before the
+     * spell did, so nobody drops into the middle of one.
+     */
+    private Frame stirring(Sprites.FigureSheet sheet, int who, float stood, int dir) {
+        if (stood < 0f || !sheet.has(Figure.Anim.EASE) || idleClock - lastBlow < WARY) {
+            return null;
+        }
+        int seed = who * 0x9E3779B1;
+        seed ^= seed >>> 15;
+        float len = 5.6f + (seed & 15) * 0.16f, clock = idleClock + (seed >>> 4 & 255) * 0.1f;
+        int spell = (int) (clock / len);
+        float into = clock - spell * len;
+        if (idleClock - stood < into + 0.7f) {
+            return null;
+        }
+        int dice = (seed ^ spell * 0x85EBCA77) * 0xC2B2AE3D;
+        dice = (dice >>> 17) % 100;
+        boolean cold = season == com.crownandblade.core.GameClock.Season.WINTER || snowFalls > 0.1f;
+        if (cold && dice >= 60) {
+            float rounds = 3f * STAMPS;
+            if (into < HUDDLES) {
+                return sheet.frame(Figure.Anim.COLD, dir, into / HUDDLES * 6f);
+            }
+            if (into < HUDDLES + rounds) {
+                return sheet.frame(Figure.Anim.COLD, dir, 6f + (into - HUDDLES) / STAMPS % 1f * 12f);
+            }
+            float left = 1f - (into - HUDDLES - rounds) / HUDDLES;
+            return left > 0f ? sheet.frame(Figure.Anim.COLD, dir, left * 5.99f) : null;
+        }
+        if (dice < 24) {
+            return into < EASES ? sheet.frame(Figure.Anim.EASE, dir, into / EASES * Figure.Anim.EASE.cycle) : null;
+        }
+        return dice < 38 && into < FIDDLES ? sheet.frame(Figure.Anim.FIDDLE, dir, into / FIDDLES * Figure.Anim.FIDDLE.cycle) : null;
     }
 
     /** Seconds to get a load up or down, and to lay a tool by. */
@@ -903,6 +954,7 @@ public final class WorldSprites {
     public void update(BattleMap map, Settlements settlements, List<Warband> bands,
                        List<Unit> corpses, Fauna fauna, float realTime) {
         frameTime = Math.max(0f, Math.min(0.1f, realTime - lastRealTime));
+        idleClock += halted ? 0f : frameTime;
         lastRealTime = realTime;
         airs();
         batch.clear();
@@ -1741,6 +1793,15 @@ public final class WorldSprites {
         }
         boolean fights = u.shownAct == Unit.Act.ATTACK && !u.hunting;
         arms(u, fights);
+        if (fights && u.alive()) {
+            lastBlow = idleClock;
+        }
+        boolean alarmed = u instanceof Settlement.Villager && ((Settlement.Villager) u).home.alarm > 0f;
+        if (u.shownAct != Unit.Act.IDLE || u.ready > 0f || u.showsReaction() || alarmed) {
+            u.stood = -1f;
+        } else if (u.stood < 0f) {
+            u.stood = idleClock;
+        }
         u.ready = u.shownAct == Unit.Act.WALK ? 0f : fights ? Math.min(1f, u.ready + frameTime / ON_GUARD)
                 : Math.max(0f, u.ready - frameTime / AT_EASE);
         if (fights && u.alive() && u.target != null && u.weapon != Settlement.Weapon.BOW
@@ -2145,8 +2206,10 @@ public final class WorldSprites {
             int dir = Unit.heading(w.turned, w.facing);
             float gy = map.elevationAt(w.x, w.z);
             Sprites.FigureSheet sheet = sprites.figure(Figure.Body.MAN, Figure.Item.SPEAR);
+            w.stood = w.walking ? -1f : w.stood < 0f ? idleClock : w.stood;
+            Frame stirs = stirring(sheet, s.id * 31 + 7, w.stood, dir);
             batch.add(w.walking ? sheet.frame(Figure.Anim.WALK, dir, w.walked * Unit.FRAMES_PER_UNIT)
-                            : sheet.frame(Figure.Anim.IDLE, dir, realTime * 1.6f),
+                            : stirs != null ? stirs : sheet.frame(Figure.Anim.IDLE, dir, realTime * 1.6f),
                     w.x, gy, w.z, FIGURE_SCALE, fade(cloth, w.out), LIFT_FIGURE);
             carried(w.x, gy, w.z, dir, w.out, s.id, realTime);
         }

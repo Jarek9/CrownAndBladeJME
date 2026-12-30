@@ -98,7 +98,11 @@ public final class Figure {
         /** A fisher in his boat: a net drawn in over the side; the rod laid down, the net let go; a drink in between. */
         HAUL(16, 8), STOW(8, 5), LET_GO(8, 5), SWIG(18, 14),
         /** At the crank of a well, both hands on it: one turn. */
-        CRANK(20, 8);
+        CRANK(20, 8),
+        /** Standing about: the weight put on the other leg and a look to either side; and seeing to what he holds, or a stretch. Once through each. */
+        EASE(20, 20), FIDDLE(24, 24),
+        /** Blowing on his hands and stamping his feet: into it in the first six frames, and a round of twelve. */
+        COLD(18, 18);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -180,6 +184,8 @@ public final class Figure {
         double lean = 0.04;
         double twist = 0;
         double headPitch = 0;
+        /** The head turned to his left, beyond what the body is. */
+        double headYaw = 0;
         V footL = V.of(0.11, 0.06, 0);
         V footR = V.of(-0.11, 0.06, 0);
         V handL = V.of(0.24, 0.74, 0.02);
@@ -252,9 +258,18 @@ public final class Figure {
         this.left = V.UP.cross(fwd).norm();
     }
 
+    /** What the head is turned about, and how far, while it is being drawn; null for the rest of him. */
+    private V turnAt;
+    private double turnBy;
+
+    private V heady(V p) {
+        double c = Math.cos(turnBy), n = Math.sin(turnBy);
+        return V.of(p.x * c + p.z * n, p.y, p.z * c - p.x * n);
+    }
+
     /** Local rig point to model space. */
     private V w(V p) {
-        V q = p;
+        V q = turnAt == null ? p : heady(p.sub(turnAt)).add(turnAt);
         if (fallAngle != 0) {
             // On his face he goes over his toes, on his back over his heels:
             // turned about the side he lands on, he lies on the ground, not
@@ -489,6 +504,10 @@ public final class Figure {
     }
 
     private void ell(V c, V a1, V a2, V a3, Mat m) {
+        if (turnAt != null) {
+            r.ellipsoid(w(c), wd(heady(a1)), wd(heady(a2)), wd(heady(a3)), m);
+            return;
+        }
         r.ellipsoid(w(c), wd(a1), wd(a2), wd(a3), m);
     }
 
@@ -1138,10 +1157,142 @@ public final class Figure {
                 return swig(t);
             case RISE:
                 return rise(item, t * Anim.RISE.frames / (Anim.RISE.frames - 1.0));
+            case EASE:
+                return easing(item, (t * anim.frames + 1) / (anim.frames + 1.0));
+            case FIDDLE:
+                return fiddle(item, (t * anim.frames + 1) / (anim.frames + 1.0));
+            case COLD:
+                return cold(item, t * anim.frames);
             case IDLE:
             default:
                 return idle(item, t);
         }
+    }
+
+    // ------------------------------------------------------ standing about
+
+    /** 0 outside a stretch of time, 1 within it, and {@code edge} to come and go. */
+    private static double during(double t, double from, double to, double edge) {
+        return ease((t - from) / edge) * ease((to - t) / edge);
+    }
+
+    /** On the one leg, the other foot eased out and set down again; a thumb in the belt; a look about. */
+    private static Pose easing(Item item, double t) {
+        Pose p = idle(item, 0);
+        double on = during(t, 0, 1, 0.24), step = Math.sin(Math.PI * during(t, 0.04, 1.6, 0.26));
+        double back = Math.sin(Math.PI * during(t, 0.72, 1.8, 0.24));
+        p.pelvis = p.pelvis.add(V.of(0.050 * on, -0.014 * on, 0));
+        p.lean += 0.02 * on;
+        p.twist = -0.10 * on;
+        p.footR = p.footR.add(V.of(-0.035 * on, 0.045 * Math.max(step, back), 0.085 * on));
+        p.headYaw = 0.80 * during(t, 0.12, 0.50, 0.13) - 0.75 * during(t, 0.50, 0.90, 0.13);
+        p.headPitch -= 0.03 * on;
+        if (item != Item.BOW && item != Item.SWORD) {
+            p.handL = p.handL.lerp(V.of(0.185, 0.985, 0.115), on);
+        }
+        return p;
+    }
+
+    /** Seeing to what is in his hands; with nothing in them, arms over his head and a good stretch. */
+    private static Pose fiddle(Item item, double t) {
+        Pose p = idle(item, 0);
+        double on = during(t, 0, 1, 0.26);
+        switch (item) {
+            case HOE:
+            case AXE:
+            case ROD: {
+                // Hitched up on the shoulder, twice, and a hand to the small of the back.
+                double hitch = Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.20) / 0.18))) + 0.7 * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.46) / 0.16)));
+                V by = V.of(0, 0.085 * hitch, 0.030 * hitch);
+                p.handR = p.handR.add(by);
+                p.itemBase = p.itemBase.add(by);
+                p.handL = p.handL.lerp(V.of(0.30, 0.92, -0.04), ease(t / 0.16)).lerp(V.of(0.15, 1.02, -0.15), during(t, 0.10, 0.90, 0.20));
+                p.handL = p.handL.lerp(V.of(0.25, 0.75, 0.04), ease((t - 0.84) / 0.16));
+                p.lean -= 0.12 * on;
+                p.headPitch = -0.08 * on;
+                break;
+            }
+            case CROOK:
+            case SPEAR: {
+                // The butt on the ground, both hands up the shaft and his weight on it.
+                V d = V.of(0.10 * on, 1, 0.12 - 0.20 * on).norm(), foot = p.itemBase.add(V.of(0, -0.09 * on, 0.13 * on));
+                p.itemBase = foot;
+                p.itemDir = d;
+                p.itemUp = V.of(0, -d.z, d.y).norm();
+                p.handR = foot.add(d, 0.85 + 0.20 * on);
+                p.handL = p.handL.lerp(foot.add(d, 1.22), on);
+                p.pelvis = p.pelvis.add(V.of(-0.035 * on, -0.02 * on, 0));
+                p.footL = p.footL.add(V.of(0.02 * on, 0, -0.06 * on));
+                p.lean += 0.08 * on;
+                p.headYaw = 0.35 * Math.sin(2 * Math.PI * t) * on;
+                p.headPitch = 0.05 * on;
+                break;
+            }
+            case SWORD: {
+                // The blade brought across and turned over, an eye along its edge.
+                double over = 0.9 * Math.sin(2 * Math.PI * Math.max(0, Math.min(1, (t - 0.28) / 0.44)));
+                V d = V.of(0.80, 0.35, 0.49).norm(), flat = V.of(-0.40, 0.915, 0).norm(), edge = d.cross(flat).norm();
+                p.handR = p.handR.lerp(V.of(-0.13, 1.10, 0.31), on);
+                p.itemBase = p.handR;
+                p.itemDir = turned(p.itemDir, d, on);
+                p.itemUp = turned(p.itemUp, flat.mul(Math.cos(over)).add(edge, Math.sin(over)), on);
+                p.headYaw = 0.40 * on;
+                p.headPitch = 0.12 * on;
+                p.lean += 0.03 * on;
+                break;
+            }
+            case BOW: {
+                // Held up before him, the string tried with two fingers, twice.
+                double pull = Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.26) / 0.48)) * 2), 2);
+                p.handL = p.handL.lerp(V.of(0.10, 1.12, 0.40), on);
+                p.itemBase = p.handL;
+                p.handR = p.handR.lerp(p.handL.add(V.of(-0.02, 0.01, -0.17 - 0.07 * pull)), on);
+                p.headPitch = 0.10 * on;
+                p.headYaw = 0.12 * on;
+                break;
+            }
+            default: {
+                // Out to the sides and up, back bent, on his toes; and down the same way.
+                double up = during(t, 0.14, 0.86, 0.24);
+                for (int e = -1; e <= 1; e += 2) {
+                    V out = V.of(e * 0.50, 1.22, 0.02), top = V.of(e * (0.17 + 0.03 * Math.sin(6 * Math.PI * t)), 1.85, -0.05);
+                    V hand = V.of(e * 0.25, 0.75, 0.04).lerp(out, during(t, 0, 1, 0.20)).lerp(top, up);
+                    if (e > 0) {
+                        p.handL = hand;
+                    } else {
+                        p.handR = hand;
+                    }
+                }
+                p.lean -= 0.17 * up;
+                p.headPitch = -0.16 * up;
+                p.pelvis = p.pelvis.add(V.of(0, 0.018 * up, 0.035 * up));
+                p.twist = 0.10 * Math.sin(4 * Math.PI * t) * up;
+                break;
+            }
+        }
+        return p;
+    }
+
+    /** Hunched over his hands, or over the one that is free, and from foot to foot. */
+    private static Pose cold(Item item, double frame) {
+        Pose p = idle(item, 0);
+        double on = ease((frame + 1) / 7), t = Math.max(0, frame - 6) / 12, beat = Math.sin(6 * Math.PI * t);
+        double l = Math.max(0, Math.sin(2 * Math.PI * t)), q = Math.max(0, -Math.sin(2 * Math.PI * t));
+        V mouth = V.of(0, 1.36, 0.27);
+        if (item == Item.NONE || item == Item.KNIFE) {
+            p.handL = p.handL.lerp(mouth.add(V.of(0.040, 0.022 * beat, 0.020 * beat)), on);
+            p.handR = p.handR.lerp(mouth.add(V.of(-0.040, -0.022 * beat, -0.020 * beat)), on);
+        } else if (item == Item.BOW) {
+            p.handR = p.handR.lerp(mouth.add(V.of(-0.015, 0.012 * beat, -0.010)), on);
+        } else {
+            p.handL = p.handL.lerp(mouth.add(V.of(0.015, 0.012 * beat, -0.010)), on);
+        }
+        p.lean += 0.10 * on;
+        p.headPitch = 0.10 * on;
+        p.footL = p.footL.add(V.of(0, 0.085 * l, 0.02 * l));
+        p.footR = p.footR.add(V.of(0, 0.085 * q, 0.02 * q));
+        p.pelvis = p.pelvis.add(V.of(0.028 * (q - l), -0.020 * on + 0.012 * (l + q), 0));
+        return p;
     }
 
     /**
@@ -2716,6 +2867,8 @@ public final class Figure {
 
         // Neck and head.
         cap(neck, head.add(up.mul(-0.07)), 0.045, 0.045, SKIN);
+        turnBy = p.headYaw;
+        turnAt = turnBy == 0 ? null : head;
         if (armoured) {
             // A mail coif round the neck, under the helmet.
             ell(neck.add(up.mul(0.01)), side.mul(0.085), up.mul(0.05), front.mul(0.085), MAIL);
@@ -2764,6 +2917,7 @@ public final class Figure {
             cap(head.add(front, 0.080).add(up, -0.12), head.add(front, 0.078).add(up, -0.20), 0.034, 0.012, hair);
         }
         headwear(body, item, hair, head, up, front, side);
+        turnAt = null;
         if (!armoured) {
             trade(body, item, p, pelvis, neck, head, up, front, side);
         }

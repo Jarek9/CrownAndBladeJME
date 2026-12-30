@@ -255,6 +255,8 @@ public abstract class Unit implements java.io.Serializable {
     public transient float drawnAt = -9f, holdX, holdZ;
     /** Laying his tool by after work, 1 just begun .. 0 done. */
     public transient float laying;
+    /** Since when he has been standing about at ease, by the clock of whoever draws him; below 0 he is not. */
+    public transient float stood;
 
     /** Advances a walking motion by distance covered. */
     public void stride(float distance) {
