@@ -1799,6 +1799,15 @@ public class BattleState extends BaseAppState {
         ripples.update(tpf, settlements, regionState.bands, fauna, focus.x, focus.z, zoom * 1.5f, clock.isPaused());
         if (!clock.isPaused()) {
             work.update(tpf, settlements, focus.x, focus.z, zoom * 1.4f, ear);
+            ironRest -= tpf * (0.4f + 1.2f * wind.gustAt(focus.x, focus.z));
+            if (ironRest <= 0f) {
+                // Something left on the field shifts in a gust.
+                ironRest = 2.2f + 4f * fxRng.nextFloat();
+                float[] iron = battlefield.iron(focus.x, focus.z, zoom * 0.9f);
+                if (iron != null) {
+                    worldSprites.overhear(Sfx.Cue.LOOSE_IRON, iron[0], iron[1], 1f);
+                }
+            }
             foley.update(tpf, zoom, settlements, regionState.bands, band != null && band.isMarching() ? band : null,
                     worldSprites.drainHeard(), floor, ear);
         }
@@ -1940,6 +1949,14 @@ public class BattleState extends BaseAppState {
                 Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
             }
         }
+        for (float[] c : worldSprites.drainCollapses()) {
+            // What comes down throws up what it lands in.
+            if (earshot(c[0], c[1]) > 0f) {
+                dust.puff(c[0], c[1], c[2] == 1f ? 8 : 18);
+                debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, c[0], c[1], 1.6f, c[2] == 1f ? 6 : 10);
+                sparks.clash(c[0], c[1]);
+            }
+        }
         for (Object[] f : settlements.drainFireNews()) {
             if (f[0] == null) {
                 float fx = (Float) f[1], fz = (Float) f[2];
@@ -2048,17 +2065,22 @@ public class BattleState extends BaseAppState {
         ambience.setWind(wind.strength(), wind.gustAt(focus.x, focus.z));
         ambience.setBattle(heat);
         boolean alive = band != null && band.captain.alive();
-        // A camp fire, or a roof on fire: the crackle of whichever is nearer.
-        float fireEar = 0f;
+        // A camp fire and the one on a village green crackle; houses on fire roar, from wherever most of them burn.
+        float fireEar = 0f, firePan = 0f, fires = 0f;
         for (Settlement s : settlements.all()) {
             for (Settlement.House h : s.houses) {
                 if (h.burning > 0f) {
-                    fireEar = Math.max(fireEar, earshot(h.x, h.z) * 1.4f);
+                    float near = earshot(h.x, h.z);
+                    fireEar = Math.max(fireEar, near * 1.4f);
+                    firePan += near * panOf(h.x, h.z);
+                    fires += near;
                 }
             }
         }
-        fireEar = Math.max(fireEar, worldSprites.greenFire(ear) * 0.8f);
-        ambience.setCamp(Math.max(fireEar, alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f));
+        // Five houses are louder than one, though not five times.
+        fireEar = Math.min(1f, fireEar * (1f + 0.12f * Math.min(4f, Math.max(0f, fires - 1f))));
+        ambience.setBlaze(fireEar, fires > 0f ? firePan / fires : 0f);
+        ambience.setCamp(Math.max(worldSprites.greenFire(ear) * 0.8f, alive && band.isCamped() ? earshot(band.rallyX, band.rallyZ) : 0f));
         ambience.setMarch(alive && band.isMarching() ? earshot(band.captain.x, band.captain.z) : 0f,
                 alive ? groundUnder(band.captain.x, band.captain.z) : com.crownandblade.audio.Ambience.Ground.GRASS);
         clashDust -= tpf;
@@ -2723,6 +2745,9 @@ public class BattleState extends BaseAppState {
         return map.isWater(ix, iz);
     }
 
+    /** Until the wind next stirs what lies on a battlefield, in seconds. */
+    private float ironRest = 3f;
+
     /**
      * Looks over the ground in view for what it should sound like: a shore
      * with the sea on it, a river, woods, fen, and a village near the middle.
@@ -2811,6 +2836,19 @@ public class BattleState extends BaseAppState {
             }
         }
         float stalls = 0f, ps2 = 0f;
+        // Corn ripe and not yet cut, as much of it as lies round the middle of the view.
+        float corn = 0f, pc = 0f, cornReach = Math.max(26f, zoom * 1.3f);
+        for (Settlement s : settlements.all()) {
+            for (Settlement.Field f : s.fields) {
+                float v = 1f - (float) Math.hypot(f.x - focus.x, f.z - focus.z) / cornReach;
+                if (v > 0f && f.growth >= 0.55f && f.cut < 1f) {
+                    v *= Math.min(1f, (f.growth - 0.45f) / 0.4f) * (1f - f.cut) * f.halfWidth * f.halfDepth / 40f;
+                    corn += v;
+                    pc += v * panOf(f.x, f.z);
+                }
+            }
+        }
+        ambience.setCorn(corn, corn > 0f ? pc / corn : 0f);
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
                 float v = 1.15f - (float) Math.hypot(l.x - focus.x, l.z - focus.z) / Math.max(24f, zoom * 1.1f);

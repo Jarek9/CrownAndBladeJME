@@ -29,6 +29,8 @@ public final class Ambience {
     private enum Bed { BREEZE, RAIN, STORM, BATTLE, CAMP, MARCH, CICADAS, SURF, RIVER, LEAVES, FROGS, VILLAGE, MARKET, CRICKETS,
         /** Wind in conifers, wind over bare heights, a sea breaking on rock, a field in flower; a battle given back by the slopes. */
         PINES, HEIGHTS, BREAKERS, MEADOW, BATTLE_ROLL,
+        /** Ripe corn rubbing in the wind; rain on roofs, and on water; houses on fire. */
+        CORN, RAIN_ROOF, RAIN_WATER, BLAZE,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -159,6 +161,20 @@ public final class Ambience {
         camp = clamp(value);
     }
 
+    /** How near the view is to standing corn, 0..1, the drier the louder, and which side it is on. */
+    public void setCorn(float value, float pan) {
+        corn = clamp(value);
+        panTargets[Bed.CORN.ordinal()] = pan;
+    }
+
+    /** Houses on fire in earshot, 0..1, and which side they are on. */
+    public void setBlaze(float value, float pan) {
+        blaze = clamp(value);
+        panTargets[Bed.BLAZE.ordinal()] = pan;
+    }
+
+    private float corn, blaze;
+
     /** What the column is walking on, for the sound of its feet. */
     public enum Ground { GRASS, MUD, STONE, SNOW, WATER }
 
@@ -201,6 +217,13 @@ public final class Ambience {
         targets[Bed.STORM.ordinal()] = snow ? storm * 0.08f : 0f;
         targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
         targets[Bed.CAMP.ordinal()] = camp * 0.14f;
+        targets[Bed.BLAZE.ordinal()] = blaze * (0.06f + 0.11f * closeness);
+        targets[Bed.CORN.ordinal()] = corn * closeness * 0.095f * (0.15f + 0.95f * windHere) * (rain ? 0.6f : 1f);
+        // What the rain falls on, close to: a patter on thatch and shingles, a ringing on water.
+        targets[Bed.RAIN_ROOF.ordinal()] = rain ? storm * village * closeness * 0.075f : 0f;
+        targets[Bed.RAIN_WATER.ordinal()] = rain ? storm * Math.max(river, Math.max(fen, shore * 0.7f)) * closeness * 0.070f : 0f;
+        panTargets[Bed.RAIN_ROOF.ordinal()] = panTargets[Bed.VILLAGE.ordinal()];
+        panTargets[Bed.RAIN_WATER.ordinal()] = panTargets[(river >= Math.max(fen, shore) ? Bed.RIVER : fen >= shore ? Bed.FROGS : Bed.SURF).ordinal()];
         // The feet change with the ground: a soft tramp on turf, a suck and
         // slap in mud, a clatter on cobbles and bridge planks, a crunch in
         // snow, a wading slosh through a ford. One bed fades into the next,
@@ -247,7 +270,7 @@ public final class Ambience {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
             for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP,
-                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW}) {
+                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -296,6 +319,7 @@ public final class Ambience {
                 float shape = (b == Bed.BREEZE || b == Bed.STORM || b == Bed.HEIGHTS) ? gust
                         : b == Bed.PINES ? 0.45f + 0.80f * gustHeard
                         : b == Bed.LEAVES ? 0.55f + 0.75f * gustHeard
+                        : b == Bed.CORN ? 0.30f + 1.05f * gustHeard
                         : (b == Bed.RAIN ? 0.85f + 0.15f * gust : 1f);
                 beds[i].setVolume(levels[i] * master * shape);
                 if (b == Bed.BREEZE || b == Bed.STORM) {
@@ -461,6 +485,14 @@ public final class Ambience {
                 return meadow();
             case BATTLE_ROLL:
                 return battleRoll();
+            case CORN:
+                return corn();
+            case RAIN_ROOF:
+                return rainOnRoofs();
+            case RAIN_WATER:
+                return rainOnWater();
+            case BLAZE:
+                return blaze();
             case MARCH_MUD:
                 return marchMud();
             case MARCH_STONE:
@@ -599,6 +631,109 @@ public final class Ambience {
         Synth.fadeEnds(out, 0.2);
         Synth.normalize(out, 0.5f);
         return out;
+    }
+
+    /** Ripe corn: ears brushing ears, dry and high, in waves that run across and die away. */
+    private static float[] corn() {
+        Random r = new Random(347);
+        double len = 15.0;
+        float[] low = Synth.buffer(len);
+        Synth.tone(low, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 300);
+        float[] high = low.clone(), ears = Synth.buffer(len);
+        Synth.bandPass(low, 2300, 0.6);
+        Synth.bandPass(high, 5200, 0.8);
+        for (int k = 0; k < 1500; k++) {
+            Synth.tone(ears, r.nextDouble() * (len - 0.05), 0.012, 1, 0.15 + 0.55 * r.nextDouble() * r.nextDouble(), Synth.Wave.NOISE, 0.001, 0.003);
+        }
+        Synth.bandPass(ears, 4100, 1.2);
+        double w = 2 * Math.PI / len;
+        for (int i = 0; i < low.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double wave = 0.5 + 0.30 * Math.sin(w * 4 * t + 0.4) + 0.20 * Math.sin(w * 7 * t + 1.9);
+            low[i] = (float) ((low[i] * 0.55 + high[i] * 0.60 * wave + ears[i] * 1.5) * (0.2 + 0.8 * wave * wave));
+        }
+        Synth.fadeEnds(low, 0.25);
+        Synth.normalize(low, 0.5f);
+        return low;
+    }
+
+    /** Rain on straw and shingles, from under the eaves: a dull patter, and the run-off dropping into its own puddles. */
+    private static float[] rainOnRoofs() {
+        Random r = new Random(353);
+        double len = 11.0;
+        float[] out = Synth.buffer(len), taps = Synth.buffer(len);
+        Synth.tone(out, 0, len, 1, 0.55, Synth.Wave.NOISE, 0.001, 300);
+        Synth.bandPass(out, 640, 0.5);
+        for (int k = 0; k < 1300; k++) {
+            double at = r.nextDouble() * (len - 0.1), f = 240 + 620 * r.nextDouble() * r.nextDouble(), size = r.nextDouble();
+            Synth.tone(taps, at, 0.030, f, 0.10 + 0.30 * size * size, Synth.Wave.SINE, 0.0008, 0.006);
+            Synth.tone(taps, at, 0.008, 1, 0.06 + 0.16 * size, Synth.Wave.NOISE, 0.0004, 0.002);
+        }
+        Synth.lowPass(taps, 2600);
+        Synth.highPass(taps, 110);
+        Synth.mix(out, taps, 0, 1.0);
+        // Four places under the eaves, each dripping at a pace of its own.
+        for (int e = 0; e < 4; e++) {
+            double gap = 0.41 + 0.17 * e, f = 900 + 260 * e;
+            for (double at = 0.1 + 0.07 * e; at < len - 0.2; at += gap * (0.85 + 0.3 * r.nextDouble())) {
+                Synth.sweep(out, at, 0.040, f, f * 1.7, 0.20, Synth.Wave.SINE);
+            }
+        }
+        Synth.fadeEnds(out, 0.25);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /** Rain on open water: every drop shuts a bubble in, and each bubble rings. */
+    private static float[] rainOnWater() {
+        Random r = new Random(359);
+        double len = 10.0;
+        float[] out = Synth.buffer(len);
+        Synth.tone(out, 0, len, 1, 0.40, Synth.Wave.NOISE, 0.001, 300);
+        Synth.bandPass(out, 5200, 0.6);
+        for (int k = 0; k < 1500; k++) {
+            double size = r.nextDouble(), f = 3400 - 2500 * Math.sqrt(size) + 500 * r.nextDouble();
+            Synth.sweep(out, r.nextDouble() * (len - 0.1), 0.014 + 0.030 * size, f, f * (1.15 + 0.5 * size), 0.05 + 0.17 * size * size, Synth.Wave.SINE);
+        }
+        Synth.lowPass(out, 6500);
+        Synth.fadeEnds(out, 0.25);
+        Synth.normalize(out, 0.55f);
+        return out;
+    }
+
+    /** A house on fire: the draught roaring through it in gulps, timber cracking, straw going up. */
+    private static float[] blaze() {
+        Random r = new Random(367);
+        double len = 13.0;
+        float[] roar = Synth.buffer(len), cracks = Synth.buffer(len);
+        Synth.tone(roar, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 300);
+        float[] air = roar.clone(), straw = roar.clone();
+        Synth.lowPass(roar, 170);
+        Synth.lowPass(roar, 240);
+        Synth.bandPass(air, 520, 0.6);
+        Synth.bandPass(straw, 3300, 0.7);
+        double w = 2 * Math.PI / len;
+        for (int i = 0; i < roar.length; i++) {
+            double t = i / (double) Synth.RATE;
+            // Flames flutter some five times a second, now deeper, now less.
+            double beat = Math.sin(w * 67 * t + 1.6 * Math.sin(w * 5 * t)), swell = 0.60 + 0.25 * Math.sin(w * 3 * t) + 0.15 * Math.sin(w * 8 * t + 1);
+            double gulp = 0.72 + 0.28 * beat;
+            roar[i] = (float) (roar[i] * 3.4 * swell * gulp + air[i] * 0.75 * swell * swell * gulp + straw[i] * 0.16 * swell);
+        }
+        for (int k = 0; k < 210; k++) {
+            double force = r.nextDouble();
+            Synth.tone(cracks, r.nextDouble() * (len - 0.1), 0.02, 1, 0.15 + 0.85 * force * force * force, Synth.Wave.NOISE, 0.0002, 0.002 + 0.005 * force);
+        }
+        Synth.highPass(cracks, 900);
+        Synth.mix(roar, cracks, 0, 0.30);
+        for (int k = 0; k < 7; k++) {
+            // A knot bursting, a peg giving.
+            double at = 0.8 + k * 1.7 + r.nextDouble() * 0.6;
+            Synth.drum(roar, at, 150 + 90 * r.nextDouble(), 0.30, 0.030, 1.2, r.nextLong());
+        }
+        Synth.fadeEnds(roar, 0.25);
+        Synth.normalize(roar, 0.6f);
+        return roar;
     }
 
     /** The din of a battle as a hillside gives it back: only its low roar, run together and late. */

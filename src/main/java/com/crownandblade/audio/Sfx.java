@@ -130,7 +130,15 @@ public final class Sfx {
         /** Half a turn of the windlass over a well. */
         WINCH,
         /** The leaves of a gate swung on their hinges. */
-        GATE
+        GATE,
+        /** Burning rafters giving way under a roof; and the walls after them. */
+        RAFTERS, COLLAPSE,
+        /** An adze squaring a beam. */
+        ADZE,
+        /** Embers ticking under the ash. */
+        EMBERS,
+        /** Iron left on a field, stirred by the wind. */
+        LOOSE_IRON
     }
 
     /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
@@ -634,6 +642,11 @@ public final class Sfx {
             case MILL:
             case WINCH:
             case GATE:
+            case RAFTERS:
+            case COLLAPSE:
+            case ADZE:
+            case EMBERS:
+            case LOOSE_IRON:
                 return 0.08f;
             case DRAWN:
             case WHET:
@@ -720,7 +733,13 @@ public final class Sfx {
             case WINCH:
                 return 3;
             case MILL:
+            case ADZE:
+            case EMBERS:
                 return 4;
+            case RAFTERS:
+            case COLLAPSE:
+            case LOOSE_IRON:
+                return 3;
             case DRAWN:
             case LADDER:
             case BEND:
@@ -964,6 +983,16 @@ public final class Sfx {
                 return 0.06f;
             case GATE:
                 return 0.24f;
+            case RAFTERS:
+                return 0.40f;
+            case COLLAPSE:
+                return 0.50f;
+            case ADZE:
+                return 0.13f;
+            case EMBERS:
+                return 0.07f;
+            case LOOSE_IRON:
+                return 0.06f;
             case RAM:
                 return 0.46f;
             case ARROW_HIT:
@@ -2727,6 +2756,122 @@ public final class Sfx {
                 Synth.lowPass(s, 3400);
                 Synth.reverb(s, 0.4, 0.55, 0.12, false);
                 Synth.fadeEnds(s, 0.02);
+                return s;
+            }
+
+            case RAFTERS: {
+                // One groans, cracks through and takes the rest along; the thatch comes down on the
+                // loft with a thump, and the fire goes up through the hole in one breath.
+                s = Synth.buffer(2.6);
+                groan(s, 0.0, 0.55, 118 + 11 * take, 0.38);
+                double[] breaks = {0.34, 0.52, 0.60, 0.79};
+                for (int k = 0; k < breaks.length; k++) {
+                    double at = breaks[k] + 0.03 * r.nextDouble();
+                    tick(s, at, 0.006, 0.9 - 0.12 * k, r);
+                    knock(s, at, 310 + 70 * r.nextDouble() - 30 * take, 0.7, 0.028);
+                    knock(s, at + 0.012, 720 + 160 * r.nextDouble(), 0.35, 0.012);
+                }
+                Synth.drum(s, 0.98, 52 + 4 * take, 1.0, 0.16, 0.7, 1701 + take);
+                Synth.drum(s, 1.13, 70 + 5 * take, 0.6, 0.10, 0.6, 1711 + take);
+                float[] rush = Synth.buffer(2.6);
+                Synth.tone(rush, 0.94, 1.6, 1, 1.0, Synth.Wave.NOISE, 0.22, 0.42);
+                float[] high = rush.clone();
+                Synth.bandPass(rush, 420, 0.6);
+                Synth.bandPass(high, 2600, 0.7);
+                Synth.mix(s, rush, 0, 1.1);
+                Synth.mix(s, high, 0, 0.35);
+                for (int k = 0; k < 42; k++) {
+                    double u = r.nextDouble();
+                    tick(s, 1.0 + 1.4 * u * u, 0.002 + 0.002 * r.nextDouble(), 0.10 + 0.28 * r.nextDouble() * (1 - u), r);
+                }
+                Synth.lowPass(s, 5200);
+                Synth.reverb(s, 0.45, 0.6, 0.12, false);
+                Synth.fadeEnds(s, 0.02);
+                return s;
+            }
+
+            case COLLAPSE: {
+                // Walls: a slow heave, the weight of it in three or four falls, and rubble finding its place.
+                s = Synth.buffer(3.4);
+                groan(s, 0.0, 0.45, 92 + 8 * take, 0.30);
+                float[] slide = Synth.buffer(3.4);
+                Synth.tone(slide, 0.20, 2.6, 1, 1.0, Synth.Wave.NOISE, 0.35, 0.55);
+                float[] grit = slide.clone();
+                Synth.lowPass(slide, 260);
+                Synth.bandPass(grit, 1500, 0.5);
+                Synth.mix(s, slide, 0, 1.7);
+                Synth.mix(s, grit, 0, 0.45);
+                double at = 0.42;
+                for (int k = 0; k < 4; k++) {
+                    double force = 1.0 - 0.17 * k;
+                    Synth.drum(s, at, 41 + 5 * r.nextDouble() + 3 * k, force, 0.19 - 0.02 * k, 0.8, 1801 + 7L * k + take);
+                    knock(s, at + 0.015, 180 + 60 * r.nextDouble(), 0.5 * force, 0.05);
+                    at += 0.17 + 0.13 * r.nextDouble();
+                }
+                for (int k = 0; k < 26; k++) {
+                    double u = r.nextDouble(), when = 0.8 + 1.9 * u;
+                    knock(s, when, 240 + 700 * r.nextDouble(), (0.30 - 0.22 * u) * (0.4 + 0.6 * r.nextDouble()), 0.014);
+                    tick(s, when, 0.003, 0.16 * (1 - u), r);
+                }
+                Synth.lowPass(s, 4200);
+                Synth.reverb(s, 0.5, 0.6, 0.15, false);
+                Synth.fadeEnds(s, 0.03);
+                return s;
+            }
+
+            case ADZE: {
+                // A light blade into green oak, and the chip it lifts landing.
+                s = Synth.buffer(0.42);
+                tick(s, 0.005, 0.005, 0.8, r);
+                knock(s, 0.005, 640 + 45 * take, 0.65, 0.016);
+                knock(s, 0.007, 265 + 18 * take, 0.45, 0.030);
+                float[] rip = Synth.buffer(0.42);
+                Synth.tone(rip, 0.012, 0.09, 1, 0.8, Synth.Wave.NOISE, 0.004, 0.022);
+                Synth.bandPass(rip, 2300 + 180 * take, 1.1);
+                Synth.mix(s, rip, 0, 0.8);
+                knock(s, 0.20 + 0.03 * r.nextDouble(), 980 + 120 * r.nextDouble(), 0.10, 0.008);
+                knock(s, 0.27 + 0.03 * r.nextDouble(), 1120 + 120 * r.nextDouble(), 0.06, 0.007);
+                Synth.lowPass(s, 5000);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case EMBERS: {
+                // Charcoal cooling: a few dry ticks, uneven, one of them a pop; a thread of hiss.
+                s = Synth.buffer(1.1);
+                double when = 0.02;
+                for (int k = 0; k < 9; k++) {
+                    boolean pop = k == 3 + take % 3;
+                    tick(s, when, pop ? 0.005 : 0.002, pop ? 0.9 : 0.25 + 0.3 * r.nextDouble(), r);
+                    if (pop) {
+                        knock(s, when, 900, 0.25, 0.006);
+                    }
+                    when += 0.03 + 0.17 * r.nextDouble();
+                }
+                float[] hiss = Synth.buffer(1.1);
+                Synth.tone(hiss, 0.05, 1.0, 1, 0.10, Synth.Wave.NOISE, 0.15, 0.35);
+                Synth.bandPass(hiss, 3600, 0.8);
+                Synth.mix(s, hiss, 0, 0.6);
+                Synth.lowPass(s, 4200);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case LOOSE_IRON: {
+                // Rings settling against each other, a rim rocking on a stone: thin, inharmonic, soon over.
+                s = Synth.buffer(1.2);
+                double[] parts = {1.0, 2.32, 3.87, 5.41};
+                double when = 0.02, f = 760 + 130 * take;
+                for (int k = 0; k < 4 + take % 2; k++) {
+                    double force = 0.55 * Math.pow(0.68, k), g = f * (0.94 + 0.12 * r.nextDouble());
+                    for (int p = 0; p < parts.length; p++) {
+                        Synth.tone(s, when, 0.35, g * parts[p], force / (1 + 1.3 * p), Synth.Wave.SINE, 0.0008, 0.075 / (1 + 0.6 * p));
+                    }
+                    tick(s, when, 0.002, 0.25 * force, r);
+                    when += 0.21 * Math.pow(0.74, k) + 0.015;
+                }
+                Synth.lowPass(s, 5600);
+                Synth.fadeEnds(s, 0.01);
                 return s;
             }
 

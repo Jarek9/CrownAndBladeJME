@@ -942,6 +942,18 @@ public final class WorldSprites {
         daysPassed = 0f;
         for (Settlement s : settlements.all()) {
             works.update(s, passed, frameTime);
+            for (Settlement.House h : s.houses) {
+                HouseWorks.Work w = works.of(h);
+                if (w.fell > 0) {
+                    hear(w.fell == 1 ? Sfx.Cue.RAFTERS : Sfx.Cue.COLLAPSE, h.x, h.z, 1f);
+                    if (collapses.size() < 64) {
+                        collapses.add(new float[]{h.x, h.z, w.fell});
+                    }
+                    w.fell = 0;
+                } else if (w.hot > 0f && h.ruined && !halted && Math.random() < frameTime * 0.55f * w.hot) {
+                    hear(Sfx.Cue.EMBERS, h.x, h.z, 0.5f + 0.5f * w.hot);
+                }
+            }
             followFires(s);
             // The village itself only when it is in view; its people one by
             // one, since they work far out in the woods and on the water.
@@ -1569,6 +1581,11 @@ public final class WorldSprites {
     private float flapWait = 1f, hullWait = 2f;
     private boolean flaps, lifts;
 
+    /** Something heard that is not drawn here, to be mixed with the rest. */
+    public void overhear(Sfx.Cue cue, float x, float z, float loud) {
+        hear(cue, x, z, loud);
+    }
+
     private void hear(Sfx.Cue cue, float x, float z, float loud) {
         if (!halted && heard.size() < 256) {
             heard.add(new float[]{cue.ordinal(), x, z, loud});
@@ -1854,6 +1871,15 @@ public final class WorldSprites {
     }
 
     private final HouseWorks works = new HouseWorks();
+    private final List<float[]> collapses = new java.util.ArrayList<>();
+
+    /** Roofs and walls come down in fires since the last call: {x, z, 1 a roof or 2 the walls}. */
+    public List<float[]> drainCollapses() {
+        List<float[]> out = new java.util.ArrayList<>(collapses);
+        collapses.clear();
+        return out;
+    }
+
     private float daysPassed;
 
     private Frame openFrame(Settlement s, Settlement.House h, boolean raised) {
@@ -1922,7 +1948,7 @@ public final class WorldSprites {
             // Eight ticks to a stroke of the hammer; the two are not in step.
             float speed = 7.2f + 1.1f * k, off = 3.7f * k, time = w.struck * speed + off;
             if (Math.floor((before * speed + off) / 8f) != Math.floor(time / 8f)) {
-                hear(Sfx.Cue.HAMMER, x, z, 0.40f);
+                hear(k == 0 ? Sfx.Cue.HAMMER : Sfx.Cue.ADZE, x, z, k == 0 ? 0.40f : 0.8f);
             }
             batch.add(sprites.figure(Figure.Body.MAN, k == 0 ? Figure.Item.HAMMER : Figure.Item.AXE).frame(Figure.Anim.WORK, dir, time), x, map.elevationAt(x, z), z, FIGURE_SCALE,
                     fade(tint(villagerCloth(s.owner), s.id + 5 + k), w.crew), LIFT_FIGURE);

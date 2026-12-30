@@ -92,7 +92,8 @@ public final class Foley {
 
     /** Heard from as far as the blows of a fight are. */
     private static boolean carries(Sfx.Cue cue) {
-        return cue == Sfx.Cue.FALL || cue == Sfx.Cue.FALL_MAIL || cue == Sfx.Cue.ROLL;
+        return cue == Sfx.Cue.FALL || cue == Sfx.Cue.FALL_MAIL || cue == Sfx.Cue.ROLL
+                || cue == Sfx.Cue.RAFTERS || cue == Sfx.Cue.COLLAPSE;
     }
 
     /** Watches his feet, and remembers him if he is the nearest to put one down just now. */
@@ -174,6 +175,16 @@ public final class Foley {
                 return 0.35f;
             case BEND:
                 return 0.25f;
+            case HAMMER:
+                // The cue is four blows long: several houses going up are still one gang at work.
+                return 1.3f;
+            case ADZE:
+                return 0.32f;
+            case EMBERS:
+                return 0.8f;
+            case RAFTERS:
+            case COLLAPSE:
+                return 0.7f;
             default:
                 return 0.12f;
         }

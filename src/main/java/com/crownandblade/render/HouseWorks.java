@@ -17,6 +17,8 @@ final class HouseWorks {
 
     /** Days for a house to go up, and for one saved from a fire to be mended. */
     private static final float RAISING = 3f, MENDING = 2.5f;
+    /** By when the roof is gone. */
+    static final float ROOF = 0.55f;
 
     static final class Work {
         /** 0 whole .. 1 burnt out; 0 bare ground .. 1 finished. */
@@ -26,6 +28,9 @@ final class HouseWorks {
         boolean ruined;
         /** The builders by it: how far they are there, 0..1, and how long they have been at it. */
         float crew, struck;
+        /** What came down since it was last asked: 1 the roof, 2 the walls; and how hot the ruin still is, 1..0. */
+        int fell;
+        float hot;
     }
 
     private final Map<Settlement.House, Work> works = new IdentityHashMap<>();
@@ -46,11 +51,14 @@ final class HouseWorks {
                 }
                 works.put(h, w);
             }
+            float before = w.burnt;
+            w.hot = Math.max(0f, w.hot - days);
             if (h.ruined) {
                 // The end of it: what stands comes down at once.
                 w.burnt = Math.min(1f, w.burnt + seconds * 0.6f);
                 w.built = 1f;
                 w.ruined = true;
+                came(w, before);
                 continue;
             }
             if (w.ruined) {
@@ -62,12 +70,23 @@ final class HouseWorks {
             if (h.burning > 0f) {
                 w.built = 1f;
                 w.burnt = Math.min(0.95f, w.burnt + (1f - w.burnt) * Math.min(1f, days / (h.burning + 0.2f)));
+                came(w, before);
             } else if (w.burnt > 0f) {
                 w.burnt = Math.max(0f, w.burnt - days / MENDING);
             }
             if (w.built < 1f) {
                 w.built = Math.min(1f, w.built + days / RAISING);
             }
+        }
+    }
+
+    private static void came(Work w, float before) {
+        if (before < ROOF && w.burnt >= ROOF) {
+            w.fell = 1;
+        }
+        if (before < 1f && w.burnt >= 1f) {
+            w.fell = 2;
+            w.hot = 1f;
         }
     }
 

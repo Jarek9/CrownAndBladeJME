@@ -84,6 +84,19 @@ public final class Battlefield {
         return texture;
     }
 
+    /** One of the iron pieces lying within reach of a spot, any of them; null when there are none. */
+    public float[] iron(float x, float z, float reach) {
+        Piece found = null;
+        int seen = 0;
+        for (Piece p : gear) {
+            boolean rings = p.kind == HELMET || p.kind == MAIL || p.kind == BLADE || p.kind == AXE;
+            if (rings && Math.hypot(p.x - x, p.z - z) < reach && rng.nextInt(++seen) == 0) {
+                found = p;
+            }
+        }
+        return found == null ? null : new float[]{found.x, found.z};
+    }
+
     public int pieces() {
         return gear.size();
     }
