@@ -37,6 +37,13 @@ vec4 flash() {
     return vec4(m_Blaze * vec3(1.0, 0.90, 0.68) * lit * heat * 2.6, min(1.0, lit) * 0.35 * heat);
 }
 
+// A stretch of lightning: a white thread in a violet glow. All added light.
+vec4 bolt() {
+    float x = abs(uv.x * 2.0 - 1.0);
+    float core = smoothstep(0.24, 0.10, x), halo = (1.0 - x) * (1.0 - x);
+    return vec4(m_Blaze * heat * (vec3(1.0, 0.98, 1.0) * core * 2.4 + vec3(0.42, 0.46, 1.0) * halo * 0.55), 0.0);
+}
+
 // Ash: a grey flake turning over as it sinks, its edge still alight at first.
 vec4 ash() {
     vec2 q = uv * 2.0 - 1.0;
@@ -68,7 +75,7 @@ vec4 ember() {
 void main() {
     if (seed < 0.0) {
         // What kind of quad this is: see Flames.
-        gl_FragColor = seed > -1.5 ? ember() : seed > -2.5 ? spark() : seed > -4.0 ? flash() : ash();
+        gl_FragColor = seed > -1.5 ? ember() : seed > -2.5 ? spark() : seed > -4.0 ? flash() : seed > -6.5 ? ash() : bolt();
         return;
     }
     // Finer threads where there are pixels enough to show them.

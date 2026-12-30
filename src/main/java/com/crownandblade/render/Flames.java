@@ -186,7 +186,7 @@ public final class Flames {
     }
 
     /** What kind of quad it is, told to the shader by a seed below nought; for the last two its fraction is the quad's own number. */
-    static final float EMBER = -1f, SPARK = -2f, FLASH = -3f, ASH = -5f;
+    static final float EMBER = -1f, SPARK = -2f, FLASH = -3f, ASH = -5f, BOLT = -7f;
 
     /** A quad facing the camera. */
     static void square(FloatBuffer pos, FloatBuffer tex, float x, float y, float z, float half, float kind, float heat) {

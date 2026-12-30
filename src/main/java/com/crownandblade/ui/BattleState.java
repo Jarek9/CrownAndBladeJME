@@ -182,6 +182,8 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.TreeFall treeFall;
     private com.crownandblade.render.Ripples ripples;
     private com.crownandblade.render.Storm storm;
+    private com.crownandblade.render.Bolt bolt;
+    private com.crownandblade.render.Splashes splashes;
     private float arrowCooldown;
     private Node worldNode;
     private Node ui;
@@ -950,6 +952,10 @@ public class BattleState extends BaseAppState {
         ripples = new com.crownandblade.render.Ripples(app.getAssetManager(), map);
         worldNode.attachChild(ripples.geometry());
         storm = new com.crownandblade.render.Storm();
+        bolt = new com.crownandblade.render.Bolt(app.getAssetManager());
+        worldNode.attachChild(bolt.geometry());
+        splashes = new com.crownandblade.render.Splashes(app.getAssetManager(), map);
+        worldNode.attachChild(splashes.geometry());
         birds = new com.crownandblade.render.Birds(sprites, app.getAssetManager(), map, campaign.regionSeed(region));
         worldNode.attachChild(birds.node());
         dust = new com.crownandblade.render.Dust(app.getAssetManager(), map);
@@ -1810,6 +1816,7 @@ public class BattleState extends BaseAppState {
             worldNode.attachChild(precipitation.node());
         }
         precipitation.update(weather, realTime, focus.x, map.groundAt(focus.x, focus.z), focus.z, zoom, wind);
+        splashes.update(realTime, weather.isFalling() && weather.kind() == Weather.Kind.RAIN ? weather.intensity() : 0f, focus.x, focus.z, zoom);
 
         for (java.util.Iterator<float[]> it = worldSprites.burning.iterator(); it.hasNext();) {
             float[] f = it.next();
@@ -4081,10 +4088,37 @@ public class BattleState extends BaseAppState {
         Soundtrack.setNight(daylight.night());
     }
 
+    /** Brings a bolt down about the middle of the view, on the highest of a few places. */
+    private void strikeBolt() {
+        com.jme3.renderer.Camera cam = getApplication().getCamera();
+        float bx = 0f, bz = 0f, by = Float.NEGATIVE_INFINITY, wide = cam.getWidth() / (float) cam.getHeight();
+        int last = BattleMap.VERTS - 1;
+        for (int k = 0; k < 6; k++) {
+            float up = zoom * (0.65f * (float) Math.random() - 0.15f), side = zoom * wide * 1.6f * ((float) Math.random() - 0.5f);
+            float x = focus.x - 0.7071f * up + 0.7071f * side, z = focus.z - 0.7071f * up - 0.7071f * side;
+            if (x < 2f || z < 2f || x > last - 2 || z > last - 2) {
+                continue;
+            }
+            float y = Math.max(map.elevationAt(x, z), map.waterLine());
+            if (y > by) {
+                bx = x;
+                bz = z;
+                by = y;
+            }
+        }
+        if (by > Float.NEGATIVE_INFINITY) {
+            bolt.strike(bx, by, bz, zoom);
+        }
+    }
+
     /** Lightning and thunder at the height of a downpour. */
     private void lightning(float tpf) {
         boolean stormy = weather.kind() == Weather.Kind.RAIN && weather.isFalling() && weather.intensity() > 0.62f;
         storm.update(tpf, stormy, weather.intensity());
+        if (storm.drainStrike()) {
+            strikeBolt();
+        }
+        bolt.shine(lookEffects ? storm.bolt() : 0f);
         if (diorama != null) {
             diorama.setFlash(storm.flash());
         }

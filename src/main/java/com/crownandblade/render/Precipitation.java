@@ -31,8 +31,8 @@ import java.util.Random;
 public final class Precipitation {
 
     /** Quads in each mesh; a downpour draws them all. */
-    private static final int RAIN_DROPS = 9000;
-    private static final int SNOW_FLAKES = 7000;
+    private static final int RAIN_DROPS = 15000;
+    private static final int SNOW_FLAKES = 12000;
 
     private final Node node = new Node("precipitation");
     private final Geometry rain;
@@ -130,9 +130,9 @@ public final class Precipitation {
         } else {
             m.setFloat("Density", Math.min(1f, (0.12f + 0.88f * k) * Math.max(0.35f, area)));
             blow(m, air, 5f + 19f * wind, step);
-            m.setFloat("Width", 0.04f + zoom * 0.0024f);
+            m.setFloat("Width", 0.030f + zoom * 0.0022f);
             m.setFloat("Length", 1.0f + zoom * 0.024f);
-            m.setFloat("Alpha", 0.20f + 0.22f * k);
+            m.setFloat("Alpha", 0.17f + 0.20f * k);
         }
     }
 

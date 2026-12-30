@@ -159,7 +159,8 @@ public final class Haze {
             float r = QX[q] * wide, u = QY[q] * high;
             pos.put(px + RX * r + UX * u).put(py + UY * u).put(pz + RZ * r + UZ * u);
             tex.put(QX[q]).put(QY[q]).put(seed).put(age);
-            col.put(0.80f).put(0f).put(alpha).put(0f);
+            // Below nought: mist, not smoke.
+            col.put(0.80f).put(0f).put(alpha).put(-1f);
         }
     }
 

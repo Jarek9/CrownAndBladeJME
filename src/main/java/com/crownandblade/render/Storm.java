@@ -6,7 +6,8 @@ import java.util.Random;
  * Lightning over a downpour: when it strikes, how it lights the land, and
  * when the thunder of it arrives.
  *
- * The bolt itself falls outside the picture; what is seen is the light. It
+ * A far bolt falls outside the picture, and only its light is seen; a near
+ * one may be seen itself (see Bolt), shining just as long. The light
  * comes as one or two soft pulses, never brighter than a third over the day
  * and never closer together than some seconds: a storm, not a strobe.
  */
@@ -42,6 +43,7 @@ public final class Storm {
             wait = 9f + rng.nextFloat() * 22f / Math.max(0.5f, intensity);
             since = 0f;
             near = rng.nextFloat();
+            struck = near > 0.5f;
             second = rng.nextFloat() < 0.5f ? 0.16f + rng.nextFloat() * 0.10f : -1f;
             // Sound takes about three seconds to the kilometre.
             clapIn = 0.25f + (1f - near) * 3.6f;
@@ -60,6 +62,20 @@ public final class Storm {
             return 0f;
         }
         return t < 0.04f ? t / 0.04f : (float) Math.exp(-(t - 0.04f) / 0.13f);
+    }
+
+    private boolean struck;
+
+    /** True once after a strike near enough for the bolt to be seen. */
+    public boolean drainStrike() {
+        boolean s = struck;
+        struck = false;
+        return s;
+    }
+
+    /** How brightly the bolt itself shines, 0 .. 1: with the light of it, and no oftener. */
+    public float bolt() {
+        return Math.min(1f, pulse(since) + (second > 0f ? 0.7f * pulse(since - second) : 0f));
     }
 
     /** {gain, pan} of a clap of thunder now due, or null. */

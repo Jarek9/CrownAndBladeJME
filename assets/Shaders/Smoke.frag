@@ -37,10 +37,28 @@ float curls(vec2 p, float near) {
     return n;
 }
 
+// A bank of mist: long wisps lying one over another, sliding slowly apart.
+vec4 mistBank(float r) {
+    vec2 p = vec2(corner.x * 2.2, corner.y * 3.4) + vec2(seed * 41.0, seed * 17.0);
+    float t = m_Time * 0.035;
+    float broad = cfbm(p * 0.8 + vec2(t, 0.0));
+    vec2 w = vec2(p.x * 0.9 + broad * 1.4 - t * 1.7, p.y * 2.6 + broad * 1.8);
+    float wisp = cnoise(w) * 0.6 + cnoise(w * 2.3 + vec2(t * 2.0, 5.0)) * 0.4;
+    float body = 1.0 - r * r;
+    float a = smoothstep(0.05, 0.85, body * (0.45 + 0.9 * broad) + (wisp - 0.5) * 0.55) * smoothstep(0.0, 0.35, 1.0 - r);
+    // Its upper side has the light.
+    float lit = 1.0 + 0.10 * corner.y + 0.16 * (wisp - 0.5);
+    return vec4(vec3(look.x) * vec3(1.0, 1.0, 1.02) * lit, a * look.z);
+}
+
 void main() {
     float r = length(corner);
     if (r >= 1.0) {
         discard;
+    }
+    if (look.w < -0.5) {
+        gl_FragColor = mistBank(r);
+        return;
     }
     // Each puff rolls over slowly as it climbs, one way or the other.
     float roll = seed * 6.2832 + (fract(seed * 7.0) < 0.5 ? -1.4 : 1.4) * age;

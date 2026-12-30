@@ -1,0 +1,21 @@
+MaterialDef CnbSplash {
+
+    MaterialParameters {
+        Color Color
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Smoke.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Splash.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend Alpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}
