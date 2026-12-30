@@ -21,6 +21,9 @@ import java.util.Random;
  * helmets, snapped shafts - so that the next traveller can see that there
  * was a battle here, and where it was thickest.
  *
+ * Fire leaves its mark in the same way: where a house or a tree burnt the
+ * ground is black, grey with ash in places, and glows a while after.
+ *
  * It heals. Grass comes back over some weeks, faster while things grow;
  * blood browns and sinks in, and rain washes it out; a snowfall covers the
  * lot. For show only, and not saved: what is worth picking up is
@@ -36,7 +39,7 @@ public final class Battlefield {
     private static final float UPLOAD_EVERY = 0.35f, HEAL_EVERY = 0.25f;
 
     /** Game days in which a mark sinks to a third. */
-    private static final float TURF_DAYS = 26f, BLOOD_DAYS = 9f;
+    private static final float TURF_DAYS = 26f, BLOOD_DAYS = 9f, CHAR_DAYS = 45f, EMBER_DAYS = 0.5f;
     private static final float GEAR_DAYS = 45f, GEAR_FADE = 5f;
     private static final int MAX_GEAR = 180;
 
@@ -49,9 +52,9 @@ public final class Battlefield {
         float r, g, b;
     }
 
-    private final float[] turf = new float[SIZE * SIZE], blood = new float[SIZE * SIZE];
+    private final float[] turf = new float[SIZE * SIZE], blood = new float[SIZE * SIZE], burnt = new float[SIZE * SIZE], embers = new float[SIZE * SIZE];
     private final boolean[] marked = new boolean[TILES * TILES];
-    private final ByteBuffer bytes = BufferUtils.createByteBuffer(SIZE * SIZE * 2);
+    private final ByteBuffer bytes = BufferUtils.createByteBuffer(SIZE * SIZE * 4);
     private final Image image;
     private final Texture2D texture;
     private boolean dirty = true;
@@ -69,14 +72,14 @@ public final class Battlefield {
         this.sprites = sprites;
         this.map = map;
         batch = new FrameBatch(sprites, assets, parent, "litter-sprites");
-        image = new Image(Image.Format.Luminance8Alpha8, SIZE, SIZE, bytes, ColorSpace.Linear);
+        image = new Image(Image.Format.RGBA8, SIZE, SIZE, bytes, ColorSpace.Linear);
         texture = new Texture2D(image);
         texture.setMinFilter(Texture.MinFilter.BilinearNoMipMaps);
         texture.setMagFilter(Texture.MagFilter.Bilinear);
         texture.setWrap(Texture.WrapMode.EdgeClamp);
     }
 
-    /** Red how far the turf is trodden, alpha blood; both 0..1. */
+    /** Red how far the turf is trodden, green how far it is burnt, blue how it still glows, alpha blood; all 0..1. */
     public Texture2D texture() {
         return texture;
     }
@@ -104,6 +107,21 @@ public final class Battlefield {
             float a = rng.nextFloat() * 6.2832f, r = (mortal ? 1.6f : 0.9f) * rng.nextFloat();
             stamp(blood, x + (float) Math.cos(a) * r, z + (float) Math.sin(a) * r, 0.5f + 0.3f * rng.nextFloat(),
                     mortal ? 0.40f : 0.22f, 1f);
+        }
+    }
+
+    /**
+     * Fire on the ground, or over it.
+     *
+     * @param glowing whether it burns now, and leaves embers
+     */
+    public void scorch(float x, float z, float reach, float amount, boolean glowing) {
+        if (map.isWater(Math.round(x), Math.round(z))) {
+            return;
+        }
+        stamp(burnt, x, z, reach, amount, 0.95f);
+        if (glowing) {
+            stamp(embers, x, z, reach * 0.8f, amount * 0.9f, 0.9f);
         }
     }
 
@@ -207,6 +225,8 @@ public final class Battlefield {
     private void heal(float days, float growing, float rain, float snowing) {
         float t = (float) Math.exp(-days / TURF_DAYS * (0.3f + growing) - days * 0.6f * snowing);
         float b = (float) Math.exp(-days / BLOOD_DAYS * (1f + 5f * rain) - days * 0.8f * snowing);
+        float c = (float) Math.exp(-days / CHAR_DAYS * (0.3f + growing) - days * 0.6f * snowing);
+        float e = (float) Math.exp(-days / EMBER_DAYS * (1f + 5f * Math.max(rain, snowing)));
         for (int k = 0; k < marked.length; k++) {
             if (!marked[k]) {
                 continue;
@@ -217,7 +237,9 @@ public final class Battlefield {
                 for (int i = j * SIZE + x0, end = i + TILE; i < end; i++) {
                     turf[i] = turf[i] < 0.02f ? 0f : turf[i] * t;
                     blood[i] = blood[i] < 0.02f ? 0f : blood[i] * b;
-                    any |= turf[i] + blood[i] > 0f;
+                    burnt[i] = burnt[i] < 0.02f ? 0f : burnt[i] * c;
+                    embers[i] = embers[i] < 0.02f ? 0f : embers[i] * e;
+                    any |= turf[i] + blood[i] + burnt[i] + embers[i] > 0f;
                 }
             }
             write(k);
@@ -239,7 +261,8 @@ public final class Battlefield {
         for (int j = z0; j < z0 + TILE; j++) {
             for (int i = x0; i < x0 + TILE; i++) {
                 int o = j * SIZE + i;
-                bytes.put(o * 2, (byte) (int) (turf[o] * 255f)).put(o * 2 + 1, (byte) (int) (blood[o] * 255f));
+                bytes.put(o * 4, (byte) (int) (turf[o] * 255f)).put(o * 4 + 1, (byte) (int) (burnt[o] * 255f))
+                        .put(o * 4 + 2, (byte) (int) (embers[o] * 255f)).put(o * 4 + 3, (byte) (int) (blood[o] * 255f));
             }
         }
     }

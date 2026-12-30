@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update182** (2026-12-30)
+Ostatnia aktualizacja: **update183** (2026-12-30)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Pobojowisko i ślady (update183)**
+
+- **Ślady** (`render/Footprints.java`, `Print.frag`): zostają już nie tylko w śniegu, ale też w błocie po deszczu, na piasku, polach i bagnach. Mają dokładniejszy kształt: lewy i prawy but, podkowa, racice, łapa z pazurami, koleina z odciskami gwoździ, a wokół wyciśnięty brzeg. W mokrej ziemi stoi w nich woda. Ślady w ziemi znikają po ok. 3,5 dnia, w deszczu szybciej. Mieści się ich 14 tys. zamiast 7 tys.
+- **Pogorzeliska** (`Battlefield.scorch`, `ScarMap`): pod płonącym domem i drzewem oraz pod ogniskiem ziemia czernieje. Są na niej popiół, węgle i osmalona trawa na brzegu, a w pęknięciach jeszcze przez jakiś czas świeci żar. Trawa odrasta przez kilka tygodni. Po wczytaniu zapisu ziemia pod ruinami jest od razu osmalona.
+- **Odłamki** (`render/Debris.java`, `Chip.frag`): drzazgi z wyszczerbionymi końcami, grudy, krople i słoma mają własne kształty, cień na ziemi i koziołkują w locie. Leżą kilka do kilkunastu sekund zamiast 1-2.
+- **Krew**: wokół plam są osobne krople różnej wielkości.
+- To tylko wygląd. Znaczniki nie są zapisywane.
 
 **Pogoda z bliska (update182)**
 
@@ -1068,7 +1076,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update179 | Mapa świata rysowana jak dawne mapy, nowe tło tytułu z zamkiem i wioską, wypukły napis tytułowy. |
 | update180 | Teren z bliska: kępy trawy, koniczyna, piarg i błoto, dwa razy gęściej malowane podłoże, fale i piana na wodzie. |
 | update181 | Efekty z bliska: włókna i odrywające się języki ognia, popiół, zwoje dymu, iskry z błyskiem i odbiciem, kurz w kolorze podłoża. |
-| **update182** | Pogoda z bliska: zasłony deszczu, rozbryzgi kropel, płatki śniegu z kształtem, widoczne pioruny, smugi mgły nad wodą. |
+| update182 | Pogoda z bliska: zasłony deszczu, rozbryzgi kropel, płatki śniegu z kształtem, widoczne pioruny, smugi mgły nad wodą. |
+| **update183** | Pobojowisko i ślady: odciski w błocie i piasku, osmalona ziemia z żarem i popiołem, odłamki z kształtem i cieniem. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1180,7 +1189,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Pobojowisko i ślady**: dokładniejsze ślady stóp i kół, porzucona broń, szczątki budynków i pogorzeliska z bliska.
+1. **Ruch roślin i wody**: gałęzie, trawa i zboże uginające się na wietrze i pod przechodzącymi, fale za łodziami i brodzącymi.
 
 ---
 

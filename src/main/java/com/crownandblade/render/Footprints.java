@@ -27,7 +27,8 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Prints left in the snow: boots, hooves and paws, and the ruts of carts.
+ * Prints left in snow, in mud after rain and in sand: boots, hooves and
+ * paws, and the ruts of carts.
  *
  * Each is a small quad on the ground, its hollow shaded by the card
  * (Shaders/Print.frag). They are kept in a ring: when it is full the oldest
@@ -37,12 +38,14 @@ import java.util.Map;
  */
 public final class Footprints {
 
-    static final int MAX = 7000;
-    static final float BOOT = 0f, HOOF = 1f, PAW = 2f, RUT = 3f;
+    static final int MAX = 14000;
+    static final float BOOT = 0f, HOOF = 1f, PAW = 2f, RUT = 3f, CLOVEN = 4f;
     /** From one foot to the next, matched to the baked walk. */
     private static final float STEP = 0.65f;
     /** Days for a print to fill with blown snow, and how much sooner under a snowfall. */
     private static final float FILL_DAYS = 7f, FALLING = 8f;
+    /** Days for a print in earth to weather, and how much sooner under rain. */
+    private static final float WEAR_DAYS = 3.5f, WASHED = 3f;
     private static final float UPLOAD_EVERY = 0.12f, FORGET = 4f;
     /** Toward the camera, so that rough ground does not cut a print. */
     private static final float VX = 0.5487f * 0.12f, VY = 0.6310f * 0.12f, VZ = 0.5487f * 0.12f;
@@ -60,7 +63,9 @@ public final class Footprints {
     private final FloatBuffer pos, tex, look;
     private int next;
     private long made;
-    private double fill;
+    private double fill, worn;
+    private float snowLies, wet;
+    private com.crownandblade.world.VillageMask mask;
     private float clock, sinceUpload;
     private boolean fresh;
 
@@ -116,21 +121,20 @@ public final class Footprints {
      * @param days    game days since the last call
      * @param snow    how deep it lies, 0..1
      * @param falling how hard it snows, 0..1
+     * @param wet     how soaked the ground is, 0..1
+     * @param rain    how hard it rains, 0..1
      */
-    public void update(float tpf, float days, float snow, float falling, Settlements settlements,
+    public void update(float tpf, float days, float snow, float falling, float wet, float rain, Settlements settlements,
                        Iterable<Warband> bands, Fauna fauna, Dogs dogs, Mounts mounts, Carts carts,
                        float focusX, float focusZ, float reach) {
-        if (snow <= 0.02f) {
-            if (made > 0) {
-                clear();
-            }
-            geom.setCullHint(Spatial.CullHint.Always);
-            return;
-        }
+        snowLies = snow;
+        this.wet = wet;
+        mask = settlements.mask();
+        worn += days / WEAR_DAYS * (1f + WASHED * rain);
         clock += tpf;
         sinceUpload += tpf;
         fill += days / FILL_DAYS * (1f + FALLING * falling);
-        if (days > 0f && snow > 0.2f) {
+        if (days > 0f) {
             walk(settlements, bands, fauna, dogs, mounts, carts, focusX, focusZ, reach + 25f);
         }
         if (made == 0) {
@@ -140,6 +144,8 @@ public final class Footprints {
         if (material != null) {
             material.setFloat("Snow", snow);
             material.setFloat("Fill", (float) fill);
+            material.setFloat("Worn", (float) worn);
+            material.setFloat("Wet", wet);
             material.setFloat("Newest", made);
         }
         if (fresh && sinceUpload >= UPLOAD_EVERY) {
@@ -181,7 +187,7 @@ public final class Footprints {
             }
         }
         for (Fauna.Sheep a : fauna.sheep()) {
-            step(a, a.x, a.z, a.wolf ? PAW : HOOF, a.deer ? 0.5f : 0.36f, a.wolf ? 0.07f : 0.09f, a.deer ? 0.12f : 0.10f, fx, fz, reach);
+            step(a, a.x, a.z, a.wolf ? PAW : CLOVEN, a.deer ? 0.5f : 0.36f, a.wolf ? 0.07f : 0.09f, a.deer ? 0.12f : 0.10f, fx, fz, reach);
         }
         if (mounts != null) {
             for (Mounts.Mount m : mounts.all()) {
@@ -251,7 +257,8 @@ public final class Footprints {
             t.x = px;
             t.z = pz;
             t.left = !t.left;
-            if (!takes(px, pz)) {
+            soft = softness(px, pz);
+            if (soft < 0f) {
                 continue;
             }
             if (kind == RUT) {
@@ -260,19 +267,34 @@ public final class Footprints {
                 print(px + dz * apart, pz - dx * apart, dx, dz, stride * 0.62f, half, kind);
             } else {
                 float side = t.left ? apart : -apart;
-                print(px - dz * side, pz + dx * side, dx, dz, half, half * (kind == BOOT ? 0.52f : 0.85f), kind);
+                print(px - dz * side, pz + dx * side, dx, dz, half, half * (kind == BOOT ? 0.52f : kind == CLOVEN ? 0.72f : 0.85f), kind + (t.left ? 0.25f : 0f));
             }
         }
     }
 
-    /** Snow lies here to be trodden: not on water or a bridge, nor on a path already beaten to slush. */
-    private boolean takes(float x, float z) {
+    private float soft;
+
+    /** How well the ground takes a print: 0 it is in snow, up to 0.9 in earth, below nought not at all. */
+    private float softness(float x, float z) {
         if (x < 1f || z < 1f || x > BattleMap.VERTS - 2 || z > BattleMap.VERTS - 2 || map.isWater(Math.round(x), Math.round(z))
                 || map.isCrossing(x, z)) {
-            return false;
+            return -1f;
         }
         int cx = Math.min(Tracks.SIZE - 1, (int) (x / Tracks.CELL)), cz = Math.min(Tracks.SIZE - 1, (int) (z / Tracks.CELL));
-        return map.tracks().wearAt(cx, cz) < 0.45f;
+        float wear = map.tracks().wearAt(cx, cz);
+        if (snowLies > 0.2f) {
+            // Not on a path already beaten to slush.
+            return wear < 0.45f ? 0f : -1f;
+        }
+        if (mask != null && mask.paving(x, z) > 0.3f) {
+            return -1f;
+        }
+        float k = map.terrain(Math.round(x), Math.round(z)) == com.crownandblade.world.WorldMap.Terrain.SAND ? 0.55f + 0.2f * wet
+                : Math.max(0.30f * wet, Math.max(0.90f * wet * Math.min(1f, wear * 2.5f), 0.85f * map.marshAt(x, z)));
+        if (mask != null) {
+            k = Math.max(k, mask.tilled(x, z) * (0.45f + 0.4f * wet));
+        }
+        return k < 0.15f ? -1f : Math.min(0.9f, k);
     }
 
     private void print(float x, float z, float dx, float dz, float along, float across, float kind) {
@@ -285,21 +307,9 @@ public final class Footprints {
             float px = x + dx * along * u - dz * across * w, pz = z + dz * along * u + dx * across * w;
             int p = (v + c) * 3, t = (v + c) * 4;
             pos.put(p, px + VX).put(p + 1, map.elevationAt(px, pz) + VY).put(p + 2, pz + VZ);
-            tex.put(t, u).put(t + 1, w).put(t + 2, kind).put(t + 3, (float) fill);
+            boolean earth = soft > 0f;
+            tex.put(t, u).put(t + 1, w).put(t + 2, kind + (earth ? 10f * Math.max(1, Math.round(soft * 10f)) : 0f)).put(t + 3, (float) (earth ? worn : fill));
             look.put(t, dx).put(t + 1, dz).put(t + 2, made).put(t + 3, along / across);
         }
-    }
-
-    private void clear() {
-        for (int i = 0; i < pos.capacity(); i++) {
-            pos.put(i, 0f);
-        }
-        next = 0;
-        made = 0;
-        fill = 0;
-        fresh = false;
-        trails.clear();
-        Mesh m = geom.getMesh();
-        m.getBuffer(VertexBuffer.Type.Position).updateData(pos);
     }
 }

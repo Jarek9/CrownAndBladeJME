@@ -947,6 +947,14 @@ public class BattleState extends BaseAppState {
         remnantMesh = new RemnantMesh(sprites, app.getAssetManager(), worldNode);
         battlefield = new com.crownandblade.render.Battlefield(sprites, app.getAssetManager(), worldNode, map);
         terrain.getMaterial().setTexture("ScarMap", battlefield.texture());
+        // Marks are not saved: the ground under a ruin was burnt before now.
+        for (Settlement s : settlements.all()) {
+            for (Settlement.House h : s.houses) {
+                if (h.ruined) {
+                    battlefield.scorch(h.x, h.z, 3.6f, 0.7f, false);
+                }
+            }
+        }
         arrows = new ProjectileMesh(sprites, app.getAssetManager(), worldNode, map);
         treeFall = new com.crownandblade.render.TreeFall(sprites, app.getAssetManager(), worldNode, map);
         ripples = new com.crownandblade.render.Ripples(app.getAssetManager(), map);
@@ -1671,7 +1679,7 @@ public class BattleState extends BaseAppState {
         worldSprites.setPace(elapsed, tpf);
         float falls = weather.kind() == Weather.Kind.SNOW && weather.isFalling() ? weather.intensity() : 0f;
         worldSprites.setSnowfall(falls);
-        footprints.update(tpf, elapsed, snowCover(), falls, settlements, regionState.bands, fauna, dogs, mounts, carts,
+        footprints.update(tpf, elapsed, snowCover(), falls, wetness, weather.kind() == Weather.Kind.RAIN && weather.isFalling() ? weather.intensity() : 0f, settlements, regionState.bands, fauna, dogs, mounts, carts,
                 // From far up a print is less than a pixel, and an army's would crowd out the rest.
                 focus.x, focus.z, Math.min(70f, zoom * 1.4f));
         beastSounds.setRut(clock.season() == GameClock.Season.AUTUMN && !clock.isPaused()
@@ -2908,6 +2916,8 @@ public class BattleState extends BaseAppState {
         }
     }
 
+    private float burnTread;
+
     /** Lets the marks heal with the weather, and wears the ground round a camp fire. */
     private void marksOfWar(float elapsed, float tpf) {
         campTread += elapsed;
@@ -2918,6 +2928,29 @@ public class BattleState extends BaseAppState {
                     double a = fxRng.nextFloat() * Math.PI * 2;
                     float r = 1.5f + fxRng.nextFloat() * 3f;
                     battlefield.trample(b.rallyX + (float) Math.cos(a) * r, b.rallyZ + (float) Math.sin(a) * r, 1.6f, 0.06f);
+                }
+            }
+        }
+        burnTread += elapsed;
+        if (burnTread > 0.04f) {
+            burnTread = 0f;
+            for (Settlement s : settlements.all()) {
+                for (Settlement.House h : s.houses) {
+                    if (h.burning > 0f) {
+                        // Falling thatch carries it a good way round the walls.
+                        double a = fxRng.nextFloat() * Math.PI * 2;
+                        float r = fxRng.nextFloat() * 2.2f;
+                        battlefield.scorch(h.x, h.z, 3.4f, 0.06f, true);
+                        battlefield.scorch(h.x + (float) Math.cos(a) * r, h.z + (float) Math.sin(a) * r, 1.2f + fxRng.nextFloat(), 0.10f, true);
+                    }
+                }
+            }
+            for (com.crownandblade.world.Vegetation.Plant p : wildfire.burning()) {
+                battlefield.scorch(p.x, p.z, 1.9f, 0.10f, true);
+            }
+            for (Warband b : regionState.bands) {
+                if (b.alive() && b.isCamped() && b.campfireLit) {
+                    battlefield.scorch(b.rallyX, b.rallyZ, 0.9f, 0.05f, true);
                 }
             }
         }
@@ -4033,6 +4066,7 @@ public class BattleState extends BaseAppState {
         worldSprites.setBlaze(blaze);
         worldSprites.setHour(daylight.lamps(), daylight.night(), snowCover(), wetness);
         sparks.setBlaze(blaze);
+        terrain.getMaterial().setFloat("Blaze", blaze);
         float warm = clock.season() == GameClock.Season.SUMMER ? 1f : clock.season() == GameClock.Season.SPRING ? 0.3f : 0f;
         fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
                 focus.x, focus.z, zoom, blaze);

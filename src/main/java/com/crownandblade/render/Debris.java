@@ -3,7 +3,6 @@ package com.crownandblade.render;
 import com.crownandblade.world.BattleMap;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
-import com.jme3.material.RenderState;
 import com.jme3.renderer.queue.RenderQueue;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
@@ -16,9 +15,9 @@ import java.util.Random;
  * Bits knocked loose in a fight: chips off a spear shaft or a shield rim,
  * clods of earth where a man goes down or an arrow strikes the ground,
  * a spray of snow in winter, of water at a ford. Small tumbling flecks
- * that arc out, bounce once and lie a moment before they fade - the
- * opposite of the sparks, which glow; these are matter, so they are
- * blended, not added, and show dark against light ground.
+ * that arc out over their own shadows, bounce once and lie a while before
+ * they fade - the opposite of the sparks, which glow; these are matter, so
+ * they are blended, not added, and show dark against light ground.
  */
 public final class Debris {
 
@@ -28,7 +27,7 @@ public final class Debris {
         CHAFF,
         BLOOD }
 
-    private static final int MAX = 600;
+    private static final int MAX = 1500;
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
     private static final float UX = -0.44612f, UY = 0.77586f, UZ = -0.44612f;
 
@@ -38,27 +37,28 @@ public final class Debris {
     private final float[] spin = new float[MAX], turn = new float[MAX], floor = new float[MAX];
     private final float[] r = new float[MAX], g = new float[MAX], b = new float[MAX];
     private final boolean[] landed = new boolean[MAX];
+    /** Which outline it has (Chip.frag), with a number of its own behind the point. */
+    private final float[] look = new float[MAX];
     private int count;
     private final Random rng = new Random(29);
     private final BattleMap map;
     private final Geometry geom;
-    private final FloatBuffer pos, col;
+    private final FloatBuffer pos, tex, col;
 
     public Debris(AssetManager assets, BattleMap map) {
         this.map = map;
-        pos = BufferUtils.createFloatBuffer(MAX * 6 * 3 + 9);
-        col = BufferUtils.createFloatBuffer(MAX * 6 * 4 + 12);
+        pos = BufferUtils.createFloatBuffer(MAX * 12 * 3 + 9);
+        col = BufferUtils.createFloatBuffer(MAX * 12 * 4 + 12);
+        tex = BufferUtils.createFloatBuffer(MAX * 12 * 4 + 12);
+        tex.put(new float[12]).flip();
         pos.put(new float[9]).flip();
         col.put(new float[12]).flip();
         Mesh mesh = new Mesh();
         mesh.setBuffer(VertexBuffer.Type.Position, 3, pos);
+        mesh.setBuffer(VertexBuffer.Type.TexCoord, 4, tex);
         mesh.setBuffer(VertexBuffer.Type.Color, 4, col);
         mesh.updateBound();
-        Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-        m.setBoolean("VertexColor", true);
-        m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
-        m.getAdditionalRenderState().setDepthWrite(false);
-        m.getAdditionalRenderState().setFaceCullMode(RenderState.FaceCullMode.Off);
+        Material m = new Material(assets, "MatDefs/Chip.j3md");
         geom = new Geometry("debris", mesh);
         geom.setMaterial(m);
         geom.setQueueBucket(RenderQueue.Bucket.Transparent);
@@ -89,7 +89,7 @@ public final class Debris {
                     up = 1.5f + rng.nextFloat() * 2.5f;
                     size[i] = 0.07f + rng.nextFloat() * 0.06f;
                     tint(i, 0.62f, 0.47f, 0.28f, 0.12f);
-                    life[i] = 1.4f + rng.nextFloat() * 0.8f;
+                    life[i] = 7f + rng.nextFloat() * 9f;
                     break;
                 case SNOW:
                     sp = 1.0f + rng.nextFloat() * 1.8f;
@@ -117,14 +117,14 @@ public final class Debris {
                     up = 1.8f + rng.nextFloat() * 1.8f;
                     size[i] = 0.05f + rng.nextFloat() * 0.05f;
                     tint(i, 0.86f, 0.74f, 0.40f, 0.08f);
-                    life[i] = 1.0f + rng.nextFloat() * 0.7f;
+                    life[i] = 3f + rng.nextFloat() * 4f;
                     break;
                 case MUD:
                     sp = 1.0f + rng.nextFloat() * 1.8f;
                     up = 1.6f + rng.nextFloat() * 2.0f;
                     size[i] = 0.07f + rng.nextFloat() * 0.07f;
                     tint(i, 0.30f, 0.23f, 0.15f, 0.06f);
-                    life[i] = 1.6f + rng.nextFloat() * 0.8f;
+                    life[i] = 5f + rng.nextFloat() * 6f;
                     break;
                 case EARTH:
                 default:
@@ -132,7 +132,7 @@ public final class Debris {
                     up = 1.4f + rng.nextFloat() * 2.0f;
                     size[i] = 0.06f + rng.nextFloat() * 0.07f;
                     tint(i, 0.42f, 0.34f, 0.22f, 0.08f);
-                    life[i] = 1.2f + rng.nextFloat() * 0.8f;
+                    life[i] = 4f + rng.nextFloat() * 6f;
                     break;
             }
             vx[i] = (float) Math.cos(a) * sp;
@@ -142,6 +142,8 @@ public final class Debris {
             spin[i] = rng.nextFloat() * 6.28f;
             turn[i] = (rng.nextFloat() - 0.5f) * 24f;
             landed[i] = false;
+            int form = kind == Kind.SPLINTER ? 0 : kind == Kind.WATER || kind == Kind.BLOOD ? 2 : kind == Kind.CHAFF ? 3 : 1;
+            look[i] = form + 0.05f + 0.9f * rng.nextFloat();
         }
     }
 
@@ -181,32 +183,55 @@ public final class Debris {
             }
         }
         pos.clear();
+        tex.clear();
         col.clear();
         pos.put(new float[9]);
+        tex.put(new float[12]);
         col.put(new float[12]);
+        // Shadows first, so that no chip lies under another's.
         for (int i = 0; i < count; i++) {
-            float t = age[i] / life[i];
-            float a = 1f - smooth(0.6f, 1f, t);
-            float s = size[i];
-            // A fleck turned about its own middle: a thin chip, not a square.
-            float c = (float) Math.cos(spin[i]), sn = (float) Math.sin(spin[i]);
-            float lx = s * 1.6f, ly = s * 0.6f;
-            float[][] q = {{-lx, -ly}, {lx, -ly}, {lx, ly}, {-lx, -ly}, {lx, ly}, {-lx, ly}};
-            for (float[] p : q) {
-                float u = p[0] * c - p[1] * sn, v = p[0] * sn + p[1] * c;
-                pos.put(x[i] + RX * u + UX * v).put(y[i] + UY * v).put(z[i] + RZ * u + UZ * v);
-                col.put(Smoke.linear(r[i])).put(Smoke.linear(g[i])).put(Smoke.linear(b[i])).put(a);
+            float up = Math.max(0f, y[i] - floor[i]), a = 0.34f * faded(i) / (1f + up * 1.2f), s = size[i] * (1.3f + up * 0.5f);
+            if (a > 0.02f) {
+                chip(x[i] + 0.03f + up * 0.10f, floor[i] - 0.02f, z[i] - 0.02f - up * 0.25f, s * 1.5f, s * 0.75f, 1f, 0f, 4.5f, 0f, 0.01f, 0.01f, 0.015f, a);
             }
         }
+        for (int i = 0; i < count; i++) {
+            float s = size[i];
+            int form = (int) look[i];
+            float c = (float) Math.cos(spin[i]), sn = (float) Math.sin(spin[i]);
+            // It tumbles end over end as well: seen now flat, now on edge.
+            float over = landed[i] ? 0.85f : 0.35f + 0.65f * Math.abs((float) Math.sin(spin[i] * 1.7f + i));
+            float lx = form == 0 ? s * 2.1f : form == 3 ? s * 2.0f : form == 2 ? s * 1.1f : s * 1.35f;
+            float ly = form == 0 ? s * 0.55f * over : form == 3 ? s * 0.28f : form == 2 ? s * 1.1f : s * 1.15f * over;
+            float face = landed[i] ? 0.6f : 0.5f + 0.5f * (float) Math.sin(spin[i] * 1.7f + i);
+            chip(x[i], y[i], z[i], lx, ly, c, sn, look[i], face, Smoke.linear(r[i]), Smoke.linear(g[i]), Smoke.linear(b[i]), faded(i));
+        }
         pos.flip();
+        tex.flip();
         col.flip();
         Mesh m = geom.getMesh();
         m.getBuffer(VertexBuffer.Type.Position).updateData(pos);
+        m.getBuffer(VertexBuffer.Type.TexCoord).updateData(tex);
         m.getBuffer(VertexBuffer.Type.Color).updateData(col);
         m.updateCounts();
         m.updateBound();
         m.clearCollisionData();
         geom.updateModelBound();
+    }
+
+    private float faded(int i) {
+        return 1f - smooth(0.75f, 1f, age[i] / life[i]);
+    }
+
+    private static final float[] QX = {-1, 1, 1, -1, 1, -1}, QY = {-1, -1, 1, -1, 1, 1};
+
+    private void chip(float x, float y, float z, float lx, float ly, float c, float sn, float form, float face, float cr, float cg, float cb, float a) {
+        for (int k = 0; k < 6; k++) {
+            float p = QX[k] * lx, q = QY[k] * ly, u = p * c - q * sn, v = p * sn + q * c;
+            pos.put(x + RX * u + UX * v).put(y + UY * v).put(z + RZ * u + UZ * v);
+            tex.put(QX[k]).put(QY[k]).put(form).put(face);
+            col.put(cr).put(cg).put(cb).put(a);
+        }
     }
 
     private void remove(int i) {
@@ -227,6 +252,7 @@ public final class Debris {
         g[i] = g[count];
         b[i] = b[count];
         landed[i] = landed[count];
+        look[i] = look[count];
     }
 
     private static float smooth(float e0, float e1, float v) {

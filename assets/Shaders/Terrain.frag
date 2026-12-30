@@ -43,6 +43,7 @@ uniform sampler2D m_WildMap;
 uniform sampler2D m_WaterMap;
 #endif
 uniform float m_Shoal;
+uniform float m_Blaze;
 
 varying vec2 texCoord;
 varying vec3 worldPos;
@@ -110,7 +111,7 @@ float foamed(float share, float lace) {
 
 void main() {
     vec4 c = texture2D(m_ColorMap, texCoord);
-    float covered = 0.0;
+    float covered = 0.0, coals = 0.0;
 #ifdef HAS_GRAIN
     vec2 gpos = worldPos.xz;
     vec4 tile = vec4(0.5), litter = vec4(0.5, 0.5, 0.5, 0.0), kind = vec4(1.0, 0.0, 0.0, 0.0);
@@ -601,7 +602,7 @@ void main() {
         // Where men have fought: turf torn up and trodden into the earth, in
         // winter the snow stamped through to it; and what they shed there.
         vec4 scar = texture2D(m_ScarMap, texCoord);
-        if (scar.r + scar.a > 0.01) {
+        if (scar.r + scar.g + scar.a > 0.01) {
             vec2 sp = worldPos.xz;
             float torn = cnoise(sp * 1.9 + 23.0) * 0.55 + cnoise(sp * 5.7 + 2.0) * 0.45;
             float lumS = dot(rgb, vec3(0.30, 0.59, 0.11));
@@ -619,9 +620,37 @@ void main() {
                 rgb *= 1.0 - 0.22 * mud * m_Wet;
                 rgb = mix(rgb, vec3(0.50, 0.55, 0.60), print * mud * smoothstep(0.25, 0.7, m_Wet) * 0.55);
             }
+            if (scar.g > 0.01) {
+                // Burnt: the grass singed to straw at the edge, then soot, with
+                // ash lying on it in drifts, and bits of charcoal.
+                float edge = scar.g + (torn - 0.5) * 0.50 * min(1.0, scar.g * 5.0);
+                float singed = smoothstep(0.04, 0.20, edge), black = smoothstep(0.18, 0.50, edge);
+                float bits = cnoise(sp * 8.7 + 3.0);
+                rgb = mix(rgb, vec3(0.44, 0.33, 0.16) * clamp(lumS * 1.9, 0.5, 1.1), singed * 0.70);
+                vec3 soot = vec3(0.105, 0.095, 0.088) * (0.55 + 0.9 * torn);
+                float ashy = smoothstep(0.50, 0.68, cnoise(sp * 0.95 + 61.0) * 0.6 + cnoise(sp * 3.3 + 7.0) * 0.4 + (scar.g - 0.6) * 0.25);
+                soot = mix(soot, vec3(0.47, 0.455, 0.44) * (0.75 + 0.5 * bits), ashy * 0.75 * (1.0 - 0.5 * m_Wet));
+                soot *= 1.0 - 0.75 * smoothstep(0.72, 0.80, bits);
+#ifdef HAS_GRAIN
+                soot *= 1.0 + (tile.g - 0.5) * 0.9;
+#endif
+                rgb = mix(rgb, max(soot, vec3(0.0)), black * 0.92);
+                // What still glows shows in the cracks between.
+                float vein = 1.0 - smoothstep(0.0, 0.16, abs(cnoise(sp * 3.7 + 19.0) - 0.5));
+                float breath = 0.65 + 0.35 * sin(m_Time * 1.9 + cnoise(sp * 1.1) * 14.0);
+                coals = scar.b * black * vein * smoothstep(0.35, 0.65, bits + scar.b * 0.4) * breath;
+            }
             // Blood soaks into earth and stands out on snow.
             float red = smoothstep(0.14, 0.62, scar.a + (torn - 0.5) * 0.45 * min(1.0, scar.a * 5.0));
             float white = smoothstep(0.45, 0.75, lumS) * m_Snow * (1.0 - mud);
+            if (scar.a > 0.05 && m_Zoom < 60.0) {
+                // Drops flung round it, each with its own size.
+                vec2 dp = sp * 4.6, dc = floor(dp);
+                float dh = hash(dc + 5.5);
+                vec2 dd = fract(dp) - (vec2(hash(dc + 1.3), hash(dc + 7.9)) * 0.6 + 0.2);
+                float drop = 1.0 - smoothstep(0.55, 1.0, length(dd) / (0.08 + 0.24 * dh * dh));
+                red = max(red, drop * step(1.0 - scar.a * 1.6, hash(dc + 9.7)) * (1.0 - smoothstep(35.0, 60.0, m_Zoom)));
+            }
             vec3 stain = mix(vec3(0.20, 0.065, 0.045), vec3(0.52, 0.10, 0.09), white);
             rgb = mix(rgb, stain, red * mix(0.62, 0.72, white));
         }
@@ -731,6 +760,7 @@ void main() {
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;
 #endif
+    rgb += vec3(2.1, 0.52, 0.07) * coals * m_Blaze;
     rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 }
