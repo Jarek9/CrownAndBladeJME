@@ -1377,17 +1377,32 @@ public final class Structures {
     public static void beacon(Raster r, int stage) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
-        Mat st = stone(0x8E877C, 0.28);
-        int ring = 13;
-        for (int i = 0; i < ring; i++) {
-            double a = 2 * Math.PI * i / ring;
-            double w = 0.20 + 0.07 * hash(i * 5 + 3);
-            r.ellipsoid(s.w(Math.cos(a) * 1.35, 0.10, Math.sin(a) * 1.35), s.wd(w, 0, 0),
-                    s.wd(0, 0.17 + 0.05 * hash(i * 3 + 1), 0), s.wd(0, 0, w), st);
+        for (int i = 0; i < 17; i++) {
+            double a = 2 * Math.PI * i / 17, w = 0.19 + 0.07 * hash(i * 5 + 3);
+            s.crag(V.of(Math.cos(a) * 1.35, 0.09, Math.sin(a) * 1.35), w, 0.16 + 0.06 * hash(i * 3 + 1), w * 0.9, LICHENED, i % 7);
+            if (i % 2 == 0) {
+                s.crag(V.of(Math.cos(a + 0.18) * 1.33, 0.27, Math.sin(a + 0.18) * 1.33), w * 0.72, 0.11, w * 0.70, LICHENED, i % 5 + 8);
+            }
         }
         // Old ash inside the ring.
         r.ellipsoid(s.w(0, 0.02, 0), s.wd(1.15, 0, 0), s.wd(0, 0.04, 0), s.wd(0, 0, 1.15), ASH);
+        for (int i = 0; i < 40; i++) {
+            double a = i * 2.39996, q = 1.08 * Math.sqrt((i + 0.5) / 40);
+            r.ellipsoid(s.w(q * Math.cos(a), 0.05, q * Math.sin(a)), s.wd(0.05 + 0.04 * hash(i, 1, 313), 0, 0), s.wd(0, 0.03, 0), s.wd(0, 0, 0.05), i % 3 == 0 ? CHAR : i % 3 == 1 ? ASH.shade(1.25) : ASH.shade(0.8));
+        }
+        // The post, with pegs to climb by, wedged at the foot, an iron basket on top for a watch fire.
         r.capsule(s.w(0, 0, 0), s.w(0, 2.7, 0), 0.07, POLE);
+        for (int i = 0; i < 8; i++) {
+            double e = i % 2 == 0 ? 1 : -1;
+            r.capsule(s.w(-e * 0.02, 0.45 + 0.27 * i, 0.03), s.w(e * 0.19, 0.47 + 0.27 * i, 0.05), 0.020, POLE);
+        }
+        s.band(0, 2.64, 0, 0.115, 0.014, IRONWORK);
+        s.band(0, 2.88, 0, 0.165, 0.016, IRONWORK);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4;
+            r.capsule(s.w(0.10 * Math.cos(a), 2.62, 0.10 * Math.sin(a)), s.w(0.17 * Math.cos(a), 2.92, 0.17 * Math.sin(a)), 0.012, IRONWORK);
+            r.capsule(s.w(0.09 * Math.cos(a * 2.4), 2.68, 0.09 * Math.sin(a * 2.4)), s.w(0.09 * Math.cos(a * 2.4 + 2), 2.82, 0.09 * Math.sin(a * 2.4 + 2)), 0.026, i % 2 == 0 ? CHAR : BEAM);
+        }
         Mat[] logs = {Mat.of(0x7A5636).as(Mat.Grain.TIMBER), Mat.of(0x8A6440).as(Mat.Grain.TIMBER), Mat.of(0x684628).as(Mat.Grain.TIMBER)};
         int n = stage == 0 ? 0 : stage == 1 ? 7 : 15;
         for (int i = 0; i < n; i++) {
@@ -1396,13 +1411,22 @@ public final class Structures {
             double top = (stage == 1 ? 1.35 : 2.05) + 0.35 * hash(i * 11 + 2);
             r.capsule(s.w(Math.cos(a) * foot, 0.06, Math.sin(a) * foot),
                     s.w(Math.cos(a) * 0.09, top, Math.sin(a) * 0.09), 0.085, logs[i % 3]);
+            // The butt of it, sawn; a stub or two of branches left.
+            V foot0 = V.of(Math.cos(a) * foot, 0.06, Math.sin(a) * foot), head = V.of(Math.cos(a) * 0.09, top, Math.sin(a) * 0.09), way = head.sub(foot0).norm();
+            r.ellipsoid(s.w(head.add(way, 0.075)), s.w(way.cross(V.of(0, 0, 1)).norm().mul(0.070)), s.w(way.cross(way.cross(V.of(0, 0, 1))).norm().mul(0.070)), s.w(way.mul(0.018)), Mat.of(0xCBA068));
+            for (int k = 0; k < 2; k++) {
+                V at = foot0.lerp(head, 0.30 + 0.34 * k), off = V.of(Math.cos(a + 0.8 - 1.6 * k), 0.5, Math.sin(a + 0.8 - 1.6 * k)).norm();
+                r.capsule(s.w(at.add(off, 0.06)), s.w(at.add(off, 0.15)), 0.026, 0.020, logs[i % 3]);
+            }
         }
         if (stage == 2) {
             // Brushwood at the foot, and a rope to hold it all together.
-            for (int i = 0; i < 10; i++) {
-                double a = i * 0.628 + 0.2;
-                r.sphere(s.w(Math.cos(a) * 0.86, 0.16, Math.sin(a) * 0.86), 0.17, Mat.of(0x5C5A30));
+            for (int i = 0; i < 150; i++) {
+                double a = i * 2.39996, d = 0.80 + 0.20 * hash(i, 1, 315), up = 0.02 + 0.30 * hash(i, 2, 315), b = a + 1.2 + 0.8 * hash(i, 3, 315);
+                V at = V.of(Math.cos(a) * d, up, Math.sin(a) * d);
+                r.capsule(s.w(at), s.w(at.add(V.of(0.17 * Math.cos(b), 0.05 + 0.13 * hash(i, 4, 315), 0.17 * Math.sin(b)))), 0.013, 0.005, Mat.of(i % 4 == 0 ? 0x6E6A34 : i % 4 == 1 ? 0x5A4228 : i % 4 == 2 ? 0x7E5E38 : 0x4C5A2A));
             }
+            s.cask(1.12, 0, 1.05, 0.13, 0.30, Mat.of(0x15110E));
             for (int i = 0; i < 12; i++) {
                 double a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6;
                 r.capsule(s.w(Math.cos(a0) * 0.47, 1.25, Math.sin(a0) * 0.47),
@@ -3112,38 +3136,96 @@ public final class Structures {
     public static void banner(Raster r, int frame) {
         r.ink = 0.7;
         double h = 3.6;
-        r.capsule(V.of(0, 0, 0), V.of(0, h, 0), 0.05, 0.04, POLE);
-        r.sphere(V.of(0, h + 0.05, 0), 0.08, GOLD);
+        Mat shaft = Mat.of(0x7A5430).as(Mat.Grain.TIMBER), thread = Mat.of(0xD8B048);
+        r.capsule(V.of(0, 0, 0), V.of(0, h, 0), 0.05, 0.04, shaft);
+        // A gilt spearhead on a collar, a cord with tassels, bands of iron where the shaft is spliced.
+        r.capsule(V.of(0, h - 0.03, 0), V.of(0, h + 0.03, 0), 0.060, 0.060, GOLD);
+        r.capsule(V.of(0, h + 0.05, 0), V.of(0, h + 0.13, 0), 0.030, 0.058, GOLD);
+        r.capsule(V.of(0, h + 0.13, 0), V.of(0, h + 0.27, 0), 0.058, 0.006, GOLD);
+        for (double y : new double[]{0.62, 0.70, 1.55, 1.63}) {
+            hoop(r, V.of(0, y, 0), V.of(0.050, 0, 0), V.of(0, 0, 0.050), 0.012, 12, IRONWORK);
+        }
         double phase = frame * 2 * Math.PI / BANNER_FRAMES;
-        int cols = 10, rows = 5;
-        double len = 1.9, ht = 1.15, top = h - 0.12;
-        V along = View.RIGHT.mul(0.6).add(View.TOWARD.mul(-0.8)).add(V.UP, 0).norm();
+        V along = View.RIGHT.mul(0.6).add(View.TOWARD.mul(-0.8));
         along = V.of(along.x, 0, along.z).norm();
         V side = V.UP.cross(along).norm();
-        V[][] grid = new V[cols + 1][rows + 1];
+        int cols = 30, rows = 14;
+        V[][] at = new V[cols + 1][rows + 1], n = new V[cols + 1][rows + 1];
         for (int i = 0; i <= cols; i++) {
-            double u = i / (double) cols;
-            double wave = Math.sin(phase - u * 5.0) * 0.16 * u;
-            double sag = -0.12 * u * u;
             for (int j = 0; j <= rows; j++) {
-                double v = j / (double) rows;
-                // Swallow-tail: the fly end is notched.
-                double tail = u > 0.82 ? Math.abs(v - 0.5) < (u - 0.82) * 1.6 ? -1 : 0 : 0;
-                V p = along.mul(len * u).add(V.UP, top - ht * v + sag).add(side, wave);
-                grid[i][j] = tail < 0 ? null : p;
+                double u = i / (double) cols, v = j / (double) rows;
+                at[i][j] = flying(along, side, phase, u, v);
+                n[i][j] = flying(along, side, phase, u + 0.01, v).sub(at[i][j]).cross(flying(along, side, phase, u, v + 0.01).sub(at[i][j])).norm();
             }
         }
-        Mat cloth = Mat.team(1.25);
+        Mat cloth = Mat.team(1.25).as(Mat.Grain.CLOTH), hem = Mat.team(0.82).as(Mat.Grain.CLOTH);
         for (int i = 0; i < cols; i++) {
             for (int j = 0; j < rows; j++) {
-                V a = grid[i][j], b = grid[i + 1][j], c = grid[i + 1][j + 1], d = grid[i][j + 1];
-                if (a == null || b == null || c == null || d == null) {
+                if (torn((i + 0.5) / cols, (j + 0.5) / rows)) {
                     continue;
                 }
-                r.triangle(a, b, c, cloth);
-                r.triangle(a, c, d, cloth);
+                Mat m = j == 0 || j == rows - 1 || i < 2 ? hem : cloth;
+                r.triangle(at[i][j], at[i + 1][j], at[i + 1][j + 1], n[i][j], n[i + 1][j], n[i + 1][j + 1], m);
+                r.triangle(at[i][j], at[i + 1][j + 1], at[i][j + 1], n[i][j], n[i + 1][j + 1], n[i][j + 1], m);
             }
         }
+        // Gold braid along the edges, and the rings that hold it to the shaft.
+        for (int i = 0; i < 36; i++) {
+            double u = i / 36.0, w = (i + 1) / 36.0;
+            r.capsule(flying(along, side, phase, u, 0.006), flying(along, side, phase, w, 0.006), 0.014, thread);
+            r.capsule(flying(along, side, phase, u, 0.994), flying(along, side, phase, w, 0.994), 0.014, thread);
+        }
+        for (int i = 0; i < 12; i++) {
+            double u = i / 12.0, w = (i + 1) / 12.0;
+            for (int e = 0; e < 2; e++) {
+                V a = flying(along, side, phase, 1 - 0.18 * u, e + (1 - 2 * e) * 0.5 * u), b = flying(along, side, phase, 1 - 0.18 * w, e + (1 - 2 * e) * 0.5 * w);
+                r.capsule(a, b, 0.014, thread);
+                r.capsule(a, a.add(along, 0.045).add(V.UP, -0.02), 0.009, 0.005, thread);
+            }
+        }
+        for (int i = 0; i < 6; i++) {
+            V ring = flying(along, side, phase, 0, 0.04 + 0.184 * i);
+            hoop(r, V.of(0, ring.y, 0), V.of(0.056, 0, 0), V.of(0, 0, 0.056), 0.012, 12, i % 2 == 0 ? thread : IRONWORK);
+        }
+        // A sword and a crown over it, worked in gold thread on either face.
+        double[][] lines = {{0.40, 0.90, 0.40, 0.42}, {0.31, 0.44, 0.49, 0.44}, {0.40, 0.42, 0.40, 0.335}, {0.28, 0.26, 0.52, 0.26}, {0.28, 0.21, 0.52, 0.21},
+            {0.28, 0.26, 0.265, 0.09}, {0.265, 0.09, 0.335, 0.18}, {0.335, 0.18, 0.40, 0.06}, {0.40, 0.06, 0.465, 0.18}, {0.465, 0.18, 0.535, 0.09}, {0.535, 0.09, 0.52, 0.26}};
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = 0; k < lines.length; k++) {
+                double[] q = lines[k];
+                int parts = k == 0 ? 10 : 4;
+                for (int i = 0; i < parts; i++) {
+                    double a = i / (double) parts, b = (i + 1) / (double) parts;
+                    V from = flying(along, side, phase, q[0] + (q[2] - q[0]) * a, q[1] + (q[3] - q[1]) * a), to = flying(along, side, phase, q[0] + (q[2] - q[0]) * b, q[1] + (q[3] - q[1]) * b);
+                    double thick = k == 0 ? 0.012 + 0.024 * Math.min(1, (i + 0.5) / 3.0) : 0.018;
+                    r.capsule(from.add(side, e * 0.006), to.add(side, e * 0.006), thick, k == 0 ? Mat.of(0xE8E4DC) : thread);
+                }
+            }
+            for (double[] q : new double[][]{{0.40, 0.335}, {0.265, 0.09}, {0.40, 0.06}, {0.535, 0.09}}) {
+                r.sphere(flying(along, side, phase, q[0], q[1]).add(side, e * 0.008), 0.027, thread);
+            }
+        }
+        // The cord hangs from the collar and swings with the cloth.
+        for (int e = 0; e < 2; e++) {
+            V from = V.of(0, h - 0.02, 0), to = from.add(along, 0.10 + 0.08 * e + 0.03 * Math.sin(phase + e)).add(V.UP, -0.52 - 0.16 * e).add(side, 0.10 + 0.03 * Math.sin(phase + 1 + e));
+            V mid = from.lerp(to, 0.5).add(along, 0.06);
+            r.capsule(from, mid, 0.011, thread);
+            r.capsule(mid, to, 0.011, thread);
+            r.sphere(to, 0.028, thread);
+            r.capsule(to, to.add(V.UP, -0.13), 0.022, 0.034, thread.shade(0.86));
+        }
+    }
+
+    /** A point of the cloth on a banner's staff: u outward from it, v down, in the wind. */
+    private static V flying(V along, V side, double phase, double u, double v) {
+        double wave = Math.sin(phase - u * 5.0) * 0.16 * u + Math.sin(phase * 2 - u * 11.0 + v * 2.2) * 0.030 * u;
+        double sag = -0.12 * u * u + 0.02 * u * Math.sin(phase - u * 4 + 1);
+        return along.mul(1.9 * u + 0.05).add(V.UP, 3.48 - 1.15 * v + sag).add(side, wave);
+    }
+
+    /** Whether that point is in the notch of the swallow tail. */
+    private static boolean torn(double u, double v) {
+        return u > 0.82 && Math.abs(v - 0.5) < (u - 0.82) / 0.18 * 0.5;
     }
 
     public static final int FIRE_FRAMES = 8;
@@ -3223,8 +3305,10 @@ public final class Structures {
 
     private static final Mat PLANK = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         // Clinker strakes: overlapping planks read as bands along the hull.
-        double band = (y * 9.0) - Math.floor(y * 9.0);
-        double k = band < 0.16 ? 0.72 : 0.92 + 0.06 * Math.sin(z * 13 + y * 5);
+        double band = (y * 9.0) - Math.floor(y * 9.0), u = along(x, z, nx, nz);
+        double k = band < 0.16 ? 0.72 : 0.90 + 0.05 * Math.sin(y * 210 + 5 * noise(u * 3, y * 9, 3)) + 0.14 * (noise(u * 5, y * 30, 5) - 0.5);
+        // Weed and wet at the water line.
+        k *= 1 - 0.34 * smooth(1 - y / 0.13);
         out[0] = 0.55 * k;
         out[1] = 0.37 * k;
         out[2] = 0.20 * k;
@@ -3236,8 +3320,8 @@ public final class Structures {
         out[1] = 0.28 * k;
         out[2] = 0.16 * k;
     });
-    private static final Mat GUNWALE = Mat.of(0x4A3018);
-    private static final Mat THWART = Mat.of(0x9A7044);
+    private static final Mat GUNWALE = Mat.of(0x4A3018).as(Mat.Grain.TIMBER);
+    private static final Mat THWART = Mat.of(0x9A7044).as(Mat.Grain.TIMBER);
 
     /** Hull length, beam and height of the sheer above the water. */
     public static final double BOAT_HALF_LENGTH = 1.25;
@@ -3306,27 +3390,68 @@ public final class Structures {
                 }
             }
         }
+        // The strakes lap: a dark line under each, and rivets in a row along it.
+        for (int i = 0; i < nz; i++) {
+            for (int seam : new int[]{1, 2, 3, nt - 3, nt - 2, nt - 1}) {
+                V a = outer[i][seam], b = outer[i + 1][seam];
+                if (!front || near(a, b, b)) {
+                    r.capsule(a.add(nOut[i][seam], -0.004), b.add(nOut[i + 1][seam], -0.004), 0.010, Mat.of(0x2E2014));
+                    r.sphere(a.lerp(b, 0.5).add(nOut[i][seam], 0.004).add(V.UP, 0.022), 0.0085, Mat.metal(0x8A8478));
+                }
+            }
+        }
+        if (!front) {
+            // Ribs, boards on the bottom, a coil of line in the bow.
+            for (int i = 2; i < nz - 1; i += 2) {
+                for (int j = 0; j < nt; j++) {
+                    r.capsule(inner[i][j].add(V.UP, 0.006), inner[i][j + 1].add(V.UP, 0.006), 0.019, Mat.of(0x7A5632).as(Mat.Grain.TIMBER));
+                }
+            }
+            for (int k = -2; k <= 2; k++) {
+                double end = length * (0.74 - 0.10 * Math.abs(k));
+                r.box(local(left, fwd, k * width * 0.17, 0.035, 0), left.mul(width * 0.078), V.UP.mul(0.010), fwd.mul(end), Mat.of(0x8A6440).as(Mat.Grain.TIMBER).shade(0.80 + 0.26 * hash(k + 3, 7, 301)));
+            }
+            for (int k = 0; k < 4; k++) {
+                hoop(r, local(left, fwd, 0, 0.075 + 0.022 * k, length * 0.70), left.mul(0.095 - 0.012 * k), fwd.mul(0.095 - 0.012 * k), 0.013, 14, ROPE.shade(0.86 + 0.07 * k));
+            }
+        }
         // Rims along both sheers, and the stem and stern posts.
         for (int i = 0; i < nz; i++) {
             for (int side : new int[]{0, nt}) {
                 V a = outer[i][side], b = outer[i + 1][side];
                 if (!front || near(a, b, b)) {
                     r.capsule(a, b, 0.035, GUNWALE);
+                    r.capsule(a.add(V.UP, 0.026), b.add(V.UP, 0.026), 0.016, Mat.of(0x8E683E).as(Mat.Grain.TIMBER));
+                }
+            }
+        }
+        // Thole pins for the oars, with a strop of hide.
+        for (int e = -1; e <= 1; e += 2) {
+            for (double pin : new double[]{0.24, 0.35}) {
+                double z = pin * length / BOAT_HALF_LENGTH, u = z / length, half = width * Math.pow(1 - Math.pow(Math.abs(u), 1.7), 0.65);
+                V foot = local(left, fwd, e * half, 0.40 + 0.12 * u * u, z);
+                if (!front || near(foot, foot, foot)) {
+                    r.capsule(foot, foot.add(V.UP, 0.095), 0.014, 0.011, Mat.of(0xC0A070));
+                    hoop(r, foot.add(V.UP, 0.055), left.mul(0.017), fwd.mul(0.017), 0.007, 8, TAR);
                 }
             }
         }
         if (!front) {
             V stem = local(left, fwd, 0, 0.55, length * 1.02);
             r.capsule(local(left, fwd, 0, 0.1, length * 0.98), stem, 0.04, GUNWALE);
+            r.capsule(stem, stem.add(V.UP, 0.075).add(fwd, 0.035), 0.040, 0.030, GUNWALE);
+            hoop(r, stem.add(fwd, 0.035).add(V.UP, -0.06), V.UP.mul(0.036), left.mul(0.036), 0.010, 12, IRONWORK);
+            r.capsule(local(left, fwd, 0, 0.1, -length * 0.98), local(left, fwd, 0, 0.56, -length * 1.01), 0.036, GUNWALE);
             // Two thwarts: the rower's bench amidships and one aft.
             for (double tz : thwarts) {
                 double half = width * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(tz / length), 2.6)), 0.65);
                 r.box(local(left, fwd, 0, 0.26, tz), left.mul(half - 0.04), V.UP.mul(0.025), fwd.mul(0.09), THWART);
+                r.box(local(left, fwd, 0, 0.292, tz - 0.075), left.mul(half - 0.05), V.UP.mul(0.006), fwd.mul(0.010), THWART.shade(0.62));
             }
         }
     }
 
-    private static final Mat TAR = Mat.of(0x35281C), CORK = Mat.of(0xB88A50), MESH = Mat.of(0x9A8862);
+    private static final Mat TAR = Mat.of(0x35281C), CORK = Mat.of(0xB88A50).as(Mat.Grain.HIDE), MESH = Mat.of(0x9A8862).as(Mat.Grain.WOVEN);
 
     /**
      * Nobody's just now: the oars laid in along the benches, a net dropped
@@ -3366,7 +3491,7 @@ public final class Structures {
         r.capsule(stake.add(V.UP, -0.03).add(left, -0.05), stake.add(V.UP, 0.03).add(left, 0.05), 0.030, ROPE);
     }
 
-    private static final Mat OAR = Mat.of(0xA07A4C);
+    private static final Mat OAR = Mat.of(0xA07A4C).as(Mat.Grain.TIMBER);
 
     /** Drawn up for repair or for the winter: keel to the sky across two logs, tarred along the seams, the oars leaned on it. */
     public static void hauled(Raster r, int direction) {
@@ -3394,6 +3519,10 @@ public final class Structures {
             for (int side : new int[]{0, nt}) {
                 r.capsule(at[i][side], at[i + 1][side], 0.035, GUNWALE);
             }
+            for (int seam : new int[]{1, 2, 4, nt - 4, nt - 2, nt - 1}) {
+                r.capsule(at[i][seam].add(n[i][seam], -0.004), at[i + 1][seam].add(n[i + 1][seam], -0.004), 0.008, Mat.of(0x2E2014));
+                r.sphere(at[i][seam].lerp(at[i + 1][seam], 0.5).add(n[i][seam], 0.004).add(V.UP, 0.020), 0.0085, Mat.metal(0x8A8478));
+            }
             // Two seams payed with tar.
             for (int seam : new int[]{3, nt - 3}) {
                 r.capsule(at[i][seam].add(n[i][seam], -0.004), at[i + 1][seam].add(n[i + 1][seam], -0.004), 0.012, TAR);
@@ -3412,6 +3541,18 @@ public final class Structures {
             r.capsule(foot, head, 0.022, OAR);
             V d = foot.sub(head).norm();
             r.ellipsoid(foot.add(d, -0.20), left.mul(0.03).add(V.UP, 0.052), V.UP.mul(0.012).add(left, -0.008), d.mul(0.23), OAR);
+        }
+        // A plank let in new, the mallet and the caulking iron by it, curls of shavings.
+        for (int i = 6; i < 12; i++) {
+            r.triangle(at[i][nt - 5].add(n[i][nt - 5], 0.006), at[i + 1][nt - 5].add(n[i + 1][nt - 5], 0.006), at[i + 1][nt - 4].add(n[i + 1][nt - 4], 0.006), n[i][nt - 5], n[i + 1][nt - 5], n[i + 1][nt - 4], Mat.of(0xD0A468));
+            r.triangle(at[i][nt - 5].add(n[i][nt - 5], 0.006), at[i + 1][nt - 4].add(n[i + 1][nt - 4], 0.006), at[i][nt - 4].add(n[i][nt - 4], 0.006), n[i][nt - 5], n[i + 1][nt - 4], n[i][nt - 4], Mat.of(0xD0A468));
+        }
+        r.capsule(local(left, fwd, -0.70, 0.045, -0.34), local(left, fwd, -0.86, 0.045, -0.52), 0.016, POLE);
+        r.capsule(local(left, fwd, -0.74, 0.050, -0.29), local(left, fwd, -0.64, 0.050, -0.37), 0.040, BEAM);
+        r.capsule(local(left, fwd, -0.92, 0.030, -0.28), local(left, fwd, -0.84, 0.030, -0.16), 0.012, 0.018, IRONWORK);
+        for (int i = 0; i < 12; i++) {
+            double x = -0.58 - 0.34 * hash(i, 1, 303), z = -0.75 + 0.60 * hash(i, 2, 303);
+            hoop(r, local(left, fwd, x, 0.025, z), left.mul(0.022), V.UP.mul(0.018), 0.006, 7, Mat.of(0xE0BE84));
         }
         // The tar pot, left standing.
         r.ellipsoid(local(left, fwd, -0.86, 0.12, 0.10), left.mul(0.12), V.UP.mul(0.12), fwd.mul(0.12), Mat.of(0x34302E));
@@ -3734,15 +3875,33 @@ public final class Structures {
     public static void ladder(Raster r, int direction) {
         r.ink = 0.5;
         V f = View.facing(direction), l = V.UP.cross(f).norm();
-        Mat pole = Mat.of(0xA07C4C), rung = Mat.of(0x86643A);
-        V top = f.mul(1.42).add(V.UP, 3.05);
+        Mat pole = Mat.of(0xA07C4C).as(Mat.Grain.TIMBER), rung = Mat.of(0x86643A).as(Mat.Grain.TIMBER);
+        V top = f.mul(1.42).add(V.UP, 3.05), up = top.norm(), out = l.cross(up).norm();
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(l.mul(e * 0.30), top.add(l, e * 0.24), 0.050, 0.042, pole);
+            V foot = l.mul(e * 0.30), head = top.add(l, e * 0.24);
+            r.capsule(foot, head, 0.050, 0.042, pole);
+            // Knots where the branches were, an iron spike below, a hook above to hold on the wall.
+            for (int k = 0; k < 6; k++) {
+                r.ellipsoid(foot.lerp(head, 0.08 + 0.15 * k + 0.05 * hash(k, e, 305)).add(out, 0.040 * (k % 2 == 0 ? 1 : -1)).add(l, 0.012 * e), l.mul(0.016), up.mul(0.022), out.mul(0.012), Mat.of(0x5A3E22));
+            }
+            r.capsule(foot.add(up, 0.10), foot.add(V.UP, 0.01), 0.056, 0.020, IRONWORK);
+            V bend = head.add(f, 0.13).add(V.UP, 0.09);
+            r.capsule(head.add(up, -0.12), head.add(up, 0.03), 0.050, IRONWORK);
+            r.capsule(head, bend, 0.024, 0.020, IRONWORK);
+            r.capsule(bend, bend.add(f, 0.04).add(V.UP, -0.16), 0.020, 0.006, IRONWORK);
         }
-        for (int i = 1; i < 9; i++) {
-            V mid = top.mul(i / 9.0);
-            double w = 0.31 - 0.06 * i / 9.0;
-            r.capsule(mid.add(l, -w), mid.add(l, w), 0.032, rung);
+        for (int i = 1; i < 11; i++) {
+            V mid = top.mul(i / 11.0);
+            double w = 0.31 - 0.06 * i / 11.0, tilt = 0.02 * (hash(i, 1, 307) - 0.5);
+            V a = mid.add(l, -w - 0.045).add(up, tilt), b = mid.add(l, w + 0.045).add(up, -tilt);
+            r.capsule(a, b, 0.029, 0.026, rung.shade(0.86 + 0.30 * hash(i, 2, 307)));
+            for (int e = -1; e <= 1; e += 2) {
+                V at = mid.add(l, e * w).add(up, -e * tilt);
+                // Lashed crosswise.
+                r.capsule(at.add(up, 0.050).add(l, -0.045).add(out, 0.040), at.add(up, -0.050).add(l, 0.045).add(out, 0.040), 0.013, ROPE);
+                r.capsule(at.add(up, 0.050).add(l, 0.045).add(out, 0.040), at.add(up, -0.050).add(l, -0.045).add(out, 0.040), 0.013, ROPE);
+                hoop(r, at.add(l, -e * 0.045), up.mul(0.036), out.mul(0.036), 0.011, 10, ROPE.shade(0.85));
+            }
         }
     }
 
@@ -3761,24 +3920,32 @@ public final class Structures {
         // Drawn slowly back, let go, and home at two thirds.
         double swing = rolling ? 0 : t < 0.45 ? -0.62 * Math.sin(t / 0.45 * Math.PI / 2)
                 : t < 0.66 ? -0.62 + 1.12 * Math.pow((t - 0.45) / 0.21, 1.6) : 0.50 * (1 - (t - 0.66) / 0.34);
-        Mat beam = Mat.of(0x6E4E30), hide = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            double k = 0.88 + 0.12 * Math.sin(x * 3.1 + y * 2.2) * Math.sin(z * 2.7 - y * 1.3);
-            double patch = Math.sin(x * 1.7 + 2) * Math.sin(z * 1.9 + 1) > 0.1 ? 1 : 0.80;
-            out[0] = 0.56 * k * patch;
-            out[1] = 0.41 * k * patch;
-            out[2] = 0.27 * k * patch;
-        });
+        Mat beam = Mat.of(0x6E4E30).as(Mat.Grain.TIMBER), iron = Mat.metal(0x62666C);
+        int[] skins = {0x7C5C3A, 0x6A4A2E, 0x886A48, 0x5C422C};
         double turn = rolling ? frame / (double) RAM_ROLL : 0;
         for (int e = -1; e <= 1; e += 2) {
             for (int k = -1; k <= 1; k += 2) {
                 V hub = local(l, f, e * 0.98, 0.42, k * 1.05);
-                r.ellipsoid(hub, l.mul(0.09), V.UP.mul(0.42), f.mul(0.42), beam.shade(1.15));
-                r.ellipsoid(hub.add(l, e * 0.05), l.mul(0.08), V.UP.mul(0.13), f.mul(0.13), Mat.of(0x3A3430));
-                for (int q = 0; q < 2; q++) {
-                    double a = (turn + q) * Math.PI / 2 + 0.4;
-                    V arm = V.UP.mul(Math.cos(a) * 0.36).add(f, Math.sin(a) * 0.36);
-                    r.capsule(hub.add(l, e * 0.08).sub(arm), hub.add(l, e * 0.08).add(arm), 0.045, beam.shade(0.7));
+                // Three planks pegged together and sawn round, an iron tyre nailed on.
+                r.ellipsoid(hub, l.mul(0.075), V.UP.mul(0.40), f.mul(0.40), beam.shade(1.12));
+                V face = hub.add(l, e * 0.072);
+                hoop(r, hub, V.UP.mul(0.395), f.mul(0.395), 0.034, 26, iron);
+                for (int q = 0; q < 8; q++) {
+                    double a = (turn + q * 0.5) * Math.PI / 2;
+                    r.sphere(hub.add(V.UP, Math.cos(a) * 0.395).add(f, Math.sin(a) * 0.395).add(l, e * 0.034), 0.018, Mat.metal(0x9A9EA4));
                 }
+                double a0 = turn * Math.PI / 2 + 0.4;
+                V grain = V.UP.mul(Math.cos(a0)).add(f, Math.sin(a0)), cross = V.UP.mul(-Math.sin(a0)).add(f, Math.cos(a0));
+                for (int q = -1; q <= 1; q += 2) {
+                    r.capsule(face.add(cross, q * 0.135).add(grain, -0.34).add(l, -e * 0.014), face.add(cross, q * 0.135).add(grain, 0.34).add(l, -e * 0.014), 0.010, DARK);
+                    r.capsule(face.add(grain, q * 0.19).add(cross, -0.27), face.add(grain, q * 0.19).add(cross, 0.27), 0.034, beam.shade(0.74));
+                    for (int n = -1; n <= 1; n += 2) {
+                        r.sphere(face.add(grain, q * 0.19).add(cross, n * 0.20).add(l, e * 0.030), 0.017, PEG);
+                    }
+                }
+                r.capsule(hub, hub.add(l, e * 0.13), 0.095, 0.075, beam.shade(0.85));
+                hoop(r, hub.add(l, e * 0.10), V.UP.mul(0.088), f.mul(0.088), 0.014, 14, iron);
+                r.capsule(hub.add(l, e * 0.16).add(V.UP, 0.05), hub.add(l, e * 0.16).add(V.UP, -0.05), 0.013, iron);
                 r.capsule(local(l, f, e * 0.82, 0.5, k * 1.25), local(l, f, e * 0.74, 1.75, k * 1.20), 0.075, beam);
                 // Feet, stepping as it rolls and braced as it strikes.
                 double step = rolling ? 0.22 * Math.sin((turn + (e * k + 1) / 4.0) * Math.PI * 2) : 0.14 * k;
@@ -3786,23 +3953,91 @@ public final class Structures {
                 r.capsule(local(l, f, e * 0.45, 0.07, k * 0.5 + step), local(l, f, e * 0.45, 0.06, k * 0.5 + step + 0.22), 0.075, Mat.of(0x2E2620));
             }
             r.capsule(local(l, f, e * 0.84, 0.50, -1.45), local(l, f, e * 0.84, 0.50, 1.45), 0.085, beam);
+            // Plates and rafters, a brace in each bay, lashings where they cross.
+            r.capsule(local(l, f, e * 0.74, 1.74, -1.42), local(l, f, e * 0.74, 1.74, 1.42), 0.062, beam);
+            for (int k = -1; k <= 1; k += 2) {
+                r.capsule(local(l, f, e * 0.82, 0.56, k * 0.40), local(l, f, e * 0.76, 1.62, k * 1.16), 0.046, beam.shade(0.90));
+                r.capsule(local(l, f, 0, 2.50, k * 1.50), local(l, f, e * 1.12, 1.36, k * 1.50), 0.050, beam);
+                for (int q = 0; q < 3; q++) {
+                    hoop(r, local(l, f, e * 0.75, 1.66 + 0.045 * q, k * 1.20), l.mul(0.088), f.mul(0.088), 0.016, 12, ROPE.shade(0.84 + 0.08 * q));
+                }
+            }
         }
-        for (int i = 0; i < 6; i++) {
-            double z0 = -1.55 + i * 3.1 / 6, z1 = z0 + 3.1 / 6 + 0.02;
-            for (int e = -1; e <= 1; e += 2) {
-                double sag = 0.05 * (i % 2);
-                V a0 = local(l, f, 0, 2.55, z0), a1 = local(l, f, 0, 2.55, z1);
-                V b0 = local(l, f, e * 1.18, 1.38 - sag, z0), b1 = local(l, f, e * 1.18, 1.38 - sag, z1);
-                r.quad(a0, a1, b1, b0, i % 2 == 0 ? hide : hide.shade(0.9));
+        // Raw hides over it in two rows, lapping, hair on some, ragged along the foot, sewn with thongs.
+        for (int e = -1; e <= 1; e += 2) {
+            for (int row = 0; row < 2; row++) {
+                int n = 5 + row;
+                for (int i = 0; i < n; i++) {
+                    double z0 = -1.60 + i * 3.2 / n - 0.03, z1 = z0 + 3.2 / n + 0.07;
+                    int salt = i * 7 + row * 31 + e * 3 + 40;
+                    Mat m = Mat.of(skins[(int) (hash(salt, 1, 309) * 3.99)]).as(hash(salt, 2, 309) > 0.45 ? Mat.Grain.HIDE : Mat.Grain.SHAG).shade(0.88 + 0.22 * hash(salt, 3, 309));
+                    double top = row == 0 ? 0.40 : -0.02, low = row == 0 ? 1.0 : 0.56, lift = row == 0 ? 0.0 : 0.028;
+                    int cuts = 6;
+                    V last = null, lastTop = null;
+                    for (int c = 0; c <= cuts; c++) {
+                        double z = z0 + (z1 - z0) * c / cuts, end = low + (row == 0 ? 0.05 : 0.03) * (hash(salt, c, 311) - 0.4);
+                        double belly = 0.030 * Math.sin(Math.PI * c / cuts);
+                        V a = eave(l, f, e, top, z, lift + belly * 0.4), b = eave(l, f, e, end, z, lift + belly);
+                        if (last != null) {
+                            r.quad(lastTop, a, b, last, m);
+                            r.capsule(last, b, 0.013, m.shade(0.66));
+                        }
+                        last = b;
+                        lastTop = a;
+                    }
+                    for (int c = 0; c < 4; c++) {
+                        double q = top + (low - top) * (0.18 + 0.22 * c);
+                        r.capsule(eave(l, f, e, q, z0 - 0.025, lift + 0.022), eave(l, f, e, q + 0.05, z0 + 0.055, lift + 0.022), 0.009, Mat.of(0xD8C8A0));
+                    }
+                }
             }
         }
         r.capsule(local(l, f, 0, 2.57, -1.62), local(l, f, 0, 2.57, 1.62), 0.06, beam);
         double y = 0.98 + 0.10 * swing * swing;
-        r.capsule(local(l, f, 0, y, -1.7 + swing), local(l, f, 0, y, 2.0 + swing), 0.21, 0.19, Mat.of(0x7A5A3A));
-        r.capsule(local(l, f, 0, y, 1.80 + swing), local(l, f, 0, y, 2.18 + swing), 0.24, 0.17, Mat.metal(0x5A5E64));
-        for (int k = -1; k <= 1; k += 2) {
-            r.capsule(local(l, f, 0, 2.45, k * 0.95), local(l, f, 0, y + 0.2, k * 0.95 + swing), 0.028, ROPE);
+        // The trunk, hooped, with loops of rope to swing it by; and on the end of it a ram's head cast in iron.
+        r.capsule(local(l, f, 0, y, -1.7 + swing), local(l, f, 0, y, 1.95 + swing), 0.20, 0.185, Mat.of(0x7A5A3A).as(Mat.Grain.TIMBER));
+        r.ellipsoid(local(l, f, 0, y, -1.885 + swing), l.mul(0.165), V.UP.mul(0.165), f.mul(0.030), Mat.of(0xC89C64));
+        for (double q : new double[]{0.055, 0.105, 0.145}) {
+            hoop(r, local(l, f, 0, y, -1.912 + swing), l.mul(q), V.UP.mul(q), 0.007, 14, Mat.of(0x8E6A3E));
         }
+        for (double z : new double[]{-1.35, -0.45, 0.45, 1.35, 1.68}) {
+            for (int q = 0; q < 2; q++) {
+                hoop(r, local(l, f, 0, y, z + swing + 0.045 * q), l.mul(0.200), V.UP.mul(0.200), 0.016, 18, iron);
+            }
+        }
+        V skull = local(l, f, 0, y, 2.02 + swing);
+        r.capsule(local(l, f, 0, y, 1.80 + swing), skull, 0.215, 0.205, iron);
+        r.capsule(skull.add(V.UP, 0.02), skull.add(f, 0.20).add(V.UP, -0.07), 0.175, 0.120, iron);
+        for (int e = -1; e <= 1; e += 2) {
+            // Horns curled round once.
+            V prev = null;
+            for (int q = 0; q <= 12; q++) {
+                double a = 1.9 - q * 0.50, rad = 0.165 - 0.007 * q;
+                V at = skull.add(l, e * (0.155 + 0.011 * q)).add(V.UP, 0.055 + Math.sin(a) * rad).add(f, -0.03 + Math.cos(a) * rad);
+                if (prev != null) {
+                    r.capsule(prev, at, 0.056 - 0.0036 * q, 0.053 - 0.0036 * q, q % 2 == 0 ? iron.shade(1.15) : iron.shade(0.80));
+                }
+                prev = at;
+            }
+            r.sphere(skull.add(l, e * 0.105).add(f, 0.135).add(V.UP, 0.055), 0.026, DARK);
+            r.sphere(skull.add(l, e * 0.045).add(f, 0.315).add(V.UP, -0.075), 0.016, DARK);
+        }
+        for (int k = -1; k <= 1; k += 2) {
+            V hung = local(l, f, 0, y, k * 0.95 + swing);
+            for (int q = 0; q < 3; q++) {
+                hoop(r, hung.add(f, -0.045 + 0.045 * q), l.mul(0.212), V.UP.mul(0.212), 0.020, 18, ROPE.shade(0.86 + 0.07 * q));
+            }
+            for (int e = -1; e <= 1; e += 2) {
+                r.capsule(local(l, f, e * 0.05, 2.45, k * 0.95), hung.add(l, e * 0.13).add(V.UP, 0.17), 0.022, ROPE);
+                r.capsule(hung.add(l, e * 0.21).add(f, -0.22), hung.add(l, e * 0.30).add(f, -0.22).add(V.UP, -0.10), 0.016, ROPE);
+            }
+            r.sphere(local(l, f, 0, 2.44, k * 0.95), 0.060, ROPE);
+        }
+    }
+
+    /** A point on the roof of the ram: q down its slope from the ridge, lifted off it by {@code lift}. */
+    private static V eave(V l, V f, int e, double q, double z, double lift) {
+        return local(l, f, e * (1.18 * q + lift * 0.7), 2.56 - 1.20 * q + lift, z);
     }
 
     // ------------------------------------------------- what is left behind

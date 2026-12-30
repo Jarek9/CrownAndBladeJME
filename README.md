@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update173** (2026-12-30)
+Ostatnia aktualizacja: **update174** (2026-12-30)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Ptaki, łodzie, taran i sztandary (update174)**
+
+- **Ptaki** (`Animals.plumage`, `feather`, `fan`): skrzydła i ogony z osobnych piór: lotki dłoni, lotki ramienia i pokrywy. Orzeł ma rozstawione palce lotek, hak dzioba i szpony, mewa czarne końce skrzydeł i czerwoną plamkę na dziobie, kaczor lusterko z białą obwódką i zakręcone pióra ogona. Szpaki, wrony i gołębie mają oczy, palce i złożone skrzydła.
+- **Ryba**: łuski, plamki, skrzela i promienie w płetwach.
+- **Sztandar** (`Structures.banner`, `flying`): gęstsza tkanina z drobną falą, złota lamówka, frędzle, miecz i korona haftowane po obu stronach, kółka na drzewcu i sznur z chwostami. Pole nadal ma kolor lorda.
+- **Łodzie i barka** (`boat`): klepki na zakładkę z nitami, wręgi, deski na dnie, dulki, zwój liny. Łódź na brzegu ma wstawioną nową klepkę, młotek i wióry.
+- **Taran** (`ram`): dach z zachodzących na siebie skór zszytych rzemieniem, koła z desek z obręczą, zastrzały i oploty, a na końcu belki żelazna głowa barana.
+- **Drabina** (`ladder`): wiązane szczeble, sęki, żelazne haki i kolce.
+- **Stos sygnałowy** (`beacon`): łupane kamienie, popiół, słup ze szczeblami i żelaznym koszem, chrust z gałązek, beczka smoły.
 
 **Szybsze wypiekanie (update173)**
 
@@ -979,7 +989,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update170 | Drzewa z osobnych liści w sześciu gatunkach, kora, konary i podszyt, dokładniejsze zboże, rzepa i len. |
 | update171 | Dokładne domy rzemiosł, namioty, palisada i brama, wozy, studnia, pomnik, kramy, młyn, kamienny krąg i fort. |
 | update172 | Szczegółowy teren: źdźbła, kamyki, bruk, ściółka, skały i otoczaki na brzegach; głazy i kopalnia od nowa. |
-| **update173** | Pierwsze wypiekanie grafiki około 2,5 raza szybsze. |
+| update173 | Pierwsze wypiekanie grafiki około 2,5 raza szybsze. |
+| **update174** | Ptaki z osobnych piór, haftowane sztandary, dokładne łodzie, taran, drabiny i stos sygnałowy. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1091,9 +1102,8 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Reszta modeli**: ptaki, łodzie, taran, drabiny, sztandary, stos sygnałowy.
-2. **Animacja**: płynność ruchu ludzi i zwierząt.
-3. **Dźwięk**: odgłosy pasujące do nowych szczegółów.
+1. **Animacja**: płynność ruchu ludzi i zwierząt.
+2. **Dźwięk**: odgłosy pasujące do nowych szczegółów.
 
 ---
 

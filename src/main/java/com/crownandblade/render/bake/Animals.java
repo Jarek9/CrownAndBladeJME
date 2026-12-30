@@ -1370,7 +1370,12 @@ public final class Animals {
         // Dark back, silver flank, pale belly, and a glint of scales.
         double up = Math.max(-1, Math.min(1, ny));
         double k = 0.5 + 0.5 * up;
-        double scale = 0.94 + 0.10 * Math.sin((x - z) * 46) * Math.sin(y * 60);
+        double row = Math.floor(y / 0.022), a = (x - z) / 0.040 + ((long) row & 1) * 0.5, u = a - Math.floor(a) - 0.5, v = y / 0.022 - row - 0.5;
+        double scale = u * u + v * v > 0.20 ? 0.82 : 1.06 + 0.10 * v;
+        // Spots along the back, like a trout's.
+        if (up > 0.05 && Math.sin((x - z) * 61 + y * 40) * Math.sin(y * 97 - (x - z) * 17) > 0.80) {
+            scale *= 0.55;
+        }
         out[0] = (0.86 - 0.58 * k) * scale;
         out[1] = (0.90 - 0.48 * k) * scale;
         out[2] = (0.95 - 0.38 * k) * scale;
@@ -1388,7 +1393,7 @@ public final class Animals {
         V side = V.UP.cross(fwd).norm();
         double ph = frame / (double) FISH_FRAMES * 2 * Math.PI;
         // Built of rings along a spine that bends more toward the tail.
-        int rings = 12, round = 10;
+        int rings = 26, round = 18;
         V[][] p = new V[rings + 1][round + 1], n = new V[rings + 1][round + 1];
         V tail = V.ZERO;
         for (int i = 0; i <= rings; i++) {
@@ -1417,7 +1422,25 @@ public final class Animals {
         r.triangle(root, tail.add(sweep).add(V.UP, -0.15), tail.add(sweep.mul(0.55)), lit, lit, lit, FISH_FIN);
         r.triangle(fwd.mul(0.10).add(V.UP, 0.15), fwd.mul(-0.10).add(V.UP, 0.27), fwd.mul(-0.16).add(V.UP, 0.12),
                 lit, lit, lit, FISH_FIN);
+        // Rays in the fins, the gill, a fin at the breast and one under the belly.
+        for (int i = 0; i < 6; i++) {
+            double u = i / 5.0;
+            r.capsule(root, tail.add(sweep).add(V.UP, 0.165 - 0.315 * u).lerp(tail.add(sweep.mul(0.55)), 0.5 - Math.abs(u - 0.5)), 0.007, 0.003, FISH_FIN.shade(0.72));
+            r.capsule(fwd.mul(0.09 - 0.24 * u).add(V.UP, 0.145), fwd.mul(-0.09 - 0.06 * u).add(V.UP, 0.262 - 0.13 * u), 0.006, 0.003, FISH_FIN.shade(0.72));
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            for (int i = 0; i < 6; i++) {
+                double a = -1.1 + 0.44 * i, b = a + 0.44;
+                r.capsule(fwd.mul(0.235 - 0.045 * Math.cos(a)).add(V.UP, 0.095 * Math.sin(a)).add(side, e * (0.082 - 0.03 * Math.abs(a))),
+                        fwd.mul(0.235 - 0.045 * Math.cos(b)).add(V.UP, 0.095 * Math.sin(b)).add(side, e * (0.082 - 0.03 * Math.abs(b))), 0.007, FISH_FIN.shade(0.6));
+            }
+            r.triangle(fwd.mul(0.17).add(V.UP, -0.03).add(side, e * 0.095), fwd.mul(0.02).add(V.UP, -0.02).add(side, e * 0.15), fwd.mul(0.04).add(V.UP, -0.10).add(side, e * 0.13), lit, lit, lit, FISH_FIN);
+        }
+        r.triangle(fwd.mul(-0.06).add(V.UP, -0.14), fwd.mul(-0.20).add(V.UP, -0.22), fwd.mul(-0.20).add(V.UP, -0.10), lit, lit, lit, FISH_FIN);
+        r.capsule(fwd.mul(0.435).add(V.UP, -0.012), fwd.mul(0.375).add(V.UP, -0.035).add(side, 0.03), 0.007, FISH_EYE);
         V eye = fwd.mul(0.33).add(V.UP, 0.035);
+        r.sphere(eye.add(side, 0.052), 0.030, Mat.of(0xD8C070));
+        r.sphere(eye.add(side, -0.052), 0.030, Mat.of(0xD8C070));
         r.sphere(eye.add(side, 0.06), 0.022, FISH_EYE);
         r.sphere(eye.add(side, -0.06), 0.022, FISH_EYE);
         r.castShadow = true;
@@ -1431,6 +1454,94 @@ public final class Animals {
             n = n.mul(-1);
         }
         r.triangle(p0, p1, p2, n, n, n, m);
+    }
+
+    /** One feather, lying flat: a vane tapering to a rounded end, and the shaft down the middle of a large one. */
+    private static void feather(Raster r, java.util.function.Function<V, V> w, V root, V way, double len, double wide, Mat m, Mat end, double from) {
+        V d = way.norm(), across = V.of(d.z, 0, -d.x).norm().mul(wide * 0.5);
+        V a = root.add(d, len * from), b = root.add(d, len * 0.86), tip = root.add(d, len);
+        V foot = across.mul(0.55);
+        blade(r, w, root.add(foot), a.add(across), a.sub(across), m);
+        blade(r, w, root.add(foot), a.sub(across), root.sub(foot), m);
+        blade(r, w, a.add(across), b.add(across.mul(0.92)), b.sub(across.mul(0.92)), end);
+        blade(r, w, a.add(across), b.sub(across.mul(0.92)), a.sub(across), end);
+        blade(r, w, b.add(across.mul(0.92)), tip.add(across.mul(0.25)), b.sub(across.mul(0.92)), end);
+        blade(r, w, tip.add(across.mul(0.25)), tip.sub(across.mul(0.25)), b.sub(across.mul(0.92)), end);
+        if (wide > 0.045) {
+            r.capsule(w.apply(root.add(V.UP, 0.003)), w.apply(b.add(V.UP, 0.003)), 0.0045, 0.002, end.shade(1.5));
+        }
+    }
+
+    /**
+     * A spread wing, feather by feather: the secondaries hang back from the
+     * arm, the primaries fan out from the hand, and shorter coverts lie over
+     * the roots of both.
+     *
+     * @param s     shoulder, then the wrist and the end of the hand, along the front edge
+     * @param chord length of the feathers at the shoulder and at the wrist
+     * @param hand  length of the longest primary
+     * @param dark  from where along a primary it is of the tip's colour; 1 for nowhere
+     * @param slit  how far the fingers stand apart, 0 closed
+     */
+    private static void plumage(Raster r, java.util.function.Function<V, V> w, V s, V wrist, V end, double chord0, double chord1, double hand,
+                                int arm, int fingers, Mat coverts, Mat flight, Mat tip, double dark, double slit) {
+        V back = V.of(0, 0, -1), out = end.sub(wrist).norm();
+        double thick = 0.09 * chord0;
+        double pitch = wrist.sub(s).len() / arm;
+        for (int i = 0; i < arm; i++) {
+            double u = (i + 0.3) / arm;
+            Mat m = flight.shade(i % 2 == 0 ? 1.0 : 0.86);
+            feather(r, w, s.lerp(wrist, u), back.add(out, 0.05 + 0.10 * u), chord0 + (chord1 - chord0) * u, pitch * 1.35, m, m, 0.5);
+        }
+        for (int i = 0; i < fingers; i++) {
+            double u = i / (double) (fingers - 1);
+            V way = back.mul(1 - u * 0.93).add(out, 0.12 + 1.05 * u * u + 0.35 * u);
+            double len = chord1 + (hand - chord1) * Math.sin(Math.PI * 0.5 * Math.min(1, u * 1.25)) * (u > 0.9 ? 0.94 : 1);
+            V root = wrist.lerp(end, 0.55 * u);
+            // Lifted at the ends by the air they press on.
+            V lift = V.of(0, 0.04 * slit * u, 0);
+            Mat m = flight.shade(i % 2 == 0 ? 0.98 : 0.84);
+            feather(r, w, root, way.add(lift), len, (hand * 0.19) * (1 - 0.35 * slit * u), m, dark < 1 ? tip.shade(i % 2 == 0 ? 1.1 : 0.9) : m, dark < 1 ? dark : 0.5);
+        }
+        for (int row = 0; row < 2; row++) {
+            int n = arm + 1 + row * 2;
+            for (int i = 0; i < n; i++) {
+                double u = (i + 0.5) / n;
+                V root = u < 0.72 ? s.lerp(wrist, u / 0.72) : wrist.lerp(end, (u - 0.72) / 0.28 * 0.45);
+                double len = (chord0 + (chord1 - chord0) * Math.min(1, u)) * (row == 0 ? 0.56 : 0.32);
+                Mat m = coverts.shade((row == 0 ? 0.94 : 1.08) * (i % 2 == 0 ? 1.03 : 0.93));
+                feather(r, w, root.add(V.of(0, 0.006 + 0.006 * row, 0.004)), back.add(out, 0.10 + 0.55 * Math.max(0, u - 0.6)), len, pitch * 1.25, m, m, 0.5);
+            }
+        }
+        // The arm itself, rounded over with small feathers.
+        r.capsule(w.apply(s), w.apply(wrist), thick, thick * 0.72, coverts.shade(1.05));
+        r.capsule(w.apply(wrist), w.apply(wrist.lerp(end, 0.62)), thick * 0.72, thick * 0.30, coverts.shade(1.02));
+    }
+
+    /** A spread tail: feathers side by side, the outer ones aslant. */
+    private static void fan(Raster r, java.util.function.Function<V, V> w, V root, double len, double half, int n, Mat m, Mat end, double from) {
+        for (int i = 0; i < n; i++) {
+            // From the outside in, so that the middle ones lie on top.
+            int k = i % 2 == 0 ? i / 2 : n - 1 - i / 2;
+            double u = 2.0 * k / (n - 1) - 1;
+            V way = V.of(Math.sin(u * half), 0, -Math.cos(u * half));
+            feather(r, w, root.add(V.of(u * len * 0.06, 0.002 * (1 - Math.abs(u)), 0)), way, len * (1 - 0.10 * Math.abs(u)), len * half * 2.5 / n + 0.010,
+                    m.shade(k % 2 == 0 ? 1.0 : 0.87), end.shade(k % 2 == 0 ? 1.0 : 0.87), from);
+        }
+    }
+
+    /** A foot: three toes before and one behind, webbed or not. */
+    private static void toes(Raster r, java.util.function.Function<V, V> w, V heel, double len, Mat m, boolean webbed) {
+        V last = null;
+        for (int t = -1; t <= 1; t++) {
+            V tip = heel.add(V.of(t * len * 0.55, -0.004, len * (1 - 0.15 * Math.abs(t))));
+            r.capsule(w.apply(heel), w.apply(tip), 0.0075, 0.005, m);
+            if (webbed && last != null) {
+                blade(r, w, heel, last.lerp(heel, 0.08), tip.lerp(heel, 0.08), m.shade(0.86));
+            }
+            last = tip;
+        }
+        r.capsule(w.apply(heel), w.apply(heel.add(V.of(0, -0.003, -len * 0.5))), 0.0065, 0.004, m);
     }
 
     /**
@@ -1464,9 +1575,13 @@ public final class Animals {
             r.sphere(w.apply(V.of(0, y + 0.02, 0.16)), 0.06 * k, body);
             r.capsule(w.apply(V.of(0, y + 0.015, 0.21)), w.apply(V.of(0, y, crow ? 0.30 : 0.27)),
                     0.022 * k, 0.006 * k, crow ? BILL_BLACK : BILL_YELLOW);
-            // Tail: a short fan behind.
-            r.ellipsoid(w.apply(V.of(0, y, -0.20)), d.apply(V.of(crow ? 0.07 : 0.05, 0, 0)),
-                    d.apply(V.of(0, 0.012, 0)), d.apply(V.of(0, 0, 0.08)), wing);
+            // A glint in the eye, a rounded brow, and the tail spread behind.
+            for (int side = -1; side <= 1; side += 2) {
+                r.sphere(w.apply(V.of(side * 0.043, y + 0.035, 0.195)), 0.013 * k, FOWL_EYE);
+                r.sphere(w.apply(V.of(side * 0.046, y + 0.040, 0.198)), 0.005 * k, Mat.of(0xE8E8E8));
+            }
+            r.ellipsoid(w.apply(V.of(0, y - 0.012, 0.075)), d.apply(V.of(0.058, 0, 0)), d.apply(V.of(0, 0.052, 0)), d.apply(V.of(0, 0, 0.085)), body.shade(dove ? 1.02 : 1.25));
+            fan(r, w, V.of(0, y + 0.006, -0.13), crow ? 0.165 : dove ? 0.155 : 0.125, crow ? 0.34 : dove ? 0.52 : 0.26, dove ? 9 : 7, wing, dove ? wing.shade(0.90) : wing, 0.6);
             for (int side = -1; side <= 1; side += 2) {
                 // Each wing a flat, swept blade in two panels, the outer one
                 // lagging the inner on the beat so the wing bends rather than
@@ -1474,19 +1589,14 @@ public final class Animals {
                 // starling's narrow and pointed.
                 double a1 = flap;
                 double a2 = flap + 0.45 * Math.sin(ph - 0.9);
-                double span1 = 0.16, span2 = crow ? 0.20 : 0.18;
+                double span1 = 0.15, span2 = crow ? 0.20 : 0.18;
                 V shoulderF = V.of(side * 0.05, y + 0.025, 0.07);
-                V shoulderB = V.of(side * 0.05, y + 0.02, -0.06);
-                V out1 = V.of(side * Math.cos(a1), Math.sin(a1), 0).mul(span1);
-                V elbowF = shoulderF.add(out1).add(V.of(0, 0, 0.0));
-                V elbowB = shoulderB.add(out1).add(V.of(0, 0, crow ? -0.02 : 0.0));
-                V out2 = V.of(side * Math.cos(a2), Math.sin(a2), 0).mul(span2);
-                V tipF = elbowF.add(out2).add(V.of(0, 0, crow ? -0.04 : -0.07));
-                V tipB = elbowB.add(out2).add(V.of(0, 0, crow ? -0.02 : -0.02));
-                blade(r, w, shoulderF, elbowF, elbowB, wing);
-                blade(r, w, shoulderF, elbowB, shoulderB, wing);
-                blade(r, w, elbowF, tipF, tipB, wing);
-                blade(r, w, elbowF, tipB, elbowB, wing);
+                V out1 = V.of(side * Math.cos(a1), Math.sin(a1), 0.12).mul(span1);
+                V wrist = shoulderF.add(out1);
+                V out2 = V.of(side * Math.cos(a2), Math.sin(a2), 0).mul(span2 * 0.62);
+                V end = wrist.add(out2).add(V.of(0, 0, crow ? -0.015 : -0.045));
+                plumage(r, w, shoulderF, wrist, end, 0.135, crow ? 0.145 : 0.125, crow ? 0.185 : 0.165, 5, crow ? 7 : 6, body.shade(crow ? 1.25 : dove ? 1.0 : 1.35),
+                        wing, wing, 1, crow ? 1 : 0.15);
             }
             r.castShadow = true;
             return;
@@ -1499,19 +1609,31 @@ public final class Animals {
         for (int side = -1; side <= 1; side += 2) {
             r.capsule(w.apply(V.of(side * 0.025, y - 0.03, 0.0)), w.apply(V.of(side * 0.03, hop, 0.02)),
                     0.008 * k, 0.006 * k, BIRD_LEG);
+            toes(r, w, V.of(side * 0.03, hop + 0.008, 0.02), 0.040, BIRD_LEG, false);
         }
         double tilt = peck ? 0.35 : 0.0;
         r.ellipsoid(w.apply(V.of(0, y + 0.03, 0)), d.apply(V.of(0.06, 0, 0)),
                 d.apply(V.of(0, 0.055, -0.02 - tilt * 0.05)), d.apply(V.of(0, -tilt * 0.04, 0.12)), body);
         for (int side = -1; side <= 1; side += 2) {
-            // Folded wings along the flanks.
-            r.ellipsoid(w.apply(V.of(side * 0.045, y + 0.04, -0.03)), d.apply(V.of(0.018, 0, 0)),
-                    d.apply(V.of(0, 0.035, 0)), d.apply(V.of(0, 0.01, 0.11)), wing);
+            // Folded wings along the flanks, the long feathers crossed over the tail.
+            r.ellipsoid(w.apply(V.of(side * 0.045, y + 0.045, 0.00)), d.apply(V.of(0.018, 0, 0)),
+                    d.apply(V.of(0, 0.032, 0)), d.apply(V.of(0, 0.01, 0.075)), body.shade(crow ? 1.3 : 1.4));
+            for (int i = 0; i < 5; i++) {
+                double u = i / 4.0;
+                r.capsule(w.apply(V.of(side * (0.058 - 0.006 * u), y + 0.060 - 0.034 * u, 0.02 - 0.02 * u)), w.apply(V.of(side * (0.014 + 0.010 * u), y + 0.062 - 0.010 * u + tilt * 0.03, -0.165 + 0.045 * u)),
+                        0.011 * k, 0.006 * k, wing.shade(i % 2 == 0 ? 1.0 : 1.35));
+            }
         }
-        r.ellipsoid(w.apply(V.of(0, y + 0.05 + tilt * 0.04, -0.15)), d.apply(V.of(0.035, 0, 0)),
-                d.apply(V.of(0, 0.01, 0)), d.apply(V.of(0, 0.02, 0.07)), wing);
+        for (int i = -2; i <= 2; i++) {
+            r.capsule(w.apply(V.of(0.008 * i, y + 0.045 + tilt * 0.02, -0.10)), w.apply(V.of(0.015 * i, y + 0.052 + tilt * 0.05, -0.215 + 0.008 * Math.abs(i))), 0.012 * k, 0.009 * k, wing.shade(i % 2 == 0 ? 1.0 : 1.3));
+        }
         V head = peck ? V.of(0, 0.07, 0.15) : V.of(0, y + 0.10, 0.11);
+        r.capsule(w.apply(V.of(0, y + 0.045, 0.075)), w.apply(head), 0.045 * k, 0.040 * k, body);
         r.sphere(w.apply(head), 0.05 * k, body);
+        for (int side = -1; side <= 1; side += 2) {
+            r.sphere(w.apply(head.add(V.of(side * 0.036, 0.012, 0.026))), 0.011 * k, FOWL_EYE);
+            r.sphere(w.apply(head.add(V.of(side * 0.040, 0.016, 0.029))), 0.0045 * k, Mat.of(0xE8E8E8));
+        }
         V bill = peck ? V.of(0, 0.015, 0.2) : head.add(V.of(0, -0.01, crow ? 0.1 : 0.08));
         r.capsule(w.apply(head.add(V.of(0, 0, 0.03))), w.apply(bill), 0.018 * k, 0.005 * k,
                 crow ? BILL_BLACK : BILL_YELLOW);
@@ -1584,6 +1706,7 @@ public final class Animals {
         if (stands) {
             for (int e = -1; e <= 1; e += 2) {
                 r.capsule(w.apply(V.of(e * 0.045, y - 0.05, 0)), w.apply(V.of(e * 0.05, 0.01, 0.02)), 0.012, 0.012, GULL_LEG);
+                toes(r, w, V.of(e * 0.05, 0.012, 0.02), 0.060, GULL_LEG, true);
             }
         }
         r.ellipsoid(w.apply(V.of(0, y + 0.03, 0)), w.apply(V.of(0.115, 0, 0)), w.apply(V.of(0, 0.105, 0.01)),
@@ -1594,13 +1717,39 @@ public final class Animals {
         for (int e = -1; e <= 1; e += 2) {
             r.ellipsoid(w.apply(V.of(e * 0.075, y + 0.075, -0.06)), w.apply(V.of(0.045, 0, 0)), w.apply(V.of(0, 0.065, 0)),
                     w.apply(V.of(0, 0.015, 0.22)), wing);
+            // Rows of coverts on the folded wing, then the long feathers over the rump.
+            for (int row = 0; row < 3; row++) {
+                for (int i = 0; i < 5; i++) {
+                    double z = 0.09 - 0.055 * i - 0.02 * row, up = y + 0.128 - 0.030 * row;
+                    r.ellipsoid(w.apply(V.of(e * (0.070 + 0.018 * row), up, z)), w.apply(V.of(0.012, 0.004, 0)), w.apply(V.of(0, 0.019, 0)), w.apply(V.of(0, 0.004, 0.036)),
+                            wing.shade((row == 2 ? 0.84 : 1.10 - 0.05 * row) * ((i + row) % 2 == 0 ? 1.05 : 0.94)));
+                }
+            }
+            for (int i = 0; i < 4; i++) {
+                double u = i / 3.0;
+                r.capsule(w.apply(V.of(e * (0.075 - 0.008 * i), y + 0.115 - 0.030 * u, -0.12)), w.apply(V.of(e * (0.016 + 0.016 * u), y + 0.118 - 0.018 * u, -0.36 + 0.05 * u)), 0.017, 0.007,
+                        gull ? GULL_TIP.shade(i % 2 == 0 ? 1 : 1.5) : wing.shade(i % 2 == 0 ? 0.78 : 0.95));
+            }
             if (gull) {
-                r.capsule(w.apply(V.of(e * 0.045, y + 0.09, -0.24)), w.apply(V.of(e * 0.02, y + 0.10, -0.37)), 0.028, 0.008, GULL_TIP);
+                for (int i = 0; i < 2; i++) {
+                    r.sphere(w.apply(V.of(e * (0.020 + 0.008 * i), y + 0.126 - 0.008 * i, -0.345 + 0.05 * i)), 0.009, GULL_WHITE);
+                }
             } else {
+                for (int k = -1; k <= 1; k += 2) {
+                    r.capsule(w.apply(V.of(e * 0.106, y + 0.070, -0.13 + k * 0.032)), w.apply(V.of(e * 0.098, y + 0.040, -0.13 + k * 0.032)), 0.008, GULL_WHITE);
+                }
                 r.sphere(w.apply(V.of(e * 0.108, y + 0.07, -0.13)), 0.030, SPECULUM);
             }
         }
         r.capsule(w.apply(V.of(0, y + 0.07, -0.22)), w.apply(V.of(0, y + 0.10, -0.34)), 0.05, 0.02, gull ? GULL_WHITE : drake ? GULL_TIP : wing);
+        fan(r, w, V.of(0, y + 0.092, -0.25), 0.115, 0.38, 7, gull ? GULL_WHITE : drake ? GULL_WHITE : wing, gull ? GULL_WHITE : drake ? GULL_WHITE : wing, 0.6);
+        if (drake) {
+            // Two black feathers curled up over the tail.
+            for (int e = -1; e <= 1; e += 2) {
+                r.capsule(w.apply(V.of(e * 0.012, y + 0.11, -0.28)), w.apply(V.of(e * 0.014, y + 0.155, -0.33)), 0.011, 0.009, GULL_TIP);
+                r.capsule(w.apply(V.of(e * 0.014, y + 0.155, -0.33)), w.apply(V.of(e * 0.014, y + 0.175, -0.29)), 0.009, 0.005, GULL_TIP);
+            }
+        }
         // The head: level, turned aside, down in the back feathers, or thrown up to cry.
         double turn = frame == FOWL_LOOKS ? 0.9 : frame == FOWL_PREENS ? 2.4 : 0;
         V neck = V.of(0, y + 0.10, 0.17);
@@ -1615,7 +1764,23 @@ public final class Animals {
         r.capsule(w.apply(at.add(look, 0.04)), w.apply(at.add(look, gull ? 0.155 : 0.17)), gull ? 0.022 : 0.030, gull ? 0.010 : 0.026, bill);
         V side = V.UP.cross(look).norm();
         for (int e = -1; e <= 1; e += 2) {
-            r.sphere(w.apply(at.add(look, 0.035).add(side, e * 0.05).add(V.UP, 0.018)), 0.013, FOWL_EYE);
+            V eye = at.add(look, 0.035).add(side, e * 0.052).add(V.UP, 0.018);
+            if (gull) {
+                r.sphere(w.apply(eye.add(side, -e * 0.004)), 0.017, Mat.of(0xE8C848));
+            } else if (!drake) {
+                r.capsule(w.apply(at.add(look, -0.04).add(side, e * 0.050).add(V.UP, 0.016)), w.apply(at.add(look, 0.06).add(side, e * 0.030).add(V.UP, 0.010)), 0.010, DUCK_WING.shade(0.6));
+            }
+            r.sphere(w.apply(eye), 0.013, FOWL_EYE);
+            r.sphere(w.apply(eye.add(V.UP, 0.005).add(side, e * 0.008)), 0.005, Mat.of(0xF0F0F0));
+            // Nostril, and the red spot under a gull's bill.
+            r.sphere(w.apply(at.add(look, 0.085).add(side, e * 0.018).add(V.UP, 0.012)), 0.006, FOWL_EYE);
+        }
+        if (gull) {
+            r.sphere(w.apply(at.add(look, 0.128).add(V.UP, -0.012)), 0.010, Mat.of(0xC03828));
+        } else {
+            // A duck's bill is flat, with a dark nail at its end.
+            r.ellipsoid(w.apply(at.add(look, 0.145)), w.apply(side.mul(0.036)), w.apply(V.UP.mul(0.012)), w.apply(look.mul(0.040)), bill);
+            r.sphere(w.apply(at.add(look, 0.182)), 0.009, FOWL_EYE);
         }
         r.castShadow = true;
     }
@@ -1635,10 +1800,34 @@ public final class Animals {
         r.sphere(w.apply(V.of(0, y + 0.02, reach)), 0.055 * big, head);
         r.capsule(w.apply(V.of(0, y + 0.015, reach + 0.04 * big)), w.apply(V.of(0, y - (eagle ? 0.03 : 0), reach + 0.12 * big)),
                 0.022 * big, 0.010 * big, bill);
+        V throat = V.of(0, y - 0.012 * big, 0.075 * big);
+        r.ellipsoid(w.apply(throat), w.apply(V.of(0.072 * big, 0, 0)), w.apply(V.of(0, 0.066 * big, 0)), w.apply(V.of(0, 0, 0.13 * big)), kind == Fowl.DRAKE ? DRAKE_BREAST : body.shade(gull ? 1.0 : 1.12));
+        if (kind == Fowl.DRAKE) {
+            r.capsule(w.apply(V.of(0, y + 0.012, 0.215)), w.apply(V.of(0, y + 0.014, 0.235)), 0.054, GULL_WHITE);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            V eye = V.of(e * 0.042 * big, y + 0.02 + 0.018 * big, reach + 0.028 * big);
+            r.sphere(w.apply(eye), 0.012 * big, FOWL_EYE);
+            r.sphere(w.apply(eye.add(V.of(e * 0.004, 0.005, 0.002))), 0.005 * big, Mat.of(eagle ? 0xF0C040 : 0xF0F0F0));
+            // Feet tucked back under the tail; an eagle's talons in their feathered hose.
+            r.capsule(w.apply(V.of(e * 0.030 * big, y - 0.055 * big, -0.08 * big)), w.apply(V.of(e * 0.034 * big, y - 0.058 * big, -0.19 * big)), 0.020 * big, 0.011 * big, eagle ? EAGLE_BROWN : gull ? GULL_LEG : BILL_YELLOW);
+            if (eagle) {
+                toes(r, w, V.of(e * 0.053, y - 0.090, -0.295), -0.055, EAGLE_BILL, false);
+            }
+        }
+        if (eagle) {
+            // The hook of the bill, and the hackles on the nape.
+            r.capsule(w.apply(V.of(0, y - 0.03, reach + 0.185)), w.apply(V.of(0, y - 0.062, reach + 0.180)), 0.014, 0.004, EAGLE_TIP);
+            for (int i = 0; i < 9; i++) {
+                double a = (i - 4) * 0.32;
+                r.capsule(w.apply(V.of(0.070 * Math.sin(a), y + 0.02 + 0.075 * Math.cos(a), reach - 0.02)), w.apply(V.of(0.085 * Math.sin(a), y + 0.015 + 0.085 * Math.cos(a), reach - 0.13)), 0.018, 0.007, EAGLE_NAPE.shade(i % 2 == 0 ? 1.1 : 0.85));
+            }
+        }
         // The tail, a fan; an eagle's broad and long.
         double fan = eagle ? 0.17 : gull ? 0.09 : 0.06, back = eagle ? 0.62 : 0.36;
         V root = V.of(0, y, -0.18 * big);
-        blade(r, w, root, V.of(-fan, y, -back), V.of(fan, y, -back), eagle ? EAGLE_TIP : gull ? GULL_WHITE : wing);
+        double tail = back - 0.18 * big + 0.03;
+        fan(r, w, root.add(V.of(0, 0, 0.03)), tail, Math.atan2(fan, tail), eagle ? 11 : 9, eagle ? EAGLE_WING : gull ? GULL_WHITE : wing, eagle ? EAGLE_TIP : gull ? GULL_WHITE : wing, eagle ? 0.62 : 0.6);
         for (int e = -1; e <= 1; e += 2) {
             double a1, a2;
             if (beats) {
@@ -1653,28 +1842,26 @@ public final class Animals {
             a2 += e * lean;
             double span1 = kind.reach() * (gull ? 0.40 : 0.48), span2 = kind.reach() * (gull ? 0.52 : 0.44);
             double chord = eagle ? 0.40 : gull ? 0.17 : 0.18, sweep = gull ? 0.10 : 0.03;
-            V sf = V.of(e * 0.05 * big, y + 0.03, chord * 0.55), sb = V.of(e * 0.05 * big, y + 0.02, -chord * 0.45);
+            V sf = V.of(e * 0.05 * big, y + 0.03, chord * 0.55);
             V in = V.of(e * Math.cos(a1), Math.sin(a1), 0).mul(span1), out = V.of(e * Math.cos(a2), Math.sin(a2), 0).mul(span2);
-            V ef = sf.add(in).add(V.of(0, 0, gull ? 0.05 : 0.01)), eb = sb.add(in).add(V.of(0, 0, gull ? 0.03 : 0));
-            V tf = ef.add(out).add(V.of(0, 0, -sweep * 1.7)), tb = eb.add(out).add(V.of(0, 0, gull ? -0.10 : 0.02));
-            // The outer hand: dark at the end in gulls and eagles.
-            double dark = gull ? 0.66 : eagle ? 0.45 : 1;
-            V mf = ef.lerp(tf, dark), mb = eb.lerp(tb, dark);
-            blade(r, w, sf, ef, eb, wing);
-            blade(r, w, sf, eb, sb, wing);
-            blade(r, w, ef, mf, mb, wing);
-            blade(r, w, ef, mb, eb, wing);
+            V wrist = sf.add(in).add(V.of(0, 0, gull ? 0.05 : eagle ? 0.06 : 0.02));
+            V end = wrist.add(out.mul(0.62)).add(V.of(0, 0, -sweep));
+            double hand = span2 * (eagle ? 0.72 : 0.68);
+            plumage(r, w, sf, wrist, end, chord, chord * (eagle ? 0.98 : 0.92), hand, eagle ? 11 : gull ? 9 : 7, eagle ? 9 : 8, eagle ? EAGLE_BROWN : wing.shade(1.06), wing,
+                    gull ? GULL_TIP : EAGLE_TIP, gull ? 0.55 : eagle ? 0.42 : 1, eagle ? 1 : 0.1);
+            if (!gull && !eagle) {
+                // The blue in the wing, edged with white.
+                V a = sf.lerp(wrist, 0.55).add(V.of(0, 0.016, -chord * 0.66)), b = sf.lerp(wrist, 1.0).add(V.of(0, 0.016, -chord * 0.62));
+                r.capsule(w.apply(a), w.apply(b), 0.020, SPECULUM);
+                r.capsule(w.apply(a.add(V.of(0, 0.002, -0.030))), w.apply(b.add(V.of(0, 0.002, -0.030))), 0.008, GULL_WHITE);
+                r.capsule(w.apply(a.add(V.of(0, 0.002, 0.030))), w.apply(b.add(V.of(0, 0.002, 0.030))), 0.008, GULL_WHITE);
+            }
             if (gull) {
-                blade(r, w, mf, tf, mb, GULL_TIP);
-            } else if (eagle) {
-                // Spread fingers.
-                for (int i = 0; i < 5; i++) {
-                    V a = mf.lerp(mb, i / 5.0), b = mf.lerp(mb, (i + 0.9) / 5.0);
-                    V tip = tf.lerp(tb, i / 4.0).add(V.of(0, 0.03, 0.05 - 0.05 * i));
-                    blade(r, w, a, tip, b, EAGLE_TIP);
+                // A white hem along the back of the arm.
+                for (int i = 0; i < 9; i++) {
+                    V p = sf.lerp(wrist, (i + 0.3) / 9.0);
+                    r.sphere(w.apply(p.add(V.of(0, 0.004, -chord * 0.95))), 0.013, GULL_WHITE);
                 }
-            } else {
-                blade(r, w, eb.lerp(sb, 0.6), eb, eb.lerp(ef, 0.3), SPECULUM);
             }
         }
     }
