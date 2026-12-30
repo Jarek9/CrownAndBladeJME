@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update174** (2026-12-30)
+Ostatnia aktualizacja: **update175** (2026-12-30)
 
 ---
 
@@ -456,6 +456,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Płynność ruchu (update175)**
+
+- **Szesnaście kierunków** (`View.FINE`, `View.facing`): chód, noszenie i bieg ludzi, kłus i galop jeźdźców, chód i bieg zwierząt oraz wozy mają 16 widoków dookoła zamiast 8. Pozostałe ruchy mają 8. Kierunek połówkowy to numer 0-7 z dodaną ósemką.
+- **Kurs z ruchu** (`world/Course.java`): rysowany kierunek wynika z drogi, którą postać naprawdę przeszła. Wcześniej ktoś idący 20 stopni w bok od jednego z ośmiu kierunków sunął bokiem, a na granicy dwóch kierunków obrazek migotał. To tylko rysunek: rozgrywka i zapis gry dalej używają `facing` 0-7.
+- **Więcej klatek**: chód 24 zamiast 20, bieg dzieci 18 zamiast 12, praca i ciosy 24, druga odmiana pracy 20 zamiast 16, przerwa w pracy 28, upadki 17-19, schylanie się po ładunek 17 zamiast 12, wejście na palisadę 26 zamiast 14, jeździec i zwierzęta 16-20. Trafienia, parowanie i przejścia między ruchami też mają więcej klatek.
+- **Zwierzęta** (`Posture`): schylanie głowy, skubanie, rozglądanie się i kładzenie się płyną, zamiast przeskakiwać o całą klatkę.
+- **Pamięć**: 1507 MB pamięci karty na obrazki (było 1065), plik `sprites.cache` 470 MB (było 333). Wypiekanie trwa około 7,5 minuty na 2 rdzeniach (było 5). Próg pełnej gęstości to teraz 3,6 GB pamięci Javy, czyli komputer z około 15 GB RAM.
+
 **Ptaki, łodzie, taran i sztandary (update174)**
 
 - **Ptaki** (`Animals.plumage`, `feather`, `fan`): skrzydła i ogony z osobnych piór: lotki dłoni, lotki ramienia i pokrywy. Orzeł ma rozstawione palce lotek, hak dzioba i szpony, mewa czarne końce skrzydeł i czerwoną plamkę na dziobie, kaczor lusterko z białą obwódką i zakręcone pióra ogona. Szpaki, wrony i gołębie mają oczy, palce i złożone skrzydła.
@@ -552,7 +560,7 @@ Wszystko w `Structures`.
 - **Broń**: tarcza w barwach z krzyżem, okuciem, nitami i umbem, miecz ze zbroczem i jelcem, włócznia z tuleją i liściastym grotem, łuk z owijką i rogowymi końcami, kołczan ze strzałami i paskiem.
 - **Wszyscy**: twarz z oczami, brwiami, nosem, policzkami i ustami, dłonie z palcami zaciśniętymi na tym, co trzymają.
 - **Pamięć**: 25 stron atlasu, 822 MB pamięci karty (było 262), plik `sprites.cache` 238 MB (było 89). Obrazy czekają na ułożenie spakowane (`Job.fold`), inaczej wypiekanie wymagałoby kilku gigabajtów.
-- **Słabsze komputery**: gdy Java ma mniej niż 3,3 GB (domyślnie dostaje jedną czwartą pamięci RAM), postacie mają 36 pikseli na jednostkę. Ręcznie: `-Dsprites.figures=48`, zakres 24-96.
+- **Słabsze komputery**: gdy Java ma mniej niż 3,6 GB (domyślnie dostaje jedną czwartą pamięci RAM), postacie mają 36 pikseli na jednostkę. Ręcznie: `-Dsprites.figures=48`, zakres 24-96.
 
 **Łodzie i broń pod śniegiem (update165)**
 
@@ -990,7 +998,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update171 | Dokładne domy rzemiosł, namioty, palisada i brama, wozy, studnia, pomnik, kramy, młyn, kamienny krąg i fort. |
 | update172 | Szczegółowy teren: źdźbła, kamyki, bruk, ściółka, skały i otoczaki na brzegach; głazy i kopalnia od nowa. |
 | update173 | Pierwsze wypiekanie grafiki około 2,5 raza szybsze. |
-| **update174** | Ptaki z osobnych piór, haftowane sztandary, dokładne łodzie, taran, drabiny i stos sygnałowy. |
+| update174 | Ptaki z osobnych piór, haftowane sztandary, dokładne łodzie, taran, drabiny i stos sygnałowy. |
+| **update175** | Płynniejszy ruch: 16 kierunków w chodzie i jeździe, kurs z przebytej drogi, więcej klatek. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1102,8 +1111,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Animacja**: płynność ruchu ludzi i zwierząt.
-2. **Dźwięk**: odgłosy pasujące do nowych szczegółów.
+1. **Dźwięk**: odgłosy pasujące do nowych szczegółów.
 
 ---
 

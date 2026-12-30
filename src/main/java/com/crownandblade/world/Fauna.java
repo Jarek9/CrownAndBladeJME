@@ -82,6 +82,14 @@ public final class Fauna implements java.io.Serializable {
         public int facing;
         /** The way it is drawn turned; see Unit.turned. */
         public transient float turned = -1f;
+        private transient Course course;
+
+        public void turn(float seconds) {
+            if (course == null) {
+                course = new Course();
+            }
+            turned = course.turn(turned, facing, x, z, moving, seconds);
+        }
         /** How it is seen to hold itself, and how much of its walk has been drawn. */
         public transient Posture posture;
         public transient float drawn;

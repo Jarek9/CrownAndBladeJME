@@ -42,6 +42,7 @@ final class Bazaar {
         float x, z, turned = -1f, walked, seen, wait;
         int facing, look;
         boolean female, walking, bought;
+        final com.crownandblade.world.Course course = new com.crownandblade.world.Course();
         private final List<float[]> way = new ArrayList<>();
         private Stall at;
         private int place;

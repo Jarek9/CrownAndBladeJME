@@ -53,48 +53,48 @@ public final class Figure {
      * instead of eight - without the men marching any faster or slower.
      */
     public enum Anim {
-        IDLE(8, 4), WALK(20, 8), CARRY(20, 8), WORK(20, 8), ATTACK(20, 8), DEATH(16, 8), SIT(4, 4),
-        ROW(14, 8), ANGLE(12, 8),
+        IDLE(8, 4), WALK(24, 8), CARRY(20, 8), WORK(24, 8), ATTACK(24, 8), DEATH(19, 8), SIT(4, 4),
+        ROW(16, 8), ANGLE(18, 8),
         /** The other blow: a backhand cut, an overhand thrust, the left fist. */
-        ATTACK2(20, 8),
+        ATTACK2(24, 8),
         /** Staggered by a blow, and turning one aside; both begin and end on guard. */
-        HIT(8, 8), PARRY(8, 8),
+        HIT(11, 8), PARRY(11, 8),
         /** Knocked over on his back; DEATH goes down on the face. */
-        DEATH_BACK(16, 8),
+        DEATH_BACK(19, 8),
         /** Seen only at one place each, with what they work at: haggling, at a sawhorse, at the bellows, mending a net. */
-        OFFER(16, 8), SAW(14, 8), PUMP(16, 8), MEND(14, 8),
+        OFFER(20, 8), SAW(14, 8), PUMP(16, 8), MEND(14, 8),
         /** At the camp fire: hands held to it, a bowl of pottage, leaning back, putting an edge on a blade, asleep. */
-        WARM(12, 8), EAT(18, 8), LOUNGE(8, 4), HONE(14, 8), SLEEP(8, 4),
+        WARM(16, 8), EAT(22, 8), LOUNGE(8, 4), HONE(14, 8), SLEEP(8, 4),
         /** From sitting on the ground to standing, his weapon taken up; backwards, sitting down. */
-        RISE(9, 9),
+        RISE(13, 9),
         /** Up a ladder hand over hand, a leg over the stakes, and down with a jump on the other side. */
-        CLIMB(14, 14),
+        CLIMB(26, 14),
         /** Work again, but the other way about: from the other shoulder, or with a shorter pull. */
-        WORK2(16, 8),
+        WORK2(20, 8),
         /** A breather in the middle of it, over three strokes: a brow wiped, a back stretched, a blade whetted. */
-        PAUSE(20, 24),
-        /** Into the first stroke from standing, in the first six frames; from the last one back, in the other four. */
-        TAKE(10, 10),
+        PAUSE(28, 24),
+        /** Into the first stroke from standing, in the first six ticks; from the last one back, in the other four. */
+        TAKE(14, 10),
         /** Down for the load and up with it on the shoulder; backwards, setting it down. */
-        LIFT(12, 12),
+        LIFT(17, 12),
         /** From the end of the one blow into the other, and back again, without a pause on guard. */
-        FLOW(6, 6), FLOW_BACK(6, 6),
+        FLOW(8, 6), FLOW_BACK(8, 6),
         /** From standing at ease to being on guard; backwards, letting the weapon sink. */
-        READY(4, 4),
+        READY(6, 4),
         /** Struck in the body, and from behind; HIT snaps the head back. */
-        BENT(8, 8), LURCH(8, 8),
+        BENT(11, 8), LURCH(11, 8),
         /** Spun round and down on his left side or his right. */
-        DEATH_LEFT(13, 8), DEATH_RIGHT(13, 8),
+        DEATH_LEFT(17, 8), DEATH_RIGHT(17, 8),
         /** Out of the saddle, dying, to his left or his right. */
-        TUMBLE_LEFT(14, 8), TUMBLE_RIGHT(14, 8),
+        TUMBLE_LEFT(18, 8), TUMBLE_RIGHT(18, 8),
         /** Children at play: running, dancing sideways hand in hand, squatting over a game, feeding hens, waving. */
-        RUN(12, 8), RING(10, 8), SQUAT(6, 8), SCATTER(12, 8), WAVE(6, 8),
+        RUN(18, 8), RING(10, 8), SQUAT(10, 8), SCATTER(16, 8), WAVE(6, 8),
         /** A shepherd at his watch: both hands on the crook, and into that; two fingers to his mouth and an arm out for the dog. */
-        LEAN(8, 16), LEAN_IN(3, 3), WHISTLE(14, 14),
+        LEAN(8, 16), LEAN_IN(7, 3), WHISTLE(20, 14),
         /** Sitting in the grass with a pipe, and the pipe put to his mouth. */
-        PIPING(12, 16), PIPE_UP(3, 3),
+        PIPING(12, 16), PIPE_UP(7, 3),
         /** A fisher in his boat: a net drawn in over the side; the rod laid down, the net let go; a drink in between. */
-        HAUL(12, 8), STOW(5, 5), LET_GO(5, 5), SWIG(10, 14);
+        HAUL(16, 8), STOW(8, 5), LET_GO(8, 5), SWIG(18, 14);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -103,7 +103,12 @@ public final class Figure {
         }
 
         /** Most frames any animation has; the sheet's index stride. */
-        public static final int MAX_FRAMES = 20;
+        public static final int MAX_FRAMES = 28;
+
+        /** Pictures all round: twice as many for what is done on the move. */
+        public int turns() {
+            return this == WALK || this == CARRY || this == RUN ? View.FINE : 8;
+        }
 
         public final int frames;
         public final int cycle;
@@ -1038,7 +1043,7 @@ public final class Figure {
             case PAUSE:
                 return pause(item, t);
             case TAKE:
-                return take(item, (int) Math.round(t * Anim.TAKE.frames));
+                return take(item, t * Anim.TAKE.cycle);
             case LIFT:
                 return lift(item, t * Anim.LIFT.frames / (Anim.LIFT.frames - 1.0));
             case LEAN:
@@ -1452,10 +1457,10 @@ public final class Figure {
     /** Where in the first stroke a man just come to his work joins it. */
     public static final double JOINS = 0.35;
 
-    private static Pose take(Item item, int frame) {
+    private static Pose take(Item item, double tick) {
         Pose stand = idle(item, 0);
-        return frame < 6 ? blend(stand, work(item, JOINS * (frame + 1) / 7.0), ease((frame + 1) / 7.0))
-                : blend(work(item, 0), stand, ease((frame - 5) / 5.0));
+        return tick < 6 ? blend(stand, work(item, JOINS * (tick + 1) / 7), ease((tick + 1) / 7))
+                : blend(work(item, 0), stand, ease((tick - 5) / 5));
     }
 
     /** What begins and ends as a stroke of the usual kind does, so that the one can follow the other. */

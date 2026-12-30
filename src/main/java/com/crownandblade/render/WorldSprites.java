@@ -280,7 +280,7 @@ public final class WorldSprites {
             }
         }
         return sheet.frame(ANIM[act.ordinal()],
-                Unit.heading(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
+                Unit.finely(u.turned, u.facing), u.shownAct == null ? u.animTime : u.shownTime);
     }
 
     /** Seconds to get a load up or down, and to lay a tool by. */
@@ -415,9 +415,9 @@ public final class WorldSprites {
     private Frame riding(Unit u, com.crownandblade.world.Mounts.Mount m) {
         if (m.climb < 1f) {
             return sprites.rider(Animals.Ride.MOUNT, Unit.heading(m.turned, m.facing),
-                    m.climb * (Animals.Ride.MOUNT.frames - 0.01f), m.coat);
+                    m.climb * (Animals.Ride.MOUNT.cycle - 0.01f), m.coat);
         }
-        int dir = Unit.heading(u.turned, u.facing);
+        int dir = Unit.finely(u.turned, u.facing);
         if (u.showsReaction()) {
             return sprites.rider(u.reaction == Unit.PARRY ? Animals.Ride.PARRY : u.taken == 1 ? Animals.Ride.BENT
                     : u.taken == 2 ? Animals.Ride.LURCH : Animals.Ride.HIT, dir, 7.99f * (1f - u.reacting), m.coat);
@@ -473,12 +473,13 @@ public final class WorldSprites {
             if (c.seen <= 0f || !seen(c.x, c.z, 5f)) {
                 continue;
             }
-            c.turned = Unit.turn(c.turned, c.facing, frameTime * 0.5f);
-            c.muleTurned = Unit.turn(c.muleTurned, c.muleFacing, frameTime * 0.5f);
-            batch.add(sprites.cart(c.load, Unit.heading(c.turned, c.facing), c.rolled / WHEEL_ROUND * 6f),
+            boolean rolls = c.moving();
+            c.turned = c.course.turn(c.turned, c.facing, c.x, c.z, rolls, frameTime * 0.5f);
+            c.muleTurned = c.muleCourse.turn(c.muleTurned, c.muleFacing, c.muleX, c.muleZ, rolls, frameTime * 0.5f);
+            batch.add(sprites.cart(c.load, Unit.finely(c.turned, c.facing), c.rolled / WHEEL_ROUND * 6f),
                     c.x, map.elevationAt(c.x, c.z), c.z, MULE_SCALE,
                     Sprites.SCENERY.r, Sprites.SCENERY.g, Sprites.SCENERY.b, c.seen, LIFT_FIGURE);
-            batch.add(sprites.draught(animOf(c.posture), Unit.heading(c.muleTurned, c.muleFacing), c.posture.at),
+            batch.add(sprites.draught(animOf(c.posture), Unit.finely(c.muleTurned, c.muleFacing), c.posture.at),
                     c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, MULE_SCALE, 1f, 1f, 1f, c.seen, LIFT_FIGURE);
         }
     }
@@ -508,9 +509,9 @@ public final class WorldSprites {
             if (m.ridden || m.gone || m.fade <= 0f || !seen(m.x, m.z, 4f)) {
                 continue;
             }
-            m.turned = Unit.turn(m.turned, m.facing, frameTime);
+            m.turned = m.course.turn(m.turned, m.facing, m.x, m.z, m.moving, frameTime);
             ColorRGBA c = m.faction.colour();
-            batch.add(sprites.horse(animOf(m.posture), Unit.heading(m.turned, m.facing), m.posture.at, m.coat),
+            batch.add(sprites.horse(animOf(m.posture), Unit.finely(m.turned, m.facing), m.posture.at, m.coat),
                     m.x, map.elevationAt(m.x, m.z), m.z, FIGURE_SCALE, c.r, c.g, c.b, m.fade, LIFT_FIGURE);
         }
     }
@@ -589,8 +590,8 @@ public final class WorldSprites {
             if (b.seen <= 0f) {
                 continue;
             }
-            b.turned = Unit.turn(b.turned, b.facing, frameTime);
-            int dir = Unit.heading(b.turned, b.facing);
+            b.turned = b.course.turn(b.turned, b.facing, b.x, b.z, b.walking, frameTime);
+            int dir = Unit.finely(b.turned, b.facing);
             Figure.Body body = b.female ? Figure.Body.WOMAN : Figure.Body.MAN;
             Frame f = b.walking
                     // Home with a full basket, if they agreed on the price.
@@ -767,7 +768,7 @@ public final class WorldSprites {
     }
 
     public Frame frameOf(Fauna.Sheep s) {
-        int dir = Unit.heading(s.turned, s.facing);
+        int dir = Unit.finely(s.turned, s.facing);
         Animals.Anim anim = s.posture == null ? Animals.Anim.IDLE : animOf(s.posture);
         float at = s.posture == null ? 0f : s.posture.at;
         if (s.roar > 0f && s.stag()) {
@@ -811,7 +812,7 @@ public final class WorldSprites {
     private void beasts(BattleMap map, Fauna fauna) {
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
-            s.turned = Unit.turn(s.turned, s.facing, frameTime);
+            s.turn(frameTime);
             if (s.posture == null) {
                 s.posture = new Posture((int) (s.x * 7351f) ^ (int) (s.z * 5119f) ^ s.variant);
                 s.drawn = s.walk;
@@ -831,12 +832,12 @@ public final class WorldSprites {
                 d.drawn = d.walk;
                 continue;
             }
-            d.turned = Unit.turn(d.turned, d.facing, frameTime);
+            d.turned = d.course.turn(d.turned, d.facing, d.x, d.z, d.moving, frameTime);
             d.posture.update(frameTime, d.moving, d.running,
                     (d.walk - d.drawn) * Animals.ticks(Animals.Beast.DOG, d.running, DOG_SCALE), (d.resting || night > 0.7f) && !d.moving, 0.3f);
             d.drawn = d.walk;
             ColorRGBA c = COATS[d.coat % COATS.length];
-            batch.add(sprites.dog(animOf(d.posture), Unit.heading(d.turned, d.facing), d.posture.at),
+            batch.add(sprites.dog(animOf(d.posture), Unit.finely(d.turned, d.facing), d.posture.at),
                     d.x, map.elevationAt(d.x, d.z), d.z, DOG_SCALE, c.r, c.g, c.b, d.seen, LIFT_FIGURE * DOG_SCALE);
         }
     }
@@ -1027,7 +1028,7 @@ public final class WorldSprites {
             }
             // The legs step with the ground covered. Halted it stands, looks
             // about, and only after a while at a stop drops its head to feed.
-            p.muleTurned = Unit.turn(p.muleTurned, p.muleFacing, frameTime);
+            p.turnMule(frameTime);
             if (p.mulePosture == null) {
                 p.mulePosture = new Posture((int) (p.muleX * 7351f) ^ (int) (p.muleZ * 5119f));
                 p.muleDrawn = p.muleWalk;
@@ -1036,7 +1037,7 @@ public final class WorldSprites {
                     (p.muleWalk - p.muleDrawn) * Animals.ticks(Animals.Beast.MULE, false, MULE_SCALE),
                     false, p.muleStill > 0.5f ? MULE_FEEDS : 0f);
             p.muleDrawn = p.muleWalk;
-            Frame mule = sprites.mule(animOf(p.mulePosture), Unit.heading(p.muleTurned, p.muleFacing), p.mulePosture.at);
+            Frame mule = sprites.mule(animOf(p.mulePosture), Unit.finely(p.muleTurned, p.muleFacing), p.mulePosture.at);
             batch.add(mule, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, MULE_SCALE,
                     ColorRGBA.White, LIFT_FIGURE);
             figure(p, map.elevationAt(p.x, p.z), PEDLAR_CLOTH, 1f);
@@ -1517,7 +1518,7 @@ public final class WorldSprites {
             pz = drawnSpot[1];
         }
         if (u.alive()) {
-            u.turned = Unit.turn(u.turned, u.facing, frameTime);
+            u.turn(u.act == Unit.Act.WALK, frameTime);
         }
         boolean fights = u.shownAct == Unit.Act.ATTACK && !u.hunting;
         u.ready = u.shownAct == Unit.Act.WALK ? 0f : fights ? Math.min(1f, u.ready + frameTime / ON_GUARD)
@@ -1573,7 +1574,7 @@ public final class WorldSprites {
                 Figure.Body body = u instanceof Settlement.Villager ? Figure.Body.MAN
                         : u instanceof Warband.Soldier && ((Warband.Soldier) u).cloak ? Figure.Body.CLOAKED : Figure.Body.SOLDIER;
                 shown = sprites.figure(body, Figure.Item.NONE).frame(Figure.Anim.CLIMB, Unit.heading(u.turned, u.facing),
-                        over.over * Figure.Anim.CLIMB.frames);
+                        over.over * Figure.Anim.CLIMB.cycle);
             }
         }
         batch.add(shown != null ? shown : frameOf(u), px, py, pz, FIGURE_SCALE,
@@ -1678,7 +1679,7 @@ public final class WorldSprites {
             if (c.seen <= 0f) {
                 continue;
             }
-            c.turned = Unit.turn(c.turned, c.facing, frameTime);
+            c.turned = c.course.turn(c.turned, c.facing, c.x, c.z, c.running || c.moving && !(l.on && l.game == Yard.Game.RING), frameTime);
             Sprites.FigureSheet sheet = sprites.figure(c.girl ? Figure.Body.GIRL : Figure.Body.BOY, Figure.Item.NONE);
             Figure.Anim anim = Figure.Anim.IDLE;
             float time = lastRealTime * 3f + c.look;
@@ -1702,7 +1703,7 @@ public final class WorldSprites {
                 anim = Figure.Anim.WAVE;
                 time = lastRealTime * 9f;
             }
-            batch.add(sheet.frame(anim, Unit.heading(c.turned, c.facing), time), c.x, map.elevationAt(c.x, c.z), c.z,
+            batch.add(sheet.frame(anim, Unit.finely(c.turned, c.facing), time), c.x, map.elevationAt(c.x, c.z), c.z,
                     FIGURE_SCALE * c.size, fade(tint(cloth, c.look), c.seen), LIFT_FIGURE * 0.7f);
         }
         for (Yard.Bird b : l.birds) {
@@ -1718,10 +1719,10 @@ public final class WorldSprites {
                     1f, 1f, 1f, b.seen, LIFT_FIGURE * 0.5f);
         }
         for (Yard.Pig p : l.pigs) {
-            p.turned = Unit.turn(p.turned, p.facing, frameTime);
+            p.turned = p.course.turn(p.turned, p.facing, p.x, p.z, p.moving, frameTime);
             p.posture.update(frameTime, p.moving, false, (p.walked - p.drawn) * 13f / p.size, p.rests && !p.moving, 0.7f);
             p.drawn = p.walked;
-            batch.add(sprites.pig(animOf(p.posture), Unit.heading(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
+            batch.add(sprites.pig(animOf(p.posture), Unit.finely(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
                     1.45f * p.size, 1f, 1f, 1f, 1f, LIFT_FIGURE);
         }
     }

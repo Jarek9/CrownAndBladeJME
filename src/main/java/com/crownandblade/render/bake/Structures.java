@@ -2899,7 +2899,7 @@ public final class Structures {
 
     /** A boulder lying in the heather: a weathered lump of grey stone, lichened, half sunk. */
     public static void boulder(Raster r, int variant) {
-        Structures s = new Structures(r, yaw(variant * 2 + 1));
+        Structures s = new Structures(r, yaw(variant * 2 + 1 & 7));
         r.ink = 0.5;
         double w = 0.9 + hash(variant * 7 + 1) * 0.4, h = 0.62 + hash(variant * 3 + 2) * 0.3;
         s.crag(V.of(0, 0.33, 0), w * 1.04, h * 1.04, 0.80, LICHENED, variant * 5);
@@ -4103,7 +4103,7 @@ public final class Structures {
     public static void bones(Raster r, int variant) {
         r.ink = 0.8;
         java.util.Random rng = new java.util.Random(53L + variant * 613L);
-        V f = View.facing(variant * 2 + 1);
+        V f = View.facing(variant * 2 + 1 & 7);
         V l = V.UP.cross(f).norm();
         V prev = null;
         for (int i = 0; i <= 9; i++) {

@@ -35,6 +35,7 @@ public abstract class Unit implements java.io.Serializable {
     public int facing;
     /** The way he is drawn turned, 0..8, catching up with {@link #facing}; negative before he is first seen. */
     public transient float turned = -1f;
+    private transient Course course;
     public float animTime;
 
     /** Out of the player's sight in close wood; recomputed several times a second. */
@@ -152,7 +153,8 @@ public abstract class Unit implements java.io.Serializable {
      * Turns {@code from} toward {@code facing} the short way round, so that
      * nobody snaps from one heading to another but passes through those between.
      */
-    public static float turn(float from, int facing, float seconds) {
+    public static float turn(float from, float facing, float seconds) {
+        facing = facing >= 8f ? facing - 8f : facing;
         if (from < 0f) {
             return facing;
         }
@@ -170,6 +172,23 @@ public abstract class Unit implements java.io.Serializable {
     /** The heading to draw for a turn in progress. */
     public static int heading(float turned, int facing) {
         return turned < 0f ? facing : Math.round(turned) & 7;
+    }
+
+    /** The same to the sixteenth: 0..7 as ever, and 8 more for half way to the next (render.bake.View.facing). */
+    public static int finely(float turned, int facing) {
+        if (turned < 0f) {
+            return facing;
+        }
+        int s = Math.round(turned * 2f) & 15;
+        return s >> 1 | (s & 1) << 3;
+    }
+
+    /** Turns him as he is drawn: after the way he walks, or else to the way he faces. */
+    public void turn(boolean walks, float seconds) {
+        if (course == null) {
+            course = new Course();
+        }
+        turned = course.turn(turned, facing, x, z, walks, seconds);
     }
 
     /** How often he has turned to something else, so that no two spells of work are alike. */

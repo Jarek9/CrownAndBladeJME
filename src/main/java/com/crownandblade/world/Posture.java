@@ -15,12 +15,12 @@ public final class Posture {
     public enum Show { WALK, RUN, GRAZE, IDLE, DOWN, LIE }
 
     /** Steps in going down, in a look to one side, and in lowering the head. */
-    private static final int DOWN_FRAMES = 6, LOOK_FRAMES = 4, LOWER_FRAMES = 4, FEED_FRAMES = 8;
+    private static final int DOWN = 6, LOOK = 4, LOWER = 4, FEED = 8;
     /** Seconds one mood lasts: feeding, looking about. */
     private static final float SPELL = 4.5f;
 
     public Show show = Show.IDLE;
-    /** Ticks into it: of the leg cycle for a gait, else the frame itself. */
+    /** Ticks into it, of the leg cycle for a gait; there may be several pictures to a tick. */
     public float at;
     /** The leg cycle, in its eight ticks; and as last listened to (audio.BeastSounds). */
     public float gait, heard;
@@ -108,7 +108,7 @@ public final class Posture {
             boolean asleep = rest && lain > 5f && (dice & 3) != 0;
             sleep = toward(sleep, asleep ? 1f : 0f, seconds * 0.8f);
             show = Show.LIE;
-            at = sleep > 0.1f ? 4 + Math.min(3, (int) (sleep * 3.99f)) : ((int) (clock * 3.2f)) & 3;
+            at = sleep > 0.1f ? 4f + sleep * 3.99f : clock * 3.2f % 4f;
             return;
         }
         lain = 0f;
@@ -124,21 +124,20 @@ public final class Posture {
         }
         if (low > 0f) {
             show = Show.GRAZE;
-            at = low < 1f ? Math.min(LOWER_FRAMES - 1, (int) (low * LOWER_FRAMES))
-                    : LOWER_FRAMES + ((int) (clock * 5f)) % FEED_FRAMES;
+            at = low < 1f ? low * (LOWER - 0.01f) : LOWER + clock * 5f % FEED;
             return;
         }
         // Head up: a look to one side, held, and back.
         int side = (dice >> 8) % 3 - 1;
         turn = toward(turn, feeding || rest || into > 0.6f ? 0f : side, seconds * 3.5f);
         show = Show.IDLE;
-        int k = Math.round(Math.abs(turn) * (LOOK_FRAMES - 1));
-        at = turn < 0f ? LOOK_FRAMES + k : k;
+        float k = Math.abs(turn) * (LOOK - 0.51f);
+        at = turn < 0f ? LOOK + k : k;
     }
 
     private void down() {
         show = Show.DOWN;
-        at = Math.min(DOWN_FRAMES - 1, (int) (lying * DOWN_FRAMES));
+        at = lying * (DOWN - 0.01f);
     }
 
     private static float toward(float from, float to, float by) {

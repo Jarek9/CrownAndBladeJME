@@ -6,6 +6,7 @@ import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Raster;
 import com.crownandblade.render.bake.Structures;
 import com.crownandblade.render.bake.Trees;
+import com.crownandblade.render.bake.View;
 import com.crownandblade.render.bake.Crops;
 import com.crownandblade.Main;
 import com.jme3.asset.AssetManager;
@@ -56,7 +57,7 @@ public final class Sprites {
     private static final Logger LOG = Logger.getLogger(Sprites.class.getName());
 
     /** Whether there is memory enough to draw everything as finely as it can be seen. */
-    private static final boolean FINE = Runtime.getRuntime().maxMemory() >= 3_300L << 20;
+    private static final boolean FINE = Runtime.getRuntime().maxMemory() >= 3_600L << 20;
     /**
      * Atlas pixels per world unit, for buildings, trees and things: the
      * closest zoom shows 39 of them on a full-HD screen, 51 on one of 1440
@@ -207,15 +208,16 @@ public final class Sprites {
     /** Animations of one body with one item, by animation, direction, frame. */
     public static final class FigureSheet {
 
-        private final Frame[][][] frames = new Frame[Figure.Anim.values().length][8][];
+        private final Frame[][][] frames = new Frame[Figure.Anim.values().length][View.FINE][];
 
         /**
+         * @param direction as {@link View#facing} takes it; a half way there is no picture of counts as the one before it
          * @param time any non-negative counter in frames; wraps per animation,
          *             except death, which holds on its last frame
          */
         public Frame frame(Figure.Anim anim, int direction, float time) {
             Figure.Anim a = resolve(anim);
-            Frame[] set = frames[a.ordinal()][direction & 7];
+            Frame[] set = frames[a.ordinal()][direction & a.turns() - 1];
             if (set == null) {
                 a = Figure.Anim.IDLE;
                 set = frames[a.ordinal()][direction & 7];
@@ -546,7 +548,7 @@ public final class Sprites {
     /** A trader's cart; {@code spokes} counts how many have come round. */
     public Frame cart(int load, int direction, float spokes) {
         int turn = Math.floorMod((int) Math.floor(spokes * Structures.CART_TURNS), Structures.CART_TURNS);
-        return sheets.get("cart")[(load * 8 + (direction & 7)) * Structures.CART_TURNS + turn];
+        return sheets.get("cart")[(load * View.FINE + (direction & View.FINE - 1)) * Structures.CART_TURNS + turn];
     }
 
     public Frame dog(Animals.Anim anim, int direction, float time) {
@@ -555,7 +557,7 @@ public final class Sprites {
 
     /** A lord's horse without him. */
     public Frame horse(Animals.Anim anim, int direction, float time, int coat) {
-        return sheets.get("horse")[coat * Animals.Anim.values().length * 8 * Animals.Anim.MAX_FRAMES
+        return sheets.get("horse")[coat * Animals.Anim.values().length * View.FINE * Animals.Anim.MAX_FRAMES
                 + beast(anim.ordinal(), anim, direction, time)];
     }
 
@@ -599,7 +601,7 @@ public final class Sprites {
     }
 
     private static int riderIndex(Animals.Ride ride, int direction, int frame, int coat) {
-        return ((coat * Animals.Ride.values().length + ride.ordinal()) * 8 + (direction & 7)) * Animals.Ride.MAX_FRAMES + frame;
+        return ((coat * Animals.Ride.values().length + ride.ordinal()) * View.FINE + (direction & ride.turns() - 1)) * Animals.Ride.MAX_FRAMES + frame;
     }
 
     public Frame wolf(Animals.Anim anim, int direction, float time) {
@@ -616,7 +618,7 @@ public final class Sprites {
         int step = (int) Math.floor(time * anim.frames / anim.cycle);
         int f = anim == Animals.Anim.DEATH ? Math.max(0, Math.min(step, anim.frames - 1))
                 : Math.floorMod(step, anim.frames);
-        return (row * 8 + (direction & 7)) * Animals.Anim.MAX_FRAMES + f;
+        return (row * View.FINE + (direction & anim.turns() - 1)) * Animals.Anim.MAX_FRAMES + f;
     }
 
     // ----------------------------------------------------------------- bake
@@ -1028,10 +1030,10 @@ public final class Sprites {
         String key = body + ":" + item;
         double reach = (anims == ROW_ONLY || anims == TUMBLE_ANIMS || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR || item == Figure.Item.CROOK) ? 2.4 : 1.6;
         for (Figure.Anim anim : anims) {
-            for (int dir = 0; dir < 8; dir++) {
+            for (int dir = 0; dir < anim.turns(); dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    int index = (anim.ordinal() * 8 + dir) * Figure.Anim.MAX_FRAMES + f;
+                    int index = (anim.ordinal() * View.FINE + dir) * Figure.Anim.MAX_FRAMES + f;
                     // The variant goes with the sheet, not the direction: it
                     // used to be the facing, so a man's hair changed colour
                     // as he turned.
@@ -1194,10 +1196,10 @@ public final class Sprites {
             jobs.add(new Job("soul", f, 0.8, 1.8, SCALE, r -> Structures.soul(r, ff)));
         }
         for (Animals.Anim anim : Animals.Anim.values()) {
-            for (int dir = 0; dir < 8; dir++) {
+            for (int dir = 0; dir < anim.turns(); dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("sheep", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.4, FIGURE_SCALE,
+                    jobs.add(new Job("sheep", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.4, FIGURE_SCALE,
                             r -> Animals.sheep(r, anim, fr, d)));
                 }
             }
@@ -1255,10 +1257,10 @@ public final class Sprites {
             jobs.add(new Job("barge:front", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, true)));
         }
         for (Animals.Anim anim : Animals.Anim.values()) {
-            for (int dir = 0; dir < 8; dir++) {
+            for (int dir = 0; dir < anim.turns(); dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("wolf", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.4, 1.5, FIGURE_SCALE,
+                    jobs.add(new Job("wolf", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + f, 1.4, 1.5, FIGURE_SCALE,
                             r -> Animals.wolf(r, anim, fr, d)));
                 }
             }
@@ -1273,9 +1275,9 @@ public final class Sprites {
         }
         for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE, Animals.Anim.DOWN,
             Animals.Anim.LIE}) {
-            for (int i = 0; i < 8 * anim.frames; i++) {
+            for (int i = 0; i < anim.turns() * anim.frames; i++) {
                 final int dir = i / anim.frames, fr = i % anim.frames;
-                jobs.add(new Job("pig", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + fr, 1.0, 1.0, FIGURE_SCALE,
+                jobs.add(new Job("pig", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + fr, 1.0, 1.0, FIGURE_SCALE,
                         r -> Animals.pig(r, anim, fr, dir)));
             }
         }
@@ -1314,36 +1316,36 @@ public final class Sprites {
             if (anim == Animals.Anim.DEATH) {
                 continue;
             }
-            for (int dir = 0; dir < 8; dir++) {
+            for (int dir = 0; dir < anim.turns(); dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("dog", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.2, FIGURE_SCALE,
+                    jobs.add(new Job("dog", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + f, 1.1, 1.2, FIGURE_SCALE,
                             r -> Animals.dog(r, anim, fr, d)));
                 }
             }
         }
         for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE}) {
-            for (int dir = 0; dir < 8; dir++) {
+            for (int dir = 0; dir < anim.turns(); dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("mule", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
+                    jobs.add(new Job("mule", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
                             r -> Animals.mule(r, anim, fr, d)));
-                    jobs.add(new Job("draught", (anim.ordinal() * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
+                    jobs.add(new Job("draught", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + f, 1.2, 1.6, FIGURE_SCALE,
                             r -> Animals.mule(r, anim, fr, d, true)));
                 }
             }
         }
-        for (int i = 0; i < Structures.CART_LOADS * 8 * Structures.CART_TURNS; i++) {
-            final int turn = i % Structures.CART_TURNS, dir = i / Structures.CART_TURNS % 8,
-                    load = i / Structures.CART_TURNS / 8;
+        for (int i = 0; i < Structures.CART_LOADS * View.FINE * Structures.CART_TURNS; i++) {
+            final int turn = i % Structures.CART_TURNS, dir = i / Structures.CART_TURNS % View.FINE,
+                    load = i / Structures.CART_TURNS / View.FINE;
             jobs.add(new Job("cart", i, 1.6, 1.3, FIGURE_SCALE, r -> Structures.cart(r, load, turn, dir)));
         }
         for (int coat = 0; coat < Animals.COATS; coat++) {
             final int c = coat;
-            for (int dir = 0; dir < 8; dir++) {
+            for (int dir = 0; dir < View.FINE; dir++) {
                 final int d = dir;
                 for (Animals.Ride ride : Animals.Ride.values()) {
-                    for (int f = 0; f < ride.frames; f++) {
+                    for (int f = 0; dir < ride.turns() && f < ride.frames; f++) {
                         final int fr = f;
                         jobs.add(new Job("rider", riderIndex(ride, dir, f, coat), 1.9, ride == Animals.Ride.REAR ? 4.1 : 3.4, FIGURE_SCALE,
                                 r -> Animals.rider(r, ride, fr, d, c)));
@@ -1351,9 +1353,9 @@ public final class Sprites {
                 }
                 for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.RUN,
                     Animals.Anim.GRAZE, Animals.Anim.IDLE}) {
-                    for (int f = 0; f < anim.frames; f++) {
+                    for (int f = 0; dir < anim.turns() && f < anim.frames; f++) {
                         final int fr = f;
-                        jobs.add(new Job("horse", ((coat * Animals.Anim.values().length + anim.ordinal()) * 8 + dir)
+                        jobs.add(new Job("horse", ((coat * Animals.Anim.values().length + anim.ordinal()) * View.FINE + dir)
                                 * Animals.Anim.MAX_FRAMES + f, 1.7, 2.2, FIGURE_SCALE, r -> Animals.horse(r, anim, fr, d, c)));
                     }
                 }
@@ -1362,11 +1364,11 @@ public final class Sprites {
         for (int stag = 0; stag < 2; stag++) {
             final boolean st = stag == 1;
             for (Animals.Anim anim : Animals.Anim.values()) {
-                for (int dir = 0; dir < 8; dir++) {
+                for (int dir = 0; dir < anim.turns(); dir++) {
                     for (int f = 0; f < anim.frames; f++) {
                         final int d = dir, fr = f;
                         int a = (st ? Animals.Anim.values().length : 0) + anim.ordinal();
-                        jobs.add(new Job("deer", (a * 8 + dir) * Animals.Anim.MAX_FRAMES + f, 1.6, 2.6, FIGURE_SCALE,
+                        jobs.add(new Job("deer", (a * View.FINE + dir) * Animals.Anim.MAX_FRAMES + f, 1.6, 2.6, FIGURE_SCALE,
                                 r -> Animals.deer(r, anim, fr, d, st)));
                     }
                 }
@@ -1617,7 +1619,7 @@ public final class Sprites {
         if (key.startsWith("fig:")) {
             FigureSheet sheet = figures.computeIfAbsent(key.substring(4), k -> new FigureSheet());
             int stride = Figure.Anim.MAX_FRAMES;
-            int anim = index / (8 * stride), dir = (index / stride) % 8, fr = index % stride;
+            int anim = index / (View.FINE * stride), dir = (index / stride) % View.FINE, fr = index % stride;
             Frame[] set = sheet.frames[anim][dir];
             if (set == null) {
                 set = new Frame[Figure.Anim.values()[anim].frames];

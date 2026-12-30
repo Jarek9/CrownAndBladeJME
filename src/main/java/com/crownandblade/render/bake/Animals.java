@@ -10,21 +10,26 @@ public final class Animals {
 
     /** As with the figures: drawn in {@code frames}, timed in {@code cycle} ticks. */
     public enum Anim {
-        WALK(16, 8),
+        WALK(20, 8),
         /** Head going down in the first four frames, feeding in a loop of the other eight. */
-        GRAZE(12, 12),
-        DEATH(12, 4),
+        GRAZE(24, 12),
+        DEATH(20, 4),
         /** A gallop or a bound. */
-        RUN(12, 8),
-        /** Looking round: ahead to the left in the first four frames, to the right in the rest. */
-        IDLE(8, 8),
+        RUN(16, 8),
+        /** Looking round: ahead to the left in the first four ticks, to the right in the rest. */
+        IDLE(16, 8),
         /** From standing to lying. */
-        DOWN(6, 6),
-        /** Lying awake, a loop of four frames, and in the other four the head going down to sleep. */
-        LIE(8, 8);
+        DOWN(12, 6),
+        /** Lying awake, a loop of four ticks, and in the other four the head going down to sleep. */
+        LIE(16, 8);
 
         /** Most frames any animation has; the sheets' index stride. */
-        public static final int MAX_FRAMES = 16;
+        public static final int MAX_FRAMES = 24;
+
+        /** Pictures all round: twice as many for a beast on the move. */
+        public int turns() {
+            return this == WALK || this == RUN ? View.FINE : 8;
+        }
 
         public final int frames;
         public final int cycle;
@@ -187,9 +192,10 @@ public final class Animals {
         return (float) (Anim.WALK.cycle / (ground(b, running) * size));
     }
 
-    private static Pose pose(Build b, Anim anim, int frame, int direction) {
+    /** @param frame of the animation, or anywhere between two of them */
+    private static Pose pose(Build b, Anim anim, double frame, int direction) {
         Pose p = new Pose(b, direction);
-        double t = frame / (double) anim.frames;
+        double t = frame / anim.frames, tick = t * anim.cycle;
         double fore = 0, hind = 0;
         double step = 0, down = 1, lift = 0;
         double[] falls = FOOTFALL[b.gait];
@@ -220,21 +226,21 @@ public final class Animals {
                 break;
             }
             case GRAZE:
-                if (frame < 4) {
-                    low = ease((frame + 1) / 5.0);
+                if (tick < 4) {
+                    low = ease((tick + 1) / 5);
                 } else {
                     // Head down: a tuft here, a tuft there, a tug at each.
-                    double k = (frame - 4) / 8.0 * 2 * Math.PI;
+                    double k = (tick - 4) / 8 * 2 * Math.PI;
                     low = 1;
                     nibble = V.of(0.06 * Math.sin(k), 0.018 * Math.cos(2 * k), 0.02 * Math.sin(2 * k));
                     p.wag = Math.sin(2 * k);
                 }
                 break;
             case IDLE: {
-                double k = (frame & 3) / 3.0;
-                yaw = (frame < 4 ? 1 : -1) * 0.75 * ease(k);
-                p.flick = (frame & 3) == 1 ? 1 : 0;
-                p.wag = frame < 4 ? k : -k;
+                double k = Math.min(1, tick % 4 / 3);
+                yaw = (tick < 4 ? 1 : -1) * 0.75 * ease(k);
+                p.flick = (int) tick % 4 == 1 ? 1 : 0;
+                p.wag = tick < 4 ? k : -k;
                 break;
             }
             case DOWN: {
@@ -247,12 +253,12 @@ public final class Animals {
             case LIE:
                 fore = 1;
                 hind = 1;
-                if (frame < 4) {
+                if (tick < 4) {
                     // Chewing the cud, or panting.
-                    nibble = V.of(0.012 * Math.sin(frame * Math.PI / 2), 0.012 * Math.cos(frame * Math.PI / 2), 0);
-                    p.flick = frame == 2 ? 1 : 0;
+                    nibble = V.of(0.012 * Math.sin(tick * Math.PI / 2), 0.012 * Math.cos(tick * Math.PI / 2), 0);
+                    p.flick = (int) tick == 2 ? 1 : 0;
                 } else {
-                    sleep = ease((frame - 3) / 4.0);
+                    sleep = ease(Math.min(1, (tick - 3) / 4));
                 }
                 break;
             case DEATH:
@@ -766,25 +772,30 @@ public final class Animals {
     /** A lord's horse with him on it: what the two of them do together. */
     public enum Ride {
         /** Standing: the horse looks about as in {@link Anim#IDLE}. */
-        STAND(8, 8), TROT(16, 8), CANTER(12, 8),
+        STAND(10, 8), TROT(20, 8), CANTER(16, 8),
         /** A cut down from the saddle, timed as Figure.Anim.ATTACK; and rocked by a blow. */
-        CUT(16, 8), HIT(8, 8),
+        CUT(18, 8), HIT(10, 8),
         /** Getting up, from standing at the horse's near side to sitting; backwards, getting down. */
-        MOUNT(16, 16),
+        MOUNT(18, 16),
         /** The cut on the other side of the horse's neck, and from either into the other as Figure.Anim.FLOW. */
-        CUT_NEAR(16, 8), FLOW(6, 6), FLOW_BACK(6, 6),
+        CUT_NEAR(18, 8), FLOW(8, 6), FLOW_BACK(8, 6),
         /** The sword coming down from the shoulder to be ready; backwards, going up again. */
-        READY(3, 3),
+        READY(4, 3),
         /** A blow taken on the shield, one in the body and one from behind. */
-        PARRY(8, 8), BENT(8, 8), LURCH(8, 8),
+        PARRY(10, 8), BENT(10, 8), LURCH(10, 8),
         /** The horse up on its hind legs, pawing, his sword held high: for a victory. */
-        REAR(18, 18);
+        REAR(20, 18);
 
         /** How far to the horse's left he stands in the first frame of {@link #MOUNT}. */
         public static final double SIDE = 0.54;
 
-
+        /** Most frames any of them has; the sheet's index stride. */
         public static final int MAX_FRAMES = 20;
+
+        /** Pictures all round: twice as many for riding. */
+        public int turns() {
+            return this == TROT || this == CANTER ? View.FINE : 8;
+        }
 
         public final int frames;
         public final int cycle;
@@ -908,30 +919,30 @@ public final class Animals {
         Pose p;
         switch (ride) {
             case TROT:
-                p = pose(HORSE_BUILD, Anim.WALK, frame, direction);
+                p = pose(HORSE_BUILD, Anim.WALK, t * Anim.WALK.frames, direction);
                 break;
             case CANTER:
-                p = pose(HORSE_BUILD, Anim.RUN, frame, direction);
+                p = pose(HORSE_BUILD, Anim.RUN, t * Anim.RUN.frames, direction);
                 break;
             case STAND:
-                p = pose(HORSE_BUILD, Anim.IDLE, frame, direction);
+                p = pose(HORSE_BUILD, Anim.IDLE, t * Anim.IDLE.frames, direction);
                 break;
             case CUT:
             case CUT_NEAR:
-                p = pose(WAR_HORSE, Anim.WALK, frame, direction);
+                p = pose(WAR_HORSE, Anim.WALK, t * Anim.WALK.frames, direction);
                 break;
             case FLOW:
             case FLOW_BACK: {
                 // It treads on in time while the one blow runs into the next.
                 double at = Figure.FLOWS_FROM + (1 + Figure.FLOWS_TO - Figure.FLOWS_FROM) * (frame + 1) / (ride.frames + 1.0);
-                p = pose(WAR_HORSE, Anim.WALK, (int) Math.round(at * Anim.WALK.frames) % Anim.WALK.frames, direction);
+                p = pose(WAR_HORSE, Anim.WALK, at % 1 * Anim.WALK.frames, direction);
                 break;
             }
             case HIT:
             case PARRY:
             case BENT:
             case LURCH:
-                p = pose(WAR_HORSE, Anim.WALK, frame * 2 % Anim.WALK.frames, direction);
+                p = pose(WAR_HORSE, Anim.WALK, t * Anim.WALK.frames, direction);
                 break;
             case REAR:
                 p = reared(frame / (ride.frames - 1.0), direction);

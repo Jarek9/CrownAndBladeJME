@@ -37,9 +37,15 @@ public final class View {
     private View() {
     }
 
-    /** Horizontal direction a figure faces in screen direction d (0..7). */
+    /** Pictures all round of whatever goes about, where the eight are not enough. */
+    public static final int FINE = 16;
+
+    /**
+     * Horizontal direction a figure faces in screen direction d (0..7), or,
+     * with 8 added, half way from that one to the next.
+     */
     public static V facing(int direction) {
-        double a = direction * Math.PI / 4.0;
+        double a = ((direction & 7) + (direction & 8) / 16.0) * Math.PI / 4.0;
         V h = new V(1, 0, 1).norm();
         return h.mul(Math.cos(a)).add(RIGHT, Math.sin(a));
     }

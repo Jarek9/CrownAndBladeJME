@@ -32,6 +32,7 @@ final class Yard {
     static final class Child {
         float x, z, tx, tz, seen, ran, speed;
         float turned = -1f;
+        final com.crownandblade.world.Course course = new com.crownandblade.world.Course();
         int facing;
         final boolean girl;
         final int look;
@@ -65,6 +66,7 @@ final class Yard {
     static final class Pig {
         float x, z, tx, tz, wait, walked, drawn;
         float turned = -1f;
+        final com.crownandblade.world.Course course = new com.crownandblade.world.Course();
         int facing, side = 1;
         boolean moving, rests;
         final Posture posture;

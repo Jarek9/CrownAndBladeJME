@@ -68,6 +68,15 @@ public final class Pedlars implements java.io.Serializable {
         public int muleFacing;
         /** The way it is drawn turned; see Unit.turned. */
         public transient float muleTurned = -1f;
+        private transient Course muleCourse;
+
+        /** Turns the mule as it is drawn, after the way it walks. */
+        public void turnMule(float seconds) {
+            if (muleCourse == null) {
+                muleCourse = new Course();
+            }
+            muleTurned = muleCourse.turn(muleTurned, muleFacing, muleX, muleZ, muleMoving, seconds);
+        }
         public float muleWalk;
         /** How the mule is seen to hold itself, and how much of its walk has been drawn. */
         public transient Posture mulePosture;

@@ -57,6 +57,7 @@ public final class Mounts {
         public float x, z;
         public int facing;
         public float turned = -1f;
+        public final Course course = new Course();
         /** With its master in the saddle; and out of the world, at sea or in hiding. */
         public boolean ridden, gone;
         /** Out of the world, but in the boat with him. */
@@ -73,7 +74,9 @@ public final class Mounts {
         /** Fades out once it has run far enough. */
         public float fade = 1f;
 
-        private boolean loose, moving;
+        private boolean loose;
+        /** Covering ground just now. */
+        public boolean moving;
         /** His health when last looked at, and seconds until the horse may cry out again. */
         private int hurt;
         private float hush;

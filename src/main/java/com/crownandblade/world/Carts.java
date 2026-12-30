@@ -35,6 +35,7 @@ public final class Carts {
         public float x, z, muleX, muleZ;
         public int facing, muleFacing;
         public float turned = -1f, muleTurned = -1f;
+        public final Course course = new Course(), muleCourse = new Course();
         /** Ground the wheels have rolled over. */
         public float rolled;
         public int load;

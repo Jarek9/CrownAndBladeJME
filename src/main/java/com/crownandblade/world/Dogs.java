@@ -34,6 +34,7 @@ public final class Dogs {
         public float x, z;
         public int facing;
         public float turned = -1f;
+        public final Course course = new Course();
         /** Distance covered, and how much of it has been drawn. */
         public float walk, drawn;
         public boolean moving, running, resting;
