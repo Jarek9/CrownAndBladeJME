@@ -238,6 +238,26 @@ public final class Raster {
         glass.add(new V[]{a, b, c, d, out});
     }
 
+    /** The part of the canvas that is wanted, in samples; none for all of it. */
+    private int[] wanted;
+
+    /** Notes a point that is to be in the finished picture with {@code room} round it: once any is noted, the rest is not worked out. */
+    public void want(V p, double room) {
+        int x0 = toSX(p.dot(R) - room), x1 = toSX(p.dot(R) + room), ya = toSY(p.dot(U) - room), yb = toSY(p.dot(U) + room);
+        int y0 = Math.min(ya, yb), y1 = Math.max(ya, yb);
+        if (wanted == null) {
+            wanted = new int[]{x0, y0, x1, y1};
+            return;
+        }
+        wanted[0] = Math.min(wanted[0], x0);
+        wanted[1] = Math.min(wanted[1], y0);
+        wanted[2] = Math.max(wanted[2], x1);
+        wanted[3] = Math.max(wanted[3], y1);
+    }
+
+    /** The sill of the front door, on the ground, and the way it faces; null when there is none. */
+    public V sill, sillOut;
+
     /** The windows noted that nothing drawn hides; see Sprites.panes. The frame is done with after. */
     public float[][] panes() {
         java.util.List<float[]> seen = new java.util.ArrayList<>();
@@ -887,6 +907,14 @@ public final class Raster {
      * @param shadow ground-shadow opacity per pixel, 0..255
      */
     public void resolve(int[] argb, byte[] teamMask, byte[] shadow) {
+        int[] drawn = {dx0, dy0, dx1, dy1};
+        if (wanted != null) {
+            // On whole pixels.
+            dx0 = Math.max(dx0, Math.max(0, wanted[0]) / SS * SS);
+            dy0 = Math.max(dy0, Math.max(0, wanted[1]) / SS * SS);
+            dx1 = Math.min(dx1, wanted[2] / SS * SS + SS - 1);
+            dy1 = Math.min(dy1, wanted[3] / SS * SS + SS - 1);
+        }
         shade();
         applyInk();
         canvas.fitPixels(width * height);
@@ -927,7 +955,13 @@ public final class Raster {
         if (outline > 0) {
             applyOutline(argb, teamMask, alpha, px0, py0, px1, py1);
         }
-        resolveShadow(shadow);
+        if (wanted == null) {
+            resolveShadow(shadow);
+        }
+        dx0 = drawn[0];
+        dy0 = drawn[1];
+        dx1 = drawn[2];
+        dy1 = drawn[3];
         release();
     }
 

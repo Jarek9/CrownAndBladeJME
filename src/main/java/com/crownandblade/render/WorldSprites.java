@@ -1923,6 +1923,7 @@ public final class WorldSprites {
             stallFolk(bazaar.square(s, sx, sz), s.prosperity > 0.7f ? 2 : 1, villagerCloth(s.owner), map, realTime);
         }
 
+        household(map, s);
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);
             HouseWorks.Work work = works.of(h);
@@ -1931,7 +1932,8 @@ public final class WorldSprites {
                 between(s, h, work, ground, map);
             } else {
                 batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
-                windows(s, h, ground);
+                float shut = h.ruined ? 0f : fittings(s, h, ground, realTime);
+                windows(s, h, ground, shut);
             }
             // How high it burns is kept by followFires, in view or not.
             float up = blaze.isEmpty() ? 0f : blaze.getOrDefault(h, 0f);
@@ -2056,6 +2058,21 @@ public final class WorldSprites {
             Yard.Child c = l.children.get(i);
             if (c.seen <= 0f) {
                 continue;
+            }
+            if (l.in || c.seen < 1f) {
+                // In or out by the nearest door.
+                Settlement.House by = null;
+                double near = 3.4;
+                for (Settlement.House h : s.houses) {
+                    double d = Math.hypot(h.x - c.x, h.z - c.z);
+                    if (d < near && !h.ruined && h.burning <= 0f) {
+                        near = d;
+                        by = h;
+                    }
+                }
+                if (by != null) {
+                    household.knock(s, by);
+                }
             }
             c.turned = c.course.turn(c.turned, c.facing, c.x, c.z, c.running || c.moving && !(l.on && l.game == Yard.Game.RING), frameTime);
             Sprites.FigureSheet sheet = sprites.figure(c.girl ? Figure.Body.GIRL : Figure.Body.BOY, Figure.Item.NONE);
@@ -2281,8 +2298,81 @@ public final class WorldSprites {
         }
     }
 
+    private final Household household = new Household();
+
+    /** The door and shutters of a house, wherever they are not as in its picture; how far the shutters are to. */
+    private float fittings(Settlement s, Settlement.House h, float ground, float realTime) {
+        Household.Home home = household.home(s, h);
+        if (home == null || home.ajar <= 0f && home.shut <= 0f) {
+            return 0f;
+        }
+        boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
+        Structures.Kind kind = hall ? null : KINDS[h.kind.ordinal()];
+        int style = hall || s.style == null ? 0 : s.style.ordinal(), variant = hall ? h.trade.ordinal() : h.variant;
+        int o = Unit.direction(s.x - h.x, s.z - h.z);
+        int door = Math.round(home.ajar * Structures.AJAR), shutters = Math.round(home.shut * Structures.SHUT);
+        Frame f = shutters == 0 ? null : sprites.fitting(kind, style, variant, o, Structures.AJAR + shutters - 1);
+        if (f != null) {
+            batch.add(f, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE + 0.02f);
+        }
+        f = door == 0 ? null : sprites.fitting(kind, style, variant, o, door - 1);
+        if (f != null) {
+            batch.add(f, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE + 0.03f);
+        }
+        if (glow != null && lamps > 0.1f && home.ajar > 0f && home.sill != null) {
+            // Firelight falls out over the step.
+            glow.pool(home.sill[0] + home.sill[2] * 0.7f, ground, home.sill[1] + home.sill[3] * 0.7f, 1.7f, 0.20f * home.ajar * lamps, realTime,
+                    (h.x * 0.13f) % 1f);
+        }
+        return home.shut;
+    }
+
+    /** Those who step out of their doors, and the washing they hang out. */
+    private void household(BattleMap map, Settlement s) {
+        boolean cold = season == com.crownandblade.core.GameClock.Season.WINTER || snowLies > 0.2f;
+        Household.Life l = household.update(s, map, halted ? 0f : frameTime * Math.min(2f, pace), night, Math.max(rain, snowFalls), cold,
+                (of, h) -> {
+                    boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
+                    return h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
+                            hall || of.style == null ? 0 : of.style.ordinal(), hall ? h.trade.ordinal() : h.variant, Unit.direction(of.x - h.x, of.z - h.z));
+                });
+        for (float[] d : household.drainDoors()) {
+            hear(Sfx.Cue.DOOR, d[0], d[1], 1f);
+        }
+        for (Household.Line line : l.lines) {
+            if (line.house.ruined || cold && line.cloths == 0) {
+                continue;
+            }
+            batch.add(sprites.washing(line.way, line.cloths, (int) (air.flap() * 0.8f) + (int) (line.x * 3f)), line.x, map.elevationAt(line.x, line.z),
+                    line.z, 1f, ColorRGBA.White, LIFT_SMALL);
+        }
+        ColorRGBA cloth = villagerCloth(s.owner);
+        for (Household.Person p : l.out) {
+            if (p.seen <= 0f) {
+                continue;
+            }
+            p.turned = p.course.turn(p.turned, p.facing, p.x, p.z, p.walking, frameTime);
+            Figure.Body body = p.female ? (p.look & 1) == 0 ? Figure.Body.WOMAN : Figure.Body.MAID
+                    : (p.look & 1) == 0 ? Figure.Body.MAN : Figure.Body.NEIGHBOUR;
+            Sprites.FigureSheet sheet = sprites.figure(body, Figure.Item.NONE);
+            int dir = Unit.heading(p.turned, p.facing);
+            Frame f;
+            if (p.walking) {
+                f = sheet.frame(Figure.Anim.WALK, Unit.finely(p.turned, p.facing), p.walked * Unit.FRAMES_PER_UNIT);
+            } else if (p.line != null && p.at > 0f) {
+                // Both arms up to the line, and down for the next thing.
+                f = sheet.frame(Figure.Anim.FIDDLE, dir, p.at / Household.HANGS * (Figure.Anim.FIDDLE.cycle - 0.01f));
+            } else {
+                p.stood = p.stood < 0f ? idleClock : p.stood;
+                f = stirring(sheet, System.identityHashCode(p), p.stood, dir);
+                f = f != null ? f : sheet.frame(Figure.Anim.IDLE, dir, lastRealTime * 1.6f + p.look);
+            }
+            batch.add(f, p.x, map.elevationAt(p.x, p.z), p.z, FIGURE_SCALE, fade(tint(cloth, p.look), p.seen), LIFT_FIGURE);
+        }
+    }
+
     /** Lamplight behind the shutters of the houses people live in. */
-    private void windows(Settlement s, Settlement.House h, float ground) {
+    private void windows(Settlement s, Settlement.House h, float ground, float shut) {
         if (lamps <= 0f || glow == null || h.ruined || h.kind == Settlement.HouseKind.BARN
                 || s.population() == 0 || blaze.containsKey(h)) {
             return;
@@ -2299,6 +2389,8 @@ public final class WorldSprites {
             // Each its own hour to be lit and put out.
             float turn = Math.abs((float) Math.sin(h.x * 12.99f + h.z * 78.23f + i * 3.7f) * 437.58f) % 1f;
             float lit = Math.max(0f, Math.min(1f, (lamps - turn * 0.85f) / 0.12f));
+            // Through closed shutters only a chink of it is seen.
+            lit *= 1f - 0.7f * shut;
             if (lit > 0f) {
                 glow.window(panes[i], h.x, ground, h.z, LIFT_HOUSE + 0.05f, lit, snowLies, wetness);
             }

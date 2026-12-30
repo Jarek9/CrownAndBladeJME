@@ -138,7 +138,9 @@ public final class Sfx {
         /** Embers ticking under the ash. */
         EMBERS,
         /** Iron left on a field, stirred by the wind. */
-        LOOSE_IRON
+        LOOSE_IRON,
+        /** A house door: the latch lifted, or the leaf falling to. */
+        DOOR
     }
 
     /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
@@ -647,6 +649,7 @@ public final class Sfx {
             case ADZE:
             case EMBERS:
             case LOOSE_IRON:
+            case DOOR:
                 return 0.08f;
             case DRAWN:
             case WHET:
@@ -735,6 +738,7 @@ public final class Sfx {
             case MILL:
             case ADZE:
             case EMBERS:
+            case DOOR:
                 return 4;
             case RAFTERS:
             case COLLAPSE:
@@ -993,6 +997,8 @@ public final class Sfx {
                 return 0.07f;
             case LOOSE_IRON:
                 return 0.06f;
+            case DOOR:
+                return 0.07f;
             case RAM:
                 return 0.46f;
             case ARROW_HIT:
@@ -2832,6 +2838,19 @@ public final class Sfx {
                 knock(s, 0.20 + 0.03 * r.nextDouble(), 980 + 120 * r.nextDouble(), 0.10, 0.008);
                 knock(s, 0.27 + 0.03 * r.nextDouble(), 1120 + 120 * r.nextDouble(), 0.06, 0.007);
                 Synth.lowPass(s, 5000);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case DOOR: {
+                // An iron latch, a dry hinge, boards against the frame.
+                s = Synth.buffer(0.62);
+                tick(s, 0.005, 0.003, 0.5, r);
+                Synth.tone(s, 0.006, 0.10, 1480 + 90 * take, 0.10, Synth.Wave.SINE, 0.001, 0.020);
+                groan(s, 0.05, 0.28, 250 + 26 * take, 0.16);
+                Synth.drum(s, 0.36, 118 + 7 * take, 0.55, 0.045, 0.5, 1901 + take);
+                knock(s, 0.36, 330 + 20 * take, 0.40, 0.020);
+                Synth.lowPass(s, 3000);
                 Synth.fadeEnds(s, 0.01);
                 return s;
             }

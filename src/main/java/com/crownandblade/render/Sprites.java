@@ -640,7 +640,7 @@ public final class Sprites {
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
             "styled", "hall", "shell", "raised", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
             "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart",
-            "moored", "hauled"));
+            "moored", "hauled", "fitting"));
 
     /**
      * The instance colour of whatever gathers snow: a red below zero, which
@@ -656,6 +656,9 @@ public final class Sprites {
         final int index;
         final double halfX, maxY, scale;
         final Draw draw;
+        /** What this is laid over: only what differs from it is kept. Null for a picture of its own. */
+        Draw over;
+        String overKey;
         int w, h;
         /** The picture, colour and mask, squeezed: all of them at once as they are would be gigabytes. */
         byte[] picture;
@@ -779,6 +782,39 @@ public final class Sprites {
             return broad * high * scale * scale * Raster.BYTES;
         }
 
+        /** The last few pictures laid over, so that each is drawn once or twice and not for every stage. */
+        private static final Map<String, int[][]> UNDER = new java.util.LinkedHashMap<String, int[][]>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, int[][]> eldest) {
+                return size() > 6;
+            }
+        };
+
+        private int[][] under(int width, int height) {
+            synchronized (UNDER) {
+                int[][] had = UNDER.get(overKey);
+                if (had != null && had[0].length == width * height) {
+                    return had;
+                }
+            }
+            Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
+            r.weathered = weathered();
+            r.inkReach = FINE ? 5 : 4;
+            over.into(r);
+            int[] full = new int[width * height];
+            byte[] t = new byte[full.length];
+            r.resolve(full, t, new byte[full.length]);
+            int[] mask = new int[t.length];
+            for (int i = 0; i < t.length; i++) {
+                mask[i] = t[i];
+            }
+            int[][] made = {full, mask};
+            synchronized (UNDER) {
+                UNDER.put(overKey, made);
+            }
+            return made;
+        }
+
         void bake() {
             Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
             if (living()) {
@@ -795,6 +831,16 @@ public final class Sprites {
             byte[] t = new byte[full.length];
             byte[] s = new byte[full.length];
             r.resolve(full, t, s);
+            if (over != null) {
+                int[][] plain = under(r.width, r.height);
+                for (int i = 0; i < full.length; i++) {
+                    if (full[i] == plain[0][i] && t[i] == (byte) plain[1][i]) {
+                        full[i] = 0;
+                        t[i] = 0;
+                    }
+                }
+                java.util.Arrays.fill(s, (byte) 0);
+            }
             // Tight crop: the canvas is generous, the content is not.
             // Body and shadow part here: a shadow is as broad again as the
             // man, and together they were mostly empty corners.
@@ -1100,13 +1146,69 @@ public final class Sprites {
      * @param kind null for a trade house, its trade the variant
      */
     public Frame open(Structures.Kind kind, int style, int variant, int orientation, boolean raised) {
-        int i = kind == null ? OPEN_HALLS + variant * 8 + (orientation & 7)
-                : style > 0 && kind != Structures.Kind.BARN ? OPEN_STYLED + styledIndex(kind.ordinal(), style, variant, orientation)
-                : kind.ordinal() * 32 + (variant & 3) * 8 + (orientation & 7);
+        int i = openIndex(kind, style, variant, orientation);
         return sheets.get(raised ? "raised" : "shell")[i];
     }
 
+    /** A door on its way open, or shutters on their way to, to lay over the house; null when nothing of it is seen from here. */
+    public Frame fitting(Structures.Kind kind, int style, int variant, int orientation, int stage) {
+        if (!Structures.fittingSeen(orientation, stage)) {
+            return null;
+        }
+        Frame[] sheet = sheets.get("fitting");
+        int i = openIndex(kind, style, variant, orientation) * Structures.FITTINGS + stage;
+        return sheet == null || i >= sheet.length ? null : sheet[i];
+    }
+
+    private static int openIndex(Structures.Kind kind, int style, int variant, int orientation) {
+        return kind == null ? OPEN_HALLS + variant * 8 + (orientation & 7)
+                : style > 0 && kind != Structures.Kind.BARN ? OPEN_STYLED + styledIndex(kind.ordinal(), style, variant, orientation)
+                : kind.ordinal() * 32 + (variant & 3) * 8 + (orientation & 7);
+    }
+
+    private void planFittings(List<Job> jobs, Structures.Kind kind, int style, int variants) {
+        for (int v = 0; v < variants; v++) {
+            for (int o = 0; o < 8; o++) {
+                for (int f = 0; f < Structures.FITTINGS; f++) {
+                    if (!Structures.fittingSeen(o, f)) {
+                        continue;
+                    }
+                    final int vv = v, oo = o, ff = f, at = openIndex(kind, style, v, o);
+                    Job j = new Job("fitting", at * Structures.FITTINGS + f, kind == null ? 4.3 : style > 0 ? 3.8 : 3.5, 5.0, SCALE,
+                            r -> Structures.fitted(r, kind, style, vv, oo, ff));
+                    final int plain = f < Structures.AJAR ? -1 : -2;
+                    j.over = r -> Structures.fitted(r, kind, style, vv, oo, plain);
+                    j.overKey = "fitting" + at + plain;
+                    jobs.add(j);
+                }
+            }
+        }
+    }
+
+    /** Washing on a line; see Structures.washing. */
+    public Frame washing(int way, int cloths, int frame) {
+        return sheets.get("washing")[((way & Structures.WASH_WAYS - 1) * (Structures.WASH_CLOTHS + 1) + cloths) * Structures.WASH_FRAMES
+                + (cloths == 0 ? 0 : Math.floorMod(frame, Structures.WASH_FRAMES))];
+    }
+
     private void planOpen(List<Job> jobs) {
+        for (Structures.Kind kind : new Structures.Kind[]{Structures.Kind.COTTAGE, Structures.Kind.LONGHOUSE}) {
+            planFittings(jobs, kind, 0, 4);
+            for (int st = 1; st < Structures.STYLES; st++) {
+                planFittings(jobs, kind, st, Structures.STYLE_VARIANTS);
+            }
+        }
+        planFittings(jobs, null, 0, Structures.TRADES);
+        for (int way = 0; way < Structures.WASH_WAYS; way++) {
+            for (int c = 0; c <= Structures.WASH_CLOTHS; c++) {
+                for (int f = 0; f < (c == 0 ? 1 : Structures.WASH_FRAMES); f++) {
+                    final int ww = way, cc = c, ff = f;
+                    jobs.add(new Job("washing", (way * (Structures.WASH_CLOTHS + 1) + c) * Structures.WASH_FRAMES + f, 1.8, 2.0, SCALE,
+                            r -> Structures.washing(r, ww, cc, ff)));
+                }
+            }
+        }
+
         for (int w = 0; w < 2; w++) {
             final boolean raised = w == 1;
             String key = raised ? "raised" : "shell";
@@ -1850,7 +1952,7 @@ public final class Sprites {
 
     /** Half the depth of what a thing stands on: a house has walls a pace and a half out, a man only his feet. */
     private static float footOf(String key) {
-        if (key.startsWith("house:") || key.equals("styled") || key.equals("hall") || key.equals("shell") || key.equals("raised")) {
+        if (key.startsWith("house:") || key.equals("styled") || key.equals("hall") || key.equals("shell") || key.equals("raised") || key.equals("fitting")) {
             return 1.4f;
         }
         switch (key) {
@@ -2009,6 +2111,20 @@ public final class Sprites {
             Structures.hall(r, trade, orientation & 7, false);
             return r.panes();
         });
+    }
+
+    private final Map<String, float[]> sills = new HashMap<>();
+
+    /** Where the front door of a house is, on the ground from its middle, and the way it faces: {x, z, dx, dz}; null for none. */
+    public float[] sill(Structures.Kind kind, int style, int variant, int orientation) {
+        String key = openIndex(kind, style, variant, orientation) + "";
+        if (!sills.containsKey(key)) {
+            Raster r = Raster.fitting(4.3, 0, 5.0, 4.3, 14);
+            Structures.fitted(r, kind, style, variant, orientation & 7, -3);
+            r.panes();
+            sills.put(key, r.sill == null ? null : new float[]{(float) r.sill.x, (float) r.sill.z, (float) r.sillOut.x, (float) r.sillOut.z});
+        }
+        return sills.get(key);
     }
 
     /** Season tint applied to every sprite, matching the terrain's. */

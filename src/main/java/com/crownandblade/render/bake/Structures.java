@@ -764,12 +764,83 @@ public final class Structures {
         return alongX ? V.of(u, y, off) : V.of(off, y, u);
     }
 
+    /** Stages of a door on its way open, and of shutters on their way to. */
+    public static final int AJAR = 3, SHUT = 2, FITTINGS = AJAR + SHUT;
+    /** How far the front door is open and the shutters closed, 0..1. */
+    private double ajar, shut;
+    /** Of what the picture is wanted: 1 the door, 2 the shutters, 0 all of it. */
+    private int about;
+
+    /**
+     * A house as it stands but for its front door or its shutters; what
+     * differs from the plain one is all that is kept of the picture.
+     *
+     * @param kind    null for a trade house, whose trade is then the variant
+     * @param fitting a stage of the door, or after those one of the shutters; -1 the plain house
+     *                about its door, -2 about its windows, -3 all of it
+     */
+    public static void fitted(Raster r, Kind kind, int style, int variant, int orientation, int fitting) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.55;
+        s.ajar = fitting < 0 || fitting >= AJAR ? 0 : (fitting + 1.0) / AJAR;
+        s.shut = fitting < AJAR ? 0 : (fitting - AJAR + 1.0) / SHUT;
+        s.about = fitting == -3 ? 0 : fitting == -2 || fitting >= AJAR ? 2 : 1;
+        if (kind == null) {
+            s.trade(variant);
+        } else if (style > 0 && kind != Kind.BARN) {
+            s.stand(kind, style, variant);
+        } else {
+            s.stand(kind, variant);
+        }
+    }
+
+    /** Whether anything of a stage can be seen on a house turned that way. */
+    public static boolean fittingSeen(int orientation, int fitting) {
+        double front = View.facing(orientation).dot(View.TOWARD);
+        return front > (fitting < AJAR ? -0.1 : 0.1);
+    }
+
+    /** What is behind an open door: a floor of trodden earth going back into the dark. */
+    private static final Mat WITHIN = Mat.of(0x15100D), FLOOR = Mat.of(0x3A2C20);
+
+    /** The leaf swung out on its hinges, and the dark of the room behind it. */
+    private void leaf(double x, double low, double high, double half, double z) {
+        double a = Math.toRadians(112 * ajar), wide = half - 0.012, mid = (low + high) / 2, tall = (high - low) / 2;
+        quad(V.of(x - half, low, z + 0.006), V.of(x + half, low, z + 0.006), V.of(x + half, high, z + 0.006), V.of(x - half, high, z + 0.006), WITHIN);
+        quad(V.of(x - half, low, z + 0.009), V.of(x + half, low, z + 0.009), V.of(x + half * 0.62, low + 0.17, z + 0.009), V.of(x - half * 0.62, low + 0.17, z + 0.009), FLOOR);
+        // Along the leaf from its hinge, and out of its outer face.
+        V d = V.of(Math.cos(a), 0, Math.sin(a)), n = V.of(-Math.sin(a), 0, Math.cos(a)), hinge = V.of(x - half + 0.01, mid, z + 0.030);
+        V c = hinge.add(d, wide);
+        r.box(w(c), wd(d.x * wide, 0, d.z * wide), wd(0, tall - 0.012, 0), wd(n.x * 0.022, 0, n.z * 0.022), planks(0x6E4A2C, 0.13));
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = 0; k < 2; k++) {
+                V at = hinge.add(d, wide * 0.72).add(V.of(0, (high - low) * (0.20 + 0.58 * k) - tall, 0)).add(n, 0.026 * e);
+                r.box(w(at), wd(d.x * wide * 0.66, 0, d.z * wide * 0.66), wd(0, 0.022, 0), wd(n.x * 0.008, 0, n.z * 0.008), e > 0 ? IRONWORK : BEAM);
+            }
+            r.sphere(w(hinge.add(d, wide * 1.62).add(n, 0.040 * e)), 0.024, GOLD);
+        }
+    }
+
     /** Jambs, a lintel, straps, a ring to pull it by, and a worn step. */
     private void doorway(double x, double low, double high, double half, double z) {
+        r.sill = w(x, 0, z);
+        r.sillOut = wd(0, 0, 1);
+        if (about == 1) {
+            for (int k = 0; k < 4; k++) {
+                r.want(w(x + ((k & 1) == 0 ? -half : half), (k & 2) == 0 ? low : high, z), 0.75);
+            }
+        }
         for (int e = -1; e <= 1; e += 2) {
             box(x + e * (half + 0.045), (low + high) / 2, z + 0.02, 0.050, (high - low) / 2, 0.045, BEAM);
         }
         box(x, high + 0.045, z + 0.03, half + 0.13, 0.055, 0.055, BEAM);
+        if (low < 0.4) {
+            box(x, low * 0.36, z + 0.20, half + 0.10, low * 0.36, 0.17, stone(0x9A9284, 0.5));
+        }
+        if (ajar > 0) {
+            leaf(x, low, high, half, z);
+            return;
+        }
         for (int k = 0; k < 2; k++) {
             double y = low + (high - low) * (0.20 + 0.58 * k);
             box(x - half * 0.32, y, z + 0.015, half * 0.62, 0.022, 0.010, IRONWORK);
@@ -783,9 +854,6 @@ public final class Structures {
             double a = k * Math.PI / 4, b = a + Math.PI / 4;
             r.capsule(w(x + half * 0.62 + 0.038 * Math.cos(a), hy + 0.038 * Math.sin(a), z + 0.035), w(x + half * 0.62 + 0.038 * Math.cos(b), hy + 0.038 * Math.sin(b), z + 0.035), 0.009, GOLD);
         }
-        if (low < 0.4) {
-            box(x, low * 0.36, z + 0.20, half + 0.10, low * 0.36, 0.17, stone(0x9A9284, 0.5));
-        }
     }
 
     private void door(double x, double hz) {
@@ -797,6 +865,10 @@ public final class Structures {
 
     private void window(double x, double y, double hz) {
         double z = hz + 0.015;
+        if (about == 2) {
+            r.want(w(x - 0.40, y, z), 0.45);
+            r.want(w(x + 0.40, y, z), 0.45);
+        }
         quad(V.of(x - 0.22, y - 0.2, z), V.of(x + 0.22, y - 0.2, z), V.of(x + 0.22, y + 0.2, z),
                 V.of(x - 0.22, y + 0.2, z), GLASS);
         r.pane(w(x - 0.20, y - 0.18, z), w(x + 0.20, y - 0.18, z), w(x + 0.20, y + 0.18, z),
@@ -810,6 +882,10 @@ public final class Structures {
         for (int e = -1; e <= 1; e += 2) {
             box(x + e * 0.225, y, z + 0.022, 0.028, 0.225, 0.026, BEAM);
             // A shutter folded back: three boards on two battens, with a heart cut in it.
+            if (shut > 0) {
+                shutter(x + e * 0.255, y, z + 0.034, e);
+                continue;
+            }
             double sx = x + e * 0.35;
             quad(V.of(sx - 0.095, y - 0.22, z + 0.030), V.of(sx + 0.095, y - 0.22, z + 0.030), V.of(sx + 0.095, y + 0.22, z + 0.030), V.of(sx - 0.095, y + 0.22, z + 0.030), SHUTTER);
             for (int k = -1; k <= 1; k += 2) {
@@ -820,6 +896,92 @@ public final class Structures {
         }
         box(x, y - 0.235, z + 0.045, 0.27, 0.025, 0.055, BEAM);
         box(x, y + 0.235, z + 0.030, 0.26, 0.030, 0.035, BEAM);
+    }
+
+    /** A shutter on its way over the glass, hung at {@code hinge}. */
+    private void shutter(double hinge, double y, double z, int e) {
+        double a = Math.toRadians(180 * (1 - shut)), wide = 0.124;
+        V d = V.of(-e * Math.cos(a), 0, Math.sin(a)), n = V.of(Math.sin(a) * e, 0, Math.cos(a));
+        V c = V.of(hinge, y, z).add(d, wide);
+        r.box(w(c), wd(d.x * wide, 0, d.z * wide), wd(0, 0.215, 0), wd(n.x * 0.011, 0, n.z * 0.011), SHUTTER);
+        for (int face = -1; face <= 1; face += 2) {
+            for (int k = -1; k <= 1; k += 2) {
+                r.box(w(c.add(n, 0.014 * face).add(V.of(0, 0.13 * k, 0))), wd(d.x * wide * 0.92, 0, d.z * wide * 0.92), wd(0, 0.022, 0), wd(n.x * 0.007, 0, n.z * 0.007), SHUTTER.shade(0.74));
+                V at = c.add(d, 0.040 * k).add(n, 0.012 * face);
+                r.capsule(w(at.add(V.of(0, -0.205, 0))), w(at.add(V.of(0, 0.205, 0))), 0.005, PEG);
+            }
+            r.sphere(w(c.add(n, 0.010 * face).add(V.of(0, 0.02, 0))), 0.020, PEG);
+        }
+    }
+
+    /** Pictures of a washing line in one round of the wind, how many things hang on it at most, and the ways it runs. */
+    public static final int WASH_FRAMES = 8, WASH_CLOTHS = 4, WASH_WAYS = 4;
+    /** Half its length. */
+    public static final double WASH_HALF = 1.15;
+
+    /** Washing out to dry between two posts: a sheet, a shirt, hose, a towel, as many of them as have been hung. */
+    public static void washing(Raster r, int way, int cloths, int frame) {
+        r.ink = 0.6;
+        V along = View.facing(way), side = V.UP.cross(along).norm();
+        double phase = frame * 2 * Math.PI / WASH_FRAMES, blown = side.dot(View.RIGHT) >= 0 ? 1 : -1;
+        for (int e = -1; e <= 1; e += 2) {
+            V foot = along.mul(e * WASH_HALF), top = foot.add(V.UP, 1.72).add(along, e * 0.05);
+            r.capsule(foot, top, 0.040, 0.030, POLE);
+            r.capsule(top.add(side, -0.13), top.add(side, 0.13), 0.024, 0.024, POLE);
+            r.capsule(top.add(V.UP, -0.08), foot.add(along, e * 0.42), 0.012, 0.012, ROPE);
+            r.capsule(foot.add(along, e * 0.42).add(V.UP, -0.02), foot.add(along, e * 0.44).add(V.UP, 0.10), 0.020, 0.016, POLE);
+        }
+        V last = null;
+        for (int i = 0; i <= 14; i++) {
+            V at = line(along, i / 14.0, cloths);
+            if (last != null) {
+                r.capsule(last, at, 0.011, ROPE);
+            }
+            last = at;
+        }
+        double[][] things = {{0.05, 0.33, 0.78}, {0.37, 0.56, 0.62}, {0.60, 0.73, 0.70}, {0.77, 0.94, 0.52}};
+        int[] dyes = {0xEAE4D4, 0x8FA6B8, 0x9A7A54, 0xD8C08A};
+        for (int k = 0; k < cloths; k++) {
+            double u0 = things[k][0], u1 = things[k][1], drop = things[k][2];
+            Mat m = Mat.of(dyes[k]).as(Mat.Grain.CLOTH);
+            int cols = 10, rows = 10;
+            V[][] at = new V[cols + 1][rows + 1];
+            for (int i = 0; i <= cols; i++) {
+                for (int j = 0; j <= rows; j++) {
+                    double u = i / (double) cols, v = j / (double) rows, q = phase + k * 1.7;
+                    double out = blown * 0.17 * v * v + v * (0.085 * Math.sin(q - v * 2.6 + u * 1.8) + 0.035 * Math.sin(2 * q - v * 4 + u * 5));
+                    double lift = 0.10 * v * v * (0.5 + 0.5 * Math.sin(q - 1.1));
+                    double in = k == 1 && v > 0.45 ? 0.16 * (u - 0.5) : 0;
+                    at[i][j] = line(along, u0 + (u1 - u0) * (u - in), cloths).add(V.UP, -drop * v + lift).add(side, out);
+                }
+            }
+            for (int i = 0; i < cols; i++) {
+                for (int j = 0; j < rows; j++) {
+                    if (k == 2 && j > 2 && (i == 4 || i == 5)) {
+                        // The legs of the hose hang apart.
+                        continue;
+                    }
+                    Mat of = k == 0 && (j == 8 || i == 0 || i == 9) ? m.shade(0.88) : k == 3 && (j == 7 || j == 8) ? Mat.of(0xA8483A).as(Mat.Grain.CLOTH) : m;
+                    r.quad(at[i][j], at[i + 1][j], at[i + 1][j + 1], at[i][j + 1], of);
+                }
+            }
+            if (k == 1) {
+                // Its sleeves.
+                for (int e = 0; e < 2; e++) {
+                    V from = at[e * cols][1], to = from.add(V.UP, -0.36).add(along, (e == 0 ? -1 : 1) * 0.10).add(side, blown * 0.05 + 0.05 * Math.sin(phase + 1 + e));
+                    r.capsule(from, to, 0.050, 0.040, m.shade(0.95));
+                }
+            }
+            for (int e = 0; e < 2; e++) {
+                V peg = at[e == 0 ? 1 : cols - 1][0];
+                r.capsule(peg.add(V.UP, -0.045), peg.add(V.UP, 0.035), 0.013, 0.010, L_WOOD);
+            }
+        }
+    }
+
+    /** A point of the line, 0..1 from post to post; it sags the more the more hangs on it. */
+    private static V line(V along, double u, int cloths) {
+        return along.mul(WASH_HALF * (2 * u - 1)).add(V.UP, 1.66 - (0.05 + 0.022 * cloths) * 4 * u * (1 - u));
     }
 
     // ------------------------------------------------------- round the houses

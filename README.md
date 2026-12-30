@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update189** (2026-12-30)
+Ostatnia aktualizacja: **update190** (2026-12-30)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Domy w ruchu (update190)**
+
+- **Drzwi** (`render/Household.java`, `Structures.leaf`): otwierają się na zewnątrz w trzech etapach, widać ciemną izbę, a wieczorem na próg pada światło. Skrzypią cicho (`Sfx.Cue.DOOR`).
+- **Kto wychodzi**: domownicy stają przed progiem na kilkanaście sekund i wracają, a dzieci wołane do domu wbiegają przez otwarte drzwi. Domownicy są tylko do oglądania, jak kupujący przy straganach: nie liczą się do ludności.
+- **Okiennice** zamykają się na noc, każdy dom o swojej porze, a także w ulewie, śnieżycy i podczas alarmu. Przez zamknięte prześwituje mało światła.
+- **Pranie** (`Structures.washing`): na ok. cztery domy przypada jeden sznur obok chaty (najwyżej trzy na wieś). W pogodny dzień gospodyni wiesza po kolei prześcieradło, koszulę, nogawice i ręcznik, a przed deszczem i nocą je zdejmuje. Zimą sznurów nie ma.
+- Drzwi i okiennice to nakładki: z obrazka domu zostają tylko piksele, które się zmieniły, więc plik ze sprite'ami prawie nie rośnie.
+- Chaty na bagnach mają zamiast drzwi odsuniętą plecionkę, więc tam nic się nie otwiera.
+- **Sprite'y są przeliczane raz** przy pierwszym uruchomieniu.
 
 **Ludzie na postoju (update189)**
 
@@ -1135,7 +1145,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update186 | Domy płoną i są odbudowywane w etapach: dach, krokwie, ściany, rusztowanie i cieśle. Jednorazowe przeliczenie sprite'ów. |
 | update187 | Dźwięki: pożar, walące się dachy i ściany, zgliszcza, ciosanie belek, deszcz na dachach i wodzie, szum zboża, żelazo na pobojowisku. |
 | update188 | Zwierzęta otrząsają się, grzebią kopytem, drapią się, przeciągają i skubią bok, widać pracę szczęki. Jednorazowe przeliczenie sprite'ów. |
-| **update189** | Stojący ludzie przestępują z nogi na nogę, rozglądają się, poprawiają broń, przeciągają się i grzeją dłonie na mrozie. Jednorazowe przeliczenie sprite'ów. |
+| update189 | Stojący ludzie przestępują z nogi na nogę, rozglądają się, poprawiają broń, przeciągają się i grzeją dłonie na mrozie. Jednorazowe przeliczenie sprite'ów. |
+| **update190** | Otwierane drzwi, domownicy na progu, okiennice zamykane na noc i przed burzą, pranie na sznurach. Jednorazowe przeliczenie sprite'ów. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1247,7 +1258,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Domy w ruchu**: drzwi otwierane przez wchodzących i wychodzących, okiennice zamykane na noc, pranie na sznurach poruszane wiatrem. Jednorazowe przeliczenie sprite'ów.
+1. **Drobne życie łąk i lasu**: motyle nad kwiatami, ważki i nartniki nad wodą, pszczoły przy ulach, płatki z kwitnących drzew.
 
 ---
 
