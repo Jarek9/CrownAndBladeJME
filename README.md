@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update172** (2026-12-30)
+Ostatnia aktualizacja: **update173** (2026-12-30)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Szybsze wypiekanie (update173)**
+
+Na 2 rdzeniach pełne wypiekanie trwa około 5 minut zamiast 13. Obrazki są te same, z różnicą średnio 0,7 na 255.
+
+- **Kolejka** (`Sprites`): obrazki bierze się po jednym ze wspólnej listy, od największych. Wcześniej wszystkie domy trafiały do jednego rdzenia, a reszta czekała.
+- **Pamięć**: płótno domu zajmuje ponad 250 MB, więc duże obrazki rysuje naraz tylko tyle wątków, na ile starcza pamięci (`Job.room`).
+- **Kończyny i ich cienie** (`Raster.capsule`, `splatCapsule`): liczone jednym wzorem zamiast setek kul.
+- **Kolor raz** (`Raster.shade`): najpierw ustala się, co widać, a dopiero potem liczy kolor, światło i fakturę.
+- **Strony atlasu** (`BlockCodec`, `Sprites.lay`): sprawdza się 14 najlepszych podziałów bloku zamiast 64, a obrazki układa się na stronie równolegle. Jakość spada o 0,06 dB.
 
 **Teren (update172)**
 
@@ -968,7 +978,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update169 | Koń z mięśniami, grzywą i rzędem, sierść i pióra, dokładniejsze zwierzęta hodowlane i dzikie. |
 | update170 | Drzewa z osobnych liści w sześciu gatunkach, kora, konary i podszyt, dokładniejsze zboże, rzepa i len. |
 | update171 | Dokładne domy rzemiosł, namioty, palisada i brama, wozy, studnia, pomnik, kramy, młyn, kamienny krąg i fort. |
-| **update172** | Szczegółowy teren: źdźbła, kamyki, bruk, ściółka, skały i otoczaki na brzegach; głazy i kopalnia od nowa. |
+| update172 | Szczegółowy teren: źdźbła, kamyki, bruk, ściółka, skały i otoczaki na brzegach; głazy i kopalnia od nowa. |
+| **update173** | Pierwsze wypiekanie grafiki około 2,5 raza szybsze. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1080,7 +1091,9 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Czas wypiekania**: szybsze pierwsze uruchomienie.
+1. **Reszta modeli**: ptaki, łodzie, taran, drabiny, sztandary, stos sygnałowy.
+2. **Animacja**: płynność ruchu ludzi i zwierząt.
+3. **Dźwięk**: odgłosy pasujące do nowych szczegółów.
 
 ---
 

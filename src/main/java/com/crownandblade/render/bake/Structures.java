@@ -149,7 +149,7 @@ public final class Structures {
                 k *= 1.16;
             }
             double ky = y * 1.1 + hash(board, 5, 2) * 3, kf = ky - Math.floor(ky);
-            double knot = Math.hypot((f - 0.35 - 0.3 * hash(board, (int) Math.floor(ky), 4)) * width, (kf - 0.5) / 1.1);
+            double kx = (f - 0.35 - 0.3 * hash(board, (int) Math.floor(ky), 4)) * width, kv = (kf - 0.5) / 1.1, knot = Math.sqrt(kx * kx + kv * kv);
             if (hash(board, (int) Math.floor(ky), 9) > 0.55 && knot < 0.034) {
                 k *= knot < 0.018 ? 0.50 : 0.78;
             }

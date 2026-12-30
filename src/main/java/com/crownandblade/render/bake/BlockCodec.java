@@ -311,6 +311,11 @@ public final class BlockCodec {
     /** Encoder state for one block at a time; each thread has its own. */
     private static final class Coder {
 
+        /** An error over a block that no one will see: about one level in every channel. */
+        private static final float ENOUGH = 40f;
+        /** How many of the 64 cuts are looked into. */
+        private static final int TRIED = 14;
+
         final int[] px = new int[16];
         /** Pixels by channel - red, green, blue, coverage - and what an error in each is worth. */
         private final float[][] p = new float[16][4];
@@ -387,7 +392,7 @@ public final class BlockCodec {
             line(0xFFFF, 0, 4, 7, 1, W4, a);
             float best = a.error;
             int mode = 6, split = 0;
-            if (best > 16f && !same) {
+            if (best > ENOUGH && !same) {
                 int cut = cut(solid ? 3 : 4);
                 if (solid) {
                     line(0xFFFF & ~CUT[cut], 0, 3, 6, 2, W3, b);
@@ -508,6 +513,9 @@ public final class BlockCodec {
             }
         }
 
+        /** The cuts by how many pixels they put on the other side than the block itself would. */
+        private final long[] alike = new long[9];
+
         /** Which cut leaves the least of the block off its two lines. */
         private int cut(int channels) {
             java.util.Arrays.fill(whole, 0f);
@@ -529,7 +537,32 @@ public final class BlockCodec {
             }
             int best = 0;
             float least = Float.MAX_VALUE;
+            // The block falls into two of itself, at the middle of its one
+            // line; the cuts most like that are worth trying, the rest are not.
+            int halves = 0;
+            for (int i = 0; i < 16; i++) {
+                if (a.index[i] > 7) {
+                    halves |= 1 << i;
+                }
+            }
+            java.util.Arrays.fill(alike, 0);
             for (int s = 0; s < 64; s++) {
+                int differ = Integer.bitCount(CUT[s] ^ halves);
+                alike[Math.min(differ, 16 - differ)] |= 1L << s;
+            }
+            int tried = 0, near = 0;
+            long left0 = alike[0];
+            while (tried < TRIED) {
+                if (left0 == 0) {
+                    if (++near > 8) {
+                        break;
+                    }
+                    left0 = alike[near];
+                    continue;
+                }
+                int s = Long.numberOfTrailingZeros(left0);
+                left0 &= left0 - 1;
+                tried++;
                 java.util.Arrays.fill(part, 0f);
                 for (int m = CUT[s]; m != 0; m &= m - 1) {
                     float[] q = sums[Integer.numberOfTrailingZeros(m)];
@@ -731,35 +764,41 @@ public final class BlockCodec {
         }
 
         private void index(int mask, int from, int to, int[] steps, Line l) {
-            l.error = 0f;
-            float len = 0f;
-            for (int k = from; k < to; k++) {
-                next[k] = l.end[1][k] - l.end[0][k];
-                len += next[k] * next[k];
-            }
+            // All four channels written out, those not asked for weighing nothing.
+            int[] e0 = l.end[0], e1 = l.end[1];
+            float m0 = from == 0 ? 1f : 0f, m1 = m0, m2 = m0, m3 = to == 4 ? 1f : 0f;
+            float a0 = e0[0], a1 = e0[1], a2 = e0[2], a3 = e0[3];
+            float d0 = (e1[0] - a0) * m0, d1 = (e1[1] - a1) * m1, d2 = (e1[2] - a2) * m2, d3 = (e1[3] - a3) * m3;
+            float len = d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3, all = 0f;
             int top = steps.length - 1;
+            float per = len == 0f ? 0f : top / len;
+            for (int s = 0; s <= top; s++) {
+                float[] c = tones[s];
+                c[0] = blend(e0[0], e1[0], steps[s]);
+                c[1] = blend(e0[1], e1[1], steps[s]);
+                c[2] = blend(e0[2], e1[2], steps[s]);
+                c[3] = blend(e0[3], e1[3], steps[s]);
+            }
             for (int m = mask; m != 0; m &= m - 1) {
                 int i = Integer.numberOfTrailingZeros(m);
-                float t = 0f;
-                for (int k = from; k < to; k++) {
-                    t += (p[i][k] - l.end[0][k]) * next[k];
-                }
-                int guess = len == 0f ? 0 : Math.max(0, Math.min(top, Math.round(t / len * top)));
-                float least = Float.MAX_VALUE;
-                for (int s = Math.max(0, guess - 1); s <= Math.min(top, guess + 1); s++) {
-                    float err = 0f;
-                    for (int k = from; k < to; k++) {
-                        float miss = blend(l.end[0][k], l.end[1][k], steps[s]) - p[i][k];
-                        err += miss * miss * weight[i][k];
-                    }
-                    if (err < least) {
-                        least = err;
-                        l.index[i] = s;
-                    }
-                }
-                l.error += least;
+                float[] q = p[i], w = weight[i];
+                float q0 = q[0], q1 = q[1], q2 = q[2], q3 = q[3], w0 = w[0] * m0, w1 = w[1] * m1, w2 = w[2] * m2, w3 = w[3] * m3;
+                float t = ((q0 - a0) * d0 + (q1 - a1) * d1 + (q2 - a2) * d2 + (q3 - a3) * d3) * per;
+                // It lies between two steps: the one or the other is nearest.
+                int low = Math.max(0, Math.min(top - 1, (int) t));
+                float[] c = tones[low], n = tones[low + 1];
+                float x0 = c[0] - q0, x1 = c[1] - q1, x2 = c[2] - q2, x3 = c[3] - q3;
+                float y0 = n[0] - q0, y1 = n[1] - q1, y2 = n[2] - q2, y3 = n[3] - q3;
+                float x = x0 * x0 * w0 + x1 * x1 * w1 + x2 * x2 * w2 + x3 * x3 * w3;
+                float y = y0 * y0 * w0 + y1 * y1 * w1 + y2 * y2 * w2 + y3 * y3 * w3;
+                l.index[i] = y < x ? low + 1 : low;
+                all += Math.min(x, y);
             }
+            l.error = all;
         }
+
+        /** The colours along the line being tried. */
+        private final float[][] tones = new float[16][4];
 
         /** Moves the ends to where they serve the chosen indices best. */
         private boolean refit(int mask, int from, int to, int[] steps, Line l) {

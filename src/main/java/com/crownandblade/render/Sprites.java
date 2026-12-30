@@ -102,7 +102,7 @@ public final class Sprites {
     private static final java.util.concurrent.atomic.AtomicLong DONE = new java.util.concurrent.atomic.AtomicLong();
     private static volatile long work = 1;
     /** Share of the wait that goes on drawing, as measured; the rest is packing the pages. */
-    private static final float DRAWING = 0.60f;
+    private static final float DRAWING = 0.68f;
     private static volatile float packing;
 
     /** True while the set is drawn anew: at the first launch, and after an update. */
@@ -648,6 +648,10 @@ public final class Sprites {
         /** The picture, colour and mask, squeezed: all of them at once as they are would be gigabytes. */
         byte[] picture;
         byte[] shadow;
+        /** What the two boil down to, to find equal ones by. */
+        int print, shadowPrint;
+        /** Whether the picture is on its page, and only kept to compare others with. */
+        boolean laid;
         double originX, originY;
         /** The shadow at half the size: its measure, and the anchor from its corner in pixels of the full one. */
         int sw, sh;
@@ -686,10 +690,11 @@ public final class Sprites {
         }
 
         /** Lays the picture down on a page. */
-        void unfold(int[] colour, byte[] aux, int ox, int oy, java.util.zip.Inflater inflater, byte[] room) {
-            inflater.reset();
-            inflater.setInput(picture);
+        void unfold(int[] colour, byte[] aux, int ox, int oy) {
             int n = w * h * 5;
+            byte[] room = new byte[n];
+            Inflater inflater = new Inflater();
+            inflater.setInput(picture);
             try {
                 for (int at = 0; at < n; ) {
                     int got = inflater.inflate(room, at, n - at);
@@ -700,6 +705,8 @@ public final class Sprites {
                 }
             } catch (java.util.zip.DataFormatException e) {
                 throw new IllegalStateException(e);
+            } finally {
+                inflater.end();
             }
             int px = w * h;
             for (int y = 0; y < h; y++) {
@@ -751,7 +758,13 @@ public final class Sprites {
         long cost() {
             long area = (long) (halfX * (halfX + maxY) * scale * scale);
             // Walls and trees are many more pieces, and grained, than a man is.
-            return 2000 + (scale == SCALE ? area * 4 : area);
+            return 2000 + (scale == SCALE ? area * 8 : area);
+        }
+
+        /** How large a canvas it wants, in bytes; see Raster.fitting. */
+        double room() {
+            double broad = 2 * halfX * 1.42 + maxY * 0.55, high = 2 * halfX * 0.90 + maxY * 0.80;
+            return broad * high * scale * scale * Raster.BYTES;
         }
 
         void bake() {
@@ -812,6 +825,7 @@ public final class Sprites {
             w = x1 - x0 + 1;
             h = y1 - y0 + 1;
             picture = fold(full, t, r.width, x0, y0, w, h);
+            print = java.util.Arrays.hashCode(picture);
             if (sx1 >= 0) {
                 // Of one colour and seen lying on the ground: at half the size only its edge is a little softer.
                 sw = (sx1 - sx0) / 2 + 1;
@@ -827,6 +841,7 @@ public final class Sprites {
                         shadow[y * sw + x] = (byte) (sum + 2 >> 2);
                     }
                 }
+                shadowPrint = java.util.Arrays.hashCode(shadow);
                 shadowX = r.originX - sx0;
                 shadowY = r.originY - sy0;
             }
@@ -852,9 +867,34 @@ public final class Sprites {
         }
         DONE.set(0);
         work = all;
-        pool.submit(() -> jobs.parallelStream().forEach(j -> {
-            j.bake();
-            DONE.addAndGet(j.cost());
+        // One after another off a common list, each to whoever is free, the
+        // largest first: shared out beforehand, the houses all fell to one
+        // core and the others stood by. It also has the great canvases done
+        // with before the pictures fill the memory.
+        List<Job> order = new ArrayList<>(jobs);
+        order.sort(Comparator.comparingDouble((Job j) -> -j.room()));
+        java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger(),
+                hands = new java.util.concurrent.atomic.AtomicInteger();
+        double spare = Runtime.getRuntime().maxMemory() / 3.0;
+        pool.submit(() -> java.util.stream.IntStream.range(0, pool.getParallelism()).parallel().forEach(k -> {
+            int hand = hands.getAndIncrement();
+            while (true) {
+                // The canvas of a house takes a quarter of a gigabyte: only as many
+                // work on such at a time as there is memory for, the others wait
+                // until it comes to smaller things.
+                int ahead = next.get();
+                if (ahead < order.size() && hand > 0 && (hand + 1) * order.get(ahead).room() > spare) {
+                    java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+                    continue;
+                }
+                int i = next.getAndIncrement();
+                if (i >= order.size()) {
+                    break;
+                }
+                Job j = order.get(i);
+                j.bake();
+                DONE.addAndGet(j.cost());
+            }
         })).get();
         pack(jobs);
         publish(jobs);
@@ -1340,8 +1380,10 @@ public final class Sprites {
         List<Job> order = new ArrayList<>(jobs);
         order.sort(Comparator.comparingInt((Job j) -> -j.h).thenComparingInt(j -> -j.w));
         int page = -1, x = PAGE, y = 0, shelf = 0;
-        int[] colour = null;
-        byte[] aux = null;
+        // One sheet, wiped for each page; and the pictures that have a place on the present one.
+        int[] colour = new int[PAGE * PAGE];
+        byte[] aux = new byte[PAGE * PAGE];
+        List<Job> here = new ArrayList<>();
         // The same picture is kept once: a man lying dead looks alike in the
         // last frames of his fall, a barn alike in two of its forms. Equal
         // ones have equal sizes, so the sort has brought them together, and
@@ -1349,8 +1391,6 @@ public final class Sprites {
         // take more memory than a small computer gives the game.
         Map<Long, List<Job>> kept = new HashMap<>();
         int placed = 0;
-        Inflater inflater = new Inflater();
-        byte[] room = new byte[1 << 20];
         // Laying out is quick and packing a page is not, so the progress is
         // told by the area that has gone to each page as it is packed.
         double all = 0, laid = 0;
@@ -1361,7 +1401,9 @@ public final class Sprites {
             if (placed > 0 && (order.get(placed - 1).w != j.w || order.get(placed - 1).h != j.h)) {
                 for (List<Job> done : kept.values()) {
                     for (Job o : done) {
-                        o.empty();
+                        if (o.laid) {
+                            o.empty();
+                        }
                     }
                 }
                 kept.clear();
@@ -1369,8 +1411,7 @@ public final class Sprites {
             placed++;
             double before = laid;
             laid += (double) j.w * j.h;
-            long print = java.util.Arrays.hashCode(j.picture);
-            List<Job> alike = kept.computeIfAbsent(print, k -> new ArrayList<>(1));
+            List<Job> alike = kept.computeIfAbsent((long) j.print, k -> new ArrayList<>(1));
             Job twin = null;
             for (Job o : alike) {
                 if (o.w == j.w && o.h == j.h && java.util.Arrays.equals(o.picture, j.picture)) {
@@ -1393,30 +1434,45 @@ public final class Sprites {
             }
             if (page < 0 || y + h > PAGE) {
                 if (page >= 0) {
+                    lay(here, colour, aux);
                     seal(colour, aux, Math.min(PAGE, y + shelf), (float) (before / all));
+                    for (Job o : here) {
+                        // Those of the present size are still wanted, to compare with.
+                        if (o.w != j.w || o.h != j.h) {
+                            o.empty();
+                        }
+                    }
+                    here.clear();
                 }
-                colour = new int[PAGE * PAGE];
-                aux = new byte[PAGE * PAGE];
                 page++;
                 x = 0;
                 y = 0;
                 shelf = 0;
             }
             int ox = x + pad, oy = y + pad;
-            if (room.length < j.w * j.h * 5) {
-                room = new byte[j.w * j.h * 5];
-            }
-            j.unfold(colour, aux, ox, oy, inflater, room);
+            here.add(j);
             j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, null);
             x += w;
             shelf = Math.max(shelf, h);
         }
+        lay(here, colour, aux);
         for (Job j : order) {
             j.empty();
         }
-        inflater.end();
         seal(colour, aux, Math.min(PAGE, y + shelf), 1f);
         packShadows(jobs);
+    }
+
+    /** Lays the pictures of a page down on a clean sheet. */
+    private static void lay(List<Job> here, int[] colour, byte[] aux) {
+        java.util.stream.IntStream.range(0, PAGE).parallel().forEach(row -> {
+            java.util.Arrays.fill(colour, row * PAGE, (row + 1) * PAGE, 0);
+            java.util.Arrays.fill(aux, row * PAGE, (row + 1) * PAGE, (byte) 0);
+        });
+        here.parallelStream().forEach(j -> {
+            j.unfold(colour, aux, (int) j.frame.u0, (int) j.frame.v0);
+            j.laid = true;
+        });
     }
 
     /** Room round a shadow, in its own half-size pixels. */
@@ -1435,7 +1491,7 @@ public final class Sprites {
         byte[] page = new byte[PAGE * PAGE];
         int x = 0, y = 0, shelf = 0;
         for (Job j : order) {
-            List<Job> alike = kept.computeIfAbsent(31L * java.util.Arrays.hashCode(j.shadow) + j.sw, k -> new ArrayList<>(1));
+            List<Job> alike = kept.computeIfAbsent(31L * j.shadowPrint + j.sw, k -> new ArrayList<>(1));
             Job twin = null;
             for (Job o : alike) {
                 if (o.sw == j.sw && o.sh == j.sh && java.util.Arrays.equals(o.shadow, j.shadow)) {
@@ -1497,19 +1553,24 @@ public final class Sprites {
         pageHeights.add(height);
         int h = textureHeight(pageHeights.size() - 1);
         // Image rows run bottom-up in GL; the page is flipped so that v = 1
-        // is its first row.
-        int[] c = new int[PAGE * h];
-        byte[] a = new byte[PAGE * h];
-        for (int row = 0; row < height; row++) {
-            System.arraycopy(colour, row * PAGE, c, (h - 1 - row) * PAGE, PAGE);
-            System.arraycopy(aux, row * PAGE, a, (h - 1 - row) * PAGE, PAGE);
-        }
+        // is its first row. In place: a second sheet would be eighty megabytes.
+        java.util.stream.IntStream.range(0, h / 2).parallel().forEach(row -> {
+            int one = row * PAGE, two = (h - 1 - row) * PAGE;
+            for (int i = 0; i < PAGE; i++) {
+                int c = colour[one + i];
+                colour[one + i] = colour[two + i];
+                colour[two + i] = c;
+                byte a = aux[one + i];
+                aux[one + i] = aux[two + i];
+                aux[two + i] = a;
+            }
+        });
         float from = packing;
         java.util.concurrent.atomic.AtomicInteger rows = new java.util.concurrent.atomic.AtomicInteger();
-        pages.add(BlockCodec.packColour(c, PAGE, h,
+        pages.add(BlockCodec.packColour(colour, PAGE, h,
                 () -> packing = from + (share - from) * Math.min(1f, rows.incrementAndGet() * 4f / h)));
         packing = share;
-        auxPages.add(BlockCodec.packMask(a, PAGE, h));
+        auxPages.add(BlockCodec.packMask(aux, PAGE, h));
     }
 
     /** Converts pixel rectangles to texture coordinates and world extents. */

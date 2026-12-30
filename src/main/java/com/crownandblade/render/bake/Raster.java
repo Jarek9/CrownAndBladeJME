@@ -63,7 +63,7 @@ public final class Raster {
     private final boolean[] covered;
 
     /** Everything that throws a shadow, a few numbers each, end to end. */
-    private final Numbers sphereOccluders, ellipsoidOccluders, triangleOccluders;
+    private final Numbers sphereOccluders, capsuleOccluders, ellipsoidOccluders, triangleOccluders;
 
     /** The part of the canvas drawn on so far, in samples; the rest is never looked at. */
     private int dx0 = Integer.MAX_VALUE, dy0 = Integer.MAX_VALUE, dx1 = -1, dy1 = -1;
@@ -79,13 +79,17 @@ public final class Raster {
     private static final class Canvas {
         float[] depth = {}, red, green, blue, team, dark;
         boolean[] covered, mask = {};
-        int[] owner;
+        int[] owner, tries;
         double[] columns = {}, alpha = {}, cover;
         int[] tint;
-        final Numbers spheres = new Numbers(), ellipsoids = new Numbers(), triangles = new Numbers();
+        final Numbers spheres = new Numbers(), capsules = new Numbers(), ellipsoids = new Numbers(), triangles = new Numbers();
         boolean taken;
 
         void fit(int samples, int width) {
+            if (depth.length > 2_000_000 && depth.length > samples * 1.6) {
+                // What is left is smaller, and the room is wanted: for others' canvases, then for the pictures.
+                depth = new float[0];
+            }
             if (depth.length < samples) {
                 depth = new float[samples];
                 red = new float[samples];
@@ -95,16 +99,25 @@ public final class Raster {
                 dark = new float[samples];
                 covered = new boolean[samples];
                 owner = new int[samples];
+                java.util.Arrays.fill(depth, Float.NEGATIVE_INFINITY);
+                tries = null;
             }
             if (columns.length < width) {
                 columns = new double[width];
             }
-            java.util.Arrays.fill(depth, 0, samples, Float.NEGATIVE_INFINITY);
-            java.util.Arrays.fill(covered, 0, samples, false);
-            java.util.Arrays.fill(owner, 0, samples, -1);
             spheres.size = 0;
+            capsules.size = 0;
             ellipsoids.size = 0;
             triangles.size = 0;
+        }
+
+        /** Which sphere of a sweep shows where; -1 all over between sweeps. */
+        int[] tried() {
+            if (tries == null) {
+                tries = new int[depth.length];
+                java.util.Arrays.fill(tries, -1);
+            }
+            return tries;
         }
 
         void fitPixels(int pixels) {
@@ -115,8 +128,6 @@ public final class Raster {
                 mask = new boolean[pixels * 4];
             }
             java.util.Arrays.fill(alpha, 0, pixels, 0.0);
-            java.util.Arrays.fill(cover, 0, pixels, 0.0);
-            java.util.Arrays.fill(mask, 0, pixels * 4, false);
         }
     }
 
@@ -137,6 +148,9 @@ public final class Raster {
     }
 
     private static final ThreadLocal<Canvas> KEPT = ThreadLocal.withInitial(Canvas::new);
+
+    /** Bytes a canvas takes for each unit of model area seen at a scale of one. */
+    public static final double BYTES = 33.0 * SS * SS;
 
     /** Lets go of what this thread kept, once the last frame is drawn. */
     public static void forget() {
@@ -190,6 +204,7 @@ public final class Raster {
         team = canvas.team;
         covered = canvas.covered;
         sphereOccluders = canvas.spheres;
+        capsuleOccluders = canvas.capsules;
         ellipsoidOccluders = canvas.ellipsoids;
         triangleOccluders = canvas.triangles;
         columns = canvas.columns;
@@ -198,8 +213,12 @@ public final class Raster {
         }
     }
 
-    /** Hands the canvas back: nothing more can be drawn on this frame. */
+    /** Hands the canvas back, wiped where it was drawn on: nothing more can be drawn on this frame. */
     private void release() {
+        for (int sy = dy0; sy <= dy1; sy++) {
+            java.util.Arrays.fill(depth, sy * sw + dx0, sy * sw + dx1 + 1, Float.NEGATIVE_INFINITY);
+            java.util.Arrays.fill(covered, sy * sw + dx0, sy * sw + dx1 + 1, false);
+        }
         canvas.taken = false;
     }
 
@@ -293,11 +312,130 @@ public final class Raster {
         sweep(c, c, r, r, 0, m);
     }
 
-    /** A limb: spheres swept from a to b, radius blending from ra to rb. */
+    /**
+     * A limb: a sphere swept from a to b, its radius blending from ra to rb.
+     *
+     * Along a pixel's ray the surface of the sphere that has got to t stands
+     * at w0 + t * uw + sqrt(q(t)), where q is a quadratic in t. That is a
+     * hump with one top, found at a stroke: no need to try sphere after
+     * sphere, of which a long thin limb had hundreds.
+     */
     public void capsule(V a, V b, double ra, double rb, Mat m) {
-        double len = b.sub(a).len();
-        double step = Math.max(0.004, Math.min(ra, rb) * 0.42);
-        sweep(a, b, ra, rb, Math.max(1, (int) Math.ceil(len / step)), m);
+        double ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, dr = rb - ra;
+        double ua = ux * R.x + uy * R.y + uz * R.z, ub = ux * U.x + uy * U.y + uz * U.z, uw = ux * T.x + uy * T.y + uz * T.z;
+        double qa = dr * dr - ua * ua - ub * ub;
+        if (qa > -1e-7 || qa > -0.02 * (ua * ua + ub * ub + uw * uw) || Math.min(ra, rb) <= 0) {
+            // Seen end on, or the one end hiding all the rest.
+            double len = Math.sqrt(ux * ux + uy * uy + uz * uz);
+            double step = Math.max(0.004, Math.min(ra, rb) * 0.42);
+            sweep(a, b, ra, rb, Math.max(1, (int) Math.ceil(len / step)), m);
+            return;
+        }
+        double a0 = a.x * R.x + a.y * R.y + a.z * R.z, b0 = a.x * U.x + a.y * U.y + a.z * U.z, w0 = a.x * T.x + a.y * T.y + a.z * T.z;
+        double most = Math.max(ra, rb);
+        int x0 = Math.max(0, toSX(Math.min(a0 - ra, a0 + ua - rb))), x1 = Math.min(sw - 1, toSX(Math.max(a0 + ra, a0 + ua + rb)) + 1);
+        int y0 = Math.max(0, toSY(Math.max(b0 + ra, b0 + ub + rb))), y1 = Math.min(sh - 1, toSY(Math.min(b0 - ra, b0 + ub - rb)) + 1);
+        if (castShadow) {
+            int o = capsuleOccluders.more(8);
+            double[] at = capsuleOccluders.at;
+            put(at, o, a);
+            at[o + 3] = ra;
+            put(at, o + 4, b);
+            at[o + 7] = rb;
+        }
+        if (x1 < x0 || y1 < y0) {
+            return;
+        }
+        drawnOn(x0, y0, x1, y1);
+        Round g = m.grain == null ? null : round(a, b);
+        double inv = 1 / qa, spread = uw / Math.sqrt(qa * (qa - uw * uw));
+        for (int sy = y0; sy <= y1; sy++) {
+            double pb = planeB(sy), dy = pb - b0;
+            // Only so much of the limb can reach this row, and only so far to either side.
+            double t0 = 0, t1 = 1;
+            if (Math.abs(ub) > 1e-9) {
+                double p = (dy - most) / ub, q = (dy + most) / ub;
+                t0 = Math.max(0, Math.min(p, q));
+                t1 = Math.min(1, Math.max(p, q));
+                if (t0 > t1) {
+                    continue;
+                }
+            }
+            int from = Math.max(x0, toSX(a0 + Math.min(ua * t0, ua * t1) - most)), to = Math.min(x1, toSX(a0 + Math.max(ua * t0, ua * t1) + most) + 1);
+            int row = sy * sw;
+            for (int sx = from; sx <= to; sx++) {
+                double dx = columns[sx] - a0;
+                double half = ra * dr + dx * ua + dy * ub, qc = ra * ra - dx * dx - dy * dy;
+                double k = qc - half * half * inv;
+                if (k <= 0) {
+                    continue;
+                }
+                double t = -half * inv + spread * Math.sqrt(k);
+                t = t < 0 ? 0 : t > 1 ? 1 : t;
+                double q = qc + t * (2 * half + t * qa);
+                if (q <= 0) {
+                    continue;
+                }
+                double dz = Math.sqrt(q), z = w0 + t * uw + dz;
+                int i = row + sx;
+                if (z <= depth[i]) {
+                    continue;
+                }
+                double r = ra + dr * t, ex = dx - t * ua, ey = dy - t * ub, by = 1 / r;
+                double nx = (ex * R.x + ey * U.x + dz * T.x) * by;
+                double ny = (ex * R.y + ey * U.y + dz * T.y) * by;
+                double nz = (ex * R.z + ey * U.z + dz * T.z) * by;
+                if (g != null) {
+                    double px = a.x + ux * t + nx * r, py = a.y + uy * t + ny * r, pz = a.z + uz * t + nz * r;
+                    grainU = turn(nx * g.rx + ny * g.ry + nz * g.rz, nx * g.qx + ny * g.qy + nz * g.qz) * r;
+                    grainV = (px - a.x) * g.lx + (py - a.y) * g.ly + (pz - a.z) * g.lz;
+                }
+                write(i, z, nx, ny, nz, m);
+            }
+        }
+    }
+
+    /** The ways round a swept piece, measured from its near side, and along it from its start. */
+    private static final class Round {
+        double lx, ly, lz, rx, ry, rz, qx, qy, qz;
+    }
+
+    private Round round(V a, V b) {
+        V along = b.sub(a);
+        along = along.len() < 1e-6 ? V.UP : along.norm();
+        V round = along.cross(V.of(0.31, 0.12, 0.94));
+        if (grainFrom != null) {
+            round = grainFrom.add(along, -grainFrom.dot(along));
+        }
+        round = round.len() < 0.05 ? along.cross(V.of(1, 0, 0)).norm() : round.norm();
+        V third = along.cross(round);
+        Round g = new Round();
+        g.lx = along.x;
+        g.ly = along.y;
+        g.lz = along.z;
+        g.rx = round.x;
+        g.ry = round.y;
+        g.rz = round.z;
+        g.qx = third.x;
+        g.qy = third.y;
+        g.qz = third.z;
+        return g;
+    }
+
+    /** atan2, to a hundred thousandth: it only says where in a weave a point is, and the exact one took an eighth of the bake. */
+    private static double turn(double y, double x) {
+        double ax = Math.abs(x), ay = Math.abs(y);
+        if (ax + ay < 1e-12) {
+            return 0;
+        }
+        boolean steep = ay > ax;
+        double q = steep ? ax / ay : ay / ax, s = q * q;
+        double r = ((((((0.0028662257 * s - 0.0161657367) * s + 0.0429096138) * s - 0.0752896400) * s
+                + 0.1065626393) * s - 0.1420889944) * s + 0.1999355085) * s - 0.3333314528;
+        r = r * s * q + q;
+        r = steep ? Math.PI / 2 - r : r;
+        r = x < 0 ? Math.PI - r : r;
+        return y < 0 ? -r : r;
     }
 
     /**
@@ -306,7 +444,7 @@ public final class Raster {
      * coloured.
      */
     private void sweep(V a, V b, double ra, double rb, int n, Mat m) {
-        int[] owner = canvas.owner;
+        int[] owner = canvas.tried();
         int bx0 = Integer.MAX_VALUE, by0 = Integer.MAX_VALUE, bx1 = -1, by1 = -1;
         for (int k = 0; k <= n; k++) {
             double t = n == 0 ? 0 : k / (double) n;
@@ -358,26 +496,7 @@ public final class Raster {
         }
         drawnOn(bx0, by0, bx1, by1);
         // Round the piece is measured from its near side, along it from its start.
-        double lx = 0, ly = 1, lz = 0, rx = 1, ry = 0, rz = 0, qx = 0, qy = 0, qz = 1;
-        if (m.grain != null) {
-            V along = b.sub(a);
-            along = along.len() < 1e-6 ? V.UP : along.norm();
-            V round = along.cross(V.of(0.31, 0.12, 0.94)), third;
-            if (grainFrom != null) {
-                round = grainFrom.add(along, -grainFrom.dot(along));
-            }
-            round = round.len() < 0.05 ? along.cross(V.of(1, 0, 0)).norm() : round.norm();
-            third = along.cross(round);
-            lx = along.x;
-            ly = along.y;
-            lz = along.z;
-            rx = round.x;
-            ry = round.y;
-            rz = round.z;
-            qx = third.x;
-            qy = third.y;
-            qz = third.z;
-        }
+        Round g = m.grain == null ? null : round(a, b);
         int k = -1;
         double r = 0, px = 0, py = 0, pz = 0, ca = 0, cb = 0, cd = 0;
         for (int sy = by0; sy <= by1; sy++) {
@@ -406,11 +525,11 @@ public final class Raster {
                 double nx = (dx * R.x + dy * U.x + dz * T.x) / r;
                 double ny = (dx * R.y + dy * U.y + dz * T.y) / r;
                 double nz = (dx * R.z + dy * U.z + dz * T.z) / r;
-                if (m.grain != null) {
-                    grainU = Math.atan2(nx * rx + ny * ry + nz * rz, nx * qx + ny * qy + nz * qz) * r;
-                    grainV = (px + nx * r - a.x) * lx + (py + ny * r - a.y) * ly + (pz + nz * r - a.z) * lz;
+                if (g != null) {
+                    grainU = turn(nx * g.rx + ny * g.ry + nz * g.rz, nx * g.qx + ny * g.qy + nz * g.qz) * r;
+                    grainV = (px + nx * r - a.x) * g.lx + (py + ny * r - a.y) * g.ly + (pz + nz * r - a.z) * g.lz;
                 }
-                write(i, cd + dz, px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, m);
+                write(i, cd + dz, nx, ny, nz, m);
             }
         }
     }
@@ -432,7 +551,7 @@ public final class Raster {
         double l1 = a1.dot(a1), l2 = a2.dot(a2), l3 = a3.dot(a3);
         double d1 = T.dot(a1) / l1, d2 = T.dot(a2) / l2, d3 = T.dot(a3) / l3;
         double qa = d1 * d1 + d2 * d2 + d3 * d3;
-        double n1 = Math.sqrt(l1), n2 = Math.sqrt(l2);
+        double n1 = Math.sqrt(l1), n2 = Math.sqrt(l2), i1 = 1 / l1, i2 = 1 / l2, i3 = 1 / l3;
 
         if (x1 >= x0 && y1 >= y0) {
             drawnOn(x0, y0, x1, y1);
@@ -444,9 +563,9 @@ public final class Raster {
                 double ox = a * R.x + b * U.x - c.x;
                 double oy = a * R.y + b * U.y - c.y;
                 double oz = a * R.z + b * U.z - c.z;
-                double q1 = (ox * a1.x + oy * a1.y + oz * a1.z) / l1;
-                double q2 = (ox * a2.x + oy * a2.y + oz * a2.z) / l2;
-                double q3 = (ox * a3.x + oy * a3.y + oz * a3.z) / l3;
+                double q1 = (ox * a1.x + oy * a1.y + oz * a1.z) * i1;
+                double q2 = (ox * a2.x + oy * a2.y + oz * a2.z) * i2;
+                double q3 = (ox * a3.x + oy * a3.y + oz * a3.z) * i3;
                 double qb = 2 * (q1 * d1 + q2 * d2 + q3 * d3);
                 double qc = q1 * q1 + q2 * q2 + q3 * q3 - 1;
                 double disc = qb * qb - 4 * qa * qc;
@@ -459,19 +578,16 @@ public final class Raster {
                     continue;
                 }
                 double p1 = q1 + t * d1, p2 = q2 + t * d2, p3 = q3 + t * d3;
-                double nx = p1 * a1.x / l1 + p2 * a2.x / l2 + p3 * a3.x / l3;
-                double ny = p1 * a1.y / l1 + p2 * a2.y / l2 + p3 * a3.y / l3;
-                double nz = p1 * a1.z / l1 + p2 * a2.z / l2 + p3 * a3.z / l3;
+                double nx = p1 * a1.x * i1 + p2 * a2.x * i2 + p3 * a3.x * i3;
+                double ny = p1 * a1.y * i1 + p2 * a2.y * i2 + p3 * a3.y * i3;
+                double nz = p1 * a1.z * i1 + p2 * a2.z * i2 + p3 * a3.z * i3;
                 double nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
-                double wx = a * R.x + b * U.x + t * T.x;
-                double wy = a * R.y + b * U.y + t * T.y;
-                double wz = a * R.z + b * U.z + t * T.z;
                 if (m.grain != null) {
                     // Its first axis is across, its second up it, its third toward the front.
-                    grainU = Math.atan2(p1, Math.abs(p3) + 1e-9) * n1;
+                    grainU = turn(p1, Math.abs(p3) + 1e-9) * n1;
                     grainV = p2 * n2;
                 }
-                write(i, t, wx, wy, wz, nx / nl, ny / nl, nz / nl, m);
+                write(i, t, nx / nl, ny / nl, nz / nl, m);
             }
         }
         if (castShadow) {
@@ -514,9 +630,21 @@ public final class Raster {
         if (x1 >= x0 && y1 >= y0) {
             drawnOn(x0, y0, x1, y1);
         }
+        // Along a row each weight changes evenly, so each says from where to where it is not below nought.
+        double e0 = (by - cy) / area, e1 = (cy - ay) / area, e2 = -e0 - e1;
         for (int sy = y0; sy <= y1; sy++) {
             double py = sy + 0.5;
-            for (int sx = x0; sx <= x1; sx++) {
+            double s0 = (bx * (cy - py) - (by - py) * cx) / area, s1 = (cx * (ay - py) - (cy - py) * ax) / area, s2 = 1 - s0 - s1;
+            double lo = x0, hi = x1;
+            for (int k = 0; k < 3; k++) {
+                double e = k == 0 ? e0 : k == 1 ? e1 : e2, at = k == 0 ? s0 : k == 1 ? s1 : s2;
+                if (e > 1e-12) {
+                    lo = Math.max(lo, -at / e - 1.5);
+                } else if (e < -1e-12) {
+                    hi = Math.min(hi, -at / e + 0.5);
+                }
+            }
+            for (int sx = (int) Math.max(x0, Math.floor(lo)), last = (int) Math.min(x1, Math.ceil(hi)); sx <= last; sx++) {
                 double px = sx + 0.5;
                 double w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
                 double w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
@@ -551,11 +679,7 @@ public final class Raster {
                     grainU = flat < 0.05 ? gx : (gx * nz - gz * nx) / flat;
                     grainV = flat < 0.05 ? gz : w0 * p0.y + w1 * p1.y + w2 * p2.y;
                 }
-                write(i, z,
-                        w0 * p0.x + w1 * p1.x + w2 * p2.x,
-                        w0 * p0.y + w1 * p1.y + w2 * p2.y,
-                        w0 * p0.z + w1 * p1.z + w2 * p2.z,
-                        nx, ny, nz, m);
+                write(i, z, nx, ny, nz, m);
             }
         }
         addTriangleOccluder(p0, p1, p2);
@@ -625,10 +749,50 @@ public final class Raster {
     /** Model units to one of the rig's, so that a child's cloth is no coarser than a man's. */
     public double grainSize = 1;
 
-    private void write(int i, double z, double wx, double wy, double wz,
-                       double nx, double ny, double nz, Mat m) {
+    /**
+     * Notes what shows at a sample: of what stuff, which way it faces, where
+     * on its piece it is. What it looks like is worked out only once all is
+     * drawn, since half of it is hidden again by what comes after.
+     */
+    private void write(int i, double z, double nx, double ny, double nz, Mat m) {
+        if (m != stuff) {
+            stuff = m;
+            stuffs.add(m);
+        }
         depth[i] = (float) z;
         covered[i] = true;
+        canvas.owner[i] = stuffs.size() - 1;
+        red[i] = (float) nx;
+        green[i] = (float) ny;
+        blue[i] = (float) nz;
+        if (m.grain != null) {
+            team[i] = (float) (grainU / grainSize);
+            canvas.dark[i] = (float) (grainV / grainSize);
+        }
+    }
+
+    /** The materials in the order drawn with, and the last of them. */
+    private final java.util.ArrayList<Mat> stuffs = new java.util.ArrayList<>();
+    private Mat stuff;
+
+    /** Colours and lights every sample there is, and leaves the notes of what it was. */
+    private void shade() {
+        int[] owner = canvas.owner;
+        float[] dark = canvas.dark;
+        for (int sy = Math.max(0, dy0); sy <= dy1; sy++) {
+            double b = planeB(sy);
+            for (int sx = dx0, i = sy * sw + dx0; sx <= dx1; sx++, i++) {
+                if (covered[i]) {
+                    Mat m = stuffs.get(owner[i]);
+                    double a = columns[sx], z = depth[i];
+                    shade(i, a * R.x + b * U.x + z * T.x, a * R.y + b * U.y + z * T.y, a * R.z + b * U.z + z * T.z,
+                            red[i], green[i], blue[i], team[i], dark[i], m);
+                }
+            }
+        }
+    }
+
+    private void shade(int i, double wx, double wy, double wz, double nx, double ny, double nz, double u, double v, Mat m) {
         if (m.paint != null) {
             m.paint.at(wx, wy, wz, nx, ny, nz, base);
         } else {
@@ -637,7 +801,7 @@ public final class Raster {
             base[2] = m.b;
         }
         if (m.grain != null) {
-            double k = m.grain.at(grainU / grainSize, grainV / grainSize);
+            double k = m.grain.at(u, v);
             base[0] *= k;
             base[1] *= k;
             base[2] *= k;
@@ -713,6 +877,7 @@ public final class Raster {
      * @param shadow ground-shadow opacity per pixel, 0..255
      */
     public void resolve(int[] argb, byte[] teamMask, byte[] shadow) {
+        shade();
         applyInk();
         canvas.fitPixels(width * height);
         double[] alpha = canvas.alpha;
@@ -784,6 +949,7 @@ public final class Raster {
             }
         }
         double[] cover = canvas.cover;
+        java.util.Arrays.fill(cover, 0, width * height, 0.0);
         int[] tint = canvas.tint;
         for (int y = py0; y <= py1; y++) {
             for (int x = px0; x <= px1; x++) {
@@ -881,7 +1047,12 @@ public final class Raster {
         final int sub = 2;
         int mw = width * sub, mh = height * sub;
         boolean[] mask = canvas.mask;
+        java.util.Arrays.fill(mask, 0, mw * mh, false);
 
+        double[] limb = capsuleOccluders.at;
+        for (int k = 0; k < capsuleOccluders.size; k += 8) {
+            splatCapsule(mask, mw, mh, sub, limb, k);
+        }
         double[] ball = sphereOccluders.at;
         for (int k = 0; k < sphereOccluders.size; k += 4) {
             splatSphere(mask, mw, mh, sub, ball[k], ball[k + 1], ball[k + 2], ball[k + 3]);
@@ -1037,6 +1208,59 @@ public final class Raster {
                 double a = ((mx + 0.5) / sub - originX) / scale;
                 double t = -(a * R.y + b * U.y) / T.y;
                 if (inside(a * R.x + b * U.x + T.x * t, a * R.z + b * U.z + T.z * t, ax, az, bx, bz, cx, cz)) {
+                    mask[i] = true;
+                }
+            }
+        }
+    }
+
+    /** Two ways across the sunbeams: seen along them, the shadow of a sphere is a plain circle. */
+    private static final V SIDE = V.UP.cross(L).norm(), RISE = L.cross(SIDE).norm();
+
+    /** The shadow of a limb, which along the sunbeams is a disc swept from one end to the other. */
+    private void splatCapsule(boolean[] mask, int mw, int mh, int sub, double[] at, int o) {
+        double ax = at[o], ay = at[o + 1], az = at[o + 2], ra = at[o + 3];
+        double ux = at[o + 4] - ax, uy = at[o + 5] - ay, uz = at[o + 6] - az, dr = at[o + 7] - ra;
+        double s0 = ax * SIDE.x + ay * SIDE.y + az * SIDE.z, h0 = ax * RISE.x + ay * RISE.y + az * RISE.z, w0 = ax * L.x + ay * L.y + az * L.z;
+        double us = ux * SIDE.x + uy * SIDE.y + uz * SIDE.z, uh = ux * RISE.x + uy * RISE.y + uz * RISE.z, uw = ux * L.x + uy * L.y + uz * L.z;
+        double qa = dr * dr - us * us - uh * uh, most = Math.max(ra, ra + dr);
+        // Where a sample lies: the ground under it, seen along the beams.
+        double da = 1.0 / sub / scale, lift = -da * R.y / T.y, drop = -da * U.y / T.y;
+        double ix = da * R.x + T.x * lift, iz = da * R.z + T.z * lift, jx = da * U.x + T.x * drop, jz = da * U.z + T.z * drop;
+        double is = ix * SIDE.x + iz * SIDE.z, ih = ix * RISE.x + iz * RISE.z, iw = ix * L.x + iz * L.z;
+        double js = jx * SIDE.x + jz * SIDE.z, jh = jx * RISE.x + jz * RISE.z, jw = jx * L.x + jz * L.z;
+        // The same turned about: the sample over which a point across the beams lies, and how far a circle reaches there.
+        double det = is * jh - ih * js, reach = Math.sqrt(is * is + ih * ih) / Math.abs(det), wide = Math.sqrt(js * js + jh * jh) / Math.abs(det);
+        double ma = (s0 * jh - h0 * js) / det, na = (is * h0 - ih * s0) / det, mu = (us * jh - uh * js) / det, nu = (is * uh - ih * us) / det;
+        // Samples count from the origin, columns to the right and rows upward.
+        double zeroX = originX * sub - 0.5, zeroY = originY * sub - 0.5;
+        double lowest = Math.min(na, na + nu) - most * reach, highest = Math.max(na, na + nu) + most * reach;
+        int y0 = Math.max(0, (int) Math.floor(zeroY - highest)), y1 = Math.min(mh - 1, (int) Math.ceil(zeroY - lowest));
+        double lean = -(is * js + ih * jh) / (is * is + ih * ih);
+        for (int my = y0; my <= y1; my++) {
+            double n = zeroY - my, t0 = 0, t1 = 1;
+            if (Math.abs(nu) > 1e-9) {
+                double p = (n - na - most * reach) / nu, q = (n - na + most * reach) / nu;
+                t0 = Math.max(0, Math.min(p, q));
+                t1 = Math.min(1, Math.max(p, q));
+                if (t0 > t1) {
+                    continue;
+                }
+            }
+            // The middle of a circle's stretch of this row, for the first and the last circle that reach it.
+            double p = ma + mu * t0 + lean * (n - na - nu * t0), q = ma + mu * t1 + lean * (n - na - nu * t1), half = most / Math.sqrt(is * is + ih * ih);
+            int x0 = Math.max(0, (int) Math.floor(zeroX + Math.min(p, q) - half) - 1), x1 = Math.min(mw - 1, (int) Math.ceil(zeroX + Math.max(p, q) + half) + 1);
+            for (int mx = x0; mx <= x1; mx++) {
+                int i = my * mw + mx;
+                if (mask[i]) {
+                    continue;
+                }
+                double m = mx - zeroX;
+                double ds = m * is + n * js - s0, dh = m * ih + n * jh - h0;
+                double b = ra * dr + ds * us + dh * uh, c = ra * ra - ds * ds - dh * dh;
+                double t = qa < -1e-12 ? -b / qa : b > 0 ? 1 : 0;
+                t = t < 0 ? 0 : t > 1 ? 1 : t;
+                if (c + t * (2 * b + t * qa) > 0 && w0 + t * uw - (m * iw + n * jw) > 0) {
                     mask[i] = true;
                 }
             }

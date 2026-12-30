@@ -44,7 +44,7 @@ public final class Mat {
         CLOTH {
             @Override
             double at(double u, double v) {
-                return 1 + 0.10 * Math.sin(u * 34 + 1.6 * Math.sin(v * 9)) + 0.05 * Math.sin(u * 71 - v * 13);
+                return 1 + 0.10 * sin(u * 34 + 1.6 * sin(v * 9)) + 0.05 * sin(u * 71 - v * 13);
             }
         },
         /** The same, halved down the middle, the one side darker: a lord's livery. */
@@ -58,7 +58,7 @@ public final class Mat {
         HAIR {
             @Override
             double at(double u, double v) {
-                return 1 + 0.24 * Math.sin(u * 130 + 2.2 * Math.sin(v * 22)) + 0.10 * Math.sin(v * 60 + u * 25);
+                return 1 + 0.24 * sin(u * 130 + 2.2 * sin(v * 22)) + 0.10 * sin(v * 60 + u * 25);
             }
         },
         /** Straw, rushes, withies: over one and under the next. */
@@ -76,14 +76,14 @@ public final class Mat {
         FLEECE {
             @Override
             double at(double u, double v) {
-                return 1 + 0.17 * Math.sin(u * 88 + 2.4 * Math.sin(v * 51)) * Math.sin(v * 93 + 2.1 * Math.sin(u * 47));
+                return 1 + 0.17 * sin(u * 88 + 2.4 * sin(v * 51)) * sin(v * 93 + 2.1 * sin(u * 47));
             }
         },
         /** A short coat, brushed by the wind one way. */
         COAT {
             @Override
             double at(double u, double v) {
-                return 1 + 0.055 * Math.sin(u * 150 + 2.6 * Math.sin(v * 24)) + 0.045 * Math.sin(u * 41 - v * 19 + Math.sin(v * 37));
+                return 1 + 0.055 * sin(u * 150 + 2.6 * sin(v * 24)) + 0.045 * sin(u * 41 - v * 19 + sin(v * 37));
             }
         },
         /** The coat of a grey horse: paler rounds in it, set like cobbles. */
@@ -100,8 +100,8 @@ public final class Mat {
         SHAG {
             @Override
             double at(double u, double v) {
-                double tuft = v / 0.060 + 0.35 * Math.sin(u * 60), f = tuft - Math.floor(tuft);
-                return 0.84 + 0.34 * f + 0.13 * Math.sin(u * 120 + 3 * Math.floor(tuft));
+                double tuft = v / 0.060 + 0.35 * sin(u * 60), f = tuft - Math.floor(tuft);
+                return 0.84 + 0.34 * f + 0.13 * sin(u * 120 + 3 * Math.floor(tuft));
             }
         },
         /** Feathers, each over the edge of the next. */
@@ -118,27 +118,43 @@ public final class Mat {
         HIDE {
             @Override
             double at(double u, double v) {
-                return 1 + 0.10 * Math.sin(u * 61 + 2 * Math.sin(v * 47)) + 0.08 * Math.sin(v * 83 + u * 29);
+                return 1 + 0.10 * sin(u * 61 + 2 * sin(v * 47)) + 0.08 * sin(v * 83 + u * 29);
             }
         },
         /** Wood, the grain along it. */
         TIMBER {
             @Override
             double at(double u, double v) {
-                return 1 + 0.13 * Math.sin(u * 150 + 1.8 * Math.sin(v * 7)) + 0.05 * Math.sin(v * 31);
+                return 1 + 0.13 * sin(u * 150 + 1.8 * sin(v * 7)) + 0.05 * sin(v * 31);
             }
         },
         /** Hammered plate: hardly uneven, a scratch here and there. */
         PLATE {
             @Override
             double at(double u, double v) {
-                double s = Math.sin(u * 23 + v * 57);
-                return 1 + 0.04 * Math.sin(u * 47) * Math.sin(v * 41) - (s > 0.985 ? 0.20 : 0);
+                double s = sin(u * 23 + v * 57);
+                return 1 + 0.04 * sin(u * 47) * sin(v * 41) - (s > 0.985 ? 0.20 : 0);
             }
         };
 
         /** How much lighter or darker, about 1; u goes round the piece and v along it, in the rig's units of length. */
         abstract double at(double u, double v);
+    }
+
+    private static final int STEPS = 4096;
+    private static final float[] SINES = new float[STEPS + 1];
+
+    static {
+        for (int i = 0; i <= STEPS; i++) {
+            SINES[i] = (float) Math.sin(i * 2 * Math.PI / STEPS);
+        }
+    }
+
+    /** A sine read off a table, true to a millionth: the grains take several for every sample. */
+    static double sin(double x) {
+        double at = x * (STEPS / (2 * Math.PI)), low = Math.floor(at);
+        int i = (int) low & STEPS - 1;
+        return SINES[i] + (SINES[i + 1] - SINES[i]) * (at - low);
     }
 
     public final double r, g, b;
