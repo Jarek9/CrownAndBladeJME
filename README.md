@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update184** (2026-12-30)
+Ostatnia aktualizacja: **update185** (2026-12-30)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Ruiny i porzucona broń (update185)**
+
+- **Ruiny według zabudowy** (`Structures.ruin`, `styledRuin`): dotąd każdy spalony dom był taką samą niską skrzynką. Teraz szachulec zostawia osmalone słupy, resztki gliny i gołą plecionkę, kamień stoi bez dachu ze szczytem i kominem, dom na bagnach zostaje na palach z dziurą w podłodze, a zrąb ma nadpalone bale wokół komina.
+- W środku leżą krokwie, popiół, palenisko z kociołkiem, a przed domem drzwi i rozbity dzban. Domy rzemiosła zostawiają ślad po swoim zajęciu: zboże, suszarnię ryb, poroże, piłę albo kowadło.
+- **Sprzęt na pobojowisku** (`Structures.litter`, `Battlefield`): 10 rodzajów zamiast 4. Doszły złamany łuk, kołczan ze strzałami, topór, chorągiew w barwach strony, cała tarcza i kolczuga z rękawicą. Dawne cztery są dokładniejsze. Leży najwyżej 260 sztuk zamiast 180.
+- Łucznik zostawia łuk lub kołczan, a poległy dowódca chorągiew. To tylko wygląd, tego sprzętu nie da się zebrać.
+- **Sprite'y są przeliczane raz** przy pierwszym uruchomieniu.
 
 **Ruch roślin i wody (update184)**
 
@@ -1086,7 +1094,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update181 | Efekty z bliska: włókna i odrywające się języki ognia, popiół, zwoje dymu, iskry z błyskiem i odbiciem, kurz w kolorze podłoża. |
 | update182 | Pogoda z bliska: zasłony deszczu, rozbryzgi kropel, płatki śniegu z kształtem, widoczne pioruny, smugi mgły nad wodą. |
 | update183 | Pobojowisko i ślady: odciski w błocie i piasku, osmalona ziemia z żarem i popiołem, odłamki z kształtem i cieniem. |
-| **update184** | Falujące zboże, ruch gałęzi i liści, rośliny rozchylane przez idących, kilwater za łodziami i brodzącymi. |
+| update184 | Falujące zboże, ruch gałęzi i liści, rośliny rozchylane przez idących, kilwater za łodziami i brodzącymi. |
+| **update185** | Ruiny według rodzaju zabudowy i rzemiosła, 10 rodzajów porzuconego sprzętu na pobojowisku. Jednorazowe przeliczenie sprite'ów. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1198,7 +1207,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Ruiny i porzucona broń**: wypalone domy według rodzaju zabudowy, więcej rodzajów broni i sprzętu na pobojowisku. Wymaga jednorazowego przeliczenia sprite'ów.
+1. **Płonące i odbudowywane domy**: pożar widoczny w etapach (dach, krokwie, ściany) i odbudowa w etapach zamiast nagłej zmiany.
 
 ---
 

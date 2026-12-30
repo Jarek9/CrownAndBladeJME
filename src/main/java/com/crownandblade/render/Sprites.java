@@ -1058,13 +1058,16 @@ public final class Sprites {
         }
     }
 
-    /** A cottage or longhouse in one of the ways of building; ruins and barns look alike everywhere. */
+    /** A cottage or longhouse in one of the ways of building, standing or burnt out; barns look alike everywhere. */
     public Frame house(Structures.Kind kind, int style, int variant, int orientation, boolean ruined) {
-        if (style <= 0 || ruined || kind == Structures.Kind.BARN) {
+        if (style <= 0 || kind == Structures.Kind.BARN) {
             return house(kind, variant, orientation, ruined);
         }
-        return sheets.get("styled")[styledIndex(kind.ordinal(), style, variant, orientation)];
+        return sheets.get("styled")[styledIndex(kind.ordinal(), style, variant, orientation) + (ruined ? STYLED : 0)];
     }
+
+    /** Pictures of standing houses in the other styles; as many of their ruins come after them. */
+    private static final int STYLED = (Structures.STYLES - 1) * 2 * Structures.STYLE_VARIANTS * 8;
 
     private static int styledIndex(int kind, int style, int variant, int orientation) {
         int v = variant & (Structures.STYLE_VARIANTS - 1);
@@ -1087,12 +1090,14 @@ public final class Sprites {
     }
 
     private void planStructures(List<Job> jobs) {
-        for (int i = 0; i < (Structures.STYLES - 1) * 2 * Structures.STYLE_VARIANTS * 8; i++) {
+        for (int i = 0; i < STYLED; i++) {
             int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS;
             Structures.Kind kind = (rest & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
             int style = (rest >> 1) + 1;
             jobs.add(new Job("styled", i, 3.8, 5.0, SCALE,
                     r -> Structures.styled(r, kind, style, v, o)));
+            jobs.add(new Job("styled", STYLED + i, 3.8, 5.0, SCALE,
+                    r -> Structures.styledRuin(r, kind, style, v, o)));
         }
         for (int st = 0; st < 2; st++) {
             for (int t = 0; t < Structures.TRADES; t++) {
@@ -1241,7 +1246,7 @@ public final class Sprites {
         for (int kind = 0; kind < Battlefield.KINDS; kind++) {
             for (int dir = 0; dir < 8; dir++) {
                 final int k = kind, d = dir;
-                jobs.add(new Job("litter", kind * 8 + dir, 1.0, 0.7, SCALE, r -> Structures.litter(r, k, d)));
+                jobs.add(new Job("litter", kind * 8 + dir, 1.2, 0.8, SCALE, r -> Structures.litter(r, k, d)));
             }
         }
         for (int v = 0; v < Structures.REMNANT_VARIANTS; v++) {

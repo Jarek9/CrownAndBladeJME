@@ -41,10 +41,10 @@ public final class Battlefield {
     /** Game days in which a mark sinks to a third. */
     private static final float TURF_DAYS = 26f, BLOOD_DAYS = 9f, CHAR_DAYS = 45f, EMBER_DAYS = 0.5f;
     private static final float GEAR_DAYS = 45f, GEAR_FADE = 5f;
-    private static final int MAX_GEAR = 180;
+    private static final int MAX_GEAR = 260;
 
     /** Kinds of broken gear, as Structures.litter draws them. */
-    public static final int SHIELD = 0, HELMET = 1, SHAFT = 2, BLADE = 3, KINDS = 4;
+    public static final int SHIELD = 0, HELMET = 1, SHAFT = 2, BLADE = 3, BOW = 4, QUIVER = 5, AXE = 6, BANNER = 7, WHOLE_SHIELD = 8, MAIL = 9, KINDS = 10;
 
     private static final class Piece {
         float x, z, age, fromX, fromZ, flight, roll;

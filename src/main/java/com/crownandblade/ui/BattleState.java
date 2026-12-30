@@ -2908,13 +2908,25 @@ public class BattleState extends BaseAppState {
             fell++;
         }
         if (e.shielded && e.mailed && fxRng.nextFloat() < (lord ? 1f : 0.45f)) {
-            battlefield.drop(com.crownandblade.render.Battlefield.SHIELD, e.x, e.z, e.dirX, e.dirZ, e.faction);
+            // As often thrown down whole as split.
+            battlefield.drop(fxRng.nextBoolean() ? com.crownandblade.render.Battlefield.SHIELD : com.crownandblade.render.Battlefield.WHOLE_SHIELD,
+                    e.x, e.z, e.dirX, e.dirZ, e.faction);
             fell++;
+        }
+        if (e.mailed && fxRng.nextFloat() < 0.18f) {
+            battlefield.drop(com.crownandblade.render.Battlefield.MAIL, e.x, e.z, e.dirX, e.dirZ, e.faction);
+        }
+        if (lord) {
+            battlefield.drop(com.crownandblade.render.Battlefield.BANNER, e.x, e.z, -e.dirX, -e.dirZ, e.faction);
         }
         if (e.weapon == Settlement.Weapon.SPEAR && fxRng.nextFloat() < 0.35f) {
             battlefield.drop(com.crownandblade.render.Battlefield.SHAFT, e.x, e.z, e.dirX, e.dirZ, e.faction);
-        } else if (e.weapon == Settlement.Weapon.SWORD && fxRng.nextFloat() < 0.15f) {
-            battlefield.drop(com.crownandblade.render.Battlefield.BLADE, e.x, e.z, e.dirX, e.dirZ, e.faction);
+        } else if (e.weapon == Settlement.Weapon.SWORD && fxRng.nextFloat() < 0.22f) {
+            battlefield.drop(fxRng.nextFloat() < 0.65f ? com.crownandblade.render.Battlefield.BLADE : com.crownandblade.render.Battlefield.AXE,
+                    e.x, e.z, e.dirX, e.dirZ, e.faction);
+        } else if (e.weapon == Settlement.Weapon.BOW && fxRng.nextFloat() < 0.40f) {
+            battlefield.drop(fxRng.nextBoolean() ? com.crownandblade.render.Battlefield.BOW : com.crownandblade.render.Battlefield.QUIVER,
+                    e.x, e.z, e.dirX, e.dirZ, e.faction);
         }
         if (fell > 0 && ear > 0f) {
             Sfx.play(Sfx.Cue.CLATTER, ear, panOf(e.x, e.z));

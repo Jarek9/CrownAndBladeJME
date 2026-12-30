@@ -960,35 +960,421 @@ public final class Structures {
         r.capsule(w(c), w(rb), 0.05, BEAM);
     }
 
+    // --------------------------------------------------------------- ruins
+
+    /** A house of one of the other ways of building, burnt out. */
+    public static void styledRuin(Raster r, Kind kind, int style, int variant, int orientation) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.55;
+        double hx = kind == Kind.LONGHOUSE ? 2.4 : 1.55, hz = 1.15;
+        int salt = style * 40 + variant * 7 + kind.ordinal();
+        switch (style) {
+            case 1:
+                s.stoneRuin(hx, hz, variant, salt);
+                break;
+            case 2:
+                s.reedRuin(hx, hz, variant, salt);
+                break;
+            case 3:
+            default:
+                s.logRuin(hx, hz, variant, salt);
+                break;
+        }
+    }
+
+    /** A surface the fire has licked: black from a height on, thinning below it, streaked upwards. */
+    private static Mat sooty(Mat m, double from, double much, int salt) {
+        return Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            if (m.paint != null) {
+                m.paint.at(x, y, z, nx, ny, nz, out);
+            } else {
+                out[0] = m.r;
+                out[1] = m.g;
+                out[2] = m.b;
+            }
+            double u = along(x, z, nx, nz);
+            double lick = (noise(u * 2.6, y * 0.7, salt) - 0.5) * 1.3 + (noise(u * 9, y * 2.5, salt + 3) - 0.5) * 0.4;
+            double k = much * smooth((y - from) * 1.25 + 0.5 + lick);
+            // Clay and stone baked red where it was hottest.
+            mix(out, 0x8A4C34, 0.34 * smooth((noise(u * 2.1, y * 2.1, salt + 7) - 0.52) * 5));
+            mix(out, 0x1C1816, k);
+            // Ash has settled on whatever lies level.
+            if (ny > 0.7) {
+                mix(out, 0x8A8680, 0.45 * smooth((noise(x * 7, z * 7, salt + 9) - 0.42) * 4));
+            }
+        });
+    }
+
+    /** Burnt timber: cracked into scales like a crocodile's back, silvery at their edges, brown where the fire did not reach. */
+    private static Mat charred(double burnt, int salt) {
+        return Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double u = along(x, z, nx, nz), n = noise(x * 5, y * 5, z * 5 + salt);
+            double a = u * 13 + noise(u * 9, y * 9, salt) * 1.6, b = y * 10 + noise(u * 8, y * 8, salt + 4) * 1.6 + z * 6;
+            double fa = a - Math.floor(a), fb = b - Math.floor(b), crack = Math.min(Math.min(fa, 1 - fa), Math.min(fb, 1 - fb));
+            set(out, 0x2E2824, crack < 0.10 ? 0.45 : 0.85 + 0.65 * n);
+            if (crack > 0.10 && crack < 0.20) {
+                mix(out, 0x6E6A66, 0.35);
+            }
+            mix(out, 0x6A4A2C, (1 - burnt) * smooth((0.75 - n) * 3));
+        });
+    }
+
+    private static final Mat RUBBLE_ASH = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+        double n = noise(x * 4, y * 4, z * 4) * 0.55 + noise(x * 17, y * 17, z * 17) * 0.45;
+        set(out, 0x5C5650, 0.62 + 0.72 * n);
+        mix(out, 0xA8A49C, 0.60 * smooth((noise(x * 2.3, 3.1, z * 2.3) - 0.50) * 5));
+        if (hash((int) Math.floor(x * 26), (int) Math.floor(y * 26), (int) Math.floor(z * 26)) > 0.90) {
+            set(out, 0x1C1816, 1);
+        }
+    });
+
+    /** A stretch of wall left standing, its broken top going up and down in steps the breadth of a hand. */
+    private void remains(double x0, double z0, double x1, double z1, double from, double low, double high, double half, int salt, double gapAt, double gapWide, Mat m) {
+        double len = Math.hypot(x1 - x0, z1 - z0);
+        int n = (int) Math.ceil(len / 0.13);
+        boolean alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+        for (int k = 0; k < n; k++) {
+            double t = (k + 0.5) / n;
+            if (Math.abs(t * len - gapAt) < gapWide) {
+                continue;
+            }
+            double h = broken(t, len, low, high, salt);
+            double cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, hu = len / n / 2 + 0.002;
+            box(cx, from + h / 2, cz, alongX ? hu : half, h / 2, alongX ? half : hu, m);
+        }
+    }
+
+    /** How high a broken wall stands at a share of its length: highest at the corners, which hold each other up. */
+    private static double broken(double t, double len, double low, double high, int salt) {
+        double corner = Math.pow(Math.abs(2 * t - 1), 1.7), n = noise(t * len * 1.7 + salt * 3.7, salt, 0.5) * 0.65 + noise(t * len * 5.5, salt, 7.5) * 0.35;
+        return low + (high - low) * Math.max(0, Math.min(1, 0.62 * corner + 0.95 * (n - 0.28)));
+    }
+
+    /** A burnt post or beam, thinner and pointed where it burnt through. */
+    private void stick(double x0, double y0, double z0, double x1, double y1, double z1, double thick, Mat m) {
+        V a = w(x0, y0, z0), b = w(x1, y1, z1), c = a.lerp(b, 0.82);
+        r.capsule(a, c, thick, thick * 0.86, m);
+        r.capsule(c, b, thick * 0.86, thick * 0.22, m);
+    }
+
+    private void rubble(double hx, double hz, int n, double size, int salt, Mat m) {
+        for (int i = 0; i < n; i++) {
+            // Mostly at the foot of the walls, within and without.
+            double a = hash(i, salt, 3) * 2 * Math.PI, q = 0.72 + 0.62 * hash(i, salt, 5), c = Math.cos(a), sn = Math.sin(a);
+            double k = 1 / Math.max(Math.abs(c), Math.abs(sn)), x = c * k * (hx + (q - 1) * 0.75), z = sn * k * (hz + (q - 1) * 0.75);
+            double s0 = size * (0.45 + 0.85 * hash(i, salt, 7)), yaw = hash(i, salt, 11) * Math.PI;
+            V ex = wd(s0 * Math.cos(yaw), 0, s0 * Math.sin(yaw)), ez = wd(-s0 * 0.7 * Math.sin(yaw), s0 * 0.25 * (hash(i, salt, 13) - 0.5), s0 * 0.7 * Math.cos(yaw));
+            r.box(w(x, s0 * 0.35 + (q < 1 ? 0.16 : 0), z), ex, wd(0, s0 * 0.5, 0), ez, m.paint == null ? m.shade(0.8 + 0.4 * hash(i, salt, 17)) : m);
+        }
+    }
+
+    private void ashes(double hx, double hz, int salt) {
+        for (int i = 0; i < 4; i++) {
+            double x = (hash(i, salt, 21) - 0.5) * hx * 1.1, z = (hash(i, salt, 23) - 0.5) * hz * 0.9, k = 0.55 + 0.5 * hash(i, salt, 25);
+            r.ellipsoid(w(x, 0.20, z), wd(hx * 0.52 * k, 0, 0), wd(0, 0.10 + 0.16 * k, 0), wd(0, 0, hz * 0.58 * k), RUBBLE_ASH);
+        }
+    }
+
+    /** Rafters and purlins come down across one another, some still leaning on a wall. */
+    private void fallen(double hx, double hz, double lean, int n, int salt) {
+        for (int i = 0; i < n; i++) {
+            double x = -hx * 0.85 + hx * 1.7 * (i + hash(i, salt, 31)) / n, side = (i + salt) % 2 == 0 ? 1 : -1;
+            boolean propped = hash(i, salt, 33) < 0.5;
+            double y1 = propped ? lean * (0.75 + 0.4 * hash(i, salt, 35)) : 0.42 + 0.25 * hash(i, salt, 35);
+            stick(x, 0.30 + 0.12 * hash(i, salt, 37), -side * hz * (0.2 + 0.6 * hash(i, salt, 39)), x + (hash(i, salt, 41) - 0.5) * 1.1, y1, side * hz * (propped ? 1.02 : 0.75),
+                    0.055 + 0.03 * hash(i, salt, 43), charred(0.75 + 0.25 * hash(i, salt, 45), salt + i));
+        }
+        stick(-hx * 0.9, 0.42, hz * 0.25, hx * 0.72, 0.62 + lean * 0.25, -hz * 0.35, 0.095, charred(0.9, salt + 50));
+    }
+
+    /** What the fire left of a household: the hearth, an iron pot, a broken jar, the door thrown down outside. */
+    private void household(double hx, double hz, int salt) {
+        double x = (salt & 1) == 0 ? hx * 0.42 : -hx * 0.42;
+        Mat st = stone(0x6E665C, 0.16);
+        for (int i = 0; i < 9; i++) {
+            double a = i * Math.PI * 2 / 9;
+            r.ellipsoid(w(x + 0.30 * Math.cos(a), 0.30, -0.12 + 0.24 * Math.sin(a)), wd(0.085, 0, 0), wd(0, 0.085, 0), wd(0, 0, 0.075), sooty(st, 0.35, 0.6, salt));
+        }
+        r.ellipsoid(w(x, 0.46, -0.12), wd(0.16, 0, 0), wd(0, 0.14, 0), wd(0, 0, 0.16), IRONWORK);
+        r.ellipsoid(w(x, 0.56, -0.12), wd(0.12, 0, 0), wd(0, 0.03, 0), wd(0, 0, 0.12), DARK);
+        // The door, flat on the ground before the house, half burnt.
+        double dx = -x * 0.55;
+        r.box(w(dx, 0.05, hz + 0.62), wd(0.30, 0, 0.09), wd(0, 0.025, 0), wd(-0.12, 0.03, 0.46), sooty(planks(0x6A4A2C, 0.13), -0.05, 0.75, salt + 2));
+        for (int e = -1; e <= 1; e += 2) {
+            r.box(w(dx, 0.085, hz + 0.62 + e * 0.24), wd(0.27, 0, 0.08), wd(0, 0.010, 0), wd(0, 0, 0.022), IRONWORK);
+        }
+        // A jar in three pieces.
+        Mat clay = Mat.of(0xA0623C);
+        double jx = hx * 0.78 * (x > 0 ? 1 : -1);
+        r.ellipsoid(w(jx, 0.10, hz + 0.38), wd(0.13, 0, 0), wd(0, 0.10, 0), wd(0, 0, 0.12), clay);
+        r.ellipsoid(w(jx, 0.17, hz + 0.38), wd(0.10, 0, 0), wd(0, 0.035, 0), wd(0, 0, 0.09), DARK);
+        r.box(w(jx - 0.24, 0.03, hz + 0.46), wd(0.07, 0, 0.02), wd(0, 0.014, 0), wd(0, 0.02, 0.05), clay.shade(1.12));
+        r.box(w(jx - 0.12, 0.03, hz + 0.60), wd(0.05, 0, -0.02), wd(0, 0.014, 0), wd(0, 0.01, 0.04), clay.shade(0.88));
+    }
+
+    /** Timber, wattle and daub, burnt down to the posts; for a barn boards in place of the daub. */
     private void ruin(Kind kind, int variant) {
-        double hx = kind == Kind.COTTAGE ? 1.55 : (kind == Kind.LONGHOUSE ? 2.5 : 2.2);
-        double hz = kind == Kind.BARN ? 1.7 : 1.15;
-        box(0, 0.12, 0, hx + 0.06, 0.12, hz + 0.06, stone(0x5A544C, 0.32));
-        Mat burnt = daub(0x3E3630);
-        // Broken wall stubs of uneven height.
-        int segments = 6;
-        for (int face = 0; face < 4; face++) {
-            boolean alongX = face < 2;
-            double sign = face % 2 == 0 ? 1 : -1;
-            double half = alongX ? hx : hz;
-            double off = alongX ? hz : hx;
-            for (int k = 0; k < segments; k++) {
-                double u0 = -half + 2 * half * k / segments;
-                double u1 = -half + 2 * half * (k + 1) / segments;
-                double h = 0.3 + 0.9 * hash(k, face, variant);
-                double cu = (u0 + u1) / 2, hu = (u1 - u0) / 2;
-                if (alongX) {
-                    box(cu, 0.24 + h / 2, sign * off, hu, h / 2, 0.08, burnt);
-                } else {
-                    box(sign * off, 0.24 + h / 2, cu, 0.08, h / 2, hu, burnt);
+        boolean barn = kind == Kind.BARN;
+        double hx = kind == Kind.COTTAGE ? 1.55 : (kind == Kind.LONGHOUSE ? 2.4 : 2.2);
+        double hz = barn ? 1.7 : 1.15, high = barn ? 2.5 : 1.75;
+        int salt = kind.ordinal() * 20 + variant;
+        box(0, 0.10, 0, hx + 0.08, 0.10, hz + 0.08, sooty(stone(0x7A746A, 0.32), 0.25, 0.7, salt));
+        box(0, 0.205, 0, hx - 0.06, 0.006, hz - 0.06, RUBBLE_ASH);
+        int[] limes = {0xE0D4B4, 0xD8C49C, 0xE4DCC4, 0xCEBE9A};
+        Mat skin = barn ? sooty(planks(0x7A5C3A, 0.19), 0.75, 0.94, salt) : sooty(daub(limes[variant & 3]), 0.95, 0.90, salt);
+        double[][] walls = {{-hx, hz, hx, hz}, {-hx, -hz, hx, -hz}, {-hx, -hz, -hx, hz}, {hx, -hz, hx, hz}};
+        // One end has kept its gable posts, whichever it was the wind blew from.
+        int kept = (variant & 1) == 0 ? 2 : 3;
+        for (int f = 0; f < 4; f++) {
+            double[] q = walls[f];
+            double len = Math.hypot(q[2] - q[0], q[3] - q[1]), door = f == 0 ? len * (barn ? 0.5 : 0.56) : -9;
+            double low = 0.12, top = f == kept ? high * 0.92 : high * 0.62;
+            remains(q[0], q[1], q[2], q[3], 0.2, low, top, 0.055, salt + f * 5, door, barn ? 0.62 : 0.36, skin);
+            int posts = (int) Math.round(len / 0.78);
+            for (int k = 0; k <= posts; k++) {
+                double t = k / (double) posts, x = q[0] + (q[2] - q[0]) * t, z = q[1] + (q[3] - q[1]) * t;
+                boolean corner = k == 0 || k == posts;
+                double tall = high * (corner ? 0.72 + 0.34 * hash(k, f, salt) : 0.30 + 0.72 * hash(k, f, salt + 1));
+                stick(x, 0.15, z, x + 0.10 * (hash(k, f, salt + 2) - 0.5), 0.2 + tall, z + 0.10 * (hash(k, f, salt + 3) - 0.5), corner ? 0.085 : 0.062, charred(0.85, salt + k));
+            }
+            if (!barn) {
+                // Where the clay has dropped off, the rods it was put on stand bare.
+                int rods = (int) (len / 0.13);
+                for (int k = 0; k < rods; k++) {
+                    double t = (k + 0.5) / rods, bare = 0.10 + 0.42 * hash(k, f, salt + 5);
+                    if (hash(k, f, salt + 6) < 0.35 || Math.abs(t * len - door) < 0.42) {
+                        continue;
+                    }
+                    double y0 = 0.15 + broken(t, len, low, top, salt + f * 5), x = q[0] + (q[2] - q[0]) * t, z = q[1] + (q[3] - q[1]) * t;
+                    r.capsule(w(x, y0, z), w(x + 0.05 * (hash(k, f, 8) - 0.5), y0 + bare, z + 0.05 * (hash(k, f, 9) - 0.5)), 0.020, 0.008, Mat.of(hash(k, f, 10) < 0.6 ? 0x241E1A : 0x5E452C));
+                    if (k % 2 == 0 && t < 0.92) {
+                        double t2 = Math.min(1, t + 0.26 / len);
+                        r.capsule(w(x, y0 + bare * 0.4, z), w(q[0] + (q[2] - q[0]) * t2, y0 + bare * 0.35, q[1] + (q[3] - q[1]) * t2), 0.014, 0.012, Mat.of(0x3A2C20));
+                    }
                 }
             }
         }
-        // Fallen, charred beams and a heap of ash inside.
-        r.capsule(w(-hx * 0.8, 0.35, -hz * 0.4), w(hx * 0.6, 0.9, hz * 0.3), 0.08, CHAR);
-        r.capsule(w(-hx * 0.3, 0.3, hz * 0.6), w(hx * 0.7, 0.3, -hz * 0.5), 0.07, CHAR);
-        r.ellipsoid(w(0, 0.24, 0), wd(hx * 0.7, 0, 0), wd(0, 0.18, 0), wd(0, 0, hz * 0.7), ASH);
-        r.capsule(w(hx * 0.9, 0.24, -hz * 0.9), w(hx * 0.85, 1.9, -hz * 0.95), 0.09, CHAR);
+        // The two rafters of that gable still lean together over it.
+        double gx = kept == 2 ? -hx : hx, eave = 0.2 + high * 0.86, peak = eave + (barn ? 1.25 : 1.0);
+        stick(gx, eave, -hz, gx, peak, 0.10, 0.07, charred(0.9, salt + 60));
+        stick(gx, eave, hz, gx * 0.99, peak - 0.22, 0.16, 0.07, charred(0.9, salt + 61));
+        ashes(hx, hz, salt);
+        fallen(hx, hz, high * 0.6, barn ? 8 : kind == Kind.LONGHOUSE ? 8 : 6, salt);
+        // What is left of the thatch, matted and black, straw-coloured underneath.
+        Mat old = sooty(thatch(0xB89C58, 0.06), 0.32, 0.92, salt + 8);
+        double tx = -gx * 0.42;
+        r.ellipsoid(w(tx, 0.30, -hz * 0.30), wd(hx * 0.42, 0.05, 0), wd(0, 0.24, 0), wd(0, 0.08, hz * 0.52), old);
+        for (int i = 0; i < 16; i++) {
+            double a = hash(i, salt, 71) * Math.PI * 2, q = 0.75 + 0.45 * hash(i, salt, 73);
+            V at = w(tx + hx * 0.42 * q * Math.cos(a), 0.30, -hz * 0.30 + hz * 0.52 * q * Math.sin(a));
+            r.capsule(at, at.add(wd(0.16 * Math.cos(a), 0.05, 0.16 * Math.sin(a))), 0.016, 0.006, Mat.of(i % 3 == 0 ? 0xB89C58 : 0x3A3024));
+        }
+        rubble(hx, hz, barn ? 14 : 22, 0.10, salt, barn ? charred(0.7, salt + 70) : sooty(daub(limes[variant & 3]), 0.2, 0.5, salt + 9));
+        if (!barn) {
+            household(hx, hz, salt);
+        }
+    }
+
+    /** Fieldstone does not burn: the walls stand roofless, black over every opening, the chimney whole. */
+    private void stoneRuin(double hx, double hz, int variant, int salt) {
+        int rgb = variant == 0 ? 0x9A958A : 0x8A8C90;
+        Mat st = sooty(stone(rgb, 0.34), 1.15, 0.80, salt), dressed = sooty(stone(0xB4AEA0, 0.26), 1.2, 0.7, salt + 1);
+        box(0, 0.06, 0, hx + 0.05, 0.06, hz + 0.05, st);
+        box(0, 0.125, 0, hx - 0.1, 0.006, hz - 0.1, RUBBLE_ASH);
+        double door = hx + 0.1;
+        remains(-hx, hz, hx, hz, 0, 0.35, 1.75, 0.13, salt, door, 0.36, st);
+        remains(-hx, -hz, hx, -hz, 0, 0.55, 1.75, 0.13, salt + 5, -9, 0, st);
+        double sideX = variant == 0 ? 1 : -1;
+        remains(-sideX * hx, -hz, -sideX * hx, hz, 0, 0.30, 1.70, 0.13, salt + 9, -9, 0, st);
+        // The gable next to the chimney has kept its point, all but the last courses.
+        int n = 18;
+        for (int k = 0; k < n; k++) {
+            double z = -hz + (k + 0.5) * 2 * hz / n, up = 1.70 + 1.25 * (1 - Math.abs(z) / hz) - 0.34 * noise(k * 0.7, salt, 3) - (Math.abs(z) < 0.2 ? 0.18 : 0);
+            box(sideX * hx, up / 2, z, 0.13, up / 2, hz / n + 0.002, st);
+        }
+        quad(V.of(sideX * (hx + 0.135), 1.0, -0.16), V.of(sideX * (hx + 0.135), 1.0, 0.16), V.of(sideX * (hx + 0.135), 1.46, 0.16), V.of(sideX * (hx + 0.135), 1.46, -0.16), DARK);
+        for (int i = 0; i < 4; i++) {
+            double x = (i & 1) == 0 ? -hx : hx, z = (i & 2) == 0 ? -hz : hz, up = x * sideX > 0 ? 1.72 : 1.0 + 0.6 * hash(i, salt, 81);
+            box(x, up / 2, z, 0.145, up / 2, 0.145, dressed);
+        }
+        // Jambs and the lintel, which has cracked and dropped at one end.
+        box(0.1 - 0.42, 0.68, hz, 0.07, 0.68, 0.15, dressed);
+        box(0.1 + 0.42, 0.60, hz, 0.07, 0.60, 0.15, dressed);
+        r.box(w(0.1, 1.34, hz), wd(0.50, -0.09, 0), wd(0.012, 0.075, 0), wd(0, 0, 0.15), dressed);
+        double cx = variant == 0 ? 0.75 : -0.75;
+        box(cx, 1.70, -0.25, 0.24, 1.70, 0.24, sooty(stone(rgb, 0.34), 1.9, 0.75, salt + 2));
+        box(cx, 3.42, -0.25, 0.29, 0.05, 0.29, dressed);
+        flue(cx, 3.47, -0.25, 0.16);
+        // The hearth in its foot, open now to the sky.
+        box(cx, 0.42, 0.0, 0.17, 0.24, 0.02, DARK);
+        ashes(hx - 0.15, hz - 0.15, salt);
+        fallen(hx - 0.15, hz - 0.1, 1.2, hx > 2 ? 7 : 5, salt);
+        // Slates: slid off in a drift along the wall, and scattered.
+        for (int i = 0; i < 70; i++) {
+            double x = (hash(i, salt, 91) - 0.5) * 2 * hx, out = hash(i, salt, 93), z = i % 3 == 0 ? (hash(i, salt, 95) - 0.5) * 1.6 * hz : hz + 0.16 + 0.42 * out * out;
+            double y = i % 3 == 0 ? 0.32 + 0.16 * hash(i, salt, 97) : 0.05 + 0.20 * (1 - out) * hash(i, salt, 97), yaw = hash(i, salt, 99) * 3.1, tip = (hash(i, salt, 101) - 0.5) * 0.12;
+            if (Math.abs(x - 0.1) < 0.4 && i % 3 != 0) {
+                continue;
+            }
+            r.box(w(x, y, z), wd(0.10 * Math.cos(yaw), tip, 0.10 * Math.sin(yaw)), wd(0, 0.010, 0), wd(-0.075 * Math.sin(yaw), tip * 0.7, 0.075 * Math.cos(yaw)),
+                    Mat.of(variant == 0 ? 0x66727E : 0x74707A).shade(0.62 + 0.55 * hash(i, salt, 103)));
+        }
+        rubble(hx, hz, 20, 0.15, salt, Mat.of(rgb));
+    }
+
+    /** Nothing lasts of reed: the stilts, half a floor, and what fell through it. */
+    private void reedRuin(double hx, double hz, int variant, int salt) {
+        double lift = 0.5;
+        ashes(hx * 0.95, hz * 0.95, salt);
+        for (int i = 0; i < 6; i++) {
+            double px = -hx + 0.1 + (i % 3) * (hx - 0.1), pz = i < 3 ? -hz + 0.1 : hz - 0.1;
+            boolean tall = hash(i, salt, 111) < 0.55;
+            stick(px, 0, pz, px + 0.08 * (hash(i, salt, 113) - 0.5), tall ? 1.15 + 0.75 * hash(i, salt, 115) : 0.42 + 0.3 * hash(i, salt, 115), pz, 0.095, charred(0.8, salt + i));
+        }
+        // Boards of the floor: whole at one end, gone in the middle, hanging at the edge of the hole.
+        double whole = variant == 0 ? -1 : 1;
+        int n = (int) (hx * 2 / 0.19);
+        for (int i = 0; i < n; i++) {
+            double x = -hx + (i + 0.5) * 2 * hx / n, t = (x * whole / hx + 1) / 2, left = t * 1.35 + 0.35 * (hash(i, salt, 121) - 0.5);
+            if (left < 0.42) {
+                continue;
+            }
+            double reach = Math.min(1, left), droop = left < 0.85 ? 0.30 * (0.85 - left) : 0;
+            r.box(w(x, lift - droop * 0.5, -hz * (1 - reach) * (i % 2 == 0 ? 1 : -1)), wd(0.082, 0, 0), wd(0, 0.028, 0), wd(0, droop * (i % 2 == 0 ? 1 : -1), (hz + 0.12) * reach),
+                    sooty(Mat.of(0x7E6240).shade(0.8 + 0.4 * hash(i, salt, 123)), left < 0.8 ? 0.1 : 0.75, 0.9, salt + i));
+        }
+        box(whole * hx * 0.5, lift - 0.08, -hz + 0.1, hx * 0.5, 0.045, 0.05, charred(0.6, salt + 21));
+        box(whole * hx * 0.5, lift - 0.08, hz - 0.1, hx * 0.5, 0.045, 0.05, charred(0.6, salt + 22));
+        // A panel of wattle still standing over the whole end.
+        for (int k = 0; k < 15; k++) {
+            double z = -hz * 0.85 + k * hz * 1.7 / 14, up = 0.25 + 0.95 * broken(k / 14.0, 2.0, 0.1, 1, salt);
+            r.capsule(w(whole * (hx - 0.08), lift, z), w(whole * (hx - 0.08), lift + up, z), 0.026, 0.010, Mat.of(k % 4 == 0 ? 0x8E7648 : 0x342820));
+            for (int row = 0; row < 7 && row * 0.12 < up - 0.05 && k < 14; row++) {
+                double bulge = ((row + k) & 1) == 0 ? 0.03 : -0.03;
+                r.capsule(w(whole * (hx - 0.08) + bulge, lift + 0.07 + row * 0.12, z), w(whole * (hx - 0.08) - bulge, lift + 0.07 + row * 0.12, z + hz * 1.7 / 14), 0.028, row < 3 ? Mat.of(0x9A8254) : Mat.of(0x4A3A28));
+            }
+        }
+        fallen(hx, hz, 1.0, 5, salt);
+        // The hood of reed, slumped off to one side: a black mat, pale where it lay underneath.
+        Mat reed = sooty(thatch(variant == 0 ? 0xD0BC80 : 0xC4B078, 0.03), 0.26, 0.90, salt + 5);
+        r.ellipsoid(w(-whole * hx * 0.45, 0.18, hz * 0.72), wd(hx * 0.50, 0, 0.10), wd(0, 0.24, 0), wd(-0.1, 0.04, hz * 0.52), reed);
+        for (int i = 0; i < 26; i++) {
+            double a = hash(i, salt, 131) * Math.PI * 2, q = 0.85 + 0.35 * hash(i, salt, 133);
+            V at = w(-whole * hx * 0.45 + hx * 0.50 * q * Math.cos(a), 0.10, hz * 0.72 + hz * 0.52 * q * Math.sin(a));
+            r.capsule(at, at.add(wd(0.22 * Math.cos(a), 0.05, 0.22 * Math.sin(a))), 0.015, 0.006, Mat.of(i % 3 == 0 ? 0xD0BC80 : i % 3 == 1 ? 0x8A7448 : 0x342A20));
+        }
+        household(hx, hz, salt);
+    }
+
+    /** Logs burn slowly and go out: courses of them left, eaten away from the top, round a chimney of stone. */
+    private void logRuin(double hx, double hz, int variant, int salt) {
+        box(0, 0.1, 0, hx + 0.08, 0.1, hz + 0.08, sooty(stone(0x7C766A, 0.3), 0.3, 0.6, salt));
+        box(0, 0.206, 0, hx - 0.1, 0.006, hz - 0.1, RUBBLE_ASH);
+        Mat end = Mat.of(0x8E6C44), core = Mat.of(0x1A1512);
+        for (int wall = 0; wall < 4; wall++) {
+            boolean front = wall < 2;
+            double e = (wall & 1) == 0 ? 1 : -1, half = (front ? hx : hz) + 0.13;
+            for (int i = 0; i < 6; i++) {
+                double y = 0.32 + i * 0.23 + (front ? 0 : 0.115), keep = hash(i, wall, salt);
+                Mat log = charred(Math.min(1, 0.12 + i * 0.24), salt + i * 5 + wall);
+                // From either corner, less and less of each the higher it lies.
+                for (int c = -1; c <= 1; c += 2) {
+                    double reach = 2.35 - i * (0.34 + 0.14 * hash(wall, c + 2, salt)) - 0.55 * keep;
+                    if (reach < 0.22) {
+                        continue;
+                    }
+                    double to = c * half - c * Math.min(half * 2, reach * half), door = 0.36;
+                    if (wall == 0) {
+                        to = c < 0 ? Math.min(to, -door) : Math.max(to, door);
+                    } else if (c * to < 0) {
+                        to = 0;
+                    }
+                    double x0 = front ? c * half : e * hx, z0 = front ? e * hz : c * half, x1 = front ? to : e * hx, z1 = front ? e * hz : to;
+                    double mx = x1 + (x0 - x1) * 0.14, mz = z1 + (z0 - z1) * 0.14;
+                    r.capsule(w(x0, y, z0), w(mx, y, mz), 0.12, 0.112, log);
+                    r.capsule(w(mx, y, mz), w(x1, y - 0.01, z1), 0.112, 0.045, charred(1, salt + i));
+                    if (i < 4) {
+                        r.sphere(w(front ? x0 + c * 0.012 : x0, y, front ? z0 : z0 + c * 0.012), 0.105, i < 2 ? end : core);
+                    }
+                }
+            }
+        }
+        double cx = variant == 0 ? 0.75 : -0.75;
+        box(cx, 1.60, -0.25, 0.21, 1.45, 0.21, sooty(stone(0x7C746A, 0.22), 1.6, 0.75, salt + 2));
+        flue(cx, 3.05, -0.25, 0.13);
+        box(cx, 0.46, -0.03, 0.15, 0.20, 0.02, DARK);
+        ashes(hx - 0.1, hz - 0.1, salt);
+        fallen(hx - 0.1, hz - 0.1, 1.1, hx > 2 ? 7 : 5, salt);
+        // The turf of the roof smothered what it fell on, and is green in places yet.
+        Mat turf = Mat.paint((x, y, z, nx, ny, nz, out) -> {
+            double n = noise(x * 6, y * 6, z * 6) * 0.6 + noise(x * 19, y * 19, z * 19) * 0.4;
+            set(out, noise(x * 2, 1, z * 2) > 0.55 ? 0x6E7C42 : 0x4A3C2C, 0.62 + 0.50 * n);
+            mix(out, 0x1E1916, 0.55 * smooth((noise(x * 3, y * 3, z * 3 + 9) - 0.45) * 5));
+        });
+        for (int i = 0; i < 7; i++) {
+            double x = (hash(i, salt, 141) - 0.5) * 1.6 * hx, z = (hash(i, salt, 143) - 0.5) * 1.5 * hz, q = 0.24 + 0.22 * hash(i, salt, 145), yaw = hash(i, salt, 147) * 3.1;
+            r.ellipsoid(w(x, 0.34, z), wd(q * Math.cos(yaw), 0.04, q * Math.sin(yaw)), wd(0, 0.10, 0), wd(-q * 0.7 * Math.sin(yaw), 0, q * 0.7 * Math.cos(yaw)), turf);
+        }
+        rubble(hx, hz, 12, 0.10, salt, charred(0.8, salt + 70));
+        household(hx, hz, salt);
+    }
+
+    /** What tells, in the ashes of a trade house, which trade it was. */
+    private void relics(int trade) {
+        switch (trade) {
+            case 1:
+                // The drying rack, and what hung on it.
+                for (int e = -1; e <= 1; e += 2) {
+                    stick(1.2 + e * 0.75, 0, 2.15, 1.2 + e * 0.70, 1.15 + 0.2 * e, 2.15, 0.05, charred(0.7, 5));
+                }
+                r.capsule(w(0.45, 0.82, 2.15), w(1.95, 1.12, 2.15), 0.030, charred(0.6, 6));
+                for (int i = 0; i < 5; i++) {
+                    r.capsule(w(0.65 + i * 0.27, 0.84 + i * 0.055, 2.16), w(0.65 + i * 0.27, 0.56 + i * 0.055, 2.18), 0.045, 0.012, Mat.of(i % 2 == 0 ? 0x4A4038 : 0x8A7A62));
+                }
+                break;
+            case 2:
+                // Antlers over what was the door, and hides on a frame.
+                for (int e = -1; e <= 1; e += 2) {
+                    V a = w(-0.6 + e * 0.05, 0.14, 2.2), b = w(-0.6 + e * 0.32, 0.36, 2.25), c = w(-0.6 + e * 0.40, 0.62, 2.15);
+                    r.capsule(a, b, 0.030, 0.024, Mat.of(0xC8B890));
+                    r.capsule(b, c, 0.024, 0.008, Mat.of(0xD8CAA4));
+                    r.capsule(b, b.add(wd(e * 0.18, 0.12, 0.06)), 0.020, 0.006, Mat.of(0xD8CAA4));
+                }
+                r.ellipsoid(w(-0.6, 0.11, 2.2), wd(0.10, 0, 0), wd(0, 0.09, 0), wd(0, 0, 0.18), Mat.of(0xD0C4A8));
+                break;
+            case 3:
+                // The great saw, out of its frame, and logs that were waiting for it.
+                r.box(w(0.2, 0.30, 2.25), wd(0.95, 0.16, 0), wd(-0.018, 0.10, 0), wd(0, 0.0, 0.014), Mat.metal(0x7A6A5C));
+                for (int i = 0; i < 15; i++) {
+                    double x = -0.68 + i * 0.125;
+                    r.capsule(w(x, 0.055 + (x + 0.75) * 0.168, 2.25), w(x + 0.03, 0.0 + (x + 0.75) * 0.168, 2.25), 0.024, 0.004, Mat.metal(0x8A7A6C));
+                }
+                for (int i = 0; i < 3; i++) {
+                    r.capsule(w(-1.9, 0.16 + (i == 2 ? 0.26 : 0), 2.05 + (i == 2 ? 0.16 : i * 0.32)), w(-0.75, 0.16 + (i == 2 ? 0.26 : 0), 2.10 + (i == 2 ? 0.16 : i * 0.32)), 0.155, charred(0.35 + 0.2 * i, 9 + i));
+                }
+                break;
+            case 4:
+                // The anvil on its block has seen worse fires.
+                r.capsule(w(0.5, 0, 2.15), w(0.5, 0.42, 2.15), 0.21, charred(0.5, 3));
+                box(0.5, 0.52, 2.15, 0.12, 0.09, 0.09, IRONWORK);
+                box(0.5, 0.66, 2.15, 0.27, 0.055, 0.105, IRONWORK.shade(1.25));
+                r.capsule(w(0.76, 0.67, 2.15), w(1.02, 0.69, 2.15), 0.070, 0.015, IRONWORK.shade(1.25));
+                box(-0.9, 0.62, -0.5, 0.52, 0.42, 0.42, sooty(stone(0x7A6E64, 0.24), 0.8, 0.85, 4));
+                box(-0.9, 1.05, -0.5, 0.34, 0.02, 0.26, Mat.of(0x15110E));
+                for (int i = 0; i < 4; i++) {
+                    r.capsule(w(1.35 + i * 0.09, 0.04, 2.0), w(1.45 + i * 0.05, 0.04, 2.55), 0.018, Mat.metal(0x6A5A50));
+                }
+                break;
+            case 0:
+            default:
+                // Grain, scorched on the heap and golden under it.
+                Mat grain = sooty(Mat.paint((x, y, z, nx, ny, nz, out) -> set(out, 0xD0A448, 0.72 + 0.5 * noise(x * 38, y * 38, z * 38))), 0.62, 0.95, 12);
+                r.ellipsoid(w(0.55, 0.16, 1.35), wd(0.95, 0, 0), wd(0, 0.44, 0), wd(0, 0, 0.85), grain);
+                for (int i = 0; i < 2; i++) {
+                    r.ellipsoid(w(-0.9 - i * 0.5, 0.17, 2.1 + i * 0.12), wd(0.24, 0, 0.05), wd(0, 0.17, 0), wd(0, 0, 0.19), sooty(L_SACK, 0.24, 0.8, 14 + i));
+                }
+                break;
+        }
     }
 
     // ------------------------------------------------------------- centres
@@ -1780,6 +2166,7 @@ public final class Structures {
         r.ink = 0.55;
         if (ruined) {
             s.ruin(Kind.BARN, trade);
+            s.relics(trade);
             return;
         }
         switch (trade) {
@@ -3637,47 +4024,221 @@ public final class Structures {
     private static final Mat L_PAINT = Mat.team(0.9);
     private static final Mat L_RAW = Mat.of(0xC9A06A);
 
-    /** Gear broken in a fight: 0 half a shield, 1 a helmet, 2 a snapped shaft, 3 the stump of a sword. */
+    private static final Mat L_RUST = Mat.metal(0x8E7E74), L_HOLLOW = Mat.of(0x241C16), L_FLETCH = Mat.of(0xE0DCD0);
+
+    /**
+     * Gear broken in a fight: 0 half a shield, 1 a helmet, 2 a snapped shaft,
+     * 3 the stump of a sword, 4 a bow with its string gone, 5 a quiver spilt,
+     * 6 an axe off its haft, 7 a trampled banner, 8 a whole shield face
+     * down, 9 a mail coat's sleeve and a glove.
+     */
     public static void litter(Raster r, int kind, int direction) {
         V f = View.facing(direction);
         V l = V.UP.cross(f).norm();
         r.ink = 0.8;
         switch (kind) {
             case 0: {
-                // Split down the grain, the raw wood showing along the break.
-                for (int k = 0; k < 5; k++) {
-                    double x = 0.04 + k * 0.075, half = Math.sqrt(Math.max(0.01, 0.17 - x * x)) * (k == 0 ? 0.8 : 1);
-                    r.box(l.mul(x).add(V.UP, 0.05 + 0.03 * k).add(f, k == 0 ? 0.05 : 0), l.mul(0.036).add(V.UP, 0.012),
-                            V.UP.mul(0.02), f.mul(half), k == 0 ? L_RAW : L_PAINT);
+                // Split down the grain, the raw wood showing along the break, the iron rim sprung loose.
+                V prev = null;
+                for (int k = 0; k < 7; k++) {
+                    double x = 0.02 + k * 0.057, half = Math.sqrt(Math.max(0.012, 0.175 - x * x)) * (k == 0 ? 0.72 : k == 1 ? 0.92 : 1), up = 0.05 + 0.022 * k;
+                    r.box(l.mul(x).add(V.UP, up).add(f, k == 0 ? 0.05 : 0), l.mul(0.0265).add(V.UP, 0.010), V.UP.mul(0.018), f.mul(half), k == 0 ? L_RAW : k == 3 ? Mat.team(0.62) : L_PAINT);
+                    for (int e = -1; e <= 1; e += 2) {
+                        if (k < 2) {
+                            V tip = l.mul(x).add(V.UP, up).add(f, e * half + (k == 0 ? 0.05 : 0));
+                            r.capsule(tip, tip.add(f, e * 0.09).add(l, -0.02), 0.022, 0.003, L_RAW);
+                        }
+                    }
                 }
-                r.sphere(l.mul(0.10).add(V.UP, 0.10), 0.07, L_STEEL);
+                for (int k = 0; k <= 12; k++) {
+                    double a = -1.45 + k * 2.9 / 12;
+                    V p = l.mul(0.425 * Math.cos(a)).add(f, 0.425 * Math.sin(a)).add(V.UP, 0.055 + 0.16 * Math.cos(a) + (k > 10 ? 0.07 * (k - 10) : 0));
+                    if (prev != null) {
+                        r.capsule(prev, p, 0.017, L_IRON);
+                    }
+                    prev = p;
+                }
+                r.sphere(l.mul(0.08).add(V.UP, 0.085), 0.075, L_STEEL);
+                for (int k = 0; k < 4; k++) {
+                    double a = 0.6 + k * 1.57;
+                    r.sphere(l.mul(0.09 + 0.10 * Math.cos(a)).add(f, 0.10 * Math.sin(a)).add(V.UP, 0.105), 0.013, L_IRON);
+                }
                 r.box(l.mul(-0.24).add(V.UP, 0.03).add(f, 0.16), l.mul(0.03), V.UP.mul(0.015), f.mul(0.15).add(l, 0.05), L_RAW);
+                r.box(l.mul(-0.33).add(V.UP, 0.03).add(f, -0.14), l.mul(0.026), V.UP.mul(0.014), f.mul(0.10).add(l, -0.06), L_PAINT);
                 break;
             }
             case 1:
-                // On its side, the hollow of it to one way, dented.
+                // On its side, the hollow of it to one way, dented; a brow band, the nasal, a torn strap.
                 r.ellipsoid(V.UP.mul(0.13), f.mul(0.17), V.UP.mul(0.13), l.mul(0.14), L_STEEL);
-                r.ellipsoid(V.UP.mul(0.12).add(f, -0.10), f.mul(0.085), V.UP.mul(0.10), l.mul(0.11), Mat.of(0x241C16));
-                r.capsule(V.UP.mul(0.25).add(f, -0.06), V.UP.mul(0.17).add(f, 0.15), 0.022, L_STEEL);
+                r.ellipsoid(V.UP.mul(0.12).add(f, -0.10), f.mul(0.085), V.UP.mul(0.10), l.mul(0.11), L_HOLLOW);
+                r.ellipsoid(V.UP.mul(0.215).add(f, 0.07).add(l, 0.05), f.mul(0.045), V.UP.mul(0.03), l.mul(0.04), L_IRON.shade(0.6));
+                for (int k = 0; k < 16; k++) {
+                    double a = k * Math.PI / 8, b = (k + 1) * Math.PI / 8;
+                    r.capsule(f.mul(-0.085).add(l, 0.133 * Math.cos(a)).add(V.UP, 0.13 + 0.122 * Math.sin(a)), f.mul(-0.085).add(l, 0.133 * Math.cos(b)).add(V.UP, 0.13 + 0.122 * Math.sin(b)), 0.016, L_RUST);
+                }
+                r.capsule(V.UP.mul(0.25).add(f, -0.06), V.UP.mul(0.17).add(f, 0.15), 0.022, L_RUST);
+                r.capsule(V.UP.mul(0.24).add(f, -0.09), V.UP.mul(0.22).add(f, -0.21), 0.026, 0.018, L_STEEL);
                 r.capsule(V.UP.mul(0.05).add(f, -0.14).add(l, 0.08), V.UP.mul(0.02).add(f, -0.32).add(l, 0.12), 0.014, L_LEATHER);
                 break;
             case 2: {
                 V a = f.mul(-0.70).add(V.UP, 0.04), b = f.mul(-0.05).add(V.UP, 0.05);
                 r.capsule(a, b, 0.03, L_WOOD);
-                r.capsule(b, b.add(f, 0.12).add(V.UP, 0.05), 0.024, 0.005, L_RAW);
-                V c = f.mul(0.16).add(l, 0.18).add(V.UP, 0.04), d = f.mul(0.52).add(l, 0.42).add(V.UP, 0.04);
+                splinters(r, b, f, 0.028, 0.16, 3 + direction);
+                V c = f.mul(0.16).add(l, 0.18).add(V.UP, 0.04), d = f.mul(0.52).add(l, 0.42).add(V.UP, 0.04), way = d.sub(c).norm(), side = V.UP.cross(way).norm();
                 r.capsule(c, d, 0.03, L_WOOD);
-                r.capsule(c, c.add(f, -0.09).add(l, -0.05), 0.022, 0.005, L_RAW);
-                r.capsule(d, d.add(f, 0.16).add(l, 0.11), 0.055, 0.004, L_STEEL);
+                splinters(r, c, way.mul(-1), 0.026, 0.13, 7 + direction);
+                // The head: a socket, a leaf with a rib down it, and the thong that bound it.
+                r.capsule(d.add(way, -0.05), d.add(way, 0.05), 0.040, 0.030, L_IRON);
+                V neck = d.add(way, 0.05), broad = d.add(way, 0.13), tip = d.add(way, 0.30);
+                r.quad(neck, broad.add(side, 0.058), tip, broad.add(side, -0.058), L_STEEL);
+                r.capsule(neck, tip, 0.014, 0.003, L_STEEL.shade(1.15));
+                for (int k = 0; k < 3; k++) {
+                    r.capsule(d.add(way, -0.08 - k * 0.022).add(side, -0.034).add(V.UP, 0.01), d.add(way, -0.08 - k * 0.022).add(side, 0.034).add(V.UP, 0.01), 0.010, L_LEATHER);
+                }
+                break;
+            }
+            case 3: {
+                V a = f.mul(-0.32).add(V.UP, 0.05);
+                r.capsule(a, a.add(f, 0.16), 0.034, L_LEATHER);
+                for (int k = 0; k < 4; k++) {
+                    r.capsule(a.add(f, 0.03 + k * 0.034).add(l, -0.034).add(V.UP, 0.012), a.add(f, 0.045 + k * 0.034).add(l, 0.034).add(V.UP, 0.012), 0.008, L_ROPE);
+                }
+                r.sphere(a, 0.045, L_GOLD);
+                r.capsule(a.add(f, 0.18).add(l, -0.13), a.add(f, 0.18).add(l, 0.13), 0.03, L_GOLD);
+                V s0 = a.add(f, 0.19), s1 = a.add(f, 0.47), t0 = a.add(f, 0.58).add(l, 0.10), t1 = a.add(f, 0.92).add(l, 0.20), across = l.mul(0.054);
+                // The blade broke aslant, bright in the break; notched along the edge.
+                r.quad(s0.sub(across), s0.add(across), s1.add(across).add(f, 0.05), s1.sub(across).add(f, -0.04), L_STEEL);
+                r.capsule(s0, s1, 0.013, L_IRON);
+                r.capsule(s1.add(across).add(f, 0.05), s1.sub(across).add(f, -0.04), 0.010, L_STEEL.shade(1.3));
+                V bl = l.mul(0.048).add(f, -0.014);
+                r.quad(t0.sub(bl).add(f, -0.03), t0.add(bl).add(f, 0.04), t1.add(bl.mul(0.55)), t1.sub(bl.mul(0.55)), L_STEEL);
+                r.triangle(t1.add(bl.mul(0.55)), t1.add(f, 0.10).add(l, 0.03), t1.sub(bl.mul(0.55)), L_STEEL);
+                r.capsule(t0, t1, 0.011, L_IRON);
+                break;
+            }
+            case 4: {
+                // Snapped at the grip; the string holds the halves together yet.
+                V grip = l.mul(0.10).add(V.UP, 0.05), prevA = grip, prevB = grip.add(l, 0.07).add(f, 0.02);
+                for (int k = 1; k <= 7; k++) {
+                    double t = k / 7.0;
+                    V a = grip.add(f, -0.66 * t).add(l, -0.30 * t * t), b = grip.add(l, 0.07 + 0.20 * t - 0.44 * t * t).add(f, 0.02 + 0.60 * t);
+                    r.capsule(prevA, a, 0.032 - 0.0025 * k, L_WOOD);
+                    r.capsule(prevB, b, 0.032 - 0.0025 * k, L_WOOD);
+                    prevA = a;
+                    prevB = b;
+                }
+                splinters(r, grip, f.add(l, 0.3).norm(), 0.024, 0.12, direction);
+                r.capsule(grip.add(f, -0.03), grip.add(f, -0.13).add(l, -0.01), 0.036, L_LEATHER);
+                V mid = f.mul(0.05).add(l, -0.34).add(V.UP, 0.02), last = prevA;
+                for (int k = 1; k <= 10; k++) {
+                    double t = k / 10.0;
+                    V p = prevA.mul((1 - t) * (1 - t)).add(mid, 2 * t * (1 - t)).add(prevB, t * t);
+                    r.capsule(last, p, 0.009, L_STRING);
+                    last = p;
+                }
+                break;
+            }
+            case 5: {
+                V a = f.mul(-0.34).add(V.UP, 0.09), b = f.mul(0.12).add(V.UP, 0.10);
+                r.capsule(a, b, 0.085, 0.100, L_LEATHER);
+                r.capsule(b.add(f, 0.055), b.add(f, 0.075), 0.088, L_HOLLOW);
+                r.capsule(b.add(f, 0.03).add(l, -0.09), b.add(f, 0.03).add(l, 0.09).add(V.UP, 0.02), 0.022, L_LEATHER.shade(1.35));
+                r.capsule(a.add(l, 0.07), a.add(l, 0.30).add(f, 0.16).add(V.UP, -0.07), 0.017, L_LEATHER.shade(0.8));
+                r.capsule(a.add(l, 0.30).add(f, 0.16).add(V.UP, -0.07), b.add(l, 0.10).add(V.UP, -0.05), 0.017, L_LEATHER.shade(0.8));
+                for (int k = 0; k < 7; k++) {
+                    double turn = -0.55 + 0.19 * k + 0.12 * hash(k, 3, 7);
+                    V way = f.mul(Math.cos(turn)).add(l, Math.sin(turn)), from = b.add(way, 0.02 + 0.10 * hash(k, 5, 7)).add(V.UP, -0.04 - 0.02 * (k & 1)), to = from.add(way, k % 3 == 0 ? 0.30 : 0.50);
+                    r.capsule(from, to, 0.012, L_WOOD.shade(1.25));
+                    if (k % 3 == 0) {
+                        r.capsule(to, to.add(way, 0.06).add(l, 0.02), 0.010, 0.002, L_RAW);
+                    } else {
+                        // Laid in the quiver point down: the feathers are at this end.
+                        V side = V.UP.cross(way).norm();
+                        r.quad(to.add(way, -0.13), to.add(way, -0.11).add(side, 0.034), to.add(way, -0.01).add(side, 0.030), to, L_FLETCH);
+                        r.quad(to.add(way, -0.13), to.add(way, -0.11).add(side, -0.034), to.add(way, -0.01).add(side, -0.030), to, k % 2 == 0 ? L_PAINT : L_FLETCH.shade(0.8));
+                    }
+                }
+                break;
+            }
+            case 6: {
+                V a = f.mul(-0.62).add(V.UP, 0.04), b = f.mul(0.14).add(l, 0.06).add(V.UP, 0.05);
+                r.capsule(a, b, 0.030, 0.034, L_WOOD);
+                splinters(r, b, f, 0.030, 0.14, 21 + direction);
+                r.capsule(a.add(f, 0.03), a.add(f, 0.20).add(l, 0.014), 0.035, L_LEATHER);
+                // The head, thrown clear: the eye, a flaring blade, the edge ground bright.
+                V eye = f.mul(0.40).add(l, -0.16).add(V.UP, 0.05), out = l.mul(-0.75).add(f, 0.66).norm(), up = V.UP.cross(out).norm();
+                r.box(eye, out.mul(0.055), up.mul(0.055), V.UP.mul(0.036), L_IRON);
+                r.ellipsoid(eye.add(V.UP, 0.030), out.mul(0.026), up.mul(0.030), V.UP.mul(0.010), L_HOLLOW);
+                V n0 = eye.add(out, 0.05).add(up, 0.045), n1 = eye.add(out, 0.05).add(up, -0.045), e0 = eye.add(out, 0.23).add(up, 0.150), e1 = eye.add(out, 0.23).add(up, -0.150), em = eye.add(out, 0.275);
+                r.quad(n0.add(V.UP, 0.02), e0.add(V.UP, 0.01), em.add(V.UP, 0.01), n1.add(V.UP, 0.02), L_IRON);
+                r.triangle(n1.add(V.UP, 0.02), em.add(V.UP, 0.01), e1.add(V.UP, 0.01), L_IRON);
+                r.capsule(e0.add(V.UP, 0.01), em.add(V.UP, 0.01), 0.015, L_STEEL.shade(1.15));
+                r.capsule(em.add(V.UP, 0.01), e1.add(V.UP, 0.01), 0.015, L_STEEL.shade(1.15));
+                break;
+            }
+            case 7: {
+                V a = f.mul(-0.78).add(V.UP, 0.04), b = f.mul(0.40).add(V.UP, 0.05);
+                r.capsule(a, b, 0.028, L_WOOD);
+                splinters(r, a, f.mul(-1), 0.025, 0.14, 31 + direction);
+                r.capsule(b, b.add(f, 0.14), 0.040, 0.003, L_GOLD);
+                // The cloth in folds on the ground, torn at the end, trodden with mud.
+                int n = 13;
+                for (int k = 0; k < n; k++) {
+                    double u0 = k / (double) n, u1 = (k + 1.0) / n;
+                    double y0 = 0.045 + 0.045 * Math.sin(u0 * 15 + 0.6), y1 = 0.045 + 0.045 * Math.sin(u1 * 15 + 0.6), torn = k > 9 ? 0.10 * hash(k, 1, direction) : 0;
+                    V p0 = f.mul(0.34 - 0.10 * u0).add(l, 0.62 * u0).add(V.UP, y0), p1 = f.mul(0.34 - 0.10 * u1).add(l, 0.62 * u1).add(V.UP, y1);
+                    V q1 = f.mul(-0.16 - 0.06 * u1 + torn).add(l, 0.60 * u1).add(V.UP, y1 * 0.8), q0 = f.mul(-0.16 - 0.06 * u0 + torn).add(l, 0.60 * u0).add(V.UP, y0 * 0.8);
+                    V m0 = p0.lerp(q0, 0.42), m1 = p1.lerp(q1, 0.42), k0 = p0.lerp(q0, 0.58), k1 = p1.lerp(q1, 0.58);
+                    double lit = 0.72 + 0.26 * Math.cos(u0 * 15 + 0.6);
+                    r.quad(p0, p1, m1, m0, Mat.team(lit));
+                    r.quad(m0, m1, k1, k0, L_FLETCH.shade(lit));
+                    r.quad(k0, k1, q1, q0, k % 5 == 3 ? Mat.of(0x5A4630) : Mat.team(lit * 0.92));
+                }
+                break;
+            }
+            case 8: {
+                // Face down: the boards of the back, the bar and the straps, a notch hewn in the edge.
+                int boards = 9;
+                for (int k = 0; k < boards; k++) {
+                    double x = -0.40 + 0.80 * (k + 0.5) / boards, half = Math.sqrt(Math.max(0.01, 0.18 - x * x));
+                    r.box(l.mul(x).add(V.UP, 0.10 - 0.30 * x * x).add(f, k == 6 ? -0.05 : 0), l.mul(0.0435).add(V.UP, -0.026 * x), V.UP.mul(0.014), f.mul(k == 6 ? half - 0.05 : half), L_WOOD.shade(0.82 + 0.36 * hash(k, 3, 5)));
+                }
+                V prev = null;
+                for (int k = 0; k <= 24; k++) {
+                    double a = k * Math.PI / 12;
+                    V p = l.mul(0.425 * Math.cos(a)).add(f, 0.425 * Math.sin(a)).add(V.UP, 0.10 - 0.30 * Math.pow(0.425 * Math.cos(a), 2));
+                    if (prev != null && k != 4) {
+                        r.capsule(prev, p, 0.018, k % 3 == 0 ? L_PAINT : L_IRON);
+                    }
+                    prev = p;
+                }
+                r.box(V.UP.mul(0.125), l.mul(0.34), V.UP.mul(0.016), f.mul(0.030), L_WOOD.shade(1.2));
+                r.ellipsoid(V.UP.mul(0.115), l.mul(0.085), V.UP.mul(0.014), f.mul(0.085), L_HOLLOW);
+                r.capsule(l.mul(-0.07).add(V.UP, 0.145), l.mul(0.07).add(V.UP, 0.145), 0.022, L_LEATHER);
+                r.capsule(l.mul(0.22).add(f, -0.13).add(V.UP, 0.11), l.mul(0.24).add(f, 0.13).add(V.UP, 0.15), 0.020, L_LEATHER);
+                r.capsule(l.mul(-0.24).add(f, 0.14).add(V.UP, 0.10), l.mul(-0.50).add(f, 0.26).add(V.UP, 0.02), 0.018, L_LEATHER.shade(0.8));
                 break;
             }
             default: {
-                V a = f.mul(-0.32).add(V.UP, 0.05);
-                r.capsule(a, a.add(f, 0.16), 0.034, L_LEATHER);
-                r.sphere(a, 0.045, L_GOLD);
-                r.capsule(a.add(f, 0.18).add(l, -0.13), a.add(f, 0.18).add(l, 0.13), 0.03, L_GOLD);
-                r.box(a.add(f, 0.34), f.mul(0.15), V.UP.mul(0.02), l.mul(0.055), L_STEEL);
-                r.box(a.add(f, 0.74).add(l, 0.14), f.mul(0.16).add(l, 0.05), V.UP.mul(0.018), l.mul(0.045), L_STEEL);
+                Mat mail = Mat.metal(0x8E949C).as(Mat.Grain.MAIL);
+                r.ellipsoid(V.UP.mul(0.055).add(f, -0.06), f.mul(0.27), V.UP.mul(0.055), l.mul(0.20), mail);
+                r.capsule(f.mul(0.10).add(l, 0.10).add(V.UP, 0.05), f.mul(0.36).add(l, 0.28).add(V.UP, 0.04), 0.075, 0.060, mail);
+                r.ellipsoid(f.mul(0.41).add(l, 0.315).add(V.UP, 0.04), f.mul(0.020).add(l, 0.015), V.UP.mul(0.035), l.mul(0.038).add(f, -0.030), L_HOLLOW);
+                // Links torn off along the hem.
+                for (int k = 0; k < 9; k++) {
+                    V p = f.mul(-0.32 - 0.10 * hash(k, 1, 3)).add(l, -0.18 + 0.045 * k).add(V.UP, 0.02);
+                    r.capsule(p, p.add(l, 0.022), 0.010, Mat.metal(0xA0A6AE));
+                }
+                // The glove, palm up, its fingers half closed.
+                V palm = f.mul(0.06).add(l, -0.36).add(V.UP, 0.05);
+                r.ellipsoid(palm, f.mul(0.070), V.UP.mul(0.035), l.mul(0.055), L_LEATHER);
+                r.capsule(palm.add(f, -0.06), palm.add(f, -0.17).add(l, -0.02), 0.052, 0.066, L_LEATHER.shade(0.82));
+                for (int k = 0; k < 4; k++) {
+                    V root = palm.add(f, 0.06).add(l, -0.045 + 0.030 * k);
+                    r.capsule(root, root.add(f, 0.065).add(V.UP, 0.020), 0.017, L_LEATHER);
+                    r.capsule(root.add(f, 0.065).add(V.UP, 0.020), root.add(f, 0.060).add(V.UP, 0.058), 0.015, 0.012, L_LEATHER);
+                }
+                r.capsule(palm.add(l, 0.05), palm.add(l, 0.10).add(f, 0.04).add(V.UP, 0.02), 0.018, 0.013, L_LEATHER);
                 break;
             }
         }
