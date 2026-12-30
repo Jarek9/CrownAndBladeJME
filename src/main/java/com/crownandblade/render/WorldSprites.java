@@ -938,7 +938,10 @@ public final class WorldSprites {
             batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
                     LIFT_HOUSE);
         }
+        float passed = daysPassed;
+        daysPassed = 0f;
         for (Settlement s : settlements.all()) {
+            works.update(s, passed, frameTime);
             followFires(s);
             // The village itself only when it is in view; its people one by
             // one, since they work far out in the woods and on the water.
@@ -1490,6 +1493,7 @@ public final class WorldSprites {
     /** Whether the game stands still, and how fast it goes: camps are pitched by its clock when that is fast. */
     public void setPace(float gameDays, float seconds) {
         halted = gameDays <= 0f;
+        daysPassed += Math.max(0f, gameDays);
         // A day is eight seconds at the slowest pace.
         gameSeconds = Math.max(0f, gameDays * 8f);
         pace = seconds <= 0f ? 1f : Math.max(1f, gameDays * 8f / seconds);
@@ -1819,12 +1823,21 @@ public final class WorldSprites {
 
         for (Settlement.House h : s.houses) {
             float ground = map.elevationAt(h.x, h.z);
-            batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
-            windows(s, h, ground);
+            HouseWorks.Work work = works.of(h);
+            boolean busy = HouseWorks.busy(h, work);
+            if (busy) {
+                between(s, h, work, ground, map);
+            } else {
+                batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
+                windows(s, h, ground);
+            }
             // How high it burns is kept by followFires, in view or not.
             float up = blaze.isEmpty() ? 0f : blaze.getOrDefault(h, 0f);
             if (up > 0.02f) {
-                flames(h, ground, realTime, up);
+                flames(h, ground, realTime, up, work == null ? 0f : work.burnt);
+            } else if (busy) {
+                // Nobody has lit a hearth in it yet.
+                continue;
             } else if (h.kind == Settlement.HouseKind.HALL) {
                 atWork(s, h, ground, realTime, map);
             } else if (!h.ruined && h.kind == Settlement.HouseKind.COTTAGE && smoke != null) {
@@ -1837,6 +1850,82 @@ public final class WorldSprites {
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
                         0.38f + 0.37f * hearth, 0.88f, 0f);
             }
+        }
+    }
+
+    private final HouseWorks works = new HouseWorks();
+    private float daysPassed;
+
+    private Frame openFrame(Settlement s, Settlement.House h, boolean raised) {
+        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
+        return h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.open(null, 0, h.trade.ordinal(), orientation, raised)
+                : sprites.open(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, raised);
+    }
+
+    private Frame wholeFrame(Settlement s, Settlement.House h, boolean ruined) {
+        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
+        return h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.hall(h.trade.ordinal(), orientation, ruined)
+                : sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, ruined);
+    }
+
+    /**
+     * A house on its way down or up: one picture whole, and over it what is
+     * left, or there is already, of another.
+     */
+    private void between(Settlement s, Settlement.House h, HouseWorks.Work w, float ground, BattleMap map) {
+        final float over = LIFT_HOUSE + 0.04f, half = 0.55f;
+        if (w.built < 1f) {
+            boolean roofing = w.built >= half;
+            Frame under = roofing ? openFrame(s, h, true) : null;
+            if (under != null) {
+                batch.add(under, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
+                batch.add(wholeFrame(s, h, false), h.x, ground, h.z, 1f, Sprites.SCENERY, over);
+                batch.part(FrameBatch.RISING, 0.34f + 0.66f * (w.built - half) / (1f - half));
+            } else {
+                if (!w.fresh) {
+                    // The ashes are cleared as the walls go up.
+                    batch.add(wholeFrame(s, h, true), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE - 0.04f);
+                    batch.part(FrameBatch.SCORCHED, w.built / half);
+                }
+                batch.add(openFrame(s, h, true), h.x, ground, h.z, 1f, Sprites.SCENERY, over);
+                batch.part(FrameBatch.RISING, 0.10f + 0.90f * w.built / half);
+            }
+            builders(s, h, w, map);
+            return;
+        }
+        float how = h.burning > 0f || h.ruined ? FrameBatch.BURNING : FrameBatch.SCORCHED;
+        boolean roof = w.burnt < half;
+        batch.add(roof ? openFrame(s, h, false) : wholeFrame(s, h, true), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
+        batch.add(roof ? wholeFrame(s, h, false) : openFrame(s, h, false), h.x, ground, h.z, 1f, Sprites.SCENERY, over);
+        batch.part(how, roof ? w.burnt / half : (w.burnt - half) / (1f - half));
+    }
+
+    /** Where the builders stand, in the house's own axes, and which way they face. */
+    private static final double[][] BUILD_AT = {{-0.9, 0, 2.9}, {3.0, 0, 1.3}}, BUILD_LOOK = {{0.2, 0, -1}, {-1, 0, -0.2}};
+
+    private void builders(Settlement s, Settlement.House h, HouseWorks.Work w, BattleMap map) {
+        boolean on = s.population() > 0 && s.alarm <= 0f && s.feastLeft <= 0f;
+        w.crew = Math.max(0f, Math.min(1f, w.crew + (on ? frameTime : -frameTime) * 0.9f));
+        if (w.crew <= 0f) {
+            return;
+        }
+        float before = w.struck;
+        w.struck += halted ? 0f : frameTime;
+        for (int k = 0; k < Math.min(2, s.population()); k++) {
+            place(s, h, BUILD_LOOK[k], aside);
+            int dir = Unit.direction(aside[0], aside[2]);
+            place(s, h, BUILD_AT[k], aside);
+            float x = h.x + aside[0], z = h.z + aside[2];
+            if (map.isWater(Math.round(x), Math.round(z))) {
+                continue;
+            }
+            // Eight ticks to a stroke of the hammer; the two are not in step.
+            float speed = 7.2f + 1.1f * k, off = 3.7f * k, time = w.struck * speed + off;
+            if (Math.floor((before * speed + off) / 8f) != Math.floor(time / 8f)) {
+                hear(Sfx.Cue.HAMMER, x, z, 0.40f);
+            }
+            batch.add(sprites.figure(Figure.Body.MAN, k == 0 ? Figure.Item.HAMMER : Figure.Item.AXE).frame(Figure.Anim.WORK, dir, time), x, map.elevationAt(x, z), z, FIGURE_SCALE,
+                    fade(tint(villagerCloth(s.owner), s.id + 5 + k), w.crew), LIFT_FIGURE);
         }
     }
 
@@ -2191,7 +2280,7 @@ public final class WorldSprites {
         }
     }
 
-    private void flames(Settlement.House h, float ground, float realTime, float up) {
+    private void flames(Settlement.House h, float ground, float realTime, float up, float burnt) {
         int seed = (int) (h.x * 13 + h.z * 7);
         // Tongues of flame along the roof, each leaping and sinking on its
         // own clock; the middle ones the tallest.
@@ -2208,7 +2297,11 @@ public final class WorldSprites {
                 // so the tongues stand side by side instead of one behind the
                 // other, and burn up from the ridge.
                 float tall = 1.0f + 0.25f * (k % 3) + (k == 2 || k == 3 ? 0.4f : 0f);
-                float across = (k / 5f - 0.5f) * 3.4f;
+                // It catches at one end and spreads along; as the roof goes the
+                // flames sink with it, down between the walls.
+                float reach = Math.min(1f, 0.30f + burnt * 3.2f), end = (seed & 1) == 0 ? -1f : 1f;
+                float across = ((k / 5f - 0.5f) * reach + (1f - reach) * 0.5f * end) * 3.4f;
+                y -= 1.5f * smooth01((burnt - 0.35f) / 0.5f);
                 float depth = (float) Math.sin(seed + k * 1.9) * 0.4f;
                 flames.tongue(h.x + across * 0.7071f + depth, y - 0.7f, h.z - across * 0.7071f + depth,
                         1.35f * tall * (0.5f + 0.5f * up), 2.9f * tall * up, (seed * 0.131f + k * 0.271f) % 1f, 1f, LIFT_HOUSE + 2.5f);

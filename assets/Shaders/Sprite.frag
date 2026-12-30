@@ -107,7 +107,33 @@ void main() {
     // colours (Sprites.SCENERY).
     bool scenery = teamColour.r < -0.5;
     float gathers = scenery ? aux.r : 0.0;
+    float lit = 0.0, coal = 0.0;
+    if (scenery && teamColour.b > 1.5) {
+        // Only a part of it is there: see FrameBatch.part. Green is how high
+        // on the picture this is.
+        vec2 q = vec2(dot(worldPos, vec3(0.7071, 0.0, -0.7071)), teamColour.g);
+        float how = teamColour.b, amount = fract(how);
+        if (how > 3.9 && how < 5.1) {
+            // Going up: from the ground, a course here and there ahead of the rest.
+            if (teamColour.g + (cnoise(vec2(q.x * 2.4, 3.0)) - 0.5) * 0.45 + (cnoise(q * 7.0) - 0.5) * 0.10 > amount * 7.6 - 2.2) {
+                discard;
+            }
+        } else {
+            // Fire eats it from the roof down, in patches with glowing rims.
+            float left = cnoise(q * 1.15) * 0.60 + cnoise(q * 4.1 + 7.0) * 0.28 + cnoise(q * 13.0) * 0.12
+                       + clamp(1.0 - (teamColour.g + 0.6) / 4.2, 0.0, 1.0) * 1.05 - amount * 2.05;
+            if (left < 0.0) {
+                discard;
+            }
+            coal = 1.0 - smoothstep(0.05, 0.42, left);
+            if (how < 3.1) {
+                lit = (1.0 - smoothstep(0.0, 0.075, left)) * (0.65 + 0.35 * sin(m_Time * 5.0 + q.x * 9.0 + q.y * 7.0));
+            }
+        }
+    }
     vec3 rgb = scenery ? c.rgb : c.rgb + aux.r * teamColour.rgb;
+    rgb = mix(rgb, vec3(0.060, 0.050, 0.045), coal * 0.88);
+    gathers *= 1.0 - coal;
 #endif
     if (m_Snow > 0.0 && gathers > 0.0) {
         // It settles on ledges and ridges first and creeps down the slopes
@@ -136,6 +162,9 @@ void main() {
         rgb += rgb * warm * firelight.z * 5.0 * m_Blaze;
         rgb += warm * edge * min(1.0, length(firelight.xy) * 1.6) * 0.55 * m_Blaze;
     }
+#ifndef SWAY
+    rgb += vec3(2.0, 0.55, 0.08) * lit * m_Blaze;
+#endif
     rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(rgb), 1.0);
 #endif

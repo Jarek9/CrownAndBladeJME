@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update185** (2026-12-30)
+Ostatnia aktualizacja: **update186** (2026-12-30)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Pożar i odbudowa domów (update186)**
+
+- **Pożar w etapach** (`render/HouseWorks.java`, `Structures.open`): ogień chwyta z jednego końca i idzie wzdłuż dachu. Najpierw znikają płaty strzechy z żarzącym się brzegiem i odsłaniają krokwie, potem walą się krokwie i ściany, a na końcu zostaje ruina. Płomienie schodzą niżej razem z domem.
+- **Dom ugaszony** zostaje z osmalonymi dziurami i jest naprawiany przez ok. 2,5 dnia.
+- **Budowa** nowego i spalonego domu trwa na ekranie 3 dni: ściany rosną od ziemi, potem stoi jasna więźba, a na końcu dach kryty od okapu. Przed domem jest rusztowanie i belki, przy pracy stoi dwóch cieśli, słychać młotki.
+- Przejścia liczy shader (`FrameBatch.part`, `Sprite.frag`), więc są płynne i nie wymagają obrazka na każdy etap.
+- To tylko wygląd: dla rozgrywki dom stoi od razu, tak jak dotąd. Stan budowy nie jest zapisywany.
+- **Sprite'y są przeliczane raz** przy pierwszym uruchomieniu.
 
 **Ruiny i porzucona broń (update185)**
 
@@ -1095,7 +1104,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update182 | Pogoda z bliska: zasłony deszczu, rozbryzgi kropel, płatki śniegu z kształtem, widoczne pioruny, smugi mgły nad wodą. |
 | update183 | Pobojowisko i ślady: odciski w błocie i piasku, osmalona ziemia z żarem i popiołem, odłamki z kształtem i cieniem. |
 | update184 | Falujące zboże, ruch gałęzi i liści, rośliny rozchylane przez idących, kilwater za łodziami i brodzącymi. |
-| **update185** | Ruiny według rodzaju zabudowy i rzemiosła, 10 rodzajów porzuconego sprzętu na pobojowisku. Jednorazowe przeliczenie sprite'ów. |
+| update185 | Ruiny według rodzaju zabudowy i rzemiosła, 10 rodzajów porzuconego sprzętu na pobojowisku. Jednorazowe przeliczenie sprite'ów. |
+| **update186** | Domy płoną i są odbudowywane w etapach: dach, krokwie, ściany, rusztowanie i cieśle. Jednorazowe przeliczenie sprite'ów. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1207,7 +1217,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Płonące i odbudowywane domy**: pożar widoczny w etapach (dach, krokwie, ściany) i odbudowa w etapach zamiast nagłej zmiany.
+1. **Dźwięki pożaru, pogody i pobojowiska**: trzask walących się krokwi, praca cieśli, krople na wodzie i dachach, szum zboża.
 
 ---
 

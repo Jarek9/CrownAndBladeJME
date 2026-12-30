@@ -261,17 +261,135 @@ public final class Structures {
             s.ruin(kind, variant);
             return;
         }
+        s.stand(kind, variant);
+    }
+
+    private void stand(Kind kind, int variant) {
         switch (kind) {
             case LONGHOUSE:
-                s.longhouse(variant);
+                longhouse(variant);
                 break;
             case BARN:
-                s.barn(variant);
+                barn(variant);
                 break;
             case COTTAGE:
             default:
-                s.cottage(variant);
+                cottage(variant);
                 break;
+        }
+    }
+
+    /** What there is of a roof: all of it; burnt to the rafters; or the rafters of a new one, bare yet. */
+    private static final int WHOLE = 0, BURNT = 1, RAISED = 2;
+    private int bare = WHOLE;
+
+    /**
+     * A house between standing and fallen: the same as {@link #house},
+     * {@link #styled} or {@link #hall} draw it, without a roof on it.
+     *
+     * @param kind   null for a trade house, whose trade is then the variant
+     * @param raised going up, of new timber, with a scaffold; else burning down
+     */
+    public static void open(Raster r, Kind kind, int style, int variant, int orientation, boolean raised) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.55;
+        s.bare = raised ? RAISED : BURNT;
+        r.scorch = raised ? 0 : 1.35;
+        if (kind == null) {
+            s.trade(variant);
+        } else if (style > 0 && kind != Kind.BARN) {
+            s.stand(kind, style, variant);
+        } else {
+            s.stand(kind, variant);
+        }
+        r.scorch = 0;
+        if (raised) {
+            double hx = kind == null || kind == Kind.BARN ? 2.2 : kind == Kind.LONGHOUSE ? 2.45 : 1.55;
+            s.site(hx, kind == null || kind == Kind.BARN ? 1.7 : 1.15);
+        }
+    }
+
+    /** The rafters of a roof with nothing on them; hipped when {@code ridge} is shorter than the eaves. */
+    private void rafters(double hx, double hz, double eave, double height, double ridge) {
+        boolean burnt = bare == BURNT;
+        Mat raw = Mat.of(0xC09A62).as(Mat.Grain.TIMBER);
+        // The loft under them: ash and cinders, or fresh boards.
+        box(0, eave + 0.10, 0, hx - 0.36, 0.025, hz - 0.36, burnt ? RUBBLE_ASH : planks(0xB08C58, 0.2));
+        int n = Math.max(4, (int) Math.round(hx * 2 / 0.46));
+        for (int i = 0; i <= n; i++) {
+            double x = -hx + 0.06 + (hx * 2 - 0.12) * i / n, top = Math.max(-ridge, Math.min(ridge, x));
+            for (int e = -1; e <= 1; e += 2) {
+                Mat m = burnt ? charred(0.85, i * 3 + e) : raw.shade(0.90 + 0.2 * hash(i, e + 2, 61));
+                double k = burnt && hash(i, e + 5, 63) < 0.34 ? 0.30 + 0.40 * hash(i, e + 7, 65) : 1;
+                double y1 = eave + (height - 0.03) * k, x1 = x + (top - x) * k, z1 = e * hz * (1 - k);
+                if (burnt && k < 1) {
+                    stick(x, eave - 0.04, e * hz, x1, y1, z1, 0.052, m);
+                } else {
+                    r.capsule(w(x, eave - 0.04, e * hz), w(x1, y1, z1), 0.052, 0.046, m);
+                }
+                if (!burnt && i % 2 == 0 && k == 1) {
+                    // A collar across each other pair.
+                    r.capsule(w(x + (top - x) * 0.45, eave + height * 0.45, -hz * 0.55), w(x + (top - x) * 0.45, eave + height * 0.45, hz * 0.55), 0.036, raw);
+                }
+            }
+        }
+        if (ridge < hx - 0.1) {
+            for (int e = -1; e <= 1; e += 2) {
+                for (int i = -1; i <= 1; i++) {
+                    r.capsule(w(e * (hx - 0.04), eave - 0.04, i * hz * 0.5), w(e * ridge, eave + height - 0.05, 0), 0.05, 0.045, burnt ? charred(0.9, i + e * 5) : raw);
+                }
+            }
+        }
+        Mat beam = burnt ? charred(0.8, 77) : raw.shade(0.92);
+        if (!burnt || hash((int) (hx * 10), 3, 67) < 0.5) {
+            r.capsule(w(-ridge, eave + height, 0), w(ridge, eave + height, 0), 0.062, beam);
+        } else {
+            // The ridge has gone in the middle.
+            stick(-ridge, eave + height, 0, -ridge * 0.2, eave + height - 0.12, 0.03, 0.062, beam);
+            stick(ridge, eave + height, 0, ridge * 0.25, eave + height * 0.55, -0.05, 0.062, beam);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            box(0, eave + 0.02, e * (hz - 0.30), hx - 0.22, 0.05, 0.05, beam);
+            for (int k = 1; k <= 3; k++) {
+                double q = k / 4.0, x = hx + (ridge - hx) * q - 0.02, from = burnt ? -x + x * 1.1 * hash(k, e + 3, 69) : -x, to = burnt ? x - x * 0.9 * hash(k, e + 6, 71) : x;
+                r.capsule(w(from, eave + height * q + 0.05, e * hz * (1 - q)), w(to, eave + height * q + 0.05, e * hz * (1 - q)), 0.024, burnt ? charred(1, k) : raw.shade(1.08));
+            }
+        }
+        if (burnt) {
+            // Rags of the old covering cling along the eaves.
+            Mat rag = Mat.of(0x3A3026);
+            for (int i = 0; i < 46; i++) {
+                double x = (hash(i, 1, 73) - 0.5) * 2 * hx, e = i % 2 == 0 ? 1 : -1, q = 0.22 * hash(i, 2, 73), len = 0.10 + 0.14 * hash(i, 3, 73);
+                r.capsule(w(x, eave + height * q + 0.04, e * hz * (1 - q)), w(x + 0.06 * (hash(i, 4, 73) - 0.5), eave + height * q - len, e * (hz * (1 - q) + 0.09)), 0.034, 0.010, i % 5 == 0 ? Mat.of(0x7A6236) : rag);
+            }
+        }
+    }
+
+    /** What stands about where a house is going up: a scaffold before it, squared timber, a trestle, shavings. */
+    private void site(double hx, double hz) {
+        Mat pole = Mat.of(0xA88450).as(Mat.Grain.TIMBER), fresh = Mat.of(0xCCA870).as(Mat.Grain.TIMBER);
+        double z = hz + 0.75, side = hx + 0.55;
+        for (int i = 0; i < 3; i++) {
+            double x = -hx * 0.95 + i * hx * 0.95;
+            r.capsule(w(x, 0, z), w(x + 0.03, 2.65 + 0.25 * hash(i, 1, 81), z), 0.045, 0.036, pole);
+            r.capsule(w(x, 1.42, z + 0.05), w(x, 1.46, hz + 0.02), 0.030, pole);
+            for (int k = 0; k < 3; k++) {
+                r.capsule(w(x - 0.05, 1.37 + k * 0.04, z + 0.045), w(x + 0.05, 1.40 + k * 0.04, z + 0.045), 0.014, ROPE);
+            }
+        }
+        r.capsule(w(-hx * 1.05, 1.38, z - 0.02), w(hx * 0.98, 1.40, z - 0.02), 0.034, pole);
+        for (int k = 0; k < 3; k++) {
+            box(-hx * 0.02, 1.475, hz + 0.22 + k * 0.18, hx * 0.94, 0.018, 0.080, fresh.shade(0.86 + 0.12 * k));
+        }
+        r.capsule(w(-hx * 0.92, 0.05, z), w(0, 1.36, z + 0.03), 0.026, pole);
+        // Squared beams, laid crosswise to dry.
+        for (int k = 0; k < 6; k++) {
+            box(side + 0.12 + 0.17 * (k % 3), 0.09 + 0.17 * (k / 3), -0.1 + 0.08 * (k & 1), 0.070, 0.070, 1.05, fresh.shade(0.80 + 0.30 * hash(k, 3, 83)));
+        }
+        for (int k = 0; k < 14; k++) {
+            double a = hash(k, 5, 85) * 6.28, q = 0.25 + 0.55 * hash(k, 7, 85);
+            V at = w(side - 0.45 + q * Math.cos(a), 0.02, hz + 0.45 + q * 0.7 * Math.sin(a));
+            r.capsule(at, at.add(wd(0.07 * Math.sin(a), 0.015, 0.07 * Math.cos(a))), 0.016, 0.010, Mat.of(0xE0C898));
         }
     }
 
@@ -284,18 +402,22 @@ public final class Structures {
     public static void styled(Raster r, Kind kind, int style, int variant, int orientation) {
         Structures s = new Structures(r, yaw(orientation));
         r.ink = 0.55;
+        s.stand(kind, style, variant);
+    }
+
+    private void stand(Kind kind, int style, int variant) {
         boolean tall = kind == Kind.LONGHOUSE;
         double hx = tall ? 2.4 : 1.55, hz = 1.15;
         switch (style) {
             case 1:
-                s.stoneHouse(hx, hz, variant, tall);
+                stoneHouse(hx, hz, variant, tall);
                 break;
             case 2:
-                s.reedHouse(hx, hz, variant);
+                reedHouse(hx, hz, variant);
                 break;
             case 3:
             default:
-                s.logHouse(hx, hz, variant);
+                logHouse(hx, hz, variant);
                 break;
         }
     }
@@ -394,7 +516,7 @@ public final class Structures {
         spars = false;
         roofGable(hx + 0.32, hz + 0.40, 1.62, 1.15, turf, true);
         // Grass standing on it, and what has seeded itself there.
-        for (int i = 0; i < 110; i++) {
+        for (int i = 0; i < (bare == WHOLE ? 110 : 0); i++) {
             double gx = -hx - 0.25 + hash(i, 1, 9) * (hx + 0.25) * 2, q = 0.04 + 0.92 * hash(i, 2, 9), e = hash(i, 3, 9) < 0.72 ? 1 : -1;
             double gy = 1.62 + 1.15 * (1 - q), gz = e * (hz + 0.40) * q, tall = 0.09 + 0.13 * hash(i, 4, 9);
             V foot = w(gx, gy, gz), tip = w(gx + 0.05 * (hash(i, 5, 9) - 0.5), gy + tall, gz + 0.04 * e);
@@ -885,6 +1007,10 @@ public final class Structures {
     private void roofHip(double hx, double hz, double eave, double height, double ridgeHalfFrac, Mat roof) {
         Mat m = roof;
         double rx = hx * ridgeHalfFrac * 0.6;
+        if (bare != WHOLE) {
+            rafters(hx, hz, eave, height, rx);
+            return;
+        }
         V a = V.of(-hx, eave, hz), b = V.of(hx, eave, hz), c = V.of(hx, eave, -hz), d = V.of(-hx, eave, -hz);
         V ra = V.of(-rx, eave + height, 0), rb = V.of(rx, eave + height, 0);
         quad(a, b, rb, ra, m);
@@ -914,6 +1040,10 @@ public final class Structures {
 
     /** Gable roof with the ridge along x; gable ends are walled. */
     private void roofGable(double hx, double hz, double eave, double height, Mat roof, boolean thick) {
+        if (bare != WHOLE) {
+            rafters(hx, hz, eave, height, hx);
+            return;
+        }
         Mat m = roof;
         V a = V.of(-hx, eave, hz), b = V.of(hx, eave, hz), c = V.of(hx, eave, -hz), d = V.of(-hx, eave, -hz);
         V ra = V.of(-hx, eave + height, 0), rb = V.of(hx, eave + height, 0);
@@ -2169,22 +2299,26 @@ public final class Structures {
             s.relics(trade);
             return;
         }
+        s.trade(trade);
+    }
+
+    private void trade(int trade) {
         switch (trade) {
             case 1:
-                s.fishHouse();
+                fishHouse();
                 break;
             case 2:
-                s.lodge();
+                lodge();
                 break;
             case 3:
-                s.sawmill();
+                sawmill();
                 break;
             case 4:
-                s.smithy();
+                smithy();
                 break;
             case 0:
             default:
-                s.granary();
+                granary();
                 break;
         }
     }

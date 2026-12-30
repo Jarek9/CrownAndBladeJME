@@ -638,7 +638,7 @@ public final class Sprites {
     }
 
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
-            "styled", "hall", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
+            "styled", "hall", "shell", "raised", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
             "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart",
             "moored", "hauled"));
 
@@ -1074,6 +1074,43 @@ public final class Sprites {
         return (((style - 1) * 2 + kind) * Structures.STYLE_VARIANTS + v) * 8 + (orientation & 7);
     }
 
+    /** Pictures of a house without its roof, before those in other styles, and before the trade houses. */
+    private static final int OPEN_STYLED = Structures.Kind.values().length * 32, OPEN_HALLS = OPEN_STYLED + STYLED;
+
+    /**
+     * A house with no roof on it: burnt to the rafters, or going up.
+     *
+     * @param kind null for a trade house, its trade the variant
+     */
+    public Frame open(Structures.Kind kind, int style, int variant, int orientation, boolean raised) {
+        int i = kind == null ? OPEN_HALLS + variant * 8 + (orientation & 7)
+                : style > 0 && kind != Structures.Kind.BARN ? OPEN_STYLED + styledIndex(kind.ordinal(), style, variant, orientation)
+                : kind.ordinal() * 32 + (variant & 3) * 8 + (orientation & 7);
+        return sheets.get(raised ? "raised" : "shell")[i];
+    }
+
+    private void planOpen(List<Job> jobs) {
+        for (int w = 0; w < 2; w++) {
+            final boolean raised = w == 1;
+            String key = raised ? "raised" : "shell";
+            for (Structures.Kind kind : Structures.Kind.values()) {
+                for (int i = 0; i < 32; i++) {
+                    final int v = i >> 3, o = i & 7;
+                    jobs.add(new Job(key, kind.ordinal() * 32 + i, 4.3, 5.0, SCALE, r -> Structures.open(r, kind, 0, v, o, raised)));
+                }
+            }
+            for (int i = 0; i < STYLED; i++) {
+                final int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS, style = (rest >> 1) + 1;
+                final Structures.Kind kind = (rest & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
+                jobs.add(new Job(key, OPEN_STYLED + i, 4.3, 5.0, SCALE, r -> Structures.open(r, kind, style, v, o, raised)));
+            }
+            for (int i = 0; i < Structures.TRADES * 8; i++) {
+                final int o = i & 7, t = i >> 3;
+                jobs.add(new Job(key, OPEN_HALLS + i, 4.6, 5.0, SCALE, r -> Structures.open(r, null, 0, t, o, raised)));
+            }
+        }
+    }
+
     /** A village's trade house; {@code trade} counts as Settlement.Craft does. */
     public Frame hall(int trade, int orientation, boolean ruined) {
         return sheets.get("hall")[((ruined ? 1 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
@@ -1090,6 +1127,7 @@ public final class Sprites {
     }
 
     private void planStructures(List<Job> jobs) {
+        planOpen(jobs);
         for (int i = 0; i < STYLED; i++) {
             int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS;
             Structures.Kind kind = (rest & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
@@ -1794,7 +1832,7 @@ public final class Sprites {
 
     /** Half the depth of what a thing stands on: a house has walls a pace and a half out, a man only his feet. */
     private static float footOf(String key) {
-        if (key.startsWith("house:") || key.equals("styled") || key.equals("hall")) {
+        if (key.startsWith("house:") || key.equals("styled") || key.equals("hall") || key.equals("shell") || key.equals("raised")) {
             return 1.4f;
         }
         switch (key) {

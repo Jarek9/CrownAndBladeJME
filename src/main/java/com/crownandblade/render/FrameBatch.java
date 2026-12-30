@@ -141,6 +141,7 @@ public final class FrameBatch {
         data[o + 7] = b;
         data[o + 8] = a;
         data[o + 9] = roll;
+        data[o + 10] = 0f;
         frames = ensure(frames, count + 1);
         frames[count] = f;
         count++;
@@ -154,6 +155,22 @@ public final class FrameBatch {
      */
     public int size() {
         return count;
+    }
+
+    /** What {@link #part} does to a picture: eats it away as fire does, the same with the fire out, or shows only the lower part. */
+    public static final float BURNING = 2f, SCORCHED = 6f, RISING = 4f;
+
+    /**
+     * Shows only a part of the frame added last, which must gather snow
+     * (Sprites.SCENERY) and lies over another that casts the shadow.
+     *
+     * @param how    {@link #BURNING}, {@link #SCORCHED} or {@link #RISING}
+     * @param amount how much of it is gone, or for a rising one is there, 0..1
+     */
+    public void part(float how, float amount) {
+        if (count > 0) {
+            data[(count - 1) * 12 + 10] = how + Math.max(0.001f, Math.min(0.999f, amount));
+        }
     }
 
     public void markLast(float add) {
@@ -217,7 +234,7 @@ public final class FrameBatch {
             java.util.Arrays.fill(perPage, 0);
             for (int i = 0; i < count; i++) {
                 int p = shade ? frames[i].shadowPage : frames[i].page;
-                if (p >= 0) {
+                if (p >= 0 && !(shade && data[i * 12 + 10] > 0f)) {
                     perPage[p]++;
                 }
             }
@@ -271,7 +288,7 @@ public final class FrameBatch {
             int pi = 0, ti = 0, ci = 0, bi = 0, fi = 0;
             for (int i = 0; i < count; i++) {
                 Frame f = frames[i];
-                if ((shade ? f.shadowPage : f.page) != p) {
+                if ((shade ? f.shadowPage : f.page) != p || shade && data[i * 12 + 10] > 0f) {
                     continue;
                 }
                 int o = i * 12;
@@ -356,7 +373,13 @@ public final class FrameBatch {
                     bi += 8;
                 }
                 float cr = data[o + 5], cg = data[o + 6], cb = data[o + 7], ca = data[o + 8];
+                float part = data[o + 10];
                 for (int k = 0; k < 4; k++) {
+                    if (part > 0f) {
+                        // How high up the picture this corner is, and what is to be left of it.
+                        cg = k < 2 ? bt : tp;
+                        cb = part;
+                    }
                     cs[ci] = cr;
                     cs[ci + 1] = cg;
                     cs[ci + 2] = cb;

@@ -58,6 +58,8 @@ public final class Raster {
      * a faction's colours, and so has no room for how snow lies on it.
      */
     public boolean snowed;
+    /** Everything above this height has been in a fire, and is the blacker the higher; nought for nothing. */
+    public double scorch;
 
     private final float[] red, green, blue, team;
     private final boolean[] covered;
@@ -805,6 +807,14 @@ public final class Raster {
             base[0] *= k;
             base[1] *= k;
             base[2] *= k;
+        }
+        if (scorch > 0 && !m.emissive) {
+            double wave = 0.22 * Math.sin(wx * 5.1 + 1.7 * Math.sin(wz * 3.3)) + 0.16 * Math.sin(wz * 7.3 - wx * 4.1 + wy * 2.0) + 0.10 * Math.sin(wx * 17 + wz * 13 + wy * 6);
+            double k = Math.max(0, Math.min(1, (wy - scorch) * 0.85 + 0.35 + wave));
+            k = 0.90 * k * k * (3 - 2 * k);
+            base[0] += (0.095 - base[0]) * k;
+            base[1] += (0.082 - base[1]) * k;
+            base[2] += (0.074 - base[2]) * k;
         }
         if (m.emissive) {
             red[i] = (float) base[0];
