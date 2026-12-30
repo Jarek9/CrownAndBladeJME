@@ -1949,6 +1949,11 @@ public class BattleState extends BaseAppState {
                 Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
             }
         }
+        for (float[] w : worldSprites.drainShakes()) {
+            if (earshot(w[0], w[1]) > 0f) {
+                debris.burst(com.crownandblade.render.Debris.Kind.WATER, w[0], w[1], 0.7f, 9);
+            }
+        }
         for (float[] c : worldSprites.drainCollapses()) {
             // What comes down throws up what it lands in.
             if (earshot(c[0], c[1]) > 0f) {

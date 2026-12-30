@@ -1336,7 +1336,7 @@ public final class Sprites {
             }
         }
         for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE, Animals.Anim.DOWN,
-            Animals.Anim.LIE}) {
+            Animals.Anim.LIE, Animals.Anim.SHAKE, Animals.Anim.HABIT}) {
             for (int i = 0; i < anim.turns() * anim.frames; i++) {
                 final int dir = i / anim.frames, fr = i % anim.frames;
                 jobs.add(new Job("pig", (anim.ordinal() * View.FINE + dir) * Animals.Anim.MAX_FRAMES + fr, 1.0, 1.0, FIGURE_SCALE,
@@ -1386,7 +1386,8 @@ public final class Sprites {
                 }
             }
         }
-        for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE}) {
+        for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.GRAZE, Animals.Anim.IDLE, Animals.Anim.SHAKE,
+            Animals.Anim.HABIT}) {
             for (int dir = 0; dir < anim.turns(); dir++) {
                 for (int f = 0; f < anim.frames; f++) {
                     final int d = dir, fr = f;
@@ -1414,7 +1415,7 @@ public final class Sprites {
                     }
                 }
                 for (Animals.Anim anim : new Animals.Anim[]{Animals.Anim.WALK, Animals.Anim.RUN,
-                    Animals.Anim.GRAZE, Animals.Anim.IDLE}) {
+                    Animals.Anim.GRAZE, Animals.Anim.IDLE, Animals.Anim.SHAKE, Animals.Anim.HABIT}) {
                     for (int f = 0; dir < anim.turns() && f < anim.frames; f++) {
                         final int fr = f;
                         jobs.add(new Job("horse", ((coat * Animals.Anim.values().length + anim.ordinal()) * View.FINE + dir)

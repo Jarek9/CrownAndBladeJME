@@ -21,7 +21,11 @@ public final class Animals {
         /** From standing to lying. */
         DOWN(12, 6),
         /** Lying awake, a loop of four ticks, and in the other four the head going down to sleep. */
-        LIE(16, 8);
+        LIE(16, 8),
+        /** Shaking itself from the shoulders to the tail, four times over and back. */
+        SHAKE(20, 8),
+        /** What its kind does standing about, see {@link Habit}: getting to it in the first eight frames, and a loop of sixteen. */
+        HABIT(24, 24);
 
         /** Most frames any animation has; the sheets' index stride. */
         public static final int MAX_FRAMES = 24;
@@ -71,6 +75,9 @@ public final class Animals {
 
     private static final int WALKING = 0, TROTTING = 1;
 
+    /** Pawing the ground; nibbling at an itch on the flank; bowing in a stretch, with a yawn; sitting; sitting to scratch. */
+    private enum Habit { PAW, FLANK, STRETCH, SIT, SCRATCH }
+
     /** The build of a kind of beast: how it stands, steps, feeds and lies. */
     private static final class Build {
         /** Height of the body standing and lying; how far it drops dead, and how far over. */
@@ -90,6 +97,10 @@ public final class Animals {
         /** Neck and head carried, from the height of the body; feeding and asleep, from the ground. */
         V neck, carry, feed, sleep;
         V look, feedLook, sleepLook;
+        Habit habit = Habit.PAW;
+        /** How far its body rolls when it shakes itself, in radians; and where its head comes to at its flank, from the height of the body. */
+        double shake = 0.12;
+        V flank;
     }
 
     /** How one frame of a beast is held; body parts go through {@link #w}, legs through {@link #g}. */
@@ -103,6 +114,10 @@ public final class Animals {
         double wag, stream;
         /** The left ear's twitch. */
         double flick;
+        /** Body rolled about its length, a little later the further back; the ears flung to one side; the mouth open, 0..1. */
+        double roll, rollBack, fling, gape;
+        /** The jaw from under the teeth: to the side, and down. */
+        double jawX, jawY;
         final V[] hip = new V[4], joint = new V[4], foot = new V[4];
         V neck, head, look, side, crown;
 
@@ -116,6 +131,21 @@ public final class Animals {
         V rocked(V p) {
             double c = Math.cos(pitch), s = Math.sin(pitch);
             return V.of(p.x, (p.y - by) * c + p.z * s + by, p.z * c - (p.y - by) * s);
+        }
+
+        /** How far one ear is flung up: 1 the left, -1 the right. */
+        double ear(int e) {
+            return (e > 0 ? flick : 0) + Math.max(0, e * fling);
+        }
+
+        V rolled(V p, double z) {
+            if (roll == 0 && rollBack == 0) {
+                return p;
+            }
+            // From the shoulders, z about 0.3, to the rump at -0.4.
+            double k = Math.max(0, Math.min(1, (0.3 - z) / 0.7)), a = roll + (rollBack - roll) * k;
+            double c = Math.cos(a), s = Math.sin(a);
+            return V.of(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
         }
 
         V turned(V p) {
@@ -134,13 +164,14 @@ public final class Animals {
         }
 
         V w(V p) {
-            return g(rocked(p));
+            V axis = V.of(0, by + 0.08, 0);
+            return g(rolled(rocked(p).sub(axis), p.z).add(axis));
         }
 
         /** A direction, or the axis of an ellipsoid. */
         V d(V p) {
             double c = Math.cos(pitch), s = Math.sin(pitch);
-            V q = turned(V.of(p.x, p.y * c + p.z * s, p.z * c - p.y * s));
+            V q = turned(rolled(V.of(p.x, p.y * c + p.z * s, p.z * c - p.y * s), 0));
             return left.mul(q.x).add(V.UP, q.y).add(fwd, q.z);
         }
 
@@ -201,6 +232,8 @@ public final class Animals {
         double[] falls = FOOTFALL[b.gait];
         double low = 0, sleep = 0, yaw = 0;
         V nibble = V.ZERO;
+        // How far into its habit, 0..1 and out again; the head's own roll; the foot at work, by its number.
+        double on = 0, tilt = 0, round = 0;
         p.by = b.stand;
         switch (anim) {
             case WALK:
@@ -234,6 +267,8 @@ public final class Animals {
                     low = 1;
                     nibble = V.of(0.06 * Math.sin(k), 0.018 * Math.cos(2 * k), 0.02 * Math.sin(2 * k));
                     p.wag = Math.sin(2 * k);
+                    p.jawX = 0.012 * Math.sin(4 * k);
+                    p.jawY = 0.010 * (1 + Math.cos(4 * k));
                 }
                 break;
             case IDLE: {
@@ -256,9 +291,47 @@ public final class Animals {
                 if (tick < 4) {
                     // Chewing the cud, or panting.
                     nibble = V.of(0.012 * Math.sin(tick * Math.PI / 2), 0.012 * Math.cos(tick * Math.PI / 2), 0);
+                    p.jawX = 0.020 * Math.sin(tick * Math.PI / 2);
+                    p.jawY = 0.012 * (1 + Math.cos(tick * Math.PI / 2));
                     p.flick = (int) tick == 2 ? 1 : 0;
                 } else {
                     sleep = ease(Math.min(1, (tick - 3) / 4));
+                }
+                break;
+            case SHAKE: {
+                double much = Math.sqrt(Math.max(0, Math.sin(Math.PI * t))), beat = 8 * Math.PI * t;
+                p.roll = b.shake * much * Math.sin(beat);
+                p.rollBack = b.shake * much * Math.sin(beat - 1.3);
+                p.fling = much * Math.sin(beat + 0.6);
+                p.wag = 1.2 * much * Math.sin(beat - 2.2);
+                p.by -= 0.025 * much;
+                tilt = -0.55 * much * Math.sin(beat + 0.9);
+                nibble = V.of(0, -0.05 * much, 0);
+                break;
+            }
+            case HABIT:
+                on = ease(Math.min(1, (tick + 1) / 9));
+                round = Math.max(0, tick - 8) / 16;
+                switch (b.habit) {
+                    case PAW:
+                        low = 0.40 * on;
+                        p.wag = Math.sin(2 * Math.PI * round);
+                        break;
+                    case STRETCH:
+                        fore = 0.72 * on;
+                        p.gape = Math.pow(0.5 - 0.5 * Math.cos(2 * Math.PI * round), 0.7);
+                        p.wag = 0.7 * Math.sin(4 * Math.PI * round);
+                        break;
+                    case SIT:
+                        hind = on;
+                        yaw = 0.55 * Math.sin(2 * Math.PI * round);
+                        p.wag = Math.sin(4 * Math.PI * round);
+                        break;
+                    case SCRATCH:
+                        hind = (tick + 1) / 8.5 > 1 ? 1 : 0.35 * ease((tick + 1) / 8.5) + 0.65 * (tick + 1) / 8.5;
+                        break;
+                    default:
+                        break;
                 }
                 break;
             case DEATH:
@@ -312,6 +385,31 @@ public final class Animals {
                 foot = foot.lerp(lyingFoot, folded);
                 joint = joint.lerp(lyingJoint, folded);
             }
+            if (on > 0 && b.habit == Habit.PAW && i == 0) {
+                // Up and forward, a hard scrape back over the turf, and up again: twice round.
+                double u = round * 2 % 1, reach = 0.30 * b.stand, pick, along;
+                if (u < 0.40) {
+                    pick = Math.sin(Math.PI * u / 0.40);
+                    along = ease(u / 0.40);
+                } else if (u < 0.80) {
+                    pick = 0;
+                    along = 1 - 1.6 * (u - 0.40) / 0.40;
+                } else {
+                    pick = 0.35 * Math.sin(Math.PI * (u - 0.80) / 0.20);
+                    along = -0.6 * (1 - ease((u - 0.80) / 0.20));
+                }
+                foot = V.of(foot.x, 0.03 + 0.26 * b.stand * pick, hz + reach * along);
+                joint = hip.lerp(foot, 0.5).add(V.of(0, 0.10 * b.stand * pick, b.knee + 0.16 * b.stand * pick));
+            }
+            if (on > 0 && b.habit == Habit.SCRATCH && i == 2) {
+                // The hind foot at the neck, going like a drumstick.
+                double up2 = ease((tick - 3.5) / 4.5), beat = Math.sin(8 * Math.PI * round);
+                foot = foot.lerp(V.of(0.150, 0.36 + 0.035 * beat, 0.09 + 0.030 * beat), up2);
+                joint = joint.lerp(V.of(0.215, 0.19 + 0.012 * beat, -0.09), up2);
+                tilt = 0.45 * up2;
+                nibble = V.of(0.045 * up2, -0.030 * up2 + 0.006 * beat * up2, 0);
+                p.flick = up2 * Math.max(0, beat);
+            }
             p.hip[i] = hip;
             p.joint[i] = joint;
             p.foot[i] = foot;
@@ -332,10 +430,30 @@ public final class Animals {
             head = p.neck.add(swing(head.sub(p.neck), yaw * 0.55));
             look = swing(look, yaw);
         }
+        if (on > 0 && b.habit == Habit.FLANK) {
+            // Round by the shoulder and in at the wool, with small quick bites.
+            double bite = Math.sin(8 * Math.PI * round);
+            head = head.lerp(V.of(b.flank.x, p.by + b.flank.y, b.flank.z), on);
+            head = head.add(V.of(0.10 * Math.sin(Math.PI * on), 0, 0));
+            look = swing(look, 3.5 * on);
+            nibble = V.of(0.010 * bite * on, 0.014 * bite * on, 0);
+            p.jawY = 0.014 * Math.max(0, bite) * on;
+            p.flick = on > 0.9 ? Math.max(0, -bite) : 0;
+        }
+        if (on > 0 && p.pitch != 0) {
+            // Whatever the body does, it looks out level.
+            double c = Math.cos(0.85 * p.pitch), s = Math.sin(0.85 * p.pitch);
+            look = V.of(look.x, look.y * c - look.z * s, look.z * c + look.y * s).norm();
+        }
         p.head = head.add(nibble);
         p.look = look;
         p.side = V.UP.cross(look).norm();
         p.crown = look.cross(p.side).norm();
+        if (tilt != 0) {
+            V side = p.side;
+            p.side = side.mul(Math.cos(tilt)).add(p.crown, Math.sin(tilt));
+            p.crown = p.crown.mul(Math.cos(tilt)).add(side, -Math.sin(tilt));
+        }
         return p;
     }
 
@@ -392,6 +510,9 @@ public final class Animals {
 
     static {
         Build b = SHEEP;
+        b.habit = Habit.FLANK;
+        b.shake = 0.26;
+        b.flank = V.of(0.30, 0.17, 0.08);
         b.stand = 0.52;
         b.lie = 0.11;
         b.drop = 0.18;
@@ -450,7 +571,7 @@ public final class Animals {
         // A long face, a Roman nose, a jaw.
         r.ellipsoid(p.w(p.head), p.headAxis(0.070, 0, 0), p.headAxis(0, 0.075, 0), p.headAxis(0, 0, 0.105), FACE);
         r.capsule(p.onHead(0, 0.012, 0.04), p.onHead(0, -0.012, 0.118), 0.052, 0.036, FACE);
-        r.capsule(p.onHead(0, -0.040, 0.0), p.onHead(0, -0.036, 0.095), 0.042, 0.026, FACE);
+        r.capsule(p.onHead(0, -0.040, 0.0), p.onHead(p.jawX, -0.036 - p.jawY, 0.095), 0.042, 0.026, FACE);
         for (int e = -1; e <= 1; e += 2) {
             r.sphere(p.onHead(e * 0.017, 0.004, 0.150), 0.0085, NOSE);
         }
@@ -461,7 +582,7 @@ public final class Animals {
             r.sphere(p.onHead(0.038 * Math.cos(a), 0.070 + 0.012 * (k % 2), -0.035 + 0.034 * Math.sin(a)), 0.036, WOOL);
         }
         for (int e = -1; e <= 1; e += 2) {
-            double f = e > 0 ? p.flick : 0;
+            double f = p.ear(e);
             r.capsule(p.onHead(e * 0.07, 0.035, -0.04), p.onHead(e * 0.12, 0.030 + 0.04 * f, -0.045), 0.020, 0.026, EAR);
             r.capsule(p.onHead(e * 0.12, 0.030 + 0.04 * f, -0.045), p.onHead(e * 0.165, 0.005 + 0.075 * f, -0.055), 0.026, 0.009, EAR);
         }
@@ -486,6 +607,9 @@ public final class Animals {
 
     static {
         Build b = DEER;
+        b.habit = Habit.FLANK;
+        b.shake = 0.2;
+        b.flank = V.of(0.27, 0.24, 0.10);
         b.stand = 0.86;
         b.lie = 0.12;
         b.drop = 0.42;
@@ -563,7 +687,7 @@ public final class Animals {
         // A fine wedge of a head, pale at the chin and throat, wet at the nose.
         r.ellipsoid(p.w(p.head), p.headAxis(0.060, 0, 0), p.headAxis(0, 0.068, 0), p.headAxis(0, 0, 0.095), HIDE);
         r.capsule(p.onHead(0, 0.004, 0.04), p.onHead(0, -0.008, 0.120), 0.048, 0.030, HIDE);
-        r.capsule(p.onHead(0, -0.036, 0.0), p.onHead(0, -0.030, 0.105), 0.032, 0.021, RUMP);
+        r.capsule(p.onHead(0, -0.036, 0.0), p.onHead(p.jawX, -0.030 - p.jawY, 0.105), 0.032, 0.021, RUMP);
         r.sphere(p.onHead(0, 0, 0.140), 0.024, MUZZLE);
         eye(r, p, 0.050, 0.024, 0.030, 0.0145, DARK_EYE, HIDE);
         if (stag) {
@@ -580,7 +704,7 @@ public final class Animals {
             r.capsule(p.w(p.neck.add(V.of(0, -0.07, 0.03))), p.w(p.head.lerp(p.neck, 0.35).add(V.of(0, -0.05, 0))), 0.09, 0.07, HIDE);
         }
         for (int e = -1; e <= 1; e += 2) {
-            double f = e > 0 ? p.flick : 0;
+            double f = p.ear(e);
             r.capsule(p.onHead(e * 0.05, 0.06, -0.06), p.onHead(e * (0.15 - 0.05 * f), 0.12, -0.09 + 0.10 * f),
                     0.030, 0.010, HIDE);
             r.capsule(p.onHead(e * 0.062, 0.070, -0.045), p.onHead(e * (0.130 - 0.045 * f), 0.112, -0.070 + 0.10 * f), 0.017, 0.006, RUMP);
@@ -640,6 +764,8 @@ public final class Animals {
 
     static {
         Build b = MULE_BUILD;
+        b.habit = Habit.PAW;
+        b.shake = 0.11;
         b.stand = 0.70;
         b.lie = 0.12;
         b.drop = 0.30;
@@ -713,7 +839,7 @@ public final class Animals {
         r.capsule(p.onHead(-0.064, 0.012, 0.122), p.onHead(0, 0.066, 0.118), 0.011, STRAP);
         r.capsule(p.onHead(0, 0.066, 0.118), p.onHead(0.064, 0.012, 0.122), 0.011, STRAP);
         for (int e = -1; e <= 1; e += 2) {
-            double f = e > 0 ? p.flick : 0;
+            double f = p.ear(e);
             r.capsule(p.onHead(e * 0.05, 0.05, -0.04), p.onHead(e * (0.11 + 0.06 * f), 0.25 - 0.06 * f, -0.08 - 0.08 * f),
                     0.030, 0.012, MULE);
             r.capsule(p.onHead(e * 0.058, 0.080, -0.022), p.onHead(e * (0.106 + 0.055 * f), 0.205 - 0.05 * f, -0.054 - 0.07 * f), 0.017, 0.006, RUMP.shade(0.82));
@@ -1023,12 +1149,12 @@ public final class Animals {
             r.capsule(p.onHead(e * 0.030, 0.050, 0.035), p.onHead(e * 0.022, 0.034, 0.165), 0.022, 0.016, hide);
         }
         r.ellipsoid(p.onHead(0, -0.002, 0.212), p.headAxis(0.048, 0, 0), p.headAxis(0, 0.047, 0), p.headAxis(0, 0, 0.050), shin);
-        r.sphere(p.onHead(0, -0.042, 0.196), 0.026, shin);
+        r.sphere(p.onHead(p.jawX, -0.042 - 0.7 * p.jawY, 0.196), 0.026, shin);
         r.capsule(p.onHead(-0.030, -0.026, 0.236), p.onHead(0.030, -0.026, 0.236), 0.0065, NOSE);
         r.capsule(p.onHead(0, 0.066, 0.02), p.onHead(0, 0.050, 0.17), 0.018, 0.012, coat == 0 ? SOCKS : hide);
         eye(r, p, 0.064, 0.030, 0.052, 0.0165, DARK_EYE, hide);
         for (int e = -1; e <= 1; e += 2) {
-            double f = (e > 0 ? p.flick : 0) + 0.7 * p.stream;
+            double f = p.ear(e) + 0.7 * p.stream;
             V root = V.of(e * 0.040, 0.070, -0.050), tip = V.of(e * (0.055 + 0.03 * f), 0.170 - 0.03 * f, -0.05 - 0.07 * f);
             r.capsule(p.onHead(root.x, root.y, root.z), p.onHead(tip.x, tip.y, tip.z), 0.028, 0.007, hide);
             r.capsule(p.onHead(root.x, root.y + 0.018, root.z + 0.018), p.onHead(tip.x, tip.y - 0.022, tip.z + 0.012), 0.014, 0.005, shin);
@@ -1153,6 +1279,8 @@ public final class Animals {
 
     static {
         Build b = WOLF;
+        b.habit = Habit.STRETCH;
+        b.shake = 0.32;
         b.stand = 0.56;
         b.lie = 0.10;
         b.drop = 0.26;
@@ -1224,7 +1352,10 @@ public final class Animals {
         r.sphere(p.w(p.head), 0.09, PELT);
         r.capsule(p.onHead(0, 0.010, 0.03), p.onHead(0, 0.006, 0.150), 0.046, 0.026, PELT);
         // Pale cheeks and lower jaw, the line of the mouth, a fang.
-        r.capsule(p.onHead(0, -0.026, 0.02), p.onHead(0, -0.020, 0.135), 0.036, 0.018, PELT.shade(1.45));
+        r.capsule(p.onHead(0, -0.026, 0.02), p.onHead(0, -0.020 - 0.085 * p.gape, 0.135 - 0.030 * p.gape), 0.036, 0.018, PELT.shade(1.45));
+        if (p.gape > 0.1) {
+            r.capsule(p.onHead(0, -0.012 - 0.020 * p.gape, 0.05), p.onHead(0, -0.012 - 0.062 * p.gape, 0.120), 0.020, 0.012, COMB);
+        }
         r.sphere(p.onHead(0, 0.010, 0.166), 0.020, NOSE);
         for (int e = -1; e <= 1; e += 2) {
             r.capsule(p.onHead(e * 0.034, -0.012, 0.060), p.onHead(e * 0.018, -0.008, 0.150), 0.0065, 0.005, NOSE);
@@ -1235,7 +1366,7 @@ public final class Animals {
         }
         for (int e = -1; e <= 1; e += 2) {
             // Ears laid back at a run.
-            double back = 0.05 * p.stream + (e > 0 ? 0.04 * p.flick : 0);
+            double back = 0.05 * p.stream + 0.04 * p.ear(e);
             r.capsule(p.onHead(e * 0.05, 0.07, -0.03), p.onHead(e * 0.07, 0.16 - back, -0.04 - back), 0.03, 0.006, PELT);
             r.capsule(p.onHead(e * 0.054, 0.085, -0.012), p.onHead(e * 0.068, 0.140 - back, -0.024 - back), 0.015, 0.004, PELT.shade(0.55));
             r.sphere(p.onHead(e * 0.045, 0.030, 0.062), 0.0135, EYE);
@@ -1257,6 +1388,8 @@ public final class Animals {
 
     static {
         Build b = DOG;
+        b.habit = Habit.SCRATCH;
+        b.shake = 0.36;
         b.stand = 0.44;
         b.lie = 0.07;
         b.drop = 0.20;
@@ -1338,7 +1471,7 @@ public final class Animals {
         // A bit of red tongue.
         r.capsule(p.onHead(0.006, -0.036, 0.100), p.onHead(0.010, -0.058, 0.118), 0.0115, 0.0095, COMB);
         for (int e = -1; e <= 1; e += 2) {
-            double back = 0.03 * p.stream + (e > 0 ? 0.03 * p.flick : 0);
+            double back = 0.03 * p.stream + 0.03 * p.ear(e);
             V prick = V.of(e * 0.065, 0.115 - back, -0.025 - back);
             r.capsule(p.onHead(e * 0.045, 0.055, -0.02), p.onHead(prick.x, prick.y, prick.z), 0.026, 0.014, COAT);
             r.capsule(p.onHead(prick.x, prick.y, prick.z), p.onHead(e * 0.075, 0.09 - back, 0.02 - back), 0.014, 0.008, COAT);
@@ -1883,6 +2016,8 @@ public final class Animals {
 
     static {
         Build b = PIG;
+        b.habit = Habit.SIT;
+        b.shake = 0.2;
         b.stand = 0.36;
         b.lie = 0.08;
         b.drop = 0.2;
@@ -1940,7 +2075,7 @@ public final class Animals {
         r.ellipsoid(p.w(V.of(-0.095, by + 0.165, -0.24)), p.d(0.050, -0.030, 0), p.d(0.030, 0.058, 0), p.d(0, 0, 0.070), MUZZLE.shade(1.7));
         r.capsule(p.w(p.neck), p.w(p.head), 0.125, 0.095, PIG_HIDE);
         r.sphere(p.w(p.head), 0.095, PIG_HIDE);
-        r.capsule(p.onHead(0, -0.052, -0.02), p.onHead(0, -0.050, 0.110), 0.060, 0.030, PIG_HIDE);
+        r.capsule(p.onHead(0, -0.052, -0.02), p.onHead(p.jawX, -0.050 - p.jawY, 0.110), 0.060, 0.030, PIG_HIDE);
         r.capsule(p.onHead(0, -0.01, 0.05), p.onHead(0, -0.03, 0.17), 0.060, 0.042, PIG_HIDE);
         r.ellipsoid(p.onHead(0, -0.030, 0.196), p.headAxis(0.042, 0, 0), p.headAxis(0, 0.038, 0), p.headAxis(0, 0, 0.018), PIG_SNOUT);
         for (int e = -1; e <= 1; e += 2) {
@@ -1951,7 +2086,7 @@ public final class Animals {
             r.capsule(p.onHead(-0.034, 0.012, 0.125 + 0.028 * k), p.onHead(0.034, 0.012, 0.125 + 0.028 * k), 0.007, PIG_SNOUT.shade(0.78));
         }
         for (int e = -1; e <= 1; e += 2) {
-            double f = e > 0 ? 0.03 * p.flick : 0;
+            double f = 0.03 * p.ear(e);
             r.capsule(p.onHead(e * 0.055, 0.075, -0.01), p.onHead(e * 0.085, 0.10 + f, 0.075), 0.034, 0.014, PIG_SNOUT);
             r.sphere(p.onHead(e * 0.062, 0.03, 0.06), 0.012, FOWL_EYE);
         }

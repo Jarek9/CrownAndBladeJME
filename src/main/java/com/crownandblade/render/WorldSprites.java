@@ -819,6 +819,10 @@ public final class WorldSprites {
                 return Animals.Anim.DOWN;
             case LIE:
                 return Animals.Anim.LIE;
+            case SHAKE:
+                return Animals.Anim.SHAKE;
+            case HABIT:
+                return Animals.Anim.HABIT;
             default:
                 return Animals.Anim.IDLE;
         }
@@ -838,6 +842,22 @@ public final class WorldSprites {
         this.dogs = dogs;
     }
 
+    private final List<float[]> shakes = new java.util.ArrayList<>();
+
+    /** Where beasts have begun to shake the rain out of their coats since the last call: {x, z}. */
+    public List<float[]> drainShakes() {
+        List<float[]> out = new java.util.ArrayList<>(shakes);
+        shakes.clear();
+        return out;
+    }
+
+    private void shaken(Posture p, float x, float z) {
+        p.wet = rain > 0.25f;
+        if (p.shook() && p.wet && shakes.size() < 32) {
+            shakes.add(new float[]{x, z});
+        }
+    }
+
     private void beasts(BattleMap map, Fauna fauna) {
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
@@ -850,6 +870,8 @@ public final class WorldSprites {
             boolean running = s.running();
             s.posture.update(frameTime, s.moving, running, (s.walk - s.drawn) * Animals.ticks(kind, running, size),
                     s.atRest() || night > 0.7f && !s.moving && !s.wolf && !s.hunted, s.wolf ? WOLF_SNIFFS : s.deer ? DEER_FEEDS : SHEEP_FEEDS);
+            shaken(s.posture, s.x, s.z);
+            s.posture.pace = s.wolf ? 0.5f : 1f;
             s.drawn = s.walk;
             batch.add(frameOf(s), s.x, map.elevationAt(s.x, s.z), s.z, size, ColorRGBA.White, LIFT_FIGURE * size);
         }
@@ -864,6 +886,8 @@ public final class WorldSprites {
             d.turned = d.course.turn(d.turned, d.facing, d.x, d.z, d.moving, frameTime);
             d.posture.update(frameTime, d.moving, d.running,
                     (d.walk - d.drawn) * Animals.ticks(Animals.Beast.DOG, d.running, DOG_SCALE), (d.resting || night > 0.7f) && !d.moving, 0.3f);
+            shaken(d.posture, d.x, d.z);
+            d.posture.pace = 2f;
             d.drawn = d.walk;
             ColorRGBA c = COATS[d.coat % COATS.length];
             batch.add(sprites.dog(animOf(d.posture), Unit.finely(d.turned, d.facing), d.posture.at),
@@ -2013,6 +2037,7 @@ public final class WorldSprites {
         }
         for (Yard.Pig p : l.pigs) {
             p.turned = p.course.turn(p.turned, p.facing, p.x, p.z, p.moving, frameTime);
+            p.posture.pace = 0.5f;
             p.posture.update(frameTime, p.moving, false, (p.walked - p.drawn) * 13f / p.size, p.rests && !p.moving, 0.7f);
             p.drawn = p.walked;
             batch.add(sprites.pig(animOf(p.posture), Unit.finely(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
