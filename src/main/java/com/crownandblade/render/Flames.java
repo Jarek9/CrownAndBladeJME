@@ -24,7 +24,7 @@ import java.nio.ShortBuffer;
  */
 public final class Flames {
 
-    private static final int MAX = 1400;
+    private static final int MAX = 2400;
     /** The camera's fixed axes, as the sprite batch uses them. */
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
     private static final float UX, UY, UZ, TX, TY, TZ;
@@ -163,7 +163,47 @@ public final class Flames {
             glow *= 0.72f + 0.28f * (float) Math.sin(now * 21f + k * 2.3f);
             ember(bx + driftX(ph, rate, k, s), y + lift(ph, climb), bz + driftZ(ph, rate, k, s),
                     bx + driftX(tail, rate, k, s), y + lift(tail, climb), bz + driftZ(tail, rate, k, s),
-                    0.17f * (1f - 0.45f * ph), glow);
+                    (0.10f + 0.09f * hash(k, s, 8.8f)) * (1f - 0.45f * ph), glow);
+        }
+        // Over a big fire flakes of ash come down again, a good way off.
+        for (int k = 0; k < (n >= 14 ? n / 2 : 0); k++) {
+            float rate = 0.13f + 0.07f * hash(k, seed, 11.3f), clock = now * rate + hash(k, seed, 12.9f), turn = (float) Math.floor(clock), ph = clock - turn;
+            float s = seed + (turn % 997f) * 0.211f, angle = hash(k, s, 13.7f) * 6.2832f, r = spread + 2.6f * ph * (0.4f + hash(k, s, 14.1f));
+            float sway = (float) Math.sin(now * (1.3f + hash(k, s, 15.7f)) + k) * 0.35f;
+            float up = rise * 1.15f * (0.6f + 0.5f * hash(k, s, 16.3f)) * (float) Math.sin(Math.min(1f, ph * 1.05f) * Math.PI);
+            float fly = wind * 9f * ph;
+            flake(x + (float) Math.cos(angle) * r + dirX * fly + sway * RX, y + up - 0.8f * ph, z + (float) Math.sin(angle) * r + dirZ * fly + sway * RZ,
+                    0.045f + 0.05f * hash(k, s, 17.9f), Math.min(1f, (1f - ph) * 1.25f) * Math.min(1f, ph * 14f), hash(k, s, 18.1f));
+        }
+    }
+
+    private void flake(float x, float y, float z, float half, float glow, float own) {
+        if (count >= MAX || glow <= 0.01f) {
+            return;
+        }
+        count++;
+        square(pos, tex, x + TX * EMBER_LIFT, y + TY * EMBER_LIFT, z + TZ * EMBER_LIFT, half, ASH - own * 0.9f, glow);
+    }
+
+    /** What kind of quad it is, told to the shader by a seed below nought; for the last two its fraction is the quad's own number. */
+    static final float EMBER = -1f, SPARK = -2f, FLASH = -3f, ASH = -5f;
+
+    /** A quad facing the camera. */
+    static void square(FloatBuffer pos, FloatBuffer tex, float x, float y, float z, float half, float kind, float heat) {
+        for (int c = 0; c < 4; c++) {
+            float u = c == 1 || c == 2 ? 1f : 0f, v = c >= 2 ? 1f : 0f, px = (u * 2f - 1f) * half, py = (v * 2f - 1f) * half;
+            pos.put(x + RX * px + UX * py).put(y + UY * py).put(z + RZ * px + UZ * py);
+            tex.put(u).put(v).put(kind).put(heat);
+        }
+    }
+
+    /** A streak ending at a point: the way it goes on the screen is (ax, ay). */
+    static void streak(FloatBuffer pos, FloatBuffer tex, float x, float y, float z, float ax, float ay, float half, float length, float kind, float heat) {
+        for (int c = 0; c < 4; c++) {
+            float u = c == 1 || c == 2 ? 1f : 0f, v = c >= 2 ? 1f : 0f, across = (u * 2f - 1f) * half, fore = (v - 0.9f) * length;
+            float px = ay * across + ax * fore, py = -ax * across + ay * fore;
+            pos.put(x + RX * px + UX * py).put(y + UY * py).put(z + RZ * px + UZ * py);
+            tex.put(u).put(v).put(kind).put(heat);
         }
     }
 
@@ -204,8 +244,8 @@ public final class Flames {
             float across = (u * 2f - 1f) * half, fore = (v * 2f - 1f) * along;
             float px = ay * across + ax * fore, py = -ax * across + ay * fore;
             pos.put(cx + RX * px + UX * py).put(cy + UY * py).put(cz + RZ * px + UZ * py);
-            // A negative seed tells the shader this quad is an ember.
-            tex.put(u).put(v).put(-1f).put(glow);
+            // A negative seed tells the shader what this quad is.
+            tex.put(u).put(v).put(EMBER).put(glow);
         }
     }
 

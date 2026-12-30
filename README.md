@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update180** (2026-12-30)
+Ostatnia aktualizacja: **update181** (2026-12-30)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Efekty z bliska (update181)**
+
+- **Ogień** (`Flame.frag`): płomień ma włókna gorącego gazu, które strzępią jego brzeg, niebieskawą, cieńszą nasadę i języki odrywające się u góry. Najdrobniejsze włókna są liczone tylko z bliska.
+- **Żar i popiół** (`Flames.embers`): iskry nad ogniem są różnej wielkości, z cieńszym ogonem. Nad dużym pożarem wirują i opadają płatki popiołu.
+- **Dym** (`Smoke.frag`): kłęby mają drobne zwoje z cieniem między nimi i ostrzejszy brzeg.
+- **Iskry** (`render/Sparks.java`): błysk w miejscu zderzenia ostrzy, 7-14 iskier wzdłuż klingi zamiast 4-7 na wszystkie strony, białe na czole i pomarańczowe z tyłu. Odbijają się od ziemi.
+- **Kurz** (`render/Dust.java`): kolor zależy od podłoża (piasek, ziemia, kamień), widać w nim ziarna, a po upadku lub zawaleniu się domu rozchodzi się po ziemi na boki.
+- **Światło ognia** (`render/Glow.java`): krąg na ziemi jaśnieje łagodniej ku środkowi, a jego brzeg faluje razem z płomieniem.
 
 **Teren z bliska (update180)**
 
@@ -1049,7 +1058,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update177 | Obracające się koło młyna, brama na zawiasach, kobiety noszące wodę ze studni, hartowanie w kuźni. |
 | update178 | Ostry interfejs w każdej rozdzielczości: litery, wypukłe ikony, dokładna minimapa, drewniane panele, większy kursor. |
 | update179 | Mapa świata rysowana jak dawne mapy, nowe tło tytułu z zamkiem i wioską, wypukły napis tytułowy. |
-| **update180** | Teren z bliska: kępy trawy, koniczyna, piarg i błoto, dwa razy gęściej malowane podłoże, fale i piana na wodzie. |
+| update180 | Teren z bliska: kępy trawy, koniczyna, piarg i błoto, dwa razy gęściej malowane podłoże, fale i piana na wodzie. |
+| **update181** | Efekty z bliska: włókna i odrywające się języki ognia, popiół, zwoje dymu, iskry z błyskiem i odbiciem, kurz w kolorze podłoża. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1161,7 +1171,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Efekty**: dokładniejszy ogień, dym, iskry i kurz z bliska.
+1. **Pogoda i niebo**: dokładniejszy deszcz, śnieg, błyskawice i mgła z bliska.
 
 ---
 

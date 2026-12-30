@@ -23,12 +23,14 @@ import java.util.Random;
  */
 public final class Dust {
 
-    private static final int MAX = 700;
+    private static final int MAX = 1100;
 
     private final float[] px = new float[MAX], py = new float[MAX], pz = new float[MAX];
     private final float[] age = new float[MAX], life = new float[MAX], size = new float[MAX];
     /** Each puff its own shape: the shader's noise is read from here. */
     private final float[] seed = new float[MAX];
+    /** Grey off stones 1, sandy 0; and how pale it is. */
+    private final float[] hue = new float[MAX], pale = new float[MAX];
     /** Breath rather than dust: the way it is blown, and how thick; no thickness for dust. */
     private final float[] outX = new float[MAX], outZ = new float[MAX], breath = new float[MAX];
     /** How many of the puffs may be breath: the dust of an army comes first. */
@@ -99,6 +101,8 @@ public final class Dust {
                 life[i] = life[count];
                 size[i] = size[count];
                 seed[i] = seed[count];
+                hue[i] = hue[count];
+                pale[i] = pale[count];
             } else {
                 py[i] += tpf * 0.35f;
                 // Carried off downwind as it rises.
@@ -109,6 +113,11 @@ public final class Dust {
                     px[i] += outX[i] * puff;
                     pz[i] += outZ[i] * puff;
                     blow *= 0.5f;
+                } else {
+                    // Rolls outwards along the ground until the air has stopped it.
+                    float roll = tpf * (1f - age[i] / life[i]) * (1f - age[i] / life[i]);
+                    px[i] += outX[i] * roll;
+                    pz[i] += outZ[i] * roll;
                 }
                 px[i] += air.dirX() * blow;
                 pz[i] += air.dirZ() * blow;
@@ -153,8 +162,13 @@ public final class Dust {
 
     /** A burst of dust where someone has fallen, or a house come down. */
     public void puff(float x, float z, int n) {
-        for (int k = 0; k < n && count < MAX; k++) {
+        int many = n + n / 2;
+        for (int k = 0; k < many && count < MAX; k++) {
             int i = count++;
+            double way = (k + rng.nextFloat()) / many * Math.PI * 2;
+            float push = (0.5f + rng.nextFloat()) * (0.5f + 0.16f * n);
+            outX[i] = (float) Math.cos(way) * push;
+            outZ[i] = (float) Math.sin(way) * push;
             px[i] = x + (rng.nextFloat() - 0.5f) * 1.2f;
             pz[i] = z + (rng.nextFloat() - 0.5f) * 1.2f;
             py[i] = map.elevationAt(px[i], pz[i]) + 0.1f;
@@ -163,6 +177,7 @@ public final class Dust {
             size[i] = 0.5f + rng.nextFloat() * 0.35f;
             breath[i] = 0f;
             seed[i] = rng.nextFloat();
+            ground(i);
         }
     }
 
@@ -185,6 +200,33 @@ public final class Dust {
         size[i] = 0.35f + rng.nextFloat() * 0.25f;
         breath[i] = 0f;
         seed[i] = rng.nextFloat();
+        outX[i] = (rng.nextFloat() - 0.5f) * 0.5f;
+        outZ[i] = (rng.nextFloat() - 0.5f) * 0.5f;
+        ground(i);
+    }
+
+    /** The colour of the dust is that of the ground it came from. */
+    private void ground(int i) {
+        int last = BattleMap.VERTS - 1;
+        switch (map.terrain(Math.max(0, Math.min(last, Math.round(px[i]))), Math.max(0, Math.min(last, Math.round(pz[i]))))) {
+            case HILLS:
+                hue[i] = 0.6f;
+                pale[i] = 0.74f;
+                break;
+            case MOUNTAIN:
+            case SNOW:
+                hue[i] = 1f;
+                pale[i] = 0.76f;
+                break;
+            case SAND:
+                hue[i] = 0f;
+                pale[i] = 0.82f;
+                break;
+            default:
+                hue[i] = 0.12f;
+                pale[i] = 0.72f;
+                break;
+        }
     }
 
     private void rebuild(boolean winter) {
@@ -202,7 +244,7 @@ public final class Dust {
                 continue;
             }
             Smoke.quad(pos, tex, col, px[i], py[i], pz[i], rad * 1.1f, seed[i], t,
-                    Smoke.linear(winter ? 0.95f : 0.76f), 0f, a, winter ? 0f : 1f);
+                    Smoke.linear(winter ? 0.95f : pale[i]), winter ? 0f : hue[i], a, winter ? 0f : 1f);
         }
         if (count == 0) {
             Smoke.quad(pos, tex, col, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);

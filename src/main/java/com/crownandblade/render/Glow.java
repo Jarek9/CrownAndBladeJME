@@ -19,7 +19,9 @@ import java.nio.FloatBuffer;
 public final class Glow {
 
     private static final int MAX = 120;
-    private static final int SEGMENTS = 16;
+    private static final int SEGMENTS = 24;
+    /** Bands of a pool from the fire outwards: light falls off steeply at first, then slowly. */
+    private static final int RINGS = 4;
     private static final float[] COS = new float[SEGMENTS + 1], SIN = new float[SEGMENTS + 1];
     private static final float[] ZERO9 = new float[9], ZERO12 = new float[12];
 
@@ -49,8 +51,8 @@ public final class Glow {
         for (int i = 0; i < LIGHTS; i++) {
             lights[i] = new com.jme3.math.Vector4f();
         }
-        pos = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 9 + PANES * PANE_CORNERS * 3 + 9);
-        col = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 12 + PANES * PANE_CORNERS * 4 + 12);
+        pos = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 9 * (RINGS * 2 - 1) + PANES * PANE_CORNERS * 3 + 9);
+        col = BufferUtils.createFloatBuffer(MAX * SEGMENTS * 12 * (RINGS * 2 - 1) + PANES * PANE_CORNERS * 4 + 12);
         pos.put(ZERO9).flip();
         col.put(ZERO12).flip();
         Mesh mesh = new Mesh();
@@ -109,14 +111,32 @@ public final class Glow {
         light(x, y, z, radius * CAST, Math.min(0.99f, strength * flicker));
         float cy = y + 0.12f;
         for (int k = 0; k < SEGMENTS; k++) {
-            pos.put(x).put(cy).put(z);
-            pos.put(x + COS[k] * r).put(cy).put(z + SIN[k] * r);
-            pos.put(x + COS[k + 1] * r).put(cy).put(z + SIN[k + 1] * r);
-            // Linear light: firelight is this orange once the screen has it.
-            col.put(1.25f * blaze).put(0.38f * blaze).put(0.06f * blaze).put(a);
-            col.put(0.9f * blaze).put(0.2f * blaze).put(0.02f * blaze).put(0f);
-            col.put(0.9f * blaze).put(0.2f * blaze).put(0.02f * blaze).put(0f);
+            // The rim wavers: a lick here, a dip there, going round.
+            float e0 = r * rim(k, time, seed), e1 = r * rim((k + 1) % SEGMENTS, time, seed);
+            for (int q = 0; q < RINGS; q++) {
+                float in = q / (float) RINGS, out = (q + 1f) / RINGS;
+                corner(x, cy, z, k, e0, out, a);
+                corner(x, cy, z, k + 1, e1, out, a);
+                corner(x, cy, z, k, e0, in, a);
+                if (q > 0) {
+                    corner(x, cy, z, k, e0, in, a);
+                    corner(x, cy, z, k + 1, e1, out, a);
+                    corner(x, cy, z, k + 1, e1, in, a);
+                }
+            }
         }
+    }
+
+    private static float rim(int k, float time, float seed) {
+        float way = k * 6.2832f / SEGMENTS;
+        return 1f + 0.045f * (float) Math.sin(way * 3f + time * 4.1f + seed * 11f) + 0.035f * (float) Math.sin(way * 5f - time * 6.7f + seed * 23f);
+    }
+
+    private void corner(float x, float y, float z, int k, float edge, float out, float a) {
+        pos.put(x + COS[k] * edge * out).put(y).put(z + SIN[k] * edge * out);
+        // Linear light: firelight is this orange once the screen has it, redder further off.
+        float hot = 1f - out;
+        col.put((0.9f + 0.35f * hot) * blaze).put((0.2f + 0.18f * hot) * blaze).put((0.02f + 0.04f * hot) * blaze).put(a * hot * (0.80f + 0.20f * hot));
     }
 
     private float blaze = 1f;
