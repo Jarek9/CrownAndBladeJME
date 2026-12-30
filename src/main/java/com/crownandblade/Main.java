@@ -82,6 +82,8 @@ public class Main extends SimpleApplication {
         }
 
         GuiGlobals.initialize(this);
+        com.crownandblade.ui.Type.install(assetManager);
+        UiStyle.fit(cam.getHeight());
         UiStyle.install(GuiGlobals.getInstance());
         // Lemur's keyboard focus navigation turns Space and Enter into "press
         // the focused button" and the arrows and Tab into moving focus. The
@@ -92,7 +94,7 @@ public class Main extends SimpleApplication {
         GuiGlobals.getInstance().getInputMapper()
                 .deactivateGroup(com.simsilica.lemur.focus.FocusNavigationFunctions.UI_NAV);
         inputManager.setCursorVisible(true);
-        inputManager.setMouseCursor(Cursors.sword());
+        inputManager.setMouseCursor(Cursors.sword(cam.getHeight() / 1080f));
 
         // Baking the sprite atlas takes a few seconds of CPU; doing it while
         // the player reads the title screen means battles open at once.

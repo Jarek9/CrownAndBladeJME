@@ -30,10 +30,14 @@ public final class TopBar {
         float textFont = fontSize * 0.78f;
         height = Math.round(fontSize * 1.65f);
         float top = screenHeight;
-        root.attachChild(CommandBar.flat(assets, "top-bg", 0, top - height, screenWidth, height,
-                CommandBar.PANEL));
-        root.attachChild(CommandBar.flat(assets, "top-rule", 0, top - height - 2f, screenWidth, 2f,
+        Geometry board = CommandBar.flat(assets, "top-bg", 0, top - height, screenWidth, height, CommandBar.PANEL);
+        board.getMaterial().setTexture("ColorMap", UiStyle.board(Math.round(screenWidth), Math.round(height)));
+        root.attachChild(board);
+        float rule = UiStyle.px(2f), hair = UiStyle.px(1f);
+        root.attachChild(CommandBar.flat(assets, "top-rule", 0, top - height - rule, screenWidth, rule,
                 CommandBar.RULE));
+        root.attachChild(CommandBar.flat(assets, "top-lip", 0, top - height - rule - hair, screenWidth, hair,
+                new ColorRGBA(0f, 0f, 0f, 0.45f)));
 
         region = label(fontSize * 0.86f, UiStyle.TEXT_HOT);
         root.attachChild(region);
@@ -45,16 +49,17 @@ public final class TopBar {
         barW = Math.round(screenWidth * 0.16f);
         barX = screenWidth - pad - barW;
         float barH = Math.round(fontSize * 0.42f);
-        float barY = top - height * 0.5f - barH * 0.5f;
-        root.attachChild(CommandBar.flat(assets, "conquest-back", barX - 1, barY - 1, barW + 2, barH + 2,
+        float barY = Math.round(top - height * 0.5f - barH * 0.5f);
+        root.attachChild(CommandBar.flat(assets, "conquest-back", barX - hair, barY - hair, barW + 2 * hair, barH + 2 * hair,
                 UiStyle.DIM));
         root.attachChild(CommandBar.flat(assets, "conquest-well", barX, barY, barW, barH,
                 new ColorRGBA(0.10f, 0.09f, 0.07f, 1f)));
         fill = CommandBar.flat(assets, "conquest-fill", barX, barY, barW, barH, ours);
+        fill.getMaterial().setTexture("ColorMap", UiStyle.tube());
         root.attachChild(fill);
         // The notch where the region is won.
-        root.attachChild(CommandBar.flat(assets, "conquest-goal", barX + barW * victoryShare - 1f,
-                barY - 3f, 2f, barH + 6f, UiStyle.TEXT_HOT));
+        root.attachChild(CommandBar.flat(assets, "conquest-goal", Math.round(barX + barW * victoryShare - rule * 0.5f),
+                barY - UiStyle.px(3f), rule, barH + 2 * UiStyle.px(3f), UiStyle.TEXT_HOT));
         conquest = label(textFont, UiStyle.TEXT);
         root.attachChild(conquest);
 
@@ -63,7 +68,7 @@ public final class TopBar {
     }
 
     public float height() {
-        return height + 2f;
+        return height + UiStyle.px(2f);
     }
 
     public void setRegion(String text) {
@@ -122,7 +127,7 @@ public final class TopBar {
 
     private static Label label(float size, ColorRGBA colour) {
         Label l = new Label("");
-        l.setFontSize(size);
+        Type.set(l, size);
         l.setColor(colour);
         l.setBackground(null);
         return l;

@@ -31,7 +31,8 @@ import java.util.Map;
 final class RegionCard {
 
     /** Side of the preview, in texture pixels. */
-    private static final int PREVIEW = 160;
+    /** Most pixels a picture is painted with: it is wanted the moment the pointer comes over a region. */
+    private static final int PREVIEW = 440;
 
     private final Container panel;
     private final WorldMap map;
@@ -54,7 +55,7 @@ final class RegionCard {
         this.top = top;
         this.maxWidth = maxWidth;
         this.fontSize = fontSize;
-        this.previewSize = Math.min(maxWidth - 72f, fontSize * 11f);
+        this.previewSize = Math.round(Math.min(maxWidth - UiStyle.px(72f), fontSize * 11f));
         panel = new Container();
         panel.setBackground(MenuPlaque.background());
         panel.setCullHint(Spatial.CullHint.Always);
@@ -81,11 +82,11 @@ final class RegionCard {
         Label picture = panel.addChild(new Label(""));
         picture.setBackground(null);
         IconComponent icon = new IconComponent(preview(region),
-                new Vector2f(previewSize / PREVIEW, previewSize / PREVIEW), 0f, 0f, 0.1f, false);
+                new Vector2f(previewSize / picturePixels(), previewSize / picturePixels()), 0f, 0f, 0.1f, false);
         icon.setHAlignment(HAlignment.Center);
         icon.setVAlignment(VAlignment.Center);
         picture.setIcon(icon);
-        picture.setInsets(new Insets3f(2f, 0f, 6f, 0f));
+        picture.setInsets(UiStyle.insets(2f, 0f, 6f, 0f));
 
         ColorRGBA text = new ColorRGBA(0.96f, 0.91f, 0.78f, 1f);
         if (campaign.isConquered(region)) {
@@ -107,30 +108,30 @@ final class RegionCard {
         for (RegionTraits.Trait t : traits) {
             Label l = line(I18n.get(t.key()) + ": " + I18n.get(t.key() + ".desc"), fontSize * 0.85f,
                     t.blessing ? new ColorRGBA(0.92f, 0.88f, 0.60f, 1f) : new ColorRGBA(0.98f, 0.70f, 0.58f, 1f));
-            IconComponent mark = new IconComponent(TitleBackdrop.texture(WorldMapArt.traitIcon(t, 48)),
-                    new Vector2f(iconSize / 48f, iconSize / 48f), 0f, 6f, 0.1f, false);
+            IconComponent mark = new IconComponent(TitleBackdrop.texture(WorldMapArt.traitIcon(t, (int) iconSize)),
+                    new Vector2f(1f, 1f), 0f, UiStyle.px(6f), 0.1f, false);
             mark.setHAlignment(HAlignment.Left);
             mark.setVAlignment(VAlignment.Center);
             l.setIcon(mark);
         }
         if (!campaign.isConquered(region)) {
             line(I18n.get("map.card.choose"), fontSize * 0.8f, new ColorRGBA(0.80f, 0.74f, 0.60f, 1f))
-                    .setInsets(new Insets3f(6f, 4f, 0f, 4f));
+                    .setInsets(UiStyle.insets(6f, 4f, 0f, 4f));
         }
         Vector3f size = panel.getPreferredSize();
         panel.setLocalTranslation(x, top, 8f);
-        if (size.y > top - 8f) {
-            panel.setLocalTranslation(x, Math.max(size.y + 8f, top), 8f);
+        if (size.y > top - UiStyle.px(8f)) {
+            panel.setLocalTranslation(x, Math.max(size.y + UiStyle.px(8f), top), 8f);
         }
         panel.setCullHint(Spatial.CullHint.Inherit);
     }
 
     private Label line(String text, float size, ColorRGBA colour) {
         Label l = panel.addChild(new Label(text));
-        l.setFontSize(size);
+        Type.set(l, size);
         l.setColor(colour);
-        l.setMaxWidth(maxWidth - 72f);
-        l.setInsets(new Insets3f(2f, 4f, 2f, 4f));
+        l.setMaxWidth(maxWidth - UiStyle.px(72f));
+        l.setInsets(UiStyle.insets(2f, 4f, 2f, 4f));
         l.setBackground(null);
         return l;
     }
@@ -169,8 +170,12 @@ final class RegionCard {
         return new int[] {Math.round(water / all), Math.round(forest / all), Math.round(hills / all)};
     }
 
+    private int picturePixels() {
+        return Math.min(PREVIEW, (int) previewSize);
+    }
+
     private Texture2D preview(int region) {
         return previews.computeIfAbsent(region,
-                r -> TitleBackdrop.texture(WorldMapArt.regionPreview(map, campaign, r, PREVIEW)));
+                r -> TitleBackdrop.texture(WorldMapArt.regionPreview(map, campaign, r, picturePixels())));
     }
 }

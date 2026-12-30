@@ -18,7 +18,8 @@ import com.simsilica.lemur.Label;
  */
 public final class HudText {
 
-    private static final float OFFSET = 2f;
+    /** The letters carry a thin shade of their own; this is the wider one behind it. */
+    private final float offset = UiStyle.px(1.6f);
 
     private final Label shadow;
     private final Label text;
@@ -43,12 +44,12 @@ public final class HudText {
         this.z = z;
 
         shadow = new Label("");
-        shadow.setFontSize(fontSize);
+        Type.set(shadow, fontSize);
         shadow.setColor(new ColorRGBA(0f, 0f, 0f, 0.85f));
         parent.attachChild(shadow);
 
         text = new Label("");
-        text.setFontSize(fontSize);
+        Type.set(text, fontSize);
         text.setColor(UiStyle.hud());
         parent.attachChild(text);
     }
@@ -61,7 +62,7 @@ public final class HudText {
     public void setPosition(float x, float y) {
         this.x = x;
         this.y = y;
-        shadow.setLocalTranslation(x + OFFSET, y - OFFSET, z);
+        shadow.setLocalTranslation(x + offset, y - offset, z);
         text.setLocalTranslation(x, y, z + 0.1f);
     }
 

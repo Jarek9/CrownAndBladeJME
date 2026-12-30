@@ -43,14 +43,17 @@ final class AlarmMarkers {
     private final List<Geometry> bells = new ArrayList<>();
     private final List<Settlement> shown = new ArrayList<>();
     private static Texture2D discTexture, pointTexture;
+    /** The size those two were painted for. */
+    private static float painted;
 
     AlarmMarkers(Node parent, float width, float height, float fontSize) {
         this.width = width;
         this.height = height;
         this.size = Math.round(fontSize * 2.4f);
-        if (discTexture == null) {
-            discTexture = TitleBackdrop.texture(disc());
-            pointTexture = TitleBackdrop.texture(point());
+        if (discTexture == null || painted != size) {
+            painted = size;
+            discTexture = TitleBackdrop.texture(Relief.fine((int) size, 64, AlarmMarkers::disc));
+            pointTexture = TitleBackdrop.texture(Relief.fine(Math.round(size * 1.9f), 64, AlarmMarkers::point));
         }
         for (int i = 0; i < MAX; i++) {
             Node m = new Node("alarm-marker");
@@ -63,7 +66,7 @@ final class AlarmMarkers {
             disc.setMaterial(discMat);
             disc.setLocalTranslation(-size * 0.5f, -size * 0.5f, 0.1f);
             m.attachChild(disc);
-            Geometry bell = quad("alarm-bell", size * 0.62f, StatIcons.texture(StatIcons.Icon.BELL),
+            Geometry bell = quad("alarm-bell", size * 0.62f, StatIcons.texture(StatIcons.Icon.BELL, size * 0.62f),
                     ColorRGBA.White, 0.2f);
             m.attachChild(bell);
             m.setCullHint(Spatial.CullHint.Always);
@@ -164,11 +167,8 @@ final class AlarmMarkers {
     }
 
     /** A round shield-like disc: dark rim, the face left white to take the village colour. */
-    private static BufferedImage disc() {
+    private static void disc(Graphics2D g) {
         int n = 64;
-        BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setColor(new java.awt.Color(25, 18, 12, 235));
         g.fillOval(1, 1, n - 2, n - 2);
         g.setColor(new java.awt.Color(255, 255, 255, 255));
@@ -176,16 +176,11 @@ final class AlarmMarkers {
         g.setColor(new java.awt.Color(255, 230, 160, 200));
         g.setStroke(new java.awt.BasicStroke(2f));
         g.drawOval(5, 5, n - 10, n - 10);
-        g.dispose();
-        return img;
     }
 
     /** A wedge pointing right, toward +x, to be turned. */
-    private static BufferedImage point() {
+    private static void point(Graphics2D g) {
         int n = 64;
-        BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         GeneralPath p = new GeneralPath();
         p.moveTo(n - 2, n * 0.5f);
         p.lineTo(n * 0.62f, n * 0.30f);
@@ -196,7 +191,5 @@ final class AlarmMarkers {
         g.setColor(new java.awt.Color(255, 220, 140, 255));
         g.setStroke(new java.awt.BasicStroke(1.5f));
         g.draw(p);
-        g.dispose();
-        return img;
     }
 }

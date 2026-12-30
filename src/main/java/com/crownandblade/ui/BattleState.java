@@ -533,6 +533,7 @@ public class BattleState extends BaseAppState {
     protected void initialize(Application app) {
         width = app.getCamera().getWidth();
         height = app.getCamera().getHeight();
+        UiStyle.fit(height);
         fontSize = Math.max(16f, height * 0.026f);
         Soundtrack.play(Soundtrack.Mood.BATTLE);
 
@@ -653,8 +654,8 @@ public class BattleState extends BaseAppState {
     private void showIntroNames() {
         for (Settlement s : settlements.all()) {
             Label l = new Label(s.name);
-            l.setFontSize(fontSize * 1.05f);
-            l.setInsets(new com.simsilica.lemur.Insets3f(2f, 8f, 2f, 8f));
+            Type.set(l, fontSize * 1.05f);
+            l.setInsets(UiStyle.insets(2f, 8f, 2f, 8f));
             l.setBackground(new com.simsilica.lemur.component.QuadBackgroundComponent(
                     new ColorRGBA(0.05f, 0.04f, 0.03f, 0.5f)));
             ui.attachChild(l);
@@ -1126,7 +1127,7 @@ public class BattleState extends BaseAppState {
 
     private Label label(String text, float size, ColorRGBA colour, float y) {
         Label l = new Label(text);
-        l.setFontSize(size);
+        Type.set(l, size);
         l.setColor(colour);
         l.setLocalTranslation(width * 0.03f, y, 5f);
         ui.attachChild(l);

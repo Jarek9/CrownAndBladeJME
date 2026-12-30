@@ -58,11 +58,11 @@ public final class KeysHelp {
         // Smaller type on a small window, so both columns always fit.
         float size = Math.max(10f, Math.min(fontSize * 0.78f, height / 42f));
         Container panel = new Container();
-        panel.setInsets(new Insets3f(12f, 20f, 12f, 20f));
+        panel.setInsets(UiStyle.insets(12f, 20f, 12f, 20f));
         Label title = panel.addChild(new Label(I18n.get("help.title")), 0, 0);
-        title.setFontSize(size * 1.35f);
+        Type.set(title, size * 1.35f);
         title.setColor(UiStyle.TEXT_HOT);
-        title.setInsets(new Insets3f(0f, 0f, 10f, 0f));
+        title.setInsets(UiStyle.insets(0f, 0f, 10f, 0f));
         int row = 1;
         for (String[] k : GENERAL) {
             String key = k[0].startsWith("help.") ? I18n.get(k[0]) : k[0];
@@ -79,9 +79,9 @@ public final class KeysHelp {
         // Under the longer of the two columns, however many lines they have.
         int last = Math.max(GENERAL.length, ORDERS.length) + 1;
         Label close = panel.addChild(new Label(I18n.get("help.close")), last, 0);
-        close.setFontSize(size * 0.9f);
+        Type.set(close, size * 0.9f);
         close.setColor(CommandBar.DIM);
-        close.setInsets(new Insets3f(10f, 0f, 0f, 0f));
+        close.setInsets(UiStyle.insets(10f, 0f, 0f, 0f));
         Vector3f s = panel.getPreferredSize();
         float scale = Math.min(1f, (width - 24f) / s.x);
         panel.setLocalScale(scale);
@@ -100,10 +100,10 @@ public final class KeysHelp {
 
     private static void cell(Container panel, String text, int row, int col, float size, boolean key) {
         Label l = panel.addChild(new Label(text), row, col);
-        l.setFontSize(size);
+        Type.set(l, size);
         l.setColor(key ? UiStyle.TEXT_HOT : UiStyle.TEXT);
         l.setTextHAlignment(key ? HAlignment.Right : HAlignment.Left);
-        l.setInsets(new Insets3f(1f, col == 2 ? 28f : 4f, 1f, key ? 10f : 4f));
+        l.setInsets(UiStyle.insets(1f, col == 2 ? 28f : 4f, 1f, key ? 10f : 4f));
     }
 
     public boolean isOpen() {

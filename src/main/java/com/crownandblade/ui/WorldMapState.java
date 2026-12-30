@@ -250,6 +250,7 @@ public class WorldMapState extends BaseAppState {
         Soundtrack.play(Soundtrack.Mood.MAP);
         width = app.getCamera().getWidth();
         height = app.getCamera().getHeight();
+        UiStyle.fit(height);
         fontSize = Math.max(16f, height * 0.026f);
 
         map = new WorldMap(campaign.worldSeed());
@@ -280,20 +281,20 @@ public class WorldMapState extends BaseAppState {
         ui.attachChild(highlight);
 
         header = new Label(I18n.get("map.title"));
-        header.setFontSize(fontSize * 1.3f);
+        Type.set(header, fontSize * 1.3f);
         header.setColor(new ColorRGBA(0.95f, 0.88f, 0.66f, 1f));
         ui.attachChild(header);
         centre(header, height * 0.95f);
 
         status = new Label("");
-        status.setFontSize(fontSize * 0.85f);
+        Type.set(status, fontSize * 0.85f);
         status.setColor(new ColorRGBA(0.88f, 0.82f, 0.60f, 1f));
         ui.attachChild(status);
         setStatus("");
 
         Container back = new Container();
         Button b = back.addChild(new Button(I18n.get("btn.back")));
-        b.setFontSize(fontSize);
+        Type.set(b, fontSize);
         UiStyle.decorate(b);
         b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
         b.addClickCommands(src -> {

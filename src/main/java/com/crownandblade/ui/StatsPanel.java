@@ -77,28 +77,30 @@ public final class StatsPanel {
 
         GaugeRow(float fontSize) {
             caption = new Label("");
-            caption.setFontSize(fontSize);
+            Type.set(caption, fontSize);
             caption.setColor(UiStyle.hud());
             caption.setTextVAlignment(VAlignment.Center);
-            caption.setInsets(new Insets3f(4f, 12f, 0f, 14f));
+            caption.setInsets(UiStyle.insets(4f, 12f, 0f, 14f));
 
             // The panel only reserves the room; track and fill are drawn as
             // plain quads in it, indented to start under the words, since a
             // layout would stretch a background to the card's full width.
-            float indent = 12f + iconSize + 6f;
-            bar = new Panel(indent + barWidth + 14f, barHeight + 5f);
+            float indent = UiStyle.px(12f) + iconSize + UiStyle.px(6f), hair = UiStyle.px(1f);
+            bar = new Panel(indent + barWidth + UiStyle.px(14f), barHeight + UiStyle.px(5f));
             bar.setBackground(null);
             Geometry track = new Geometry("gauge-track", new Quad(barWidth, barHeight));
             track.setMaterial(GuiGlobals.getInstance().createMaterial(
                     new ColorRGBA(0f, 0f, 0f, 0.6f), false).getMaterial());
             track.getMaterial().getAdditionalRenderState().setBlendMode(
                     com.jme3.material.RenderState.BlendMode.Alpha);
-            track.setLocalTranslation(indent, -(barHeight + 1f), 0.3f);
+            track.setLocalTranslation(indent, -(barHeight + hair), 0.3f);
             bar.attachChild(track);
             fillMaterial = GuiGlobals.getInstance().createMaterial(ColorRGBA.Green, false).getMaterial();
-            fill = new Geometry("gauge", new Quad(1f, barHeight - 2f));
+            fill = new Geometry("gauge", new Quad(1f, barHeight - 2f * hair));
             fill.setMaterial(fillMaterial);
-            fill.setLocalTranslation(indent + 1f, -barHeight, 0.5f);
+            fill.setLocalTranslation(indent + hair, -barHeight, 0.5f);
+            // Rounded like a tube of glass, whatever colour is in it.
+            fillMaterial.setTexture("ColorMap", UiStyle.tube());
             bar.attachChild(fill);
 
             // Resting the cursor on a gauge explains it in a note beside
@@ -140,14 +142,14 @@ public final class StatsPanel {
                 caption.setText(text);
             }
             caption.setColor(UiStyle.hud());
-            fill.setLocalScale(Math.max(0.001f, (barWidth - 2f) * g.value), 1f, 1f);
+            fill.setLocalScale(Math.max(0.001f, (barWidth - 2f * UiStyle.px(1f)) * g.value), 1f, 1f);
             fillMaterial.setColor("Color", g.colour);
         }
     }
 
     private IconComponent icon(StatIcons.Icon icon) {
-        IconComponent pic = new IconComponent(StatIcons.texture(icon),
-                new Vector2f(iconSize / StatIcons.TEX, iconSize / StatIcons.TEX), 4f, 0f, 0.1f, false);
+        IconComponent pic = new IconComponent(StatIcons.texture(icon, iconSize),
+                new Vector2f(1f, 1f), UiStyle.px(4f), 0f, 0.1f, false);
         pic.setHAlignment(HAlignment.Left);
         pic.setVAlignment(VAlignment.Center);
         return pic;
@@ -160,18 +162,17 @@ public final class StatsPanel {
         this.parent = parent;
 
         panel = new Container();
-        panel.setInsets(new Insets3f(0f, 0f, 8f, 0f));
+        panel.setInsets(UiStyle.insets(0f, 0f, 8f, 0f));
         // Denser backing than the default panel: the stats sit over terrain,
         // not over an empty menu screen.
-        panel.setBackground(new QuadBackgroundComponent(
-                new ColorRGBA(0.05f, 0.045f, 0.04f, 0.86f)));
+        panel.setBackground(UiStyle.framed(new ColorRGBA(0.05f, 0.045f, 0.04f, 0.88f)));
 
         bannerBackground = new QuadBackgroundComponent(new ColorRGBA(0.3f, 0.3f, 0.3f, 0.9f));
         banner = panel.addChild(new Label(""));
-        banner.setFontSize(fontSize * 1.15f);
+        Type.set(banner, fontSize * 1.15f);
         banner.setColor(new ColorRGBA(1f, 0.97f, 0.88f, 1f));
         banner.setTextHAlignment(HAlignment.Center);
-        banner.setInsets(new Insets3f(6f, 16f, 6f, 16f));
+        banner.setInsets(UiStyle.insets(6f, 16f, 6f, 16f));
         banner.setBackground(bannerBackground);
 
         iconSize = Math.round(fontSize * 1.35f);
@@ -179,20 +180,20 @@ public final class StatsPanel {
         barHeight = Math.max(7f, Math.round(fontSize * 0.5f));
         gaugeBox = panel.addChild(new Container());
         gaugeBox.setBackground(null);
-        gaugeBox.setInsets(new Insets3f(4f, 0f, 0f, 0f));
+        gaugeBox.setInsets(UiStyle.insets(4f, 0f, 0f, 0f));
         for (int i = 0; i < MAX_GAUGES; i++) {
             rows.add(new GaugeRow(fontSize));
         }
 
         body = panel.addChild(new Container());
         body.setBackground(null);
-        body.setInsets(new Insets3f(6f, 0f, 2f, 0f));
+        body.setInsets(UiStyle.insets(6f, 0f, 2f, 0f));
 
         tip = new Label("");
-        tip.setFontSize(fontSize * 0.92f);
+        Type.set(tip, fontSize * 0.92f);
         tip.setColor(new ColorRGBA(1f, 0.96f, 0.86f, 1f));
-        tip.setInsets(new Insets3f(5f, 9f, 5f, 9f));
-        tip.setBackground(new QuadBackgroundComponent(new ColorRGBA(0.10f, 0.08f, 0.05f, 0.94f)));
+        tip.setInsets(UiStyle.insets(5f, 9f, 5f, 9f));
+        tip.setBackground(UiStyle.framed(new ColorRGBA(0.10f, 0.08f, 0.05f, 0.94f)));
         tip.setMaxWidth(fontSize * 20f);
         tip.setCullHint(Spatial.CullHint.Always);
         parent.attachChild(tip);
@@ -212,7 +213,7 @@ public final class StatsPanel {
         }
         tip.setText(hovered.hint);
         com.jme3.math.Vector3f at = hovered.caption.getWorldTranslation();
-        tip.setLocalTranslation(x + panel.getSize().x + 8f, at.y, 14f);
+        tip.setLocalTranslation(x + panel.getSize().x + UiStyle.px(8f), at.y, 14f);
         tip.setCullHint(Spatial.CullHint.Inherit);
     }
 
@@ -222,11 +223,11 @@ public final class StatsPanel {
      */
     private void showLines(String rows) {
         String[] parts = rows.split("\n");
-        float indent = 12f + iconSize + 8f;
+        float indent = 12f + (iconSize + UiStyle.px(4f)) / UiStyle.unit();
         while (lines.size() < parts.length) {
             Label l = new Label("");
-            l.setInsets(new Insets3f(1f, indent, 1f, 14f));
-            l.setFontSize(fontSize);
+            l.setInsets(UiStyle.insets(1f, indent, 1f, 14f));
+            Type.set(l, fontSize);
             l.setTextVAlignment(VAlignment.Center);
             lines.add(l);
             lineIcons.add(null);
@@ -250,7 +251,7 @@ public final class StatsPanel {
                 lineIcons.set(i, icon);
                 l.setIcon(icon == null ? null : icon(icon));
                 // A row without a picture still lines its words up with the rest.
-                l.setInsets(new Insets3f(1f, icon == null ? indent : 12f, 1f, 14f));
+                l.setInsets(UiStyle.insets(1f, icon == null ? indent : 12f, 1f, 14f));
             }
             if (!text.equals(l.getText())) {
                 l.setText(text);
@@ -261,7 +262,7 @@ public final class StatsPanel {
 
     /** Follows the interface theme: the panel's backing and its text. */
     public void refreshColours() {
-        panel.setBackground(new QuadBackgroundComponent(UiStyle.DOCK));
+        panel.setBackground(UiStyle.framed(UiStyle.DOCK));
         for (Label l : lines) {
             l.setColor(UiStyle.hud());
         }

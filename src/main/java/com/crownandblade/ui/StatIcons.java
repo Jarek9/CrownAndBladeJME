@@ -3,7 +3,6 @@ package com.crownandblade.ui;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;
@@ -26,33 +25,58 @@ final class StatIcons {
         HORN, NOTE, DOOR, BOOK, BACK, PREV, NEXT, BELL
     }
 
-    static final int TEX = 48;
+    /** The metal of each: what is of one colour in everybody's mind wears it. */
+    private static Color metal(Icon icon) {
+        switch (icon) {
+            case HEALTH:
+                return new Color(232, 92, 74);
+            case FOOD:
+            case LOYALTY:
+            case COIN:
+            case STAR:
+            case BELL:
+            case HORN:
+                return new Color(244, 204, 104);
+            case WOOD:
+            case WALL:
+            case BOAT:
+            case SACK:
+            case DOOR:
+                return new Color(206, 156, 100);
+            case GRASS:
+            case TREE:
+                return new Color(156, 200, 104);
+            case MORALE:
+            case CLOAK:
+                return new Color(216, 128, 100);
+            case SWORD:
+            case ARMY:
+            case SHIELD:
+            case ANVIL:
+            case WORK:
+            case MOUNTAIN:
+                return new Color(206, 214, 226);
+            default:
+                return INK;
+        }
+    }
+
     private static final Color INK = new Color(246, 234, 206);
     private static final Color EDGE = new Color(20, 14, 10, 210);
 
-    private static final Map<Icon, com.jme3.texture.Texture2D> CACHE = new EnumMap<>(Icon.class);
+    private static final Map<Icon, Map<Integer, com.jme3.texture.Texture2D>> CACHE = new EnumMap<>(Icon.class);
 
     private StatIcons() {
     }
 
-    /** The icon's texture, painted on first use and kept. */
-    static synchronized com.jme3.texture.Texture2D texture(Icon icon) {
-        return CACHE.computeIfAbsent(icon, i -> TitleBackdrop.texture(paint(i)));
+    /** The icon's texture for showing it so large, pixel for pixel; painted on first use and kept. */
+    static synchronized com.jme3.texture.Texture2D texture(Icon icon, float size) {
+        return CACHE.computeIfAbsent(icon, i -> new java.util.HashMap<>())
+                .computeIfAbsent(Math.round(size), px -> TitleBackdrop.texture(paint(icon, px)));
     }
 
-    static BufferedImage paint(Icon icon) {
-        BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        g.scale(TEX / 64.0, TEX / 64.0);
-        for (int pass = 0; pass < 2; pass++) {
-            boolean edge = pass == 0;
-            g.setColor(edge ? EDGE : INK);
-            draw(g, icon, edge ? 3.4f : 0f);
-        }
-        g.dispose();
-        return img;
+    static BufferedImage paint(Icon icon, int px) {
+        return Relief.strike((g, grow) -> draw(g, icon, grow), px, metal(icon), EDGE, 3.4f);
     }
 
     private static void draw(Graphics2D g, Icon icon, float grow) {

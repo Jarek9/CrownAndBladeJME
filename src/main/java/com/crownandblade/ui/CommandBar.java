@@ -107,9 +107,10 @@ public final class CommandBar {
         // Backing and the gold rule along its top edge.
         Geometry dockBg = quad("dock-bg", 0, 0, screenWidth, height, PANEL);
         // A faint fall of light down the dock: a panel, not a flat stripe.
-        dockBg.getMaterial().setTexture("ColorMap", UiStyle.bevelTexture());
+        dockBg.getMaterial().setTexture("ColorMap", UiStyle.board(Math.round(screenWidth), Math.round(height)));
         root.attachChild(dockBg);
-        root.attachChild(quad("dock-rule", 0, height, screenWidth, 2f, RULE));
+        root.attachChild(quad("dock-rule", 0, height, screenWidth, UiStyle.px(2f), RULE));
+        root.attachChild(quad("dock-lip", 0, height - UiStyle.px(1f), screenWidth, UiStyle.px(1f), new ColorRGBA(0f, 0f, 0f, 0.55f)));
 
         // ---- card -------------------------------------------------------
         float cardW = Math.round(screenWidth * 0.19f);
@@ -118,13 +119,14 @@ public final class CommandBar {
         root.attachChild(cardTitle);
         hpWidth = cardW - 2 * pad;
         float hpY = height - pad - fontSize * 1.25f;
-        root.attachChild(quad("hp-back", pad, hpY, hpWidth, 5f, new ColorRGBA(0.25f, 0.05f, 0.04f, 1f)));
-        hpFill = quad("hp-fill", pad, hpY, hpWidth, 5f, new ColorRGBA(0.80f, 0.20f, 0.14f, 1f));
+        root.attachChild(quad("hp-back", pad, hpY, hpWidth, UiStyle.px(5f), new ColorRGBA(0.25f, 0.05f, 0.04f, 1f)));
+        hpFill = quad("hp-fill", pad, hpY, hpWidth, UiStyle.px(5f), new ColorRGBA(0.92f, 0.25f, 0.17f, 1f));
+        hpFill.getMaterial().setTexture("ColorMap", UiStyle.tube());
         root.attachChild(hpFill);
         cardBody = label("", fontSize * 0.66f, UiStyle.TEXT);
         cardBody.setLocalTranslation(pad, hpY - gap, 1f);
         root.attachChild(cardBody);
-        root.attachChild(quad("card-rule", cardW, pad, 1f, height - 2 * pad, UiStyle.DIM));
+        root.attachChild(quad("card-rule", cardW, pad, UiStyle.px(1f), height - 2 * pad, UiStyle.DIM));
 
         // ---- orders -----------------------------------------------------
         float left = cardW + pad * 2;
@@ -138,10 +140,10 @@ public final class CommandBar {
         int[] column = new int[2];
         for (Command c : Command.values()) {
             Button b = new Button(I18n.get(c.key));
-            b.setFontSize(buttonFont);
+            Type.set(b, buttonFont);
             b.setTextHAlignment(HAlignment.Left);
             b.setTextVAlignment(VAlignment.Center);
-            b.setInsets(new Insets3f(0f, 0f, 0f, 0f));
+            b.setInsets(UiStyle.insets(0f, 0f, 0f, 0f));
             b.setBackground(UiStyle.bevelled(BUTTON));
             b.setColor(UiStyle.TEXT);
             b.setPreferredSize(new Vector3f(buttonW, buttonH, 0f));
@@ -152,19 +154,24 @@ public final class CommandBar {
             // Its pictogram at the left, the word just after it.
             float icon = Math.round(buttonH * 0.62f);
             com.simsilica.lemur.component.IconComponent pic = new com.simsilica.lemur.component.IconComponent(
-                    TitleBackdrop.texture(CommandIcons.paint(c)),
-                    new com.jme3.math.Vector2f(icon / CommandIcons.TEX, icon / CommandIcons.TEX),
-                    5f, 0f, 0.1f, false);
+                    TitleBackdrop.texture(CommandIcons.paint(c, (int) icon)),
+                    new com.jme3.math.Vector2f(1f, 1f),
+                    UiStyle.px(5f), 0f, 0.1f, false);
             pic.setHAlignment(HAlignment.Left);
             pic.setVAlignment(VAlignment.Center);
             b.setIcon(pic);
+            // Where the screen is narrow for its height a long word is set a little smaller, instead of over the edge.
+            float room = buttonW - icon - 2f * UiStyle.px(5f);
+            for (float px = Math.round(buttonFont); px > buttonFont * 0.65f && Type.width(I18n.get(c.key), px) > room; px--) {
+                Type.set(b, px - 1f);
+            }
 
             // The key in a small dark cap in the top right corner.
             Label cap = label(c.hotkey, capFont, DIM);
             cap.setBackground(new QuadBackgroundComponent(CAP));
-            cap.setInsets(new Insets3f(1f, 4f, 1f, 4f));
+            cap.setInsets(UiStyle.insets(1f, 4f, 1f, 4f));
             Vector3f cs = cap.getPreferredSize();
-            cap.setLocalTranslation(buttonW - cs.x - 3f, -3f, 1f);
+            cap.setLocalTranslation(buttonW - cs.x - UiStyle.px(3f), -UiStyle.px(3f), 1f);
             b.attachChild(cap);
             caps.add(cap);
             buttons.add(b);
@@ -283,7 +290,7 @@ public final class CommandBar {
 
     private static Label label(String text, float size, ColorRGBA colour) {
         Label l = new Label(text);
-        l.setFontSize(size);
+        Type.set(l, size);
         l.setColor(colour);
         l.setBackground(null);
         return l;

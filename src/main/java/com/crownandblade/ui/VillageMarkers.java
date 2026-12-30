@@ -56,8 +56,9 @@ public final class VillageMarkers {
         }
     }
 
-    private static final int TEX = 64;
     private static final int MAX = 48;
+    /** How much smaller the sign of a trade is than a badge. */
+    private static final float CRAFT = 0.75f;
 
     private final Node root = new Node("village-markers");
     private final Material[] materials = new Material[Trouble.values().length];
@@ -74,14 +75,14 @@ public final class VillageMarkers {
         size = Math.max(24f, Math.round(screenHeight * 0.044f));
         for (Trouble t : Trouble.values()) {
             Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-            m.setTexture("ColorMap", TitleBackdrop.texture(paint(t)));
+            m.setTexture("ColorMap", TitleBackdrop.texture(paint(t, (int) size)));
             m.setColor("Color", new ColorRGBA(1f, 1f, 1f, 1f));
             m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
             materials[t.ordinal()] = m;
         }
         for (Settlement.Craft c : Settlement.Craft.values()) {
             Material m = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-            m.setTexture("ColorMap", TitleBackdrop.texture(paint(c)));
+            m.setTexture("ColorMap", TitleBackdrop.texture(paint(c, Math.round(size * CRAFT))));
             m.setColor("Color", new ColorRGBA(1f, 1f, 1f, 0.92f));
             m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
             crafts[c.ordinal()] = m;
@@ -119,23 +120,23 @@ public final class VillageMarkers {
                 // door rather than an alarm.
                 Geometry g = marker(used++);
                 g.setMaterial(crafts[s.craft.ordinal()]);
-                float scale = 0.75f;
+                float scale = CRAFT;
                 g.setLocalScale(scale);
                 g.setLocalTranslation(Math.round(sp.x - size * scale * 0.5f),
-                        Math.round(sp.y - size * scale - 3f), 0f);
+                        Math.round(sp.y - size * scale - UiStyle.px(3f)), 0f);
                 g.setCullHint(Spatial.CullHint.Inherit);
             }
             if (troubles == 0) {
                 continue;
             }
-            float row = troubles * size + (troubles - 1) * 4f;
+            float row = troubles * size + (troubles - 1) * UiStyle.px(4f);
             for (int k = 0; k < troubles && used < MAX; k++) {
                 Geometry g = marker(used++);
                 Trouble t = shown[k];
                 g.setMaterial(materials[t.ordinal()]);
                 float scale = t.urgent ? pulse : 1f;
                 g.setLocalScale(scale);
-                float x = sp.x - row * 0.5f + k * (size + 4f) + size * (1f - scale) * 0.5f;
+                float x = sp.x - row * 0.5f + k * (size + UiStyle.px(4f)) + size * (1f - scale) * 0.5f;
                 g.setLocalTranslation(Math.round(x), Math.round(sp.y + size * (1f - scale) * 0.5f), 0f);
                 g.setCullHint(Spatial.CullHint.Inherit);
             }
@@ -194,18 +195,27 @@ public final class VillageMarkers {
     // ------------------------------------------------------------ painting
 
     /** A round badge: dark disc, coloured rim, the sign in pale ink. */
-    private static BufferedImage paint(Trouble t) {
-        BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
+    private static BufferedImage paint(Trouble t, int px) {
+        BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
+        g.scale(px / 64.0, px / 64.0);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(new Color(0, 0, 0, 90));
         g.fill(new Ellipse2D.Float(4, 6, 58, 58));
-        g.setColor(new Color(38, 30, 24, 235));
+        g.setPaint(new java.awt.GradientPaint(0, 3, new Color(74, 60, 48, 240), 0, 59, new Color(24, 18, 14, 240)));
         g.fill(new Ellipse2D.Float(3, 3, 56, 56));
         g.setStroke(new BasicStroke(5f));
         g.setColor(t.rim);
         g.draw(new Ellipse2D.Float(5.5f, 5.5f, 51, 51));
+        // The rim is a ring of metal: lit above, dark below, an edge line on either side.
+        g.setStroke(new BasicStroke(5f));
+        g.setPaint(new java.awt.GradientPaint(12, 6, new Color(255, 250, 230, 120), 44, 56, new Color(0, 0, 0, 120)));
+        g.draw(new Ellipse2D.Float(5.5f, 5.5f, 51, 51));
+        g.setStroke(new BasicStroke(1.1f));
+        g.setColor(new Color(0, 0, 0, 170));
+        g.draw(new Ellipse2D.Float(2.6f, 2.6f, 56.8f, 56.8f));
+        g.draw(new Ellipse2D.Float(8.2f, 8.2f, 45.6f, 45.6f));
         Color ink = new Color(245, 232, 205);
         g.setColor(ink);
         g.setStroke(new BasicStroke(4.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -270,15 +280,30 @@ public final class VillageMarkers {
     }
 
     /** A craft plaque: a rounded wooden sign with the trade's tool or catch. */
-    private static BufferedImage paint(Settlement.Craft craft) {
-        BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
+    private static BufferedImage paint(Settlement.Craft craft, int px) {
+        BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
+        g.scale(px / 64.0, px / 64.0);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(new Color(0, 0, 0, 80));
         g.fill(new RoundRectangle2D.Float(5, 7, 56, 54, 16, 16));
-        g.setColor(new Color(112, 82, 52, 240));
+        g.setPaint(new java.awt.GradientPaint(0, 3, new Color(142, 106, 68, 244), 0, 57, new Color(88, 62, 38, 244)));
         g.fill(new RoundRectangle2D.Float(3, 3, 56, 54, 16, 16));
+        // Three boards, and their grain.
+        g.setStroke(new BasicStroke(1.0f));
+        for (int k = 1; k < 3; k++) {
+            g.setColor(new Color(52, 34, 20, 170));
+            g.draw(new Line2D.Float(5, 3 + 18 * k, 57, 3 + 18 * k));
+            g.setColor(new Color(196, 154, 106, 90));
+            g.draw(new Line2D.Float(5, 4.1f + 18 * k, 57, 4.1f + 18 * k));
+        }
+        g.setStroke(new BasicStroke(0.6f));
+        for (int k = 0; k < 14; k++) {
+            float gy = 6 + k * 3.7f, gx = 6 + k * 17 % 23;
+            g.setColor(new Color(60, 40, 24, 70));
+            g.draw(new Line2D.Float(gx, gy, gx + 16 + k * 5 % 13, gy + (k % 3 - 1) * 0.6f));
+        }
         g.setStroke(new BasicStroke(3.5f));
         g.setColor(new Color(70, 50, 32));
         g.draw(new RoundRectangle2D.Float(4.5f, 4.5f, 53, 51, 14, 14));

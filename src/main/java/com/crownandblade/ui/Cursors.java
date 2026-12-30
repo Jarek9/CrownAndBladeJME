@@ -17,13 +17,20 @@ import com.jme3.util.BufferUtils;
  */
 public final class Cursors {
 
-    private static final int SIZE = 32;
+    /** The sword is measured on a square of so many. */
+    private static final int BOX = 32;
+    /** Pixels across, and to one of those. */
+    private static int size = BOX;
+    private static float fold = 1f;
 
     private Cursors() {
     }
 
-    public static JmeCursor sword() {
-        int[] pixels = new int[SIZE * SIZE];
+    /** @param scale how much larger than on a full HD screen */
+    public static JmeCursor sword(float scale) {
+        size = Math.max(BOX, Math.round(BOX * scale));
+        fold = size / (float) BOX;
+        int[] pixels = new int[size * size];
 
         // Dark outline first, drawn wider; every coloured stroke lands on top.
         stroke(pixels, 2, 2, 19, 19, 3.4f, 0xFF141110);
@@ -36,27 +43,34 @@ public final class Cursors {
         stroke(pixels, 2, 2, 19, 19, 2.2f, 0xFF6E7480);
         stroke(pixels, 2, 3, 18, 19, 1.1f, 0xFFD8DEE8);
 
+        // The fuller down the middle, seen where the pointer is large enough.
+        stroke(pixels, 5, 5.4f, 16, 16.4f, 0.5f, 0xFF8E95A2);
+        stroke(pixels, 2.6f, 1.9f, 19, 18.2f, 0.45f, 0xFFF6F8FC);
         // Crossguard, grip, pommel.
         stroke(pixels, 12, 22, 23, 11, 1.9f, 0xFFB08A34);
         stroke(pixels, 13, 21, 22, 12, 0.8f, 0xFFE6C368);
         stroke(pixels, 19, 19, 26, 26, 1.8f, 0xFF5A3E24);
+        for (int k = 0; k < 4; k++) {
+            // The grip bound with wire.
+            stroke(pixels, 20.0f + 1.5f * k, 21.4f + 1.5f * k, 21.4f + 1.5f * k, 20.0f + 1.5f * k, 0.45f, 0xFFC09A58);
+        }
         disc(pixels, 27, 27, 2.0f, 0xFFC8A044);
         disc(pixels, 26, 26, 0.9f, 0xFFF0DA9A);
 
         // Cursor rasters are read bottom up while the drawing above runs top
         // down, so the rows are reversed here rather than in every stroke.
         int[] flipped = new int[pixels.length];
-        for (int y = 0; y < SIZE; y++) {
-            System.arraycopy(pixels, y * SIZE, flipped, (SIZE - 1 - y) * SIZE, SIZE);
+        for (int y = 0; y < size; y++) {
+            System.arraycopy(pixels, y * size, flipped, (size - 1 - y) * size, size);
         }
 
         JmeCursor cursor = new JmeCursor();
-        cursor.setWidth(SIZE);
-        cursor.setHeight(SIZE);
+        cursor.setWidth(size);
+        cursor.setHeight(size);
         cursor.setNumImages(1);
         // Blade tip, measured from the bottom like the raster.
-        cursor.setxHotSpot(1);
-        cursor.setyHotSpot(SIZE - 2);
+        cursor.setxHotSpot(Math.round(fold));
+        cursor.setyHotSpot(size - 1 - Math.round(fold));
         cursor.setImagesData(BufferUtils.createIntBuffer(flipped));
         return cursor;
     }
@@ -66,21 +80,21 @@ public final class Cursors {
      */
     private static void stroke(int[] pixels, float x0, float y0, float x1, float y1,
             float width, int argb) {
-        for (int y = 0; y < SIZE; y++) {
-            for (int x = 0; x < SIZE; x++) {
-                float d = distanceToSegment(x + 0.5f, y + 0.5f, x0, y0, x1, y1);
-                blend(pixels, x, y, argb, coverage(d, width));
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float d = distanceToSegment((x + 0.5f) / fold, (y + 0.5f) / fold, x0, y0, x1, y1) * fold;
+                blend(pixels, x, y, argb, coverage(d, width * fold));
             }
         }
     }
 
     private static void disc(int[] pixels, float cx, float cy, float radius, int argb) {
-        for (int y = 0; y < SIZE; y++) {
-            for (int x = 0; x < SIZE; x++) {
-                float dx = x + 0.5f - cx;
-                float dy = y + 0.5f - cy;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float dx = x + 0.5f - cx * fold;
+                float dy = y + 0.5f - cy * fold;
                 float d = (float) Math.sqrt(dx * dx + dy * dy);
-                blend(pixels, x, y, argb, coverage(d, radius * 2f));
+                blend(pixels, x, y, argb, coverage(d, radius * 2f * fold));
             }
         }
     }
@@ -100,7 +114,7 @@ public final class Cursors {
         if (alpha <= 0f) {
             return;
         }
-        int index = y * SIZE + x;
+        int index = y * size + x;
         int dst = pixels[index];
         float sa = alpha * (((argb >>> 24) & 0xFF) / 255f);
         float da = ((dst >>> 24) & 0xFF) / 255f;

@@ -1,0 +1,23 @@
+// Letters painted at the very size they are shown at (ui.Type): every corner
+// is put on a whole pixel, so that no layout can blur them.
+MaterialDef Letters {
+
+    MaterialParameters {
+        Texture2D ColorMap
+        Color Color (Color)
+        Boolean VertexColor (UseVertexColor)
+    }
+
+    Technique {
+        VertexShader   GLSL300 GLSL150 : Shaders/Gui/Letters.vert
+        FragmentShader GLSL300 GLSL150 : Shaders/Gui/Letters.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+            Resolution
+        }
+
+        Defines {
+        }
+    }
+}

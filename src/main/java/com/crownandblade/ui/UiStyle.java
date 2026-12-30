@@ -9,7 +9,7 @@ import com.simsilica.lemur.HAlignment;
 import com.simsilica.lemur.Insets3f;
 import com.simsilica.lemur.Label;
 import com.simsilica.lemur.VAlignment;
-import com.simsilica.lemur.component.QuadBackgroundComponent;
+import com.simsilica.lemur.component.TbtQuadBackgroundComponent;
 import com.simsilica.lemur.style.Attributes;
 import com.simsilica.lemur.style.Styles;
 
@@ -126,6 +126,9 @@ public final class UiStyle {
     public static void cycleHud() {
         hudIndex = clampIndex(hud() == null ? 0 : hudIndex + 1);
         applyTheme();
+        if (GuiGlobals.getInstance() != null) {
+            install(GuiGlobals.getInstance());
+        }
         Config.set(Config.KEY_HUD_COLOUR, Integer.toString(hudIndex));
         Config.save();
     }
@@ -144,7 +147,7 @@ public final class UiStyle {
         Attributes button = styles.getSelector(Button.ELEMENT_ID, NAME);
         button.set("background", bevelled(BUTTON));
         button.set("color", TEXT);
-        button.set("insets", new Insets3f(9f, 26f, 9f, 26f));
+        button.set("insets", insets(9f, 26f, 9f, 26f));
         // Without this the label hugs one edge of a stretched button, which is
         // what makes a menu column look ragged.
         button.set("textHAlignment", HAlignment.Center);
@@ -154,7 +157,7 @@ public final class UiStyle {
         label.set("color", TEXT);
 
         Attributes container = styles.getSelector(Container.ELEMENT_ID, NAME);
-        container.set("background", new QuadBackgroundComponent(PANEL));
+        container.set("background", framed(PANEL));
 
         styles.setDefaultStyle(NAME);
     }
@@ -176,43 +179,168 @@ public final class UiStyle {
         });
     }
 
-    // ------------------------------------------------------------ bevels
+    // -------------------------------------------------------------- sizes
 
-    private static com.jme3.texture.Texture2D bevel;
+    private static float unit = 1f;
 
-    /**
-     * A soft bevel for buttons and panels: a lit top edge, a gentle fall
-     * of shade down the face and a dark lip at the bottom. Greyscale, so
-     * every theme colour tints it.
-     */
-    public static com.jme3.texture.Texture2D bevelTexture() {
-        if (bevel == null) {
-            int w = 4, h = 32;
-            java.nio.ByteBuffer b = com.jme3.util.BufferUtils.createByteBuffer(w * h * 4);
-            // Image rows run bottom-up in GL: row 0 is the bottom edge.
-            for (int y = 0; y < h; y++) {
-                float t = y / (float) (h - 1);
-                float v = y == 0 ? 0.45f : (y == h - 1 ? 1.0f : (y == h - 2 ? 0.98f : 0.70f + 0.24f * t));
-                byte c = (byte) Math.round(Math.min(1f, v) * 255f);
-                for (int x = 0; x < w; x++) {
-                    b.put(c).put(c).put(c).put((byte) 255);
-                }
+    /** Tells how tall the screen is; everything measured in pixels was measured on one of 1080. */
+    public static void fit(float screenHeight) {
+        float now = Math.max(0.6f, screenHeight / 1080f);
+        if (now != unit) {
+            unit = now;
+            bevel = null;
+            frame = null;
+            BOARDS.clear();
+            GuiGlobals globals = GuiGlobals.getInstance();
+            if (globals != null) {
+                install(globals);
             }
-            b.flip();
-            com.jme3.texture.Image img = new com.jme3.texture.Image(com.jme3.texture.Image.Format.RGBA8, w, h, b,
-                    com.jme3.texture.image.ColorSpace.Linear);
-            bevel = new com.jme3.texture.Texture2D(img);
-            bevel.setMagFilter(com.jme3.texture.Texture.MagFilter.Bilinear);
-            bevel.setMinFilter(com.jme3.texture.Texture.MinFilter.BilinearNoMipMaps);
         }
-        return bevel;
     }
 
-    /** A bevelled background in a theme colour; brighter than flat to make up for the shade. */
-    public static QuadBackgroundComponent bevelled(ColorRGBA colour) {
-        QuadBackgroundComponent q = new QuadBackgroundComponent(bevelTexture());
-        q.setColor(new ColorRGBA(Math.min(1f, colour.r * 1.35f), Math.min(1f, colour.g * 1.35f),
+    /** Pixels here to one on a full HD screen. */
+    static float unit() {
+        return unit;
+    }
+
+    /** So many pixels of a full HD screen, in whole ones of this screen and never less than one. */
+    static float px(float v) {
+        return Math.max(1f, Math.round(v * unit));
+    }
+
+    static Insets3f insets(float top, float left, float bottom, float right) {
+        return new Insets3f(Math.round(top * unit), Math.round(left * unit), Math.round(bottom * unit), Math.round(right * unit));
+    }
+
+    // ------------------------------------------------------------ bevels
+
+    private static com.jme3.texture.Texture2D bevel, frame;
+    /** Corners of the two, in pixels of a full HD screen, and the size they are painted at. */
+    private static final int CORNER = 6, FACE = 40;
+
+    /** A bevelled face for a button in a theme colour; brighter than flat to make up for the shade. */
+    public static TbtQuadBackgroundComponent bevelled(ColorRGBA colour) {
+        if (bevel == null) {
+            bevel = TitleBackdrop.texture(face());
+        }
+        return sliced(bevel, new ColorRGBA(Math.min(1f, colour.r * 1.35f), Math.min(1f, colour.g * 1.35f),
                 Math.min(1f, colour.b * 1.35f), colour.a));
-        return q;
+    }
+
+    /** A dark panel within a thin gilt frame. */
+    public static TbtQuadBackgroundComponent framed(ColorRGBA colour) {
+        if (frame == null) {
+            frame = TitleBackdrop.texture(border());
+        }
+        // The frame is painted in its own colour over a dark ground, and the panel's is mixed in by its paleness.
+        TbtQuadBackgroundComponent b = sliced(frame, new ColorRGBA(1f, 1f, 1f, 1f));
+        float most = Math.max(colour.r, Math.max(colour.g, colour.b));
+        b.setColor(most <= 0f ? new ColorRGBA(1f, 1f, 1f, colour.a)
+                : new ColorRGBA(0.55f + 0.45f * colour.r / most, 0.55f + 0.45f * colour.g / most, 0.55f + 0.45f * colour.b / most, colour.a));
+        return b;
+    }
+
+    private static TbtQuadBackgroundComponent sliced(com.jme3.texture.Texture2D t, ColorRGBA colour) {
+        int size = Math.round(FACE * unit), corner = Math.round(CORNER * unit);
+        TbtQuadBackgroundComponent b = TbtQuadBackgroundComponent.create(t, 1f, corner, corner, size - corner, size - corner, 0.01f, false);
+        b.setMargin(0f, 0f);
+        b.setColor(colour);
+        return b;
+    }
+
+    /** A button: a dark line round it, light along the top, a gentle fall of shade down the face. Grey, so that any colour tints it. */
+    private static java.awt.image.BufferedImage face() {
+        return Relief.fine(Math.round(FACE * unit), FACE, g -> {
+            float n = FACE;
+            g.setColor(new java.awt.Color(16, 14, 12, 235));
+            g.fill(new java.awt.geom.RoundRectangle2D.Float(0, 0, n, n, 7, 7));
+            g.setPaint(new java.awt.GradientPaint(0, 1, new java.awt.Color(248, 248, 248), 0, n - 1, new java.awt.Color(168, 168, 168)));
+            g.fill(new java.awt.geom.RoundRectangle2D.Float(1, 1, n - 2, n - 2, 6, 6));
+            g.setPaint(new java.awt.GradientPaint(0, 2, new java.awt.Color(238, 238, 238), 0, n - 2, new java.awt.Color(176, 176, 176)));
+            g.fill(new java.awt.geom.RoundRectangle2D.Float(2, 2, n - 4, n - 4, 5, 5));
+            g.setStroke(new java.awt.BasicStroke(1f));
+            g.setColor(new java.awt.Color(255, 255, 255, 170));
+            g.draw(new java.awt.geom.Line2D.Float(4, 1.5f, n - 4, 1.5f));
+            g.setColor(new java.awt.Color(70, 70, 70, 190));
+            g.draw(new java.awt.geom.Line2D.Float(4, n - 1.5f, n - 4, n - 1.5f));
+        });
+    }
+
+    private static java.awt.image.BufferedImage border() {
+        return Relief.fine(Math.round(FACE * unit), FACE, g -> {
+            float n = FACE;
+            g.setColor(new java.awt.Color(17, 14, 11));
+            g.fill(new java.awt.geom.RoundRectangle2D.Float(0, 0, n, n, 6, 6));
+            g.setStroke(new java.awt.BasicStroke(1f));
+            g.setPaint(new java.awt.GradientPaint(0, 0, new java.awt.Color(206, 166, 92), 0, n, new java.awt.Color(120, 88, 42)));
+            g.draw(new java.awt.geom.RoundRectangle2D.Float(1.5f, 1.5f, n - 3, n - 3, 5, 5));
+            g.setColor(new java.awt.Color(58, 46, 30));
+            g.draw(new java.awt.geom.RoundRectangle2D.Float(3.5f, 3.5f, n - 7, n - 7, 3, 3));
+        });
+    }
+
+    private static com.jme3.texture.Texture2D tube;
+
+    /** Light and shade across a bar that fills: a gleam near the top, dark toward the foot. */
+    static com.jme3.texture.Texture2D tube() {
+        if (tube == null) {
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(1, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 32; y++) {
+                float v = (y + 0.5f) / 32f, d = (v - 0.28f) / 0.20f;
+                int c = Math.max(0, Math.min(255, Math.round(255f * (0.80f - 0.32f * v * v + 0.34f * (float) Math.exp(-d * d)))));
+                img.setRGB(0, y, 0xFF000000 | c << 16 | c << 8 | c);
+            }
+            tube = TitleBackdrop.texture(img);
+        }
+        return tube;
+    }
+
+    private static final java.util.Map<Long, com.jme3.texture.Texture2D> BOARDS = new java.util.HashMap<>();
+
+    /** A strip of planed wood of just this size, in greys: grain along it, light at the top edge, darker to the foot and the ends. */
+    static com.jme3.texture.Texture2D board(int w, int h) {
+        return BOARDS.computeIfAbsent((long) w << 32 | h, k -> TitleBackdrop.texture(planed(w, h)));
+    }
+
+    static java.awt.image.BufferedImage planed(int w, int h) {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            float v = y / unit, down = y / (float) h;
+            for (int x = 0; x < w; x++) {
+                float u = x / unit;
+                // Long fibres that wander a little, broad bands of them, and pores.
+                float bend = 5f * smooth(u * 0.011f, v * 0.02f, 3) + v;
+                float grain = 0.55f * smooth(u * 0.012f, bend * 0.62f, 1) + 0.45f * smooth(u * 0.045f, bend * 1.7f, 2);
+                float pore = smooth(u * 0.09f, bend * 2.6f, 4) > 0.80f ? -0.10f : 0f;
+                float ends = Math.min(1f, Math.min(x, w - 1 - x) / (90f * unit));
+                float g = 0.74f + 0.24f * grain + pore + 0.14f * (1f - down) * (1f - down) - 0.16f * down * down;
+                g *= 0.80f + 0.20f * ends;
+                if (y < unit) {
+                    g += 0.20f;
+                }
+                int c = Math.max(0, Math.min(255, Math.round(g * 255f)));
+                row[x] = 0xFF000000 | c << 16 | c << 8 | c;
+            }
+            img.setRGB(0, y, w, 1, row, 0, w);
+        }
+        return img;
+    }
+
+    private static float smooth(float x, float y, int salt) {
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
+        float fx = x - ix, fy = y - iy;
+        fx = fx * fx * (3f - 2f * fx);
+        fy = fy * fy * (3f - 2f * fy);
+        float a = dice(ix, iy, salt), b = dice(ix + 1, iy, salt), c = dice(ix, iy + 1, salt), d = dice(ix + 1, iy + 1, salt);
+        return a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy;
+    }
+
+    private static float dice(int x, int y, int salt) {
+        int h = x * 0x9E3779B1 ^ y * 0x85EBCA6B ^ salt * 0xC2B2AE35;
+        h ^= h >>> 15;
+        h *= 0x2C1B3C6D;
+        h ^= h >>> 13;
+        return (h & 0xFFFF) / 65535f;
     }
 }

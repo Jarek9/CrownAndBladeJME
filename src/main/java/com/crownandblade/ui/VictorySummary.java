@@ -37,7 +37,7 @@ public final class VictorySummary {
                 new ColorRGBA(0f, 0f, 0f, 0.45f)));
         float size = Math.max(11f, Math.min(fontSize * 0.85f, height / 34f));
         Container panel = new Container();
-        panel.setInsets(new Insets3f(16f, 26f, 16f, 26f));
+        panel.setInsets(UiStyle.insets(16f, 26f, 16f, 26f));
         line(panel, I18n.get("battle.victory", region), size * 1.5f, UiStyle.TEXT_HOT, 12f);
         line(panel, I18n.get("summary.days", days), size, UiStyle.TEXT, 2f);
         line(panel, I18n.get("summary.villages", villages, total), size, UiStyle.TEXT, 2f);
@@ -61,7 +61,7 @@ public final class VictorySummary {
             line(panel, I18n.get("summary.renown", renown), size, UiStyle.TEXT, 2f);
         }
         line(panel, I18n.get("battle.continue"), size * 0.85f, CommandBar.DIM, 0f).setInsets(
-                new Insets3f(12f, 0f, 0f, 0f));
+                UiStyle.insets(12f, 0f, 0f, 0f));
         Vector3f s = panel.getPreferredSize();
         float scale = Math.min(1f, (width - 24f) / s.x);
         panel.setLocalScale(scale);
@@ -74,10 +74,10 @@ public final class VictorySummary {
 
     private static Label line(Container panel, String text, float size, ColorRGBA colour, float below) {
         Label l = panel.addChild(new Label(text));
-        l.setFontSize(size);
+        Type.set(l, size);
         l.setColor(colour);
         l.setTextHAlignment(HAlignment.Center);
-        l.setInsets(new Insets3f(0f, 0f, below, 0f));
+        l.setInsets(UiStyle.insets(0f, 0f, below, 0f));
         return l;
     }
 }

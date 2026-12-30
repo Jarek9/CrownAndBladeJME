@@ -58,11 +58,11 @@ public final class TradePanel {
         this.band = band;
         this.village = village;
         panel = new Container();
-        panel.setInsets(new Insets3f(10f, 14f, 10f, 14f));
+        panel.setInsets(UiStyle.insets(10f, 14f, 10f, 14f));
         Label title = panel.addChild(new Label(I18n.get("trade.title", village.name)));
-        title.setFontSize(fontSize * 1.1f);
+        Type.set(title, fontSize * 1.1f);
         status = panel.addChild(new Label(""));
-        status.setFontSize(fontSize * 0.85f);
+        Type.set(status, fontSize * 0.85f);
         button(I18n.get("trade.buy", Warband.ARMS_PRICE), () -> {
             if (band.buyArms(village)) {
                 ok(I18n.get("trade.bought", village.name));
@@ -150,7 +150,7 @@ public final class TradePanel {
 
     private void button(String text, Runnable action) {
         Button b = panel.addChild(new Button(text));
-        b.setFontSize(fontSize);
+        Type.set(b, fontSize);
         UiStyle.decorate(b);
         b.addClickCommands(src -> {
             if (village != null && !band.canTrade(village)) {

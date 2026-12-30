@@ -27,12 +27,12 @@ final class BakeBar {
         barWidth = Math.round(width * 0.26f);
         float barHeight = Math.max(5f, Math.round(fontSize * 0.28f));
         float x = Math.round(width * 0.5f - barWidth * 0.5f), y = Math.round(height * 0.150f);
-        root.attachChild(LoadingScreen.quad("bake-track", x - 2f, y - 2f, barWidth + 4f, barHeight + 4f,
+        root.attachChild(LoadingScreen.quad("bake-track", x - UiStyle.px(2f), y - UiStyle.px(2f), barWidth + 2f * UiStyle.px(2f), barHeight + 2f * UiStyle.px(2f),
                 new ColorRGBA(0.06f, 0.05f, 0.04f, 0.85f), 3f));
         fill = LoadingScreen.quad("bake-fill", x, y, 1f, barHeight, new ColorRGBA(0.84f, 0.66f, 0.32f, 1f), 4f);
         root.attachChild(fill);
         text = new Label("");
-        text.setFontSize(fontSize * 0.7f);
+        Type.set(text, fontSize * 0.7f);
         text.setColor(new ColorRGBA(0.95f, 0.88f, 0.70f, 1f));
         text.setBackground(null);
         root.attachChild(text);

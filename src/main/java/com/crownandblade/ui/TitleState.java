@@ -71,6 +71,7 @@ public class TitleState extends BaseAppState {
     protected void initialize(Application app) {
         width = app.getCamera().getWidth();
         height = app.getCamera().getHeight();
+        UiStyle.fit(height);
         fontSize = Math.max(16f, height * 0.026f);
 
         ui = new Node("title-ui");
@@ -84,7 +85,7 @@ public class TitleState extends BaseAppState {
         ui.attachChild(banner);
 
         status = new Label("");
-        status.setFontSize(fontSize * 0.8f);
+        Type.set(status, fontSize * 0.8f);
         status.setColor(new ColorRGBA(0.85f, 0.78f, 0.55f, 1f));
         ui.attachChild(status);
         setStatus("");
@@ -173,10 +174,10 @@ public class TitleState extends BaseAppState {
         Container c = newPanel();
 
         Label header = c.addChild(new Label("Crown and Blade " + Main.VERSION));
-        header.setFontSize(fontSize * 0.8f);
+        Type.set(header, fontSize * 0.8f);
 
         Label text = c.addChild(new Label(licensePages.get(licensePage)));
-        text.setFontSize(fontSize * 0.62f);
+        Type.set(text, fontSize * 0.62f);
 
         Container nav = c.addChild(new Container(
                 new SpringGridLayout(Axis.X, Axis.Y)));
@@ -184,7 +185,7 @@ public class TitleState extends BaseAppState {
         addButton(nav, StatIcons.Icon.PREV, I18n.get("btn.prev"), src -> turnLicensePage(-1));
         Label counter = nav.addChild(new Label("  "
                 + I18n.get("lic.page", licensePage + 1, licensePages.size()) + "  "));
-        counter.setFontSize(fontSize * 0.7f);
+        Type.set(counter, fontSize * 0.7f);
         addButton(nav, StatIcons.Icon.NEXT, I18n.get("btn.next"), src -> turnLicensePage(1));
         addButton(nav, StatIcons.Icon.BACK, I18n.get("btn.back"), src -> showMainMenu());
 
@@ -209,9 +210,9 @@ public class TitleState extends BaseAppState {
         for (String code : I18n.LANGUAGES) {
             final String lang = code;
             Button b = row.addChild(new Button(code.toUpperCase(Locale.ROOT)));
-            b.setFontSize(fontSize * 0.75f);
+            Type.set(b, fontSize * 0.75f);
             UiStyle.decorate(b);
-            b.setInsets(new Insets3f(4f, 12f, 4f, 12f));
+            b.setInsets(UiStyle.insets(4f, 12f, 4f, 12f));
             b.setColor(code.equals(I18n.language()) ? LANG_ON : LANG_OFF);
             b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
             b.addClickCommands(src -> {
@@ -285,8 +286,8 @@ public class TitleState extends BaseAppState {
         Button b = addButton(c, text, action);
         float size = Math.round(fontSize * 1.25f);
         com.simsilica.lemur.component.IconComponent pic = new com.simsilica.lemur.component.IconComponent(
-                StatIcons.texture(icon), new com.jme3.math.Vector2f(size / StatIcons.TEX, size / StatIcons.TEX),
-                8f, 0f, 0.1f, false);
+                StatIcons.texture(icon, size), new com.jme3.math.Vector2f(1f, 1f),
+                UiStyle.px(8f), 0f, 0.1f, false);
         pic.setHAlignment(com.simsilica.lemur.HAlignment.Left);
         pic.setVAlignment(com.simsilica.lemur.VAlignment.Center);
         b.setIcon(pic);
@@ -295,13 +296,13 @@ public class TitleState extends BaseAppState {
         // them, so the width is padded by it.
         Vector3f pref = b.getPreferredSize();
         float least = fontSize * 10.5f;
-        b.setPreferredSize(new Vector3f(Math.max(least, pref.x + 14f), pref.y, pref.z));
+        b.setPreferredSize(new Vector3f(Math.max(least, pref.x + UiStyle.px(14f)), pref.y, pref.z));
         return b;
     }
 
     private Button addButton(Container c, String text, Command<Button> action) {
         Button b = c.addChild(new Button(text));
-        b.setFontSize(fontSize);
+        Type.set(b, fontSize);
         UiStyle.decorate(b);
         b.addCommands(Button.ButtonAction.HighlightOn, src -> Sfx.play(Sfx.Cue.HOVER));
         b.addClickCommands(src -> Sfx.play(Sfx.Cue.CLICK));

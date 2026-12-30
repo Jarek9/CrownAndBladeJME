@@ -30,8 +30,6 @@ import com.simsilica.lemur.component.IconComponent;
  */
 final class LoadingScreen {
 
-    private static final int PREVIEW = 200;
-
     private final Node root = new Node("loading");
     private final TitleBackdrop backdrop;
     private final Label doing;
@@ -48,42 +46,42 @@ final class LoadingScreen {
         Container board = new Container();
         board.setBackground(MenuPlaque.background());
         Label title = board.addChild(new Label(I18n.get("map.card.title", Campaign.label(region))));
-        title.setFontSize(fontSize * 1.4f);
+        Type.set(title, fontSize * 1.4f);
         title.setColor(new ColorRGBA(1f, 0.90f, 0.60f, 1f));
         title.setTextHAlignment(HAlignment.Center);
         title.setBackground(null);
 
-        float side = Math.min(height * 0.32f, width * 0.3f);
+        float side = Math.round(Math.min(height * 0.32f, width * 0.3f));
         Label picture = board.addChild(new Label(""));
         picture.setBackground(null);
         IconComponent icon = new IconComponent(TitleBackdrop.texture(
-                WorldMapArt.regionPreview(world, campaign, region, PREVIEW)),
-                new Vector2f(side / PREVIEW, side / PREVIEW), 0f, 0f, 0.1f, false);
+                WorldMapArt.regionPreview(world, campaign, region, (int) side)),
+                new Vector2f(1f, 1f), 0f, 0f, 0.1f, false);
         icon.setHAlignment(HAlignment.Center);
         icon.setVAlignment(VAlignment.Center);
         picture.setIcon(icon);
-        picture.setInsets(new Insets3f(6f, 0f, 8f, 0f));
+        picture.setInsets(UiStyle.insets(6f, 0f, 8f, 0f));
 
         // A resumed battle: where it stood when saved, before the region's character.
         for (int i = 0; i < saved.size(); i++) {
             Label l = board.addChild(new Label(saved.get(i)));
-            l.setFontSize(fontSize * (i == 0 ? 0.95f : 0.85f));
+            Type.set(l, fontSize * (i == 0 ? 0.95f : 0.85f));
             l.setColor(i == 0 ? new ColorRGBA(1f, 0.90f, 0.60f, 1f) : new ColorRGBA(0.96f, 0.91f, 0.78f, 1f));
             l.setTextHAlignment(HAlignment.Center);
             l.setBackground(null);
-            l.setInsets(new Insets3f(1f, 4f, i == saved.size() - 1 ? 8f : 1f, 4f));
+            l.setInsets(UiStyle.insets(1f, 4f, i == saved.size() - 1 ? 8f : 1f, 4f));
         }
 
         float iconSize = Math.round(fontSize * 1.1f);
         for (RegionTraits.Trait t : RegionTraits.of(campaign, region).list()) {
             Label l = board.addChild(new Label(I18n.get(t.key()) + ": " + I18n.get(t.key() + ".desc")));
-            l.setFontSize(fontSize * 0.85f);
+            Type.set(l, fontSize * 0.85f);
             l.setColor(t.blessing ? new ColorRGBA(0.92f, 0.88f, 0.60f, 1f) : new ColorRGBA(0.98f, 0.70f, 0.58f, 1f));
             l.setMaxWidth(width * 0.42f);
             l.setBackground(null);
-            l.setInsets(new Insets3f(2f, 4f, 2f, 4f));
-            IconComponent mark = new IconComponent(TitleBackdrop.texture(WorldMapArt.traitIcon(t, 48)),
-                    new Vector2f(iconSize / 48f, iconSize / 48f), 0f, 6f, 0.1f, false);
+            l.setInsets(UiStyle.insets(2f, 4f, 2f, 4f));
+            IconComponent mark = new IconComponent(TitleBackdrop.texture(WorldMapArt.traitIcon(t, (int) iconSize)),
+                    new Vector2f(1f, 1f), 0f, UiStyle.px(6f), 0.1f, false);
             mark.setHAlignment(HAlignment.Left);
             mark.setVAlignment(VAlignment.Center);
             l.setIcon(mark);
@@ -98,12 +96,12 @@ final class LoadingScreen {
         float barHeight = Math.max(8f, Math.round(fontSize * 0.5f));
         float barX = width * 0.5f - barWidth * 0.5f;
         float barY = boardTop - size.y - fontSize * 1.6f;
-        root.attachChild(quad("loading-track", barX - 2f, barY - 2f, barWidth + 4f, barHeight + 4f,
+        root.attachChild(quad("loading-track", barX - UiStyle.px(2f), barY - UiStyle.px(2f), barWidth + 2f * UiStyle.px(2f), barHeight + 2f * UiStyle.px(2f),
                 new ColorRGBA(0.06f, 0.05f, 0.04f, 0.85f), 6f));
         fill = quad("loading-fill", barX, barY, 1f, barHeight, new ColorRGBA(0.84f, 0.66f, 0.32f, 1f), 7f);
         root.attachChild(fill);
         doing = new Label("");
-        doing.setFontSize(fontSize * 0.85f);
+        Type.set(doing, fontSize * 0.85f);
         doing.setColor(new ColorRGBA(0.95f, 0.88f, 0.70f, 1f));
         doing.setBackground(null);
         doing.setLocalTranslation(barX, barY - fontSize * 0.4f, 6f);
@@ -113,7 +111,7 @@ final class LoadingScreen {
         tipBox = new Container();
         tipBox.setBackground(null);
         tip = tipBox.addChild(new Label(""));
-        tip.setFontSize(fontSize * 0.8f);
+        Type.set(tip, fontSize * 0.8f);
         tip.setColor(new ColorRGBA(0.86f, 0.80f, 0.68f, 1f));
         tip.setBackground(null);
         // A fixed box, the words centred and wrapped in it: two lines at most.

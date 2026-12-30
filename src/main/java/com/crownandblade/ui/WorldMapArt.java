@@ -239,11 +239,13 @@ public final class WorldMapArt {
         int size = px * grid;
         int x0 = Campaign.column(region) * px, y0 = Campaign.row(region) * px;
         BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < px; y++) {
+        int[] all = new int[px * px];
+        IntStream.range(0, px).parallel().forEach(y -> {
             for (int x = 0; x < px; x++) {
-                img.setRGB(x, y, texel(map, campaign, x0 + x, y0 + y, size, grid));
+                all[y * px + x] = texel(map, campaign, x0 + x, y0 + y, size, grid);
             }
-        }
+        });
+        img.setRGB(0, 0, px, px, all, 0, px);
         Graphics2D g = img.createGraphics();
         g.setColor(new Color(60, 36, 16, 230));
         g.setStroke(new BasicStroke(2f));

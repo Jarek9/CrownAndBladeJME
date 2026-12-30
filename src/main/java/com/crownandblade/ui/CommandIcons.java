@@ -3,7 +3,6 @@ package com.crownandblade.ui;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
@@ -20,26 +19,35 @@ import java.awt.image.BufferedImage;
  */
 final class CommandIcons {
 
-    static final int TEX = 64;
     private static final Color INK = new Color(246, 234, 206);
     private static final Color EDGE = new Color(20, 14, 10, 200);
 
     private CommandIcons() {
     }
 
-    static BufferedImage paint(CommandBar.Command c) {
-        BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        // Drawn twice: a thick dark edge first, then the pale glyph over it.
-        for (int pass = 0; pass < 2; pass++) {
-            boolean edge = pass == 0;
-            g.setColor(edge ? EDGE : INK);
-            draw(g, c, edge ? 3.2f : 0f);
+    /** @param px how large it is shown, so that it is painted pixel for pixel */
+    static BufferedImage paint(CommandBar.Command c, int px) {
+        return Relief.strike((g, grow) -> draw(g, c, grow), px, metal(c), EDGE, 3.2f);
+    }
+
+    private static Color metal(CommandBar.Command c) {
+        switch (c) {
+            case FOOD:
+            case PROMOTE:
+            case TRADE:
+                return new Color(244, 204, 104);
+            case ARMS:
+            case NEUTRAL:
+                return new Color(206, 214, 226);
+            case AGGRESSIVE:
+                return new Color(236, 118, 92);
+            case PASSIVE:
+                return new Color(160, 202, 112);
+            case HOLD:
+                return new Color(222, 134, 104);
+            default:
+                return INK;
         }
-        g.dispose();
-        return img;
     }
 
     /** One glyph; {@code grow} thickens every stroke and fill for the edge pass. */
@@ -55,7 +63,7 @@ final class CommandIcons {
                 t.lineTo(56, 52);
                 t.closePath();
                 fill(g, t, grow);
-                g.setColor(g.getColor() == INK ? new Color(60, 44, 30) : EDGE);
+                g.setColor(grow == 0f ? new Color(60, 44, 30) : EDGE);
                 GeneralPath door = new GeneralPath();
                 door.moveTo(32, 26);
                 door.lineTo(24, 52);

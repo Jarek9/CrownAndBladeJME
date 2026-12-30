@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update177** (2026-12-30)
+Ostatnia aktualizacja: **update178** (2026-12-30)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Ostry interfejs (update178)**
+
+- **Litery** (`ui/Type.java`, `Letters.j3md`): wcześniej cały tekst był powiększeniem jednego obrazka z literami o wysokości 17 pikseli. Teraz każdy rozmiar ma własny obrazek, malowany z książkowego kroju zainstalowanego w systemie (na Windows Palatino Linotype, inaczej następny z listy `FACES`), z cienkim cieniem. Shader ustawia litery na całych pikselach. Rozmiar jest tak dobrany, żeby tekst nie był szerszy niż dotąd. Gdy systemu czcionek nie ma, zostaje stara czcionka silnika.
+- **Ikony** (`ui/Relief.java`): rozkazy, wskaźniki i menu malowane w rozmiarze, w jakim są pokazywane, jako wypukły metal ze światłem z lewej góry i kolorem znaczenia (serce czerwone, żywność złota, broń stalowa).
+- **Minimapa** (`Minimap.chart`): piksel mapy na piksel ekranu zamiast obrazka 128x128. Korony drzew, płycizny, linia brzegu, oczka wodne na bagnach, dokładniejsze drogi i cieniowanie. Dębowa rama ze złotą listwą. Widok kamery, znaczniki i kręgi rosną z ekranem.
+- **Panele** (`UiStyle.board`, `framed`, `bevelled`): słoje drewna na dolnym i górnym pasku, przyciski z krawędzią, karta zaznaczenia w złotej ramce, paski wskaźników z połyskiem.
+- **Rozmiar ekranu** (`UiStyle.fit`, `px`, `insets`): odstępy, ramki i kursor rosną z wysokością ekranu, punktem odniesienia jest 1080. Kursor na 4K ma 64 piksele zamiast 32.
+- **Naprawione**: przy ekranie 16:10 najdłuższe nazwy rozkazów wychodziły poza przycisk. Teraz są składane mniejszą literą.
 
 **Ruchome części budynków (update177)**
 
@@ -1021,7 +1030,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update174 | Ptaki z osobnych piór, haftowane sztandary, dokładne łodzie, taran, drabiny i stos sygnałowy. |
 | update175 | Płynniejszy ruch: 16 kierunków w chodzie i jeździe, kurs z przebytej drogi, więcej klatek. |
 | update176 | 19 nowych dźwięków z bliska: kroki na sześciu podłożach, ładunki, broń, upadki, taran, sztandary, łodzie. |
-| **update177** | Obracające się koło młyna, brama na zawiasach, kobiety noszące wodę ze studni, hartowanie w kuźni. |
+| update177 | Obracające się koło młyna, brama na zawiasach, kobiety noszące wodę ze studni, hartowanie w kuźni. |
+| **update178** | Ostry interfejs w każdej rozdzielczości: litery, wypukłe ikony, dokładna minimapa, drewniane panele, większy kursor. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1133,7 +1143,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Interfejs**: ostrość i detal ikon, paneli i minimapy przy 1440p i 4K.
+1. **Mapa świata i ekran tytułowy**: dokładniejsze góry, lasy i wybrzeża na mapie, więcej detalu w tle tytułu.
 
 ---
 

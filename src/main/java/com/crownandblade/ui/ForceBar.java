@@ -46,15 +46,15 @@ public final class ForceBar {
         this.height = Math.max(8f, Math.round(fontSize * 0.55f));
         this.cx = screenWidth * 0.5f;
         this.y = y;
-        back = quad("force-back", width + 4f, height + 4f, new ColorRGBA(0.06f, 0.05f, 0.04f, 0.85f));
-        back.setLocalTranslation(cx - width * 0.5f - 2f, y - height - 2f, 0f);
+        back = quad("force-back", width + 2f * UiStyle.px(2f), height + 2f * UiStyle.px(2f), new ColorRGBA(0.06f, 0.05f, 0.04f, 0.85f));
+        back.setLocalTranslation(cx - width * 0.5f - UiStyle.px(2f), y - height - UiStyle.px(2f), 0f);
         oursMat = GuiGlobals.getInstance().createMaterial(ColorRGBA.Blue, false).getMaterial();
         theirsMat = GuiGlobals.getInstance().createMaterial(ColorRGBA.Red, false).getMaterial();
         ours = new Geometry("force-ours", new Quad(1f, height));
         ours.setMaterial(oursMat);
         theirs = new Geometry("force-theirs", new Quad(1f, height));
         theirs.setMaterial(theirsMat);
-        notch = quad("force-notch", 2f, height + 6f, new ColorRGBA(0.96f, 0.90f, 0.70f, 0.95f));
+        notch = quad("force-notch", UiStyle.px(2f), height + 2f * UiStyle.px(3f), new ColorRGBA(0.96f, 0.90f, 0.70f, 0.95f));
         for (Geometry g : new Geometry[] {back, ours, theirs, notch}) {
             g.setQueueBucket(RenderQueue.Bucket.Gui);
             node.attachChild(g);
@@ -78,7 +78,7 @@ public final class ForceBar {
 
     private static Label label(float fontSize) {
         Label l = new Label("");
-        l.setFontSize(fontSize * 0.9f);
+        Type.set(l, fontSize * 0.9f);
         l.setColor(new ColorRGBA(1f, 0.96f, 0.86f, 1f));
         l.setShadowColor(new ColorRGBA(0f, 0f, 0f, 0.8f));
         l.setBackground(null);
@@ -121,7 +121,7 @@ public final class ForceBar {
         ours.setLocalScale(Math.max(0.001f, split), 1f, 1f);
         theirs.setLocalScale(Math.max(0.001f, width - split), 1f, 1f);
         theirs.setLocalTranslation(cx - width * 0.5f + split, y - height, 1f);
-        notch.setLocalTranslation(cx - width * 0.5f + split - 1f, y - height - 3f, 2f);
+        notch.setLocalTranslation(cx - width * 0.5f + split - UiStyle.px(2f) * 0.5f, y - height - UiStyle.px(3f), 2f);
         oursMat.setColor("Color", a);
         theirsMat.setColor("Color", b);
         if (!leftText.equals(left.getText())) {
@@ -132,8 +132,8 @@ public final class ForceBar {
         }
         float lw = left.getPreferredSize().x;
         float th = left.getPreferredSize().y;
-        left.setLocalTranslation(cx - width * 0.5f - 10f - lw, y + th * 0.5f - height * 0.5f, 3f);
-        right.setLocalTranslation(cx + width * 0.5f + 10f, y + th * 0.5f - height * 0.5f, 3f);
+        left.setLocalTranslation(cx - width * 0.5f - UiStyle.px(10f) - lw, y + th * 0.5f - height * 0.5f, 3f);
+        right.setLocalTranslation(cx + width * 0.5f + UiStyle.px(10f), y + th * 0.5f - height * 0.5f, 3f);
     }
 
     /** Men still on their feet in a band: the captain and the soldiers who have not run. */
