@@ -34,6 +34,12 @@ uniform sampler2D m_FloodMap;
 uniform sampler2D m_FlowMap;
 #endif
 
+#ifdef HAS_GRAIN
+uniform sampler2D m_KindMap;
+uniform sampler2D m_GrainMap;
+uniform sampler2D m_LitterMap;
+#endif
+
 varying vec2 texCoord;
 varying vec3 worldPos;
 
@@ -82,10 +88,51 @@ float fbm(vec2 p) {
     return s / 0.9375;
 }
 
+#ifdef HAS_GRAIN
+// A tile read twice, the second time from elsewhere on it, and the one or the
+// other taken by patches: so the eye finds no repeat in it.
+vec4 tiled(sampler2D map, vec2 p, float pick) {
+    vec2 uv = p / 20.0;
+    vec4 a = texture2D(map, uv);
+    vec4 b = texture2D(map, uv + vec2(0.371, 0.618));
+    return mix(a, b, pick);
+}
+#endif
+
 void main() {
     vec4 c = texture2D(m_ColorMap, texCoord);
+    float covered = 0.0;
+#ifdef HAS_GRAIN
+    vec2 gpos = worldPos.xz;
+    vec4 tile = vec4(0.5), litter = vec4(0.5, 0.5, 0.5, 0.0), kind = vec4(1.0, 0.0, 0.0, 0.0);
+    float shingle = 0.5, pick = 0.0;
+    // From far off it has all run together, and need not be read at all.
+    bool close = m_Zoom < 170.0;
+    if (close) {
+        pick = smoothstep(0.46, 0.54, cnoise(gpos * 0.17 + 5.0) * 0.8 + cnoise(gpos * 1.1) * 0.2);
+        float keep = 1.0 - smoothstep(110.0, 170.0, m_Zoom);
+        tile = mix(tile, tiled(m_GrainMap, gpos, pick), keep);
+        litter = mix(litter, tiled(m_LitterMap, gpos, pick), keep);
+        shingle = mix(shingle, tiled(m_LitterMap, gpos * 1.9, pick).r, keep);
+        kind = texture2D(m_KindMap, texCoord);
+    }
+    // The line of the water: the paint blurs it over a quarter of a unit;
+    // here it is drawn sharp, winding round the stones and the grass.
+    float crisp = 1.0 - smoothstep(60.0, 140.0, m_Zoom);
+    float brink = 0.105 + (cnoise(gpos * 2.6) - 0.5) * 0.07 + (shingle - 0.5) * 0.10;
+    if (c.a > 1.0 - mix(0.004, brink, crisp)) {
+        c.a = 1.0;
+    }
+#endif
     vec3 rgb = c.rgb;
     float water = 1.0 - c.a;
+#ifdef HAS_GRAIN
+    if (water > 0.004) {
+        // Stones on the bottom, seen through the shallows.
+        float seen = smoothstep(0.30, 0.70, c.a);
+        rgb *= 1.0 + ((shingle - 0.5) * 0.75 + (tile.b - 0.5) * 0.35) * seen;
+    }
+#endif
     if (water > 0.004) {
         // Value noise, not sums of sines: any fixed set of sine directions
         // beats into a lattice, and from high up the glints lined up in a
@@ -215,13 +262,23 @@ void main() {
         float lee = 0.0;
 #endif
         float cover = smoothstep(0.15, 0.55, m_Snow * (0.55 + 0.7 * drift)
-                + lee * 0.55 * min(1.0, m_Snow * 4.0)) * step(0.996, c.a);
+                + lee * 0.55 * min(1.0, m_Snow * 4.0)
+#ifdef HAS_GRAIN
+                // Thin snow lies between the blades and the stones, and their tips stand out of it.
+                + (0.5 - dot(tile, kind)) * 0.50 * dot(kind, vec4(1.0)) * (1.0 - m_Snow * 0.6)
+#endif
+                ) * step(0.996, c.a);
+        covered = cover;
         float lum = dot(c.rgb, vec3(0.30, 0.59, 0.11));
         vec3 snow = vec3(0.92, 0.95, 1.0) * clamp(lum * 2.6, 0.55, 1.05) * (1.0 + 0.07 * lee);
         // The flank of a drift, where it falls away to the level snow,
         // catches a little blue shadow, so the mound reads under full cover.
         float flank = smoothstep(0.15, 0.45, lee) * (1.0 - smoothstep(0.45, 0.85, lee));
         snow *= 1.0 - 0.09 * flank * vec3(1.0, 0.9, 0.6);
+#ifdef HAS_GRAIN
+        // The crust the wind has left on it, a glitter of crystals.
+        snow *= 1.0 + (tile.b - 0.5) * vec3(0.22, 0.19, 0.15);
+#endif
         rgb = mix(rgb, snow, cover);
         // Still water skins over with grey ice in the shallows.
         float ice = step(0.004, water) * smoothstep(0.4, 0.8, c.a) * m_Snow;
@@ -242,50 +299,62 @@ void main() {
         rgb = mix(rgb, rime, f * (0.45 + 0.45 * smoothstep(0.35, 0.7, grain)));
     }
     if (water <= 0.004) {
-        // Close up, grass gets a blade-scale grain the painted texture is
-        // too coarse to carry: tufts, darker clumps, the odd lighter stem.
         float grassy = smoothstep(0.02, 0.10, rgb.g - max(rgb.r, rgb.b));
-        float close = 1.0 - smoothstep(25.0, 70.0, m_Zoom);
-        if (grassy * close > 0.0) {
-            vec2 gp = worldPos.xz;
-            float tuft = cnoise(gp * 2.3) * 0.6 + cnoise(gp * 6.1 + 3.7) * 0.4;
-            float clump = cnoise(gp * 0.7 + 11.0);
-            float k = (tuft - 0.5) * 0.16 + (clump - 0.5) * 0.10;
-            rgb *= 1.0 + k * grassy * close;
-            float stem = step(0.93, chash(floor(gp * 5.0)));
-            rgb = mix(rgb, rgb * vec3(1.15, 1.18, 0.95), stem * 0.6 * grassy * close);
-        }
-        // Close up, every kind of ground gets a grain of its own and a
-        // little relief: the painted texture holds four texels to a unit,
-        // which from near is a smooth wash. Bare earth and sand get a
-        // scatter of pebbles; heather gets its dark and flowering clumps.
         float near = 1.0 - smoothstep(18.0, 60.0, m_Zoom);
         if (near > 0.0) {
+            // A little relief from a slow height noise, lit from the upper left.
             vec2 gp = worldPos.xz;
-            float n1 = cnoise(gp * 3.1);
-            float n2 = cnoise(gp * 8.3 + 7.1);
-            // Relief from a slow height noise, lit from the upper left.
             float h0 = cnoise(gp * 1.6 + 2.3);
             float hx = cnoise((gp + vec2(0.15, 0.0)) * 1.6 + 2.3);
             float hz = cnoise((gp + vec2(0.0, 0.15)) * 1.6 + 2.3);
-            float relief = ((h0 - hx) * 0.6 + (h0 - hz) * 0.4) * 2.2;
-            float bare = 1.0 - grassy;
-            rgb *= 1.0 + ((n1 - 0.5) * 0.10 + (n2 - 0.5) * 0.08 * bare + relief * 0.10) * near;
-            float pebble = step(0.955, chash(floor(gp * 6.0))) * bare
-                         * (1.0 - smoothstep(0.30, 0.42, dot(rgb, vec3(0.30, 0.59, 0.11)) - 0.35));
-            vec2 pf = fract(gp * 6.0) - 0.5;
-            float round = 1.0 - smoothstep(0.18, 0.30, length(pf));
-            rgb = mix(rgb, rgb * vec3(1.20, 1.17, 1.10), pebble * round * 0.55 * near);
-            rgb = mix(rgb, rgb * 0.78, pebble * (1.0 - round) * step(length(pf + vec2(0.06, -0.06)), 0.3) * 0.3 * near);
-            // Heather: purple-brown ground. Darker woody clumps and pink
-            // flower heads in the light.
-            float heathy = smoothstep(0.0, 0.05, rgb.r - rgb.g) * smoothstep(-0.02, 0.04, rgb.b - rgb.g * 0.75);
-            if (heathy > 0.0) {
-                float clump = cnoise(gp * 4.2 + 13.0);
-                float bloom = step(0.80, chash(floor(gp * 9.0) + 3.0)) * smoothstep(0.45, 0.65, clump);
-                rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.30, clump) * heathy * near;
-                rgb = mix(rgb, vec3(0.62, 0.36, 0.52) * (0.8 + 0.4 * n2), bloom * 0.45 * heathy * near);
+            rgb *= 1.0 + ((h0 - hx) * 0.6 + (h0 - hz) * 0.4) * 0.22 * near;
+        }
+#ifdef HAS_GRAIN
+        if (close) {
+            // Each kind of ground in its own grain: blades, clods and stones,
+            // ripples of sand, slabs of rock, leaves. Where two meet, the one
+            // that stands higher there shows, so turf ends in blades and not
+            // in a blur.
+            float bare = 1.0 - covered;
+            float wild = max(0.0, 1.0 - dot(kind, vec4(1.0)));
+            vec4 k = kind * (0.35 + tile * 1.3);
+            float l = wild * (0.35 + litter.g * 1.3);
+            k *= k;
+            l *= l;
+            float all = k.r + k.g + k.b + k.a + l + 1e-4;
+            k /= all;
+            l /= all;
+            float steepG = smoothstep(0.45, 0.8, 1.0 - abs(normalize(cross(dFdx(worldPos), dFdy(worldPos))).y));
+            float d = k.r * (tile.r - 0.5) * 1.45 + k.g * (tile.g - 0.5) * 1.30 + k.b * (tile.b - 0.5) * 0.90
+                    + k.a * (tile.a - 0.5) * 1.25 + l * (litter.g - 0.5) * 1.35;
+            rgb *= max(0.0, 1.0 + d * bare * (1.0 - steepG));
+            // Tips of grass are yellower than its roots; every leaf has a hue of its own.
+            rgb *= mix(vec3(1.0), mix(vec3(0.88, 0.97, 1.08), vec3(1.12, 1.03, 0.84), tile.r), k.r * bare);
+            float turned = (litter.b - 0.5) * 1.6;
+            rgb *= mix(vec3(1.0), vec3(1.0 + 0.42 * turned, 1.0 + 0.04 * turned, 1.0 - 0.30 * turned), l * bare);
+            // Flowers, by drifts: white and gold here, blue and red there. None once the grass has faded.
+            float open = smoothstep(0.50, 0.62, cnoise(gpos * 0.09 + 31.0)) * grassy;
+#ifdef HAS_COLOR
+            open *= smoothstep(0.90, 1.02, m_Color.g);
+#endif
+            float head = smoothstep(0.30, 0.55, litter.a) * k.r * open * bare;
+            if (head > 0.0) {
+                float drift = cnoise(gpos * 0.21 + 77.0);
+                vec3 petal = drift < 0.40 ? vec3(0.93, 0.92, 0.88) : drift < 0.55 ? vec3(0.93, 0.79, 0.24)
+                           : drift < 0.68 ? vec3(0.52, 0.50, 0.86) : vec3(0.84, 0.25, 0.22);
+                vec3 heart = drift < 0.55 ? vec3(0.86, 0.62, 0.16) : vec3(0.22, 0.14, 0.20);
+                rgb = mix(rgb, mix(heart, petal, smoothstep(0.62, 0.80, litter.a)), head * 0.92);
             }
+        }
+#endif
+        // Heather in flower, on its own purple ground.
+        float heathy = smoothstep(0.0, 0.05, rgb.r - rgb.g) * smoothstep(-0.02, 0.04, rgb.b - rgb.g * 0.75) * near;
+        if (heathy > 0.0) {
+            vec2 gp = worldPos.xz;
+            float clump = cnoise(gp * 4.2 + 13.0);
+            float bloom = smoothstep(0.62, 0.78, cnoise(gp * 17.0 + 3.0)) * smoothstep(0.45, 0.65, clump);
+            rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.30, clump) * heathy;
+            rgb = mix(rgb, vec3(0.62, 0.36, 0.52) * (0.8 + 0.4 * clump), bloom * 0.5 * heathy);
         }
         // Wind over the meadows: broad soft waves of lighter and darker
         // green rolling across the grass as the blades bend and straighten.
@@ -328,6 +397,17 @@ void main() {
             float lumR = dot(rgb, vec3(0.30, 0.59, 0.11));
             vec3 rock = vec3(lumR) * vec3(1.0, 0.96, 0.90) * 0.86;
             rgb = mix(rgb, rock, steep * 0.45);
+#ifdef HAS_GRAIN
+            // The face itself: slabs and joints, laid along it and up it, and
+            // moss on the ledges between.
+            if (close) {
+            float face = tiled(m_GrainMap, vec2(along, worldPos.y * 1.25 + along * 0.12), pick).a;
+            float small = texture2D(m_GrainMap, vec2(along, worldPos.y * 1.25) * 0.13 + 0.3).a;
+            rgb *= max(0.0, 1.0 + ((face - 0.5) * 1.35 + (small - 0.5) * 0.45) * steep);
+            float ledge = smoothstep(0.60, 0.72, cnoise(vec2(along * 0.7, worldPos.y * 1.9) + 8.0)) * (1.0 - m_Snow);
+            rgb = mix(rgb, vec3(0.34, 0.42, 0.20) * (0.55 + 0.9 * tile.r), ledge * steep * 0.55);
+            }
+#endif
             // Lichen and moss in the damp bottoms of the runnels.
             rgb = mix(rgb, rgb * vec3(0.86, 0.98, 0.80), runnel * steep * 0.5);
         }
@@ -343,6 +423,19 @@ void main() {
         // rain pools in the hollows between them - the squares hold water
         // longer than the beaten paths, being paved.
         float paved = worn.g;
+#ifdef HAS_GRAIN
+        if (paved > 0.02) {
+            // Cobbles, each with its light and its joint; at the edge of the
+            // square they thin out into the grass, which grows in the joints.
+            float set = smoothstep(0.25, 0.60, paved + (litter.r - 0.5) * 0.55) * (1.0 - 0.85 * covered);
+            float lumC = dot(c.rgb, vec3(0.30, 0.59, 0.11));
+            vec3 cobble = mix(rgb, c.rgb, 0.8) * (1.0 + (litter.r - 0.5) * 1.35);
+            float joint = 1.0 - smoothstep(0.20, 0.36, litter.r);
+            float green = smoothstep(0.40, 0.65, cnoise(worldPos.xz * 0.5 + 21.0)) * (1.0 - m_Snow);
+            cobble = mix(cobble, vec3(0.42, 0.48, 0.24) * lumC * (0.7 + 0.8 * tile.r), joint * green * 0.7);
+            rgb = mix(rgb, cobble, set);
+        }
+#endif
         if (paved > 0.05 && m_Wet > 0.0) {
             vec2 sp = worldPos.xz;
             float blob = cnoise(sp * 0.55 + 41.0) * 0.6 + cnoise(sp * 1.7 + 3.0) * 0.4;
@@ -359,12 +452,20 @@ void main() {
         if (w > 0.03) {
             vec2 wp = worldPos.xz;
             float ragged = cnoise(wp * 1.3) * 0.6 + cnoise(wp * 3.7 + 5.1) * 0.4;
+#ifdef HAS_GRAIN
+            // Blades lean in over the edge of it.
+            ragged += (0.5 - tile.r) * 1.1;
+#endif
             float path = smoothstep(0.10, 0.48, w + (ragged - 0.5) * 0.24);
             float lum = dot(rgb, vec3(0.30, 0.59, 0.11));
             vec3 earth = vec3(0.56, 0.45, 0.32) * clamp(lum * 1.9, 0.62, 1.12);
             // The busiest roads are churned darker, in patches.
             float rut = smoothstep(0.75, 0.95, w) * (0.5 + 0.5 * cnoise(wp * 5.3));
             earth *= 1.0 - 0.10 * rut;
+#ifdef HAS_GRAIN
+            earth *= 1.0 + (tile.g - 0.5) * 1.25;
+            path *= 1.0 - 0.9 * smoothstep(0.35, 0.8, paved);
+#endif
             rgb = mix(rgb, earth, path * 0.9);
             // After rain the hollows of a busy path hold water: dull sky
             // in the puddles, darker mud round their rims.
@@ -422,6 +523,9 @@ void main() {
             float mud = smoothstep(0.16, 0.55, scar.r + (torn - 0.5) * 0.55 * min(1.0, scar.r * 5.0));
             // Clods and the holes they came out of.
             float clod = cnoise(sp * 4.3 + 9.0);
+#ifdef HAS_GRAIN
+            clod += (tile.g - 0.5) * 1.8;
+#endif
             vec3 soil = vec3(0.43, 0.34, 0.23) * clamp(lumS * 1.7, 0.55, 1.05) * (0.80 + 0.42 * clod);
             rgb = mix(rgb, soil, mud * 0.85);
             if (m_Wet > 0.0) {
@@ -495,6 +599,17 @@ void main() {
             float rag = cnoise(sp * 0.8 + 5.0) * 0.6 + cnoise(sp * 2.9) * 0.4;
             float damp = smoothstep(0.25, 0.75, by + (rag - 0.5) * 0.5) * fade * (1.0 - 0.6 * m_Snow);
             rgb = mix(rgb, mix(rgb, c.rgb, 0.7) * vec3(0.74, 0.76, 0.80), damp * 0.75);
+#ifdef HAS_GRAIN
+            // A strand of stones where the water has washed the earth away,
+            // wet at the brink; broad by a stream, a scatter on the sea sand.
+            if (close) {
+            float strand = smoothstep(0.30, 0.62, by + (rag - 0.5) * 0.7 + (shingle - 0.5) * 0.45) * fade * (1.0 - 0.75 * covered);
+            strand *= worldPos.y < 0.9 ? 0.45 * smoothstep(0.40, 0.62, cnoise(sp * 0.23 + 3.0)) : 0.85;
+            vec3 pebbles = mix(vec3(0.50, 0.47, 0.41), vec3(0.60, 0.53, 0.43), cnoise(sp * 5.1)) * (0.30 + 1.05 * shingle);
+            pebbles *= clamp(dot(c.rgb, vec3(0.30, 0.59, 0.11)) * 2.3, 0.55, 1.10) * (1.0 - 0.22 * by);
+            rgb = mix(rgb, pebbles, strand);
+            }
+#endif
             // Ice holds the water still.
             float sea = 1.0 - m_Snow;
 #ifdef HAS_FLOW

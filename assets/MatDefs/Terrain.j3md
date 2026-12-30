@@ -3,6 +3,11 @@ MaterialDef CnbTerrain {
     MaterialParameters {
         Texture2D ColorMap
         Color Color
+        // What the ground is made of: turf, earth, sand, rock; the rest litter.
+        Texture2D KindMap
+        // The grain of each kind, drawn on repeating tiles (render.GroundTiles).
+        Texture2D GrainMap
+        Texture2D LitterMap
         Float Time
         Float Snow
         Float Frost
@@ -35,6 +40,7 @@ MaterialDef CnbTerrain {
 
         Defines {
             HAS_COLOR : Color
+            HAS_GRAIN : GrainMap
             HAS_WEAR : WearMap
             HAS_FLOOD : FloodMap
             HAS_FLOW : FlowMap

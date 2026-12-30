@@ -48,6 +48,8 @@ public final class TerrainTexture {
         private final VillageMask mask;
         private final int size;
         private final byte[] out;
+        /** What the ground is made of, two texels to a unit: turf, trodden or tilled earth, sand, rock; the rest is litter. */
+        private final byte[] kinds;
         private final float span = BattleMap.span();
         private final float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
         private final float waterLine;
@@ -60,6 +62,7 @@ public final class TerrainTexture {
             this.mask = mask;
             this.size = size;
             this.out = new byte[size * size * 4];
+            this.kinds = new byte[(size / 2) * (size / 2) * 4];
             this.waterLine = map.waterLine();
             this.low = new Low(span);
             this.shadows = shadowsOf(map);
@@ -78,7 +81,8 @@ public final class TerrainTexture {
                 for (int tx = 0; tx < size; tx++) {
                     float x = (tx + 0.5f) / size * span;
                     float z = (ty + 0.5f) / size * span;
-                    texel(map, mask, low, shadows, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4);
+                    texel(map, mask, low, shadows, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4,
+                            kinds, (tx & ty & 1) == 1 ? ((ty >> 1) * (size / 2) + (tx >> 1)) * 4 : -1);
                 }
             });
             row = end;
@@ -96,6 +100,10 @@ public final class TerrainTexture {
 
         public byte[] result() {
             return out;
+        }
+
+        public byte[] kinds() {
+            return kinds;
         }
     }
 
@@ -228,7 +236,7 @@ public final class TerrainTexture {
     }
 
     private static void texel(BattleMap map, VillageMask mask, Low low, Shadows shadows, float x, float z, float waterLine,
-                              float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o) {
+                              float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o, byte[] kinds, int ko) {
         // Jittered lookup: borders between kinds of ground wander instead of
         // following the vertex grid.
         float jx = x + (fbm(x * 0.21f, z * 0.21f, 2) - 0.5f) * 2.4f;
@@ -270,6 +278,18 @@ public final class TerrainTexture {
         ny /= nl;
         nz /= nl;
         float slope = 1f - ny;
+        if (ko >= 0) {
+            float stony = Math.max(Math.min(1f, rocky * 0.9f + snow), smooth(0.30f, 0.58f, slope)) * (1f - sand);
+            float heath = smooth(0.03f, 0.5f, map.moorAt(x, z)) * (1f - stony);
+            float trodden = Math.max(mask.tilled(x, z), mask.track(x, z));
+            float rest = (1f - stony) * (1f - trodden);
+            // Under water it is sand, whatever it was before.
+            float bed = water ? 1f : sand;
+            kinds[ko] = to255((1f - bed) * rest * Math.max(0f, 1f - Math.max(forest * 0.85f, heath * 0.8f)));
+            kinds[ko + 1] = to255((1f - bed) * trodden * (1f - stony));
+            kinds[ko + 2] = to255(bed);
+            kinds[ko + 3] = to255((1f - bed) * stony);
+        }
 
         if (!water) {
             // Large soft patches, then fine grain - the two scales the eye
@@ -450,9 +470,7 @@ public final class TerrainTexture {
             c[2] = mix(c[2], 0.24f * rut, k);
         }
         if (paved > 0f) {
-            // Cobbles: a cell per stone, mortar where cells meet.
-            // Stones big enough to see: at four texels to a unit, smaller
-            // cobbles blurred into one grey disc.
+            // Paving: the wear of the square in patches as wide as a stride.
             float cx = x * 1.05f, cz = z * 1.05f;
             int ix = (int) Math.floor(cx), iz = (int) Math.floor(cz);
             float best = 9f, second = 9f;
@@ -474,7 +492,8 @@ public final class TerrainTexture {
             float edge = (float) (Math.sqrt(second) - Math.sqrt(best));
             float mortarK = 1f - smooth(0.06f, 0.16f, edge);
             float stone = hash(id, 3), warm = hash(id, 11);
-            float tone = (0.86f + 0.20f * stone) * (1f - 0.38f * mortarK);
+            // Only patches of tone: the stones themselves are laid over them, see GroundTiles.
+            float tone = (0.88f + 0.16f * stone) * (1f - 0.10f * mortarK);
             // Each stone its own shade: some grey, some sandy, a few dark.
             c[0] = mix(c[0], (0.56f + 0.08f * warm) * tone, paved);
             c[1] = mix(c[1], (0.53f + 0.04f * warm) * tone, paved);

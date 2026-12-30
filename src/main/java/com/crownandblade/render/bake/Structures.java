@@ -2877,24 +2877,75 @@ public final class Structures {
     public static void boulder(Raster r, int variant) {
         Structures s = new Structures(r, yaw(variant * 2 + 1));
         r.ink = 0.5;
-        Mat rock = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            double n = Math.sin(x * 11 + Math.sin(z * 9) * 2) * Math.sin(y * 15 + Math.sin(x * 7) * 2);
-            double f = Math.sin(x * 41 + z * 29) * Math.sin(y * 47 - x * 17);
-            double k = 0.80 + 0.12 * n + 0.07 * f;
-            double moss = Math.max(0, ny - 0.55) * (0.6 + 0.4 * n);
-            out[0] = (0.56 - moss * 0.16) * k;
-            out[1] = (0.55 + moss * 0.02) * k;
-            out[2] = (0.51 - moss * 0.18) * k;
-        });
-        double w = 0.9 + hash(variant * 7 + 1) * 0.4;
-        r.ellipsoid(s.w(0, 0.35, 0), s.wd(w, 0, 0), s.wd(0, 0.62 + hash(variant * 3 + 2) * 0.3, 0),
-                s.wd(0, 0, 0.75), rock);
+        double w = 0.9 + hash(variant * 7 + 1) * 0.4, h = 0.62 + hash(variant * 3 + 2) * 0.3;
+        s.crag(V.of(0, 0.33, 0), w * 1.04, h * 1.04, 0.80, LICHENED, variant * 5);
         if (variant % 2 == 1) {
             // A second, smaller stone shouldered against the first.
-            r.ellipsoid(s.w(0.85, 0.22, 0.4), s.wd(0.5, 0, 0), s.wd(0, 0.4, 0), s.wd(0, 0, 0.42), rock);
+            s.crag(V.of(0.85, 0.20, 0.4), 0.52, 0.42, 0.44, LICHENED, variant * 5 + 1);
         }
         if (variant >= 2) {
-            r.sphere(s.w(-0.9, 0.1, 0.5), 0.22, rock);
+            s.crag(V.of(-0.9, 0.09, 0.5), 0.25, 0.22, 0.23, LICHENED, variant * 5 + 2);
+        }
+        // Chips the frost has broken off it, grass where the mower's scythe cannot come.
+        for (int k = 0; k < 7; k++) {
+            double a = k * 0.9 + variant, d = 0.92 + 0.22 * hash(k, variant, 271);
+            s.crag(V.of(Math.cos(a) * w * d, 0.02, Math.sin(a) * 0.86 * d), 0.07 + 0.05 * hash(k, variant, 273), 0.06, 0.07, LICHENED, k + 40);
+        }
+        for (int k = 0; k < 46; k++) {
+            double a = k * 2 * Math.PI / 46, d = 0.94 + 0.12 * hash(k, variant, 275), high = 0.12 + 0.17 * hash(k, variant, 277);
+            V foot = V.of(Math.cos(a) * w * d, 0, Math.sin(a) * 0.80 * d);
+            r.capsule(s.w(foot), s.w(foot.add(V.of(Math.cos(a) * 0.07, high, Math.sin(a) * 0.07))), 0.013, 0.004, Mat.of(k % 3 == 0 ? 0x8CA452 : k % 3 == 1 ? 0x5E7E38 : 0x6E8E42));
+        }
+    }
+
+    /**
+     * A rock: a lump with flat sides split off it, each in a plane of its
+     * own, the edges between them a little worn; hx, hy and hz its half
+     * lengths.
+     */
+    private void crag(V c, double hx, double hy, double hz, Mat m, int salt) {
+        int planes = 15, around = 40, rows = 22;
+        V[] n = new V[planes];
+        double[] off = new double[planes];
+        for (int i = 0; i < planes; i++) {
+            double y = 1 - 2 * (i + 0.5) / planes + 0.10 * (hash(i, salt, 281) - 0.5), a = i * 2.39996 + 1.1 * hash(i, salt, 283) + salt;
+            double q = Math.sqrt(Math.max(0, 1 - y * y));
+            n[i] = V.of(q * Math.cos(a), y, q * Math.sin(a)).norm();
+            off[i] = 0.80 + 0.20 * hash(i, salt, 285);
+        }
+        V[][] p = new V[rows + 1][around + 1], face = new V[rows + 1][around + 1];
+        for (int j = 0; j <= rows; j++) {
+            double lat = Math.PI * j / rows - Math.PI / 2;
+            for (int i = 0; i <= around; i++) {
+                double a = 2 * Math.PI * (i % around) / around;
+                V d = V.of(Math.cos(lat) * Math.cos(a), Math.sin(lat), Math.cos(lat) * Math.sin(a));
+                double best = 1.0, next = 9;
+                int side = -1;
+                for (int k = 0; k < planes; k++) {
+                    double dot = d.dot(n[k]);
+                    if (dot > 0.05) {
+                        double at = off[k] / dot;
+                        if (at < best) {
+                            next = best;
+                            best = at;
+                            side = k;
+                        } else if (at < next) {
+                            next = at;
+                        }
+                    }
+                }
+                double worn = 0.035 * Math.max(0, 1 - (next - best) / 0.10), rough = 0.022 * (noise(d.x * 6 + salt, d.y * 6, d.z * 6) - 0.5);
+                double k = best - worn + rough;
+                p[j][i] = V.of(c.x + d.x * k * hx, c.y + d.y * k * hy, c.z + d.z * k * hz);
+                V out = side < 0 ? d : n[side].mul(0.86).add(d, 0.14);
+                face[j][i] = wd(out.x / hx, out.y / hy, out.z / hz).norm();
+            }
+        }
+        for (int j = 0; j < rows; j++) {
+            for (int i = 0; i < around; i++) {
+                r.triangle(w(p[j][i]), w(p[j][i + 1]), w(p[j + 1][i + 1]), face[j][i], face[j][i + 1], face[j + 1][i + 1], m);
+                r.triangle(w(p[j][i]), w(p[j + 1][i + 1]), w(p[j + 1][i]), face[j][i], face[j + 1][i + 1], face[j + 1][i], m);
+            }
         }
     }
 
@@ -2905,29 +2956,51 @@ public final class Structures {
     public static void mine(Raster r) {
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
-        // Raw rock, mottled and lichened - not the dressed stone of a wall.
-        Mat rock = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            double n = Math.sin(x * 13 + Math.sin(z * 11) * 2) * Math.sin(y * 17 + Math.sin(x * 9) * 2);
-            double f = Math.sin(x * 47 + z * 31) * Math.sin(y * 53 - x * 19);
-            double k = 0.82 + 0.12 * n + 0.06 * f;
-            double moss = Math.max(0, ny - 0.6) * (0.5 + 0.5 * n);
-            out[0] = (0.50 - moss * 0.12) * k;
-            out[1] = (0.48 + moss * 0.05) * k;
-            out[2] = (0.45 - moss * 0.12) * k;
-        });
         // The outcrop: a few great boulders shouldered together.
         double[][] stones = {{0, 0.55, -0.35, 1.05}, {-0.9, 0.38, -0.1, 0.72}, {0.95, 0.4, -0.2, 0.75},
             {0.35, 0.95, -0.7, 0.8}, {-0.45, 0.85, -0.75, 0.7}};
-        for (double[] b : stones) {
-            r.ellipsoid(s.w(b[0], b[1], b[2]), s.wd(b[3], 0, 0), s.wd(0, b[3] * 0.72, 0),
-                    s.wd(0, 0, b[3] * 0.9), rock);
+        for (int i = 0; i < stones.length; i++) {
+            double[] b = stones[i];
+            s.crag(V.of(b[0], b[1], b[2]), b[3] * 1.03, b[3] * 0.76, b[3] * 0.94, LICHENED, 60 + i);
         }
-        // The adit: a dark mouth under a timber frame.
+        for (int i = 0; i < 9; i++) {
+            double a = 0.3 + i * 0.75, d = 1.30 + 0.35 * hash(i, 1, 291);
+            s.crag(V.of(Math.cos(a) * d, 0.03, Math.sin(a) * d * 0.72 - 0.1), 0.10 + 0.09 * hash(i, 2, 291), 0.10, 0.11, LICHENED, 70 + i);
+        }
+        // The adit: a dark mouth under squared timbers, a second frame seen further in, lagging boards over it.
         s.quad(V.of(-0.36, 0.0, 0.62), V.of(0.36, 0.0, 0.62), V.of(0.36, 0.78, 0.55), V.of(-0.36, 0.78, 0.55), DARK);
         for (int e = -1; e <= 1; e += 2) {
-            r.capsule(s.w(e * 0.42, 0.0, 0.66), s.w(e * 0.42, 0.88, 0.62), 0.065, BEAM);
+            s.box(e * 0.42, 0.44, 0.68, 0.062, 0.44, 0.062, BEAM);
+            s.box(e * 0.29, 0.38, 0.635, 0.030, 0.36, 0.016, BEAM.shade(0.62));
+            r.capsule(s.w(e * 0.40, 0.62, 0.74), s.w(e * 0.18, 0.84, 0.74), 0.032, BEAM);
+            r.sphere(s.w(e * 0.42, 0.90, 0.76), 0.022, IRONWORK);
         }
-        r.capsule(s.w(-0.55, 0.88, 0.63), s.w(0.55, 0.88, 0.63), 0.07, BEAM);
+        s.box(0, 0.72, 0.635, 0.30, 0.030, 0.016, BEAM.shade(0.62));
+        s.box(0, 0.91, 0.69, 0.58, 0.068, 0.070, BEAM);
+        for (int i = 0; i < 6; i++) {
+            s.box(-0.44 + i * 0.176, 1.00, 0.60 + 0.02 * hash(i, 1, 293), 0.080, 0.022, 0.20, Mat.of(0x7A5836).as(Mat.Grain.TIMBER).shade(0.84 + 0.30 * hash(i, 2, 293)));
+        }
+        // Rails of wood out of it, a tub of ore on them, a lantern on the post.
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(s.w(e * 0.17, 0.045, 0.60), s.w(e * 0.17, 0.045, 1.72), 0.020, POLE);
+        }
+        for (int i = 0; i < 6; i++) {
+            s.box(0, 0.018, 0.78 + i * 0.18, 0.27, 0.016, 0.034, BEAM);
+        }
+        s.box(0, 0.26, 1.36, 0.20, 0.13, 0.25, planks(0x7E5A36, 0.10));
+        s.box(0, 0.392, 1.36, 0.17, 0.004, 0.22, DARK);
+        for (int k = -1; k <= 1; k += 2) {
+            s.box(0, 0.26 + k * 0.09, 1.36, 0.210, 0.015, 0.260, IRONWORK);
+            for (int e = -1; e <= 1; e += 2) {
+                r.ellipsoid(s.w(e * 0.19, 0.095, 1.36 + k * 0.15), s.wd(0.022, 0, 0), s.wd(0, 0.068, 0), s.wd(0, 0, 0.068), IRONWORK);
+            }
+        }
+        for (int i = 0; i < 26; i++) {
+            double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 26);
+            s.crag(V.of(0.14 * q * Math.cos(a), 0.44 - 0.05 * q * q, 1.36 + 0.19 * q * Math.sin(a)), 0.045, 0.040, 0.045, Mat.of(i % 3 == 0 ? 0x8E4A2E : i % 3 == 1 ? 0x6E3A28 : 0x5E504A), i % 9);
+        }
+        s.box(0.545, 0.66, 0.77, 0.030, 0.045, 0.030, Mat.of(0xFFD070).glowing());
+        s.box(0.545, 0.715, 0.77, 0.038, 0.012, 0.038, IRONWORK);
         // Spoil heap of ore, and a pick left against it.
         Mat ore = Mat.paint((x, y, z, nx, ny, nz, out) -> {
             double k = 0.75 + 0.35 * Math.sin(x * 41 + Math.sin(z * 37) * 3) * Math.sin(y * 33);
@@ -2935,9 +3008,10 @@ public final class Structures {
             out[1] = 0.26 * k;
             out[2] = 0.16 * k;
         });
-        for (int i = 0; i < 6; i++) {
-            double a = i * 1.1;
-            r.sphere(s.w(1.05 + Math.cos(a) * 0.25, 0.12 + (i % 3) * 0.05, 0.75 + Math.sin(a) * 0.2), 0.16, ore);
+        for (int i = 0; i < 60; i++) {
+            double a = i * 2.39996, q = Math.sqrt((i + 0.5) / 60);
+            double k = 0.055 + 0.045 * hash(i, 1, 295);
+            s.crag(V.of(1.08 + 0.42 * q * Math.cos(a), 0.30 * (1 - q * q) + 0.02, 0.78 + 0.34 * q * Math.sin(a)), k, k * 0.85, k, ore, i % 9);
         }
         r.capsule(s.w(0.75, 0.05, 0.95), s.w(0.95, 0.65, 0.85), 0.03, POLE);
         r.capsule(s.w(0.82, 0.62, 0.86), s.w(1.08, 0.66, 0.86), 0.025, Mat.metal(0x7C828C));

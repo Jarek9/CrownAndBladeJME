@@ -58,17 +58,21 @@ public final class TerrainMesh {
 
     // ------------------------------------------------------- playable region
     public static Geometry build(AssetManager assets, BattleMap map, VillageMask mask) {
-        int size = (int) BattleMap.span() * TerrainTexture.DENSITY;
-        return build(assets, map, TerrainTexture.paint(map, mask, size), size);
+        TerrainTexture.Painter painter = painter(map, mask);
+        painter.paint(painter.size());
+        return build(assets, map, painter);
     }
 
     /** The painter for the ground's texture, to be run band by band before {@link #build}. */
     public static TerrainTexture.Painter painter(BattleMap map, VillageMask mask) {
+        GroundTiles.prepare();
         return new TerrainTexture.Painter(map, mask, (int) BattleMap.span() * TerrainTexture.DENSITY);
     }
 
     /** The ground with its texture already painted. */
-    public static Geometry build(AssetManager assets, BattleMap map, byte[] rgba, int size) {
+    public static Geometry build(AssetManager assets, BattleMap map, TerrainTexture.Painter painted) {
+        byte[] rgba = painted.result();
+        int size = painted.size();
         int n = BattleMap.VERTS;
         float span = BattleMap.span();
         float[] pos = new float[n * n * 3];
@@ -110,6 +114,15 @@ public final class TerrainMesh {
 
         Material mat = new Material(assets, "MatDefs/Terrain.j3md");
         mat.setTexture("ColorMap", texture);
+        Texture2D kinds = new Texture2D(new Image(Image.Format.RGBA8, size / 2, size / 2,
+                BufferUtils.createByteBuffer(painted.kinds()), ColorSpace.Linear));
+        kinds.setMinFilter(Texture.MinFilter.Trilinear);
+        kinds.setMagFilter(Texture.MagFilter.Bilinear);
+        kinds.setWrap(Texture.WrapMode.EdgeClamp);
+        mat.setTexture("KindMap", kinds);
+        Texture2D[] grain = GroundTiles.textures();
+        mat.setTexture("GrainMap", grain[0]);
+        mat.setTexture("LitterMap", grain[1]);
         mat.setColor("Color", ColorRGBA.White);
         mat.setFloat("Time", 0f);
         mat.setFloat("Snow", 0f);

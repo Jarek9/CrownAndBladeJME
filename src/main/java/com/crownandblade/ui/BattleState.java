@@ -880,7 +880,7 @@ public class BattleState extends BaseAppState {
 
     /** The ground: its mesh, its wear, its floods and streams. */
     private void loadTerrain(Application app) {
-        terrain = TerrainMesh.build(app.getAssetManager(), map, groundPainter.result(), groundPainter.size());
+        terrain = TerrainMesh.build(app.getAssetManager(), map, groundPainter);
         groundPainter = null;
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());

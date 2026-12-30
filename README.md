@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update171** (2026-12-29)
+Ostatnia aktualizacja: **update172** (2026-12-30)
 
 ---
 
@@ -455,6 +455,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Teren (update172)**
+
+- **Faktura gruntu** (`render/GroundTiles`): osiem rodzajów podłoża rysowanych raz przy wczytywaniu, w tle, na powtarzalnym kaflu 20×20 jednostek (2048×2048, około 100 pikseli na jednostkę): trawa ze źdźbłami i chwastami, ziemia z grudami i kamykami, piasek z falami i muszlami, popękana skała, bruk, ściółka z liśćmi i gałązkami, odcień liści, kwiaty. Shader nakłada je na malowaną mapę, więc kolory krajobrazu zostają te same.
+- **Mapa podłoża** (`TerrainTexture.Painter.kinds`, `KindMap`): mówi shaderowi, gdzie jest trawa, ziemia, piasek i skała; reszta to ściółka.
+- **Przejścia**: tam, gdzie spotykają się dwa podłoża, widać to, które w danym miejscu wystaje wyżej. Trawa wchodzi źdźbłami na ścieżkę i rośnie w spoinach bruku.
+- **Brzegi**: linia wody ma ostrą krawędź, przy rzekach i jeziorach leżą otoczaki, a dno widać przez płytką wodę.
+- **Urwiska**: płyty i spękania ułożone wzdłuż ściany, mech na półkach.
+- **Śnieg**: cienka pokrywa leży między źdźbłami, a gruba ma zwianą skorupę.
+- **Głazy i kopalnia** (`Structures.crag`, `boulder`, `mine`): łupane skały z płaskimi ścianami, porostami i mchem; kopalnia ma obudowę z belek, tory i wózek z rudą.
+- Przy oddaleniu powyżej 170 faktura nie jest czytana. Dodatkowa pamięć karty około 50 MB.
 
 **Domy rzemiosł, obóz, mury i wozy (update171)**
 
@@ -956,7 +967,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update168 | Budynki prawie dwa razy gęstsze, nowe powierzchnie, szkielety, okna, dachy i drobiazgi przy ścianach. |
 | update169 | Koń z mięśniami, grzywą i rzędem, sierść i pióra, dokładniejsze zwierzęta hodowlane i dzikie. |
 | update170 | Drzewa z osobnych liści w sześciu gatunkach, kora, konary i podszyt, dokładniejsze zboże, rzepa i len. |
-| **update171** | Dokładne domy rzemiosł, namioty, palisada i brama, wozy, studnia, pomnik, kramy, młyn, kamienny krąg i fort. |
+| update171 | Dokładne domy rzemiosł, namioty, palisada i brama, wozy, studnia, pomnik, kramy, młyn, kamienny krąg i fort. |
+| **update172** | Szczegółowy teren: źdźbła, kamyki, bruk, ściółka, skały i otoczaki na brzegach; głazy i kopalnia od nowa. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1068,8 +1080,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Teren**: trawa, ścieżki, skały i brzegi w tej samej ostrości co reszta.
-2. **Czas wypiekania**: szybsze pierwsze uruchomienie.
+1. **Czas wypiekania**: szybsze pierwsze uruchomienie.
 
 ---
 
