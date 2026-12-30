@@ -23,6 +23,9 @@ MaterialDef CnbSprite {
         // Fires near by: xyz, and reach in eighths plus strength as the fraction.
         Vector4Array Fires
         Int FireCount : 0
+        // Where someone goes through the corn: x, z, how far it is pushed aside 0..1 (render.Parting).
+        Vector4Array Press
+        Int PressCount : 0
     }
 
     Technique {

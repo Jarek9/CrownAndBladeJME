@@ -53,6 +53,27 @@ public final class FrameBatch {
 
     /** Plants: the tops of the quads bend with the wind. */
     private final boolean sway;
+    /** The materials of everything that bends, for Parting; those of a battle that is over drop out by themselves. */
+    private static final java.util.Set<com.jme3.material.Material> BENDING =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** Where the corn and the bushes are being pushed aside just now. */
+    static void press(com.jme3.math.Vector4f[] at, int many) {
+        for (com.jme3.material.Material m : BENDING) {
+            m.setParam("Press", com.jme3.shader.VarType.Vector4Array, at);
+            m.setInt("PressCount", many);
+        }
+    }
+
+    /** Of these, how many ask to bend like corn: all, or none. */
+    private float limp;
+
+    /** What is in it is all stalk, and bends far lower than a tree. */
+    public FrameBatch limp() {
+        limp = 10f;
+        return this;
+    }
+
     private float[] scratchBend = new float[0];
     /** Each corner from the anchor across and up the screen, the foot and the reach of the shadow. */
     private float[] scratchFall = new float[0];
@@ -322,7 +343,7 @@ public final class FrameBatch {
                 if (sway) {
                     // How far each corner stands above the foot, and a phase
                     // of its own for every plant so a wood does not wave in step.
-                    float phase = (float) ((ax * 12.9898 + az * 78.233) % 1.0);
+                    float phase = (float) ((ax * 12.9898 + az * 78.233) % 1.0) + limp;
                     float lo = Math.max(0f, bt) * upright, hi = Math.max(0f, tp) * upright;
                     bs[bi] = lo;
                     bs[bi + 1] = phase;
@@ -349,6 +370,9 @@ public final class FrameBatch {
             if (geoms[p] == null) {
                 geoms[p] = new Geometry(name + (shade ? "-shadow-" : "-body-") + p, new Quads());
                 geoms[p].setMaterial(sway ? sprites.swayMaterial(assets, p, shade) : sprites.material(assets, p, shade));
+                if (sway) {
+                    BENDING.add(geoms[p].getMaterial());
+                }
                 if (shade) {
                     geoms[p].setQueueBucket(RenderQueue.Bucket.Transparent);
                 }

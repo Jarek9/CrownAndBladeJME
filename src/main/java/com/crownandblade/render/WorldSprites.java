@@ -75,6 +75,8 @@ public final class WorldSprites {
 
     private final Sprites sprites;
     private final FrameBatch batch;
+    /** What bends in the wind: corn low and all together, fruit trees like any other. */
+    private final FrameBatch corn, fruitTrees;
     private final java.util.List<float[]> souls = new java.util.ArrayList<>();
 
     /** Releases a soul from where someone fell; it rises on real time. */
@@ -89,6 +91,8 @@ public final class WorldSprites {
     public WorldSprites(Sprites sprites, AssetManager assets, Node parent) {
         this.sprites = sprites;
         this.batch = new FrameBatch(sprites, assets, parent, "world-sprites");
+        this.corn = new FrameBatch(sprites, assets, parent, "corn-sprites", true).limp();
+        this.fruitTrees = new FrameBatch(sprites, assets, parent, "orchard-sprites", true);
     }
 
     public void detach() {
@@ -878,6 +882,8 @@ public final class WorldSprites {
         lastRealTime = realTime;
         airs();
         batch.clear();
+        corn.clear();
+        fruitTrees.clear();
         torchesLit = 0;
         greenLit = false;
         if (smoke != null) {
@@ -1165,6 +1171,8 @@ public final class WorldSprites {
             }
         }
         batch.flush();
+        corn.flush();
+        fruitTrees.flush();
         if (smoke != null) {
             smoke.end();
         }
@@ -1191,8 +1199,8 @@ public final class WorldSprites {
         }
         for (float[] t : s.orchard) {
             if (seen(t[0], t[1], 4f)) {
-                batch.add(sprites.fruit(state, (int) t[2]), t[0], map.elevationAt(t[0], t[1]), t[1], 1f,
-                        Sprites.SCENERY, LIFT_SMALL);
+                fruitTrees.add(sprites.fruit(state, (int) t[2]), t[0], map.elevationAt(t[0], t[1]), t[1], 1f,
+                        ColorRGBA.White, LIFT_SMALL);
             }
         }
     }
@@ -1225,7 +1233,7 @@ public final class WorldSprites {
                         continue;
                     }
                     Frame fr = sprites.crop(kind, f.growth, f.variant + r + c);
-                    batch.add(fr, wx, map.elevationAt(wx, wz), wz, 1f, ColorRGBA.White, 0.6f);
+                    corn.add(fr, wx, map.elevationAt(wx, wz), wz, 1f, ColorRGBA.White, 0.6f);
                 }
             }
         }

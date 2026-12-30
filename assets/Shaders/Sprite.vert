@@ -42,12 +42,17 @@ varying vec4 firelight;
 
 #ifdef SWAY
 // Plants: x is how high the corner stands above the foot, y a phase of the
-// plant's own.
+// plant's own, and ten more for corn, which is all stalk and bends like it.
 attribute vec2 inTexCoord2;
 uniform float m_Time;
 uniform float m_Wind;
 uniform vec2 m_Gusts;
 uniform float m_Across;
+// Must be Parting.MOST long.
+uniform vec4 m_Press[24];
+uniform int m_PressCount;
+// x: height over the foot; y: the plant's phase; z: the gust over it.
+varying vec3 leafy;
 #import "Shaders/Clouds.glsllib"
 #endif
 
@@ -59,14 +64,47 @@ void main() {
     // The wind leans the top of every plant over the way it blows, farther
     // as a gust goes by, and each one shakes in it at its own pace.
     float h = inTexCoord2.x;
-    float ph = inTexCoord2.y * 6.2832;
+    bool corn = inTexCoord2.y > 5.0;
+    float own = corn ? inTexCoord2.y - 10.0 : inTexCoord2.y;
+    float ph = own * 6.2832;
     float gust = gustAt(p.xz, m_Gusts);
-    float shake = sin(m_Time * (1.3 + 0.4 * inTexCoord2.y) + ph) * 0.55
-                + sin(m_Time * (3.1 + 0.9 * inTexCoord2.y) + ph * 2.0) * 0.18 * gust;
-    float bend = m_Across * (0.15 + 0.95 * gust) + shake * (0.40 + 0.60 * gust);
+    leafy = vec3(h, own, gust);
+    float shake = sin(m_Time * (1.3 + 0.4 * own) + ph) * 0.55
+                + sin(m_Time * (3.1 + 0.9 * own) + ph * 2.0) * 0.18 * gust;
     float amount = m_Wind * 0.06 * pow(h, 1.4);
+    if (corn) {
+        // Neighbours bend together: waves run over the field with the wind.
+        float run = dot(p.xz - m_Gusts * 0.55, vec2(0.92, -0.39));
+        shake = sin(run * 0.95 + own * 1.1) * 0.75 + sin(run * 2.3 + p.z * 0.6 + own * 2.0) * 0.30;
+        amount = (0.05 + 0.24 * m_Wind) * h;
+    }
+    float bend = m_Across * (0.15 + 0.95 * gust) + shake * (0.40 + 0.60 * gust);
     p.x += 0.7071 * bend * amount;
     p.z -= 0.7071 * bend * amount;
+    if (corn) {
+        // Bent over it is lower.
+        p.y -= abs(bend) * amount * 0.35;
+    }
+    if (m_PressCount > 0 && h > 0.05 && h < 2.4) {
+        // Pushed aside, and a little down, by whoever goes through it. The
+        // foot of the plant, from this corner of its picture.
+        vec2 foot = p.xz + vec2(0.4461 * h - 0.33);
+        float aside = 0.0, down = 0.0;
+        for (int i = 0; i < 24; i++) {
+            if (i >= m_PressCount) {
+                break;
+            }
+            vec2 d = foot - m_Press[i].xy;
+            float far = length(d);
+            float k = (1.0 - smoothstep(0.35, 1.45, far)) * m_Press[i].z;
+            float way = dot(d, vec2(0.7071, -0.7071)) / max(far, 0.25);
+            aside += way * k;
+            down = max(down, k);
+        }
+        aside = clamp(aside, -1.0, 1.0) * h * (corn ? 0.55 : 0.22);
+        down *= h * (corn ? 0.34 : 0.10);
+        p += vec3(0.7071, 0.0, -0.7071) * aside - vec3(-0.4461, 0.7759, -0.4461) * down;
+    }
 #endif
 #ifdef SHADOW_PASS
     vec2 moved = fallen(inTexCoord3) - inTexCoord3.xy;

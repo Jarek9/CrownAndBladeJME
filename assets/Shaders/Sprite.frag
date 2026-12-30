@@ -27,6 +27,10 @@ uniform float m_Blaze;
 #ifndef SHADOW_PASS
 varying vec4 firelight;
 #endif
+#ifdef SWAY
+uniform float m_Wind;
+varying vec3 leafy;
+#endif
 
 #import "Shaders/Clouds.glsllib"
 
@@ -37,7 +41,25 @@ varying vec4 firelight;
 #define SHARPEN_BIAS -0.65
 
 void main() {
-    vec4 aux = texture2D(m_AuxMap, texCoord, SHARPEN_BIAS);
+    vec2 uv = texCoord;
+#ifdef SWAY
+#ifndef SHADOW_PASS
+    // Inside a plant that bends as one, every bough moves by itself, and the
+    // leaves on it tremble. The picture is read a texel or three aside, never
+    // past the clear margin of its frame; far off it would not show.
+    float fine = 1.0 - smoothstep(1.5, 3.0, length(fwidth(texCoord) / m_Texel));
+    if (fine > 0.0) {
+        vec2 q = texCoord / m_Texel / 64.0;
+        float t = m_Time, high = smoothstep(0.12, 0.90, leafy.x);
+        float stir = 0.35 + (0.9 + 1.5 * leafy.z) * m_Wind;
+        vec2 bough = vec2(cnoise(q * 1.9 + vec2(t * 0.75, leafy.y * 37.0)), cnoise(q * 1.9 + vec2(leafy.y * 53.0 + 9.0, t * 0.62))) - 0.5;
+        vec2 leaf = vec2(cnoise(q * 8.5 + vec2(t * 2.3, 3.0)), cnoise(q * 8.5 + vec2(11.0, -t * 2.6))) - 0.5;
+        vec2 aside = (bough * vec2(4.6, 3.2) + leaf * 2.0) * stir * high * fine;
+        uv += clamp(aside, vec2(-4.0), vec2(4.0)) * m_Texel;
+    }
+#endif
+#endif
+    vec4 aux = texture2D(m_AuxMap, uv, SHARPEN_BIAS);
     // Alpha carries three things: 0..1 fades the figure, the part past one
     // is a hit flash, and three or more asks for a rim round it.
     float a = teamColour.a;
@@ -53,7 +75,7 @@ void main() {
     }
     gl_FragColor = vec4(0.0, 0.0, 0.0, s);
 #else
-    vec4 c = texture2D(m_ColorMap, texCoord, SHARPEN_BIAS);
+    vec4 c = texture2D(m_ColorMap, uv, SHARPEN_BIAS);
     // Cut-out rather than blended, so sprites need no sorting against the
     // rest of the scene. Fading is a screen-door dither for the same reason.
     float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);

@@ -183,6 +183,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Ripples ripples;
     private com.crownandblade.render.Storm storm;
     private com.crownandblade.render.Bolt bolt;
+    private final com.crownandblade.render.Parting parting = new com.crownandblade.render.Parting();
     private com.crownandblade.render.Splashes splashes;
     private float arrowCooldown;
     private Node worldNode;
@@ -1710,6 +1711,10 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setVector2("Air", wind.air());
         terrain.getMaterial().setVector2("Gusts", wind.gusts());
         sprites.setAir(wind);
+        if (!clock.isPaused()) {
+            parting.update(tpf, settlements, regionState.bands, focus.x, focus.z, zoom);
+        }
+        parting.apply();
         hourOfLight(clock.isPaused() ? 0f : tpf);
         // Fair-weather cumulus throw patches of shade that sail over the
         // land; under rain or snow the sky is one grey lid and they go.

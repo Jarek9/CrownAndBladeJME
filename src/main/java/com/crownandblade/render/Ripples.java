@@ -20,7 +20,8 @@ import java.util.Random;
  * What moves on the water leaves its mark on it.
  *
  * Rings run out from a leaping fish, an angler's float, a man wading a ford
- * and a boat riding at rest; a boat under oars draws foam behind it. Each is
+ * and a boat riding at rest; a boat under oars draws foam behind it, and
+ * whatever moves through the water pushes a wake before it. Each is
  * a flat quad on the surface that swells and fades, its waves drawn by the
  * shader (Shaders/Ripple.frag).
  */
@@ -30,7 +31,17 @@ public final class Ripples {
     private static final float[] QX = {-1, 1, 1, -1, 1, -1}, QZ = {-1, -1, 1, -1, 1, 1};
     /** Toward the camera, so a sloping bed does not cut the ring. */
     private static final float VX = 0.5487f, VY = 0.6310f, VZ = 0.5487f, LIFT = 0.5f;
-    private static final float RING = 0f, FOAM = 1f;
+    private static final float RING = 0f, FOAM = 1f, WAKE = 2f;
+    private static final int MOST_WAKES = 110;
+
+    /** The water someone pushes along: it swells as he gets under way and dies down when he stops. */
+    private static final class Wake {
+        float x, z, wayX = 1f, wayZ, much, gone, narrow = 1f;
+        boolean boat, now;
+        float seed;
+    }
+
+    private final java.util.Map<Unit, Wake> wakes = new java.util.IdentityHashMap<>();
 
     private final float[] px = new float[MAX], py = new float[MAX], pz = new float[MAX];
     private final float[] age = new float[MAX], life = new float[MAX];
@@ -47,9 +58,9 @@ public final class Ripples {
 
     public Ripples(AssetManager assets, BattleMap map) {
         this.map = map;
-        pos = BufferUtils.createFloatBuffer(MAX * 6 * 3);
-        tex = BufferUtils.createFloatBuffer(MAX * 6 * 4);
-        col = BufferUtils.createFloatBuffer(MAX * 6 * 4);
+        pos = BufferUtils.createFloatBuffer((MAX + MOST_WAKES) * 6 * 3);
+        tex = BufferUtils.createFloatBuffer((MAX + MOST_WAKES) * 6 * 4);
+        col = BufferUtils.createFloatBuffer((MAX + MOST_WAKES) * 6 * 4);
         Mesh mesh = new Mesh();
         mesh.setBuffer(VertexBuffer.Type.Position, 3, pos);
         mesh.setBuffer(VertexBuffer.Type.TexCoord, 4, tex);
@@ -118,9 +129,59 @@ public final class Ripples {
                 seed[i] = seed[count];
             }
         }
-        if (count > 0 || !drawnEmpty) {
+        for (java.util.Iterator<Wake> i = wakes.values().iterator(); i.hasNext(); ) {
+            Wake w = i.next();
+            w.much += w.now ? (1f - w.much) * Math.min(1f, tpf * 2.2f) : -tpf * 0.9f;
+            // While the game stands still so does the water.
+            w.now = paused && w.now;
+            if (w.much <= 0f) {
+                i.remove();
+            }
+        }
+        if (count + wakes.size() > 0 || !drawnEmpty) {
             rebuild();
-            drawnEmpty = count == 0;
+            drawnEmpty = count + wakes.size() == 0;
+        }
+    }
+
+    private void push(Unit u, boolean boat, float fx, float fz) {
+        Wake w = wakes.get(u);
+        if (w == null) {
+            if (wakes.size() >= MOST_WAKES) {
+                return;
+            }
+            w = new Wake();
+            w.x = u.x;
+            w.z = u.z;
+            w.wayX = fx;
+            w.wayZ = fz;
+            w.much = 0.01f;
+            w.seed = rng.nextFloat();
+            wakes.put(u, w);
+        }
+        w.now = true;
+        w.boat = boat;
+        float dx = u.x - w.x, dz = u.z - w.z, far = (float) Math.sqrt(dx * dx + dz * dz);
+        if (far > 3f) {
+            // Put elsewhere, not gone there.
+            w.much = 0.01f;
+        } else if (far > 1e-4f) {
+            // Turns after the course really made, not in eighths of a circle.
+            float k = Math.min(1f, far * 1.6f);
+            w.wayX += (dx / far - w.wayX) * k;
+            w.wayZ += (dz / far - w.wayZ) * k;
+            float len = Math.max(1e-3f, (float) Math.sqrt(w.wayX * w.wayX + w.wayZ * w.wayZ));
+            w.wayX /= len;
+            w.wayZ /= len;
+            w.gone = (w.gone + far * 0.8f) % 500f;
+        }
+        w.x = u.x;
+        w.z = u.z;
+        if (boat) {
+            // In a narrow stream the arms are cut short at the banks.
+            float bx = u.x - w.wayX * 2.4f, bz = u.z - w.wayZ * 2.4f, side = 1.7f;
+            boolean room = SettlementMesh.afloat(map, bx - w.wayZ * side, bz + w.wayX * side) && SettlementMesh.afloat(map, bx + w.wayZ * side, bz - w.wayX * side);
+            w.narrow += ((room ? 1f : 0.45f) - w.narrow) * 0.08f;
         }
     }
 
@@ -134,6 +195,7 @@ public final class Ripples {
         float fx = c + s, fz = c - s;
         if (boat && SettlementMesh.afloat(map, u.x, u.z)) {
             if (moving) {
+                push(u, true, fx, fz);
                 if (rng.nextFloat() < tpf * 7f) {
                     // Foam off the stern, a little to one side or the other.
                     float off = (rng.nextFloat() - 0.5f) * 0.7f;
@@ -154,7 +216,11 @@ public final class Ripples {
             } else if (u.act == Unit.Act.WORK && rng.nextFloat() < tpf * 0.5f) {
                 add(RING, u.x + fx * 2.1f, u.z + fz * 2.1f, 0.05f, 0.6f, 1.2f, 0.55f);
             }
-        } else if (moving && wading(u.x, u.z) && rng.nextFloat() < tpf * 3.2f) {
+        } else if (moving && wading(u.x, u.z)) {
+            push(u, false, fx, fz);
+            if (rng.nextFloat() >= tpf * 3.2f) {
+                return;
+            }
             add(RING, u.x, u.z, 0.15f, 0.95f, 0.9f, 0.6f);
             if (rng.nextFloat() < 0.4f) {
                 add(FOAM, u.x - fx * 0.3f, u.z - fz * 0.3f, 0.12f, 0.4f, 0.6f, 0.5f);
@@ -175,6 +241,10 @@ public final class Ripples {
 
     public int count() {
         return count;
+    }
+
+    public int wakes() {
+        return wakes.size();
     }
 
     private void add(float what, float x, float z, float start, float end, float seconds, float strength) {
@@ -198,7 +268,19 @@ public final class Ripples {
         pos.clear();
         tex.clear();
         col.clear();
-        for (int i = 0; i < Math.max(1, count); i++) {
+        for (Wake w : wakes.values()) {
+            // From a little before the bow to well behind the stern.
+            float along = w.boat ? 3.6f : 0.75f, across = w.boat ? 2.3f * w.narrow : 0.55f, back = along - (w.boat ? 1.35f : 0.30f);
+            float cx = w.x - w.wayX * back + VX * LIFT, cz = w.z - w.wayZ * back + VZ * LIFT;
+            float y = SettlementMesh.surface(map, w.x, w.z) + 0.04f + VY * LIFT, much = w.much * (w.boat ? 0.85f : 0.70f);
+            for (int c = 0; c < 6; c++) {
+                float a = QX[c] * along, b = QZ[c] * across;
+                pos.put(cx + w.wayX * a - w.wayZ * b).put(y).put(cz + w.wayZ * a + w.wayX * b);
+                tex.put(QX[c]).put(QZ[c]).put(w.seed).put(w.gone);
+                col.put(much).put(WAKE).put(along).put(0f);
+            }
+        }
+        for (int i = 0; i < (count == 0 && wakes.isEmpty() ? 1 : count); i++) {
             boolean none = count == 0;
             float t = none ? 1f : age[i] / life[i];
             // A ring slows as it spreads.

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update183** (2026-12-30)
+Ostatnia aktualizacja: **update184** (2026-12-30)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Ruch roślin i wody (update184)**
+
+- **Zboże i sady** (`FrameBatch.limp`, `Sprite.vert`): dotąd stały nieruchomo. Teraz przez pole biegną fale zgodne z wiatrem i podmuchami, a drzewa owocowe kołyszą się jak pozostałe.
+- **Gałęzie i liście** (`Sprite.frag`): z bliska każdy konar rusza się osobno, a liście drżą, mocniej w podmuchu. Wcześniej drzewo kołysało się tylko jako całość.
+- **Rozchylanie** (`render/Parting.java`): zboże i krzaki ustępują przed idącym i podnoszą się za nim w ok. 1,7 s. Działa w 24 miejscach naraz, z pierwszeństwem dla pól.
+- **Kilwater** (`Ripples.Wake`, `Ripple.frag`): za płynącą łodzią i brodzącym ciągną się dwa ramiona fali, poprzeczne fale i spieniona woda. Fala narasta po ruszeniu i zanika po zatrzymaniu, a w wąskim nurcie jest węższa.
+- To tylko wygląd. `Sprites.java` i klasy z `bake` są bez zmian, więc sprite'y nie są przeliczane.
 
 **Pobojowisko i ślady (update183)**
 
@@ -1077,7 +1085,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update180 | Teren z bliska: kępy trawy, koniczyna, piarg i błoto, dwa razy gęściej malowane podłoże, fale i piana na wodzie. |
 | update181 | Efekty z bliska: włókna i odrywające się języki ognia, popiół, zwoje dymu, iskry z błyskiem i odbiciem, kurz w kolorze podłoża. |
 | update182 | Pogoda z bliska: zasłony deszczu, rozbryzgi kropel, płatki śniegu z kształtem, widoczne pioruny, smugi mgły nad wodą. |
-| **update183** | Pobojowisko i ślady: odciski w błocie i piasku, osmalona ziemia z żarem i popiołem, odłamki z kształtem i cieniem. |
+| update183 | Pobojowisko i ślady: odciski w błocie i piasku, osmalona ziemia z żarem i popiołem, odłamki z kształtem i cieniem. |
+| **update184** | Falujące zboże, ruch gałęzi i liści, rośliny rozchylane przez idących, kilwater za łodziami i brodzącymi. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1189,7 +1198,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Ruch roślin i wody**: gałęzie, trawa i zboże uginające się na wietrze i pod przechodzącymi, fale za łodziami i brodzącymi.
+1. **Ruiny i porzucona broń**: wypalone domy według rodzaju zabudowy, więcej rodzajów broni i sprzętu na pobojowisku. Wymaga jednorazowego przeliczenia sprite'ów.
 
 ---
 
