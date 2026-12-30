@@ -8,6 +8,13 @@ MaterialDef CnbTerrain {
         // The grain of each kind, drawn on repeating tiles (render.GroundTiles).
         Texture2D GrainMap
         Texture2D LitterMap
+        // Tussocks, clover, scree and mud, and where they are.
+        Texture2D HerbMap
+        Texture2D WildMap
+        // Of water: the slope of its ripples, foam, weed on the bottom.
+        Texture2D WaterMap
+        // The level of ColorMap that spreads the water's edge inland.
+        Float Shoal
         Float Time
         Float Snow
         Float Frost

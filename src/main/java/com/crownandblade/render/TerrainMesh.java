@@ -120,9 +120,19 @@ public final class TerrainMesh {
         kinds.setMagFilter(Texture.MagFilter.Bilinear);
         kinds.setWrap(Texture.WrapMode.EdgeClamp);
         mat.setTexture("KindMap", kinds);
+        Texture2D wild = new Texture2D(new Image(Image.Format.RGBA8, size / 2, size / 2,
+                BufferUtils.createByteBuffer(painted.wild()), ColorSpace.Linear));
+        wild.setMinFilter(Texture.MinFilter.Trilinear);
+        wild.setMagFilter(Texture.MagFilter.Bilinear);
+        wild.setWrap(Texture.WrapMode.EdgeClamp);
+        mat.setTexture("WildMap", wild);
+        // The level of the paint at which a texel is three quarters of a unit wide.
+        mat.setFloat("Shoal", (float) (Math.log(0.75 * size / span) / Math.log(2)));
         Texture2D[] grain = GroundTiles.textures();
         mat.setTexture("GrainMap", grain[0]);
         mat.setTexture("LitterMap", grain[1]);
+        mat.setTexture("HerbMap", grain[2]);
+        mat.setTexture("WaterMap", grain[3]);
         mat.setColor("Color", ColorRGBA.White);
         mat.setFloat("Time", 0f);
         mat.setFloat("Snow", 0f);

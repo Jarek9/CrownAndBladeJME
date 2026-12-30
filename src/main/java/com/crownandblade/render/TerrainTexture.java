@@ -11,7 +11,7 @@ import java.util.stream.IntStream;
  *
  * Vertex colours on a one-unit grid gave every slope the same flat tint and
  * every border between grass and sand a staircase. Here each texel - four to a
- * world unit - is coloured from the terrain under a slightly jittered sample
+ * world unit, or eight - is coloured from the terrain under a slightly jittered sample
  * point, so borders meander; then given texture of its own: patchy grass with
  * flecks of flowers, leaf litter under woods, rippled sand, banded rock on
  * steep ground, cobbles in the square, ruts in the tracks, furrows in fields;
@@ -23,8 +23,8 @@ import java.util.stream.IntStream;
  */
 public final class TerrainTexture {
 
-    /** Texels per world unit. */
-    public static final int DENSITY = 4;
+    /** Texels per world unit: eight where there is memory for it, four on a small machine. */
+    public static final int DENSITY = Runtime.getRuntime().maxMemory() >= 1800L << 20 ? 8 : 4;
 
     private TerrainTexture() {
     }
@@ -50,6 +50,8 @@ public final class TerrainTexture {
         private final byte[] out;
         /** What the ground is made of, two texels to a unit: turf, trodden or tilled earth, sand, rock; the rest is litter. */
         private final byte[] kinds;
+        /** What grows or lies on it beside that, in the same places: mud, rank grass, scree, clover. */
+        private final byte[] wild;
         private final float span = BattleMap.span();
         private final float sunX = (float) View.SUN.x, sunY = (float) View.SUN.y, sunZ = (float) View.SUN.z;
         private final float waterLine;
@@ -63,8 +65,9 @@ public final class TerrainTexture {
             this.size = size;
             this.out = new byte[size * size * 4];
             this.kinds = new byte[(size / 2) * (size / 2) * 4];
+            this.wild = new byte[kinds.length];
             this.waterLine = map.waterLine();
-            this.low = new Low(span);
+            this.low = new Low(map, span);
             this.shadows = shadowsOf(map);
         }
 
@@ -82,7 +85,7 @@ public final class TerrainTexture {
                     float x = (tx + 0.5f) / size * span;
                     float z = (ty + 0.5f) / size * span;
                     texel(map, mask, low, shadows, x, z, waterLine, sunX, sunY, sunZ, c, w, out, (ty * size + tx) * 4,
-                            kinds, (tx & ty & 1) == 1 ? ((ty >> 1) * (size / 2) + (tx >> 1)) * 4 : -1);
+                            kinds, wild, (tx & ty & 1) == 1 ? ((ty >> 1) * (size / 2) + (tx >> 1)) * 4 : -1);
                 }
             });
             row = end;
@@ -105,6 +108,10 @@ public final class TerrainTexture {
         public byte[] kinds() {
             return kinds;
         }
+
+        public byte[] wild() {
+            return wild;
+        }
     }
 
     /**
@@ -118,12 +125,23 @@ public final class TerrainTexture {
         static final float STEP = 0.5f;
         final int n;
         final float[] patch, drift, dry;
+        /** How far a border strays here, either way; how deep the place lies under its surroundings; how high they rise over it. */
+        final float[] strayX, strayZ, cavity, over;
 
-        Low(float span) {
+        Low(BattleMap map, float span) {
             n = (int) (span / STEP) + 2;
             patch = new float[n * n];
             drift = new float[n * n];
             dry = new float[n * n];
+            strayX = new float[n * n];
+            strayZ = new float[n * n];
+            cavity = new float[n * n];
+            over = new float[n * n];
+            float[] cos = new float[6], sin = new float[6];
+            for (int k = 0; k < 6; k++) {
+                cos[k] = (float) Math.cos(k * Math.PI / 3 + 0.4);
+                sin[k] = (float) Math.sin(k * Math.PI / 3 + 0.4);
+            }
             IntStream.range(0, n).parallel().forEach(j -> {
                 float z = j * STEP;
                 for (int i = 0; i < n; i++) {
@@ -132,6 +150,17 @@ public final class TerrainTexture {
                     patch[k] = fbm(x * 0.045f, z * 0.045f, 3);
                     drift[k] = fbm(x * 0.018f + 40f, z * 0.018f - 11f, 3);
                     dry[k] = fbm(x * 0.03f + 91f, z * 0.03f, 2);
+                    strayX[k] = (fbm(x * 0.21f, z * 0.21f, 2) - 0.5f) * 2.4f;
+                    strayZ[k] = (fbm(x * 0.21f + 31.7f, z * 0.21f + 7.3f, 2) - 0.5f) * 2.4f;
+                    float h = map.elevationAt(x, z), near = 0f, far = 0f, most = 0f;
+                    for (int q = 0; q < 6; q++) {
+                        near += map.elevationAt(x + cos[q] * 2.5f, z + sin[q] * 2.5f);
+                        float there = map.elevationAt(x + cos[q] * 7f, z + sin[q] * 7f);
+                        far += there;
+                        most = Math.max(most, there - h);
+                    }
+                    cavity[k] = (near / 6f - h) * 0.6f + (far / 6f - h) * 0.25f;
+                    over[k] = most;
                 }
             });
         }
@@ -236,11 +265,11 @@ public final class TerrainTexture {
     }
 
     private static void texel(BattleMap map, VillageMask mask, Low low, Shadows shadows, float x, float z, float waterLine,
-                              float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o, byte[] kinds, int ko) {
+                              float sunX, float sunY, float sunZ, float[] c, float[] w, byte[] out, int o, byte[] kinds, byte[] wild, int ko) {
         // Jittered lookup: borders between kinds of ground wander instead of
         // following the vertex grid.
-        float jx = x + (fbm(x * 0.21f, z * 0.21f, 2) - 0.5f) * 2.4f;
-        float jz = z + (fbm(x * 0.21f + 31.7f, z * 0.21f + 7.3f, 2) - 0.5f) * 2.4f;
+        float jx = x + low.at(low.strayX, x, z) + (noise(x * 1.9f, z * 1.9f + 3f) - 0.5f) * 0.45f;
+        float jz = z + low.at(low.strayZ, x, z) + (noise(x * 1.9f + 9f, z * 1.9f) - 0.5f) * 0.45f;
         weights(map, jx, jz, w);
         c[0] = c[1] = c[2] = 0f;
         for (WorldMap.Terrain t : TERRAINS) {
@@ -289,6 +318,18 @@ public final class TerrainTexture {
             kinds[ko + 1] = to255((1f - bed) * trodden * (1f - stony));
             kinds[ko + 2] = to255(bed);
             kinds[ko + 3] = to255((1f - bed) * stony);
+            float open = (1f - bed) * rest * (1f - mask.paving(x, z)), bog = map.marshAt(x, z);
+            // Stones lie where a crag stands over the place, and about bare hills in patches.
+            float strewn = Math.max(smooth(2.6f, 5.2f, low.at(low.over, x, z)), 0.55f * rocky * smooth(0.45f, 0.62f, noise(x * 0.16f + 3f, z * 0.16f)));
+            float mire = smooth(0.25f, 0.8f, bog);
+            // Rank grass where nobody mows: by the bog, on the moor, along the woods, in drifts over the wide meadows.
+            float rank = Math.max(smooth(0.02f, 0.25f, bog) * (1f - 0.6f * mire), Math.max(heath * 0.55f, 3f * forest * (1f - forest)))
+                    + 0.85f * smooth(0.55f, 0.66f, low.at(low.dry, x, z));
+            float herbs = grass * smooth(0.52f, 0.64f, fbm(x * 0.075f + 7f, z * 0.075f + 19f, 2));
+            wild[ko] = to255((1f - bed) * (1f - trodden) * mire);
+            wild[ko + 1] = to255(open * Math.min(1f, rank) * (1f - mire * 0.5f));
+            wild[ko + 2] = to255((1f - bed) * (1f - trodden) * strewn * (1f - forest * 0.5f) * (1f - snow));
+            wild[ko + 3] = to255(open * herbs * (1f - Math.min(1f, rank)));
         }
 
         if (!water) {
@@ -423,15 +464,7 @@ public final class TerrainTexture {
             // valley floors, gullies, the foot of a slope - and crests catch
             // the light. It is what makes relief read from straight above,
             // where slope shading alone leaves a plateau flat.
-            float h = map.elevationAt(x, z);
-            float near = 0f, far = 0f;
-            for (int k = 0; k < 6; k++) {
-                double a = k * Math.PI / 3 + 0.4;
-                float cx = (float) Math.cos(a), cz = (float) Math.sin(a);
-                near += map.elevationAt(x + cx * 2.5f, z + cz * 2.5f);
-                far += map.elevationAt(x + cx * 7f, z + cz * 7f);
-            }
-            float cavity = (near / 6f - h) * 0.6f + (far / 6f - h) * 0.25f;
+            float cavity = low.at(low.cavity, x, z);
             float occlusion = 1f - smooth(0f, 2.2f, cavity) * 0.28f + smooth(0f, 2.5f, -cavity) * 0.06f;
             // Warm where the sun strikes, cool in the shade: the painter's
             // trick that turns grey shading into light.

@@ -38,7 +38,11 @@ uniform sampler2D m_FlowMap;
 uniform sampler2D m_KindMap;
 uniform sampler2D m_GrainMap;
 uniform sampler2D m_LitterMap;
+uniform sampler2D m_HerbMap;
+uniform sampler2D m_WildMap;
+uniform sampler2D m_WaterMap;
 #endif
+uniform float m_Shoal;
 
 varying vec2 texCoord;
 varying vec3 worldPos;
@@ -97,6 +101,11 @@ vec4 tiled(sampler2D map, vec2 p, float pick) {
     vec4 b = texture2D(map, uv + vec2(0.371, 0.618));
     return mix(a, b, pick);
 }
+
+// Foam over a given share of the water, 0..1, in a lace that closes up as it thickens.
+float foamed(float share, float lace) {
+    return smoothstep(1.0 - share, 1.22 - share, lace + 0.02) * smoothstep(0.0, 0.08, share);
+}
 #endif
 
 void main() {
@@ -105,7 +114,8 @@ void main() {
 #ifdef HAS_GRAIN
     vec2 gpos = worldPos.xz;
     vec4 tile = vec4(0.5), litter = vec4(0.5, 0.5, 0.5, 0.0), kind = vec4(1.0, 0.0, 0.0, 0.0);
-    float shingle = 0.5, pick = 0.0;
+    vec4 herb = vec4(0.5), wild = vec4(0.0), surface = vec4(0.5, 0.5, 0.5, 0.0);
+    float shingle = 0.5, pick = 0.0, lace = 0.5;
     // From far off it has all run together, and need not be read at all.
     bool close = m_Zoom < 170.0;
     if (close) {
@@ -115,6 +125,22 @@ void main() {
         litter = mix(litter, tiled(m_LitterMap, gpos, pick), keep);
         shingle = mix(shingle, tiled(m_LitterMap, gpos * 1.9, pick).r, keep);
         kind = texture2D(m_KindMap, texCoord);
+        wild = texture2D(m_WildMap, texCoord);
+        if (dot(wild, vec4(1.0)) > 0.02) {
+            // Tussocks stand over the turf round them, stones lie on it, mud
+            // comes up between the blades: whichever is higher there shows.
+            herb = mix(herb, tiled(m_HerbMap, gpos, pick), keep);
+            wild.g = smoothstep(0.30, 0.62, wild.g + (herb.r - tile.r) * 0.55);
+            wild.a = smoothstep(0.30, 0.62, wild.a + (herb.g - tile.r) * 0.45);
+            wild.b = smoothstep(0.34, 0.60, wild.b + (herb.b - 0.5) * 0.75);
+            wild.r = smoothstep(0.34, 0.60, wild.r + (0.5 - tile.r) * 0.70);
+            wild.g *= 1.0 - wild.r;
+            tile.r = mix(mix(tile.r, herb.g, wild.a), herb.r, wild.g);
+            tile.a = mix(tile.a, herb.b, wild.b);
+            tile.g = mix(tile.g, herb.a, wild.r);
+            kind = mix(kind, vec4(0.0, 1.0, 0.0, 0.0), wild.r * 0.85);
+            kind = mix(kind, vec4(0.0, 0.0, 0.0, 1.0), wild.b * 0.95);
+        }
     }
     // The line of the water: the paint blurs it over a quarter of a unit;
     // here it is drawn sharp, winding round the stones and the grass.
@@ -128,8 +154,26 @@ void main() {
     float water = 1.0 - c.a;
 #ifdef HAS_GRAIN
     if (water > 0.004) {
-        // Stones on the bottom, seen through the shallows.
+        // The small waves, two sets of them crossing, livelier in the wind.
         float seen = smoothstep(0.30, 0.70, c.a);
+        if (close) {
+            float keep = 1.0 - smoothstep(110.0, 170.0, m_Zoom);
+            float t = m_Time;
+            vec4 s0 = texture2D(m_WaterMap, gpos * 0.062 + vec2(t * 0.0150, t * 0.0110));
+            vec4 s1 = texture2D(m_WaterMap, rot(gpos * 0.047) + vec2(-t * 0.0130, t * 0.0170));
+            surface.rg = (s0.rg + s1.rg - 1.0) * keep * (0.70 + 0.45 * m_Wind) * (1.0 - 0.8 * m_Snow);
+            lace = mix(0.5, max(texture2D(m_WaterMap, gpos * 0.050 + surface.rg * 0.012 + vec2(t * 0.0030, 0.0)).b,
+                                texture2D(m_WaterMap, gpos * 0.071 - vec2(0.0, t * 0.0040) + 0.37).b - 0.12), keep);
+            if (seen > 0.0) {
+                // The bottom wavers as they pass over it.
+                vec2 bent = gpos + surface.rg * 0.30;
+                shingle = mix(0.5, tiled(m_LitterMap, bent * 1.9, pick).r, keep);
+                vec2 sway = vec2(sin(t * 0.7 + gpos.x * 0.9), cos(t * 0.6 + gpos.y * 0.8)) * 0.05;
+                float weed = texture2D(m_WaterMap, (bent + sway) / 20.0).a * keep
+                           * smoothstep(0.46, 0.60, cnoise(gpos * 0.13 + 57.0)) * smoothstep(0.22, 0.40, c.a) * (1.0 - smoothstep(0.62, 0.78, c.a));
+                rgb = mix(rgb, vec3(0.13, 0.20, 0.10) + weed * vec3(0.16, 0.20, 0.08), step(0.05, weed) * min(1.0, weed * 1.5) * 0.62);
+            }
+        }
         rgb *= 1.0 + ((shingle - 0.5) * 0.75 + (tile.b - 0.5) * 0.35) * seen;
     }
 #endif
@@ -145,6 +189,15 @@ void main() {
         float deep = min(1.0, water * 1.6);
         rgb += vec3(0.040, 0.055, 0.070) * (swell - 0.5) * 2.0 * deep;
         rgb += vec3(0.020, 0.030, 0.038) * (ripple - 0.5) * 2.0 * deep;
+#ifdef HAS_GRAIN
+        // Each small wave light on the side towards the sky and the sun, dark
+        // on the other; where one is turned just so, the sun itself is in it.
+        float turned0 = dot(surface.rg, vec2(-0.86, -0.51));
+        float calm = 0.55 + 0.45 * smoothstep(0.35, 0.65, swell);
+        rgb += vec3(0.20, 0.25, 0.27) * turned0 * calm * (0.35 + 0.65 * deep);
+        float glitter = smoothstep(0.52, 0.80, turned0 + (ripple - 0.5) * 0.35) * calm;
+        rgb += vec3(0.95, 0.90, 0.78) * glitter * (1.0 - 0.7 * m_Rain) * (1.0 - m_Snow);
+#endif
 
         // Glints: one candidate per small cell, at a random spot in it,
         // flashing on its own clock and only where a crest lifts the water.
@@ -183,6 +236,13 @@ void main() {
                 rgb += vec3(0.05, 0.065, 0.075) * (streak - 0.5) * 2.0 * k;
                 float fleck = step(0.86, cnoise(vec2((along - t * speed) * 2.2, across * 6.0) + 9.0))
                             * smoothstep(0.55, 0.7, streak);
+#ifdef HAS_GRAIN
+                if (close) {
+                    // Rafts of it, carried down and torn on the way.
+                    float raft = texture2D(m_WaterMap, vec2((along - t * speed) * 0.045, across * 0.085)).b;
+                    fleck = max(fleck * 0.5, foamed(0.30 * smoothstep(0.52, 0.74, streak), raft));
+                }
+#endif
                 rgb = mix(rgb, vec3(0.86, 0.90, 0.92), fleck * 0.45 * k * near);
             }
         }
@@ -239,13 +299,22 @@ void main() {
             // The face of each swell is a touch darker, its crest white.
             rgb *= 1.0 - 0.06 * trough * surfZone * amp;
             rgb = mix(rgb, vec3(0.90, 0.94, 0.96), crest * surfZone * breaking * 0.6 * amp * mix(0.4, 1.0, near));
+#ifdef HAS_GRAIN
+            // What the wave has left behind it, a net that thins until the next.
+            float wash = smoothstep(0.25, 0.92, f) * (1.0 - smoothstep(0.93, 1.0, f));
+            rgb = mix(rgb, vec3(0.90, 0.94, 0.96), foamed(wash * breaking * amp * 0.62, lace) * surfZone * 0.75);
+#endif
         }
         // The sky's clouds drift across the open water as brighter patches.
         float cloudSky = 1.0 - cloudShade(vec3(p.x + 37.0, 0.0, p.y - 21.0), m_Air, 1.0);
         rgb += vec3(0.07, 0.08, 0.09) * cloudSky * deep * sea;
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
+#ifdef HAS_GRAIN
+        rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * mix(breathe * 0.35, foamed(0.20 + 0.45 * breathe, lace) * 0.62, close ? 0.8 : 0.0));
+#else
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * breathe * 0.35);
+#endif
     }
     if (m_Snow > 0.0) {
         // Winter: snow settles on land in drifts that grow with the season.
@@ -316,9 +385,9 @@ void main() {
             // that stands higher there shows, so turf ends in blades and not
             // in a blur.
             float bare = 1.0 - covered;
-            float wild = max(0.0, 1.0 - dot(kind, vec4(1.0)));
+            float leafy = max(0.0, 1.0 - dot(kind, vec4(1.0)));
             vec4 k = kind * (0.35 + tile * 1.3);
-            float l = wild * (0.35 + litter.g * 1.3);
+            float l = leafy * (0.35 + litter.g * 1.3);
             k *= k;
             l *= l;
             float all = k.r + k.g + k.b + k.a + l + 1e-4;
@@ -327,7 +396,23 @@ void main() {
             float steepG = smoothstep(0.45, 0.8, 1.0 - abs(normalize(cross(dFdx(worldPos), dFdy(worldPos))).y));
             float d = k.r * (tile.r - 0.5) * 1.45 + k.g * (tile.g - 0.5) * 1.30 + k.b * (tile.b - 0.5) * 0.90
                     + k.a * (tile.a - 0.5) * 1.25 + l * (litter.g - 0.5) * 1.35;
+            if (wild.b + wild.r > 0.01) {
+                // Stone and mud have colours of their own, under whatever light is painted here.
+                float lumG = dot(rgb, vec3(0.30, 0.59, 0.11));
+                float hueS = cnoise(gpos * 3.1 + 15.0);
+                vec3 grey = mix(vec3(1.06, 1.02, 0.94), vec3(1.16, 1.00, 0.80), hueS) * clamp(lumG * 1.35, 0.26, 0.60);
+                rgb = mix(rgb, grey, wild.b * bare * 0.85 * (1.0 - steepG));
+                rgb = mix(rgb, vec3(0.94, 0.78, 0.56) * clamp(lumG * 1.05, 0.16, 0.42), wild.r * bare * 0.80);
+            }
             rgb *= max(0.0, 1.0 + d * bare * (1.0 - steepG));
+            // Rank grass goes to straw at the tips; clover is deeper and bluer, its heads pale.
+            rgb *= mix(vec3(1.0), mix(vec3(0.90, 0.94, 0.92), vec3(1.26, 1.10, 0.80), herb.r), wild.g * k.r * bare);
+            rgb *= mix(vec3(1.0), vec3(0.84, 1.00, 0.92), wild.a * (1.0 - wild.g) * k.r * bare);
+            float heads = smoothstep(0.86, 0.94, herb.g) * wild.a * (1.0 - wild.g) * k.r * bare;
+#ifdef HAS_COLOR
+            heads *= smoothstep(0.90, 1.02, m_Color.g);
+#endif
+            rgb = mix(rgb, mix(vec3(0.90, 0.89, 0.84), vec3(0.80, 0.52, 0.66), step(0.5, cnoise(gpos * 0.10 + 43.0))), heads * 0.85);
             // Tips of grass are yellower than its roots; every leaf has a hue of its own.
             rgb *= mix(vec3(1.0), mix(vec3(0.88, 0.97, 1.08), vec3(1.12, 1.03, 0.84), tile.r), k.r * bare);
             float turned = (litter.b - 0.5) * 1.6;
@@ -592,7 +677,11 @@ void main() {
         // The edge of the water. A coarse level of the painted texture has
         // the water's alpha spread a couple of paces inland: that is where
         // the ground is damp, whatever the season has laid on it.
+#if __VERSION__ >= 130
+        float by = smoothstep(0.015, 0.16, 1.0 - textureLod(m_ColorMap, texCoord, max(m_Shoal, log2(m_Zoom) - 4.0)).a);
+#else
         float by = smoothstep(0.015, 0.16, 1.0 - texture2D(m_ColorMap, texCoord, 3.0).a);
+#endif
         if (by > 0.0) {
             float fade = 1.0 - smoothstep(80.0, 150.0, m_Zoom);
             vec2 sp = worldPos.xz;
@@ -623,12 +712,18 @@ void main() {
                 float up = 0.5 + 0.5 * sin(beat);
                 float reach = (0.10 + 0.42 * up * up) * (0.7 + 0.6 * rag) * (1.0 + 0.5 * m_Wind);
                 float sheet = 1.0 - smoothstep(reach - 0.05, reach, worldPos.y);
-                float lace = smoothstep(reach - 0.16, reach - 0.03, worldPos.y) * sheet;
+                float fringe = smoothstep(reach - 0.16, reach - 0.03, worldPos.y) * sheet;
+#ifdef HAS_GRAIN
+                if (close) {
+                    vec2 net = sp * 0.050 + vec2(0.0, up * 0.02);
+                    fringe = max(fringe * 0.55, foamed(0.25 + 0.60 * fringe, texture2D(m_WaterMap, net).b) * sheet);
+                }
+#endif
                 float drained = (1.0 - smoothstep(0.45, 0.85, worldPos.y)) * (1.0 - sheet);
                 vec3 film = mix(rgb, vec3(0.46, 0.60, 0.62), 0.45);
                 rgb += vec3(0.05, 0.06, 0.07) * drained * by * fade;
                 rgb = mix(rgb, film, sheet * by * fade * 0.8);
-                rgb = mix(rgb, vec3(0.91, 0.94, 0.95), lace * by * fade * (0.45 + 0.4 * cos(beat) * 0.5 + 0.2 * rag));
+                rgb = mix(rgb, vec3(0.91, 0.94, 0.95), fringe * by * fade * (0.45 + 0.4 * cos(beat) * 0.5 + 0.2 * rag));
             }
         }
     }
