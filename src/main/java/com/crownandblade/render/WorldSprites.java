@@ -631,7 +631,10 @@ public final class WorldSprites {
      * a woman gathering up behind the flail.
      */
     private void helper(Settlement s, Settlement.House h, BattleMap map, float realTime, float seed) {
-        float[] k = helpers.computeIfAbsent(s, x -> new float[2]);
+        float[] k = helpers.computeIfAbsent(s, x -> new float[3]);
+        if (h.trade == Settlement.Craft.MINING) {
+            quench(s, h, k);
+        }
         boolean on = s.craftsman() != null && h.trade != Settlement.Craft.HUNTING;
         k[0] = Math.max(0f, Math.min(1f, k[0] + (on ? frameTime : -frameTime) * 0.9f));
         if (k[0] <= 0f) {
@@ -686,6 +689,22 @@ public final class WorldSprites {
         batch.add(sprites.figure(body, item).frame(anim, dir, time), x, map.elevationAt(x, z), z, FIGURE_SCALE,
                 fade(tint(villagerCloth(s.owner), s.id + 2), k[0]), LIFT_FIGURE);
     }
+
+    /** The smith stops hammering and puts the iron in the tub. */
+    private void quench(Settlement s, Settlement.House h, float[] k) {
+        Settlement.Villager smith = s.craftsman();
+        float into = smith != null && smith.shownAct == Unit.Act.WORK && smith.stroke(smith.shownTime) == Unit.BREATHER
+                ? smith.breather(smith.shownTime) : 0f;
+        if (k[2] < QUENCHES && into >= QUENCHES && into < QUENCHES + 4f) {
+            place(s, h, TUB, aside);
+            steams.add(new float[]{h.x + aside[0], aside[1], h.z + aside[2]});
+        }
+        k[2] = into;
+    }
+
+    /** Ticks into his breather, and where the tub is. */
+    private static final float QUENCHES = 7f;
+    private static final double[] TUB = {0.3, 0.55, 2.42};
 
     /** Where the helpers stand and which way they look, in the house's own axes: across, up, out to the front. */
     private static final double[] SAW_AT = {-0.7, 0, 3.7}, SAW_LOOK = {1, 0, 0},
@@ -928,8 +947,19 @@ public final class WorldSprites {
             }
             if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
-                batch.add(sprites.mill(o), s.mill[0], map.elevationAt(s.mill[0], s.mill[1]), s.mill[1], 1f,
-                        Sprites.SCENERY, LIFT_HOUSE);
+                float my = map.elevationAt(s.mill[0], s.mill[1]);
+                batch.add(sprites.mill(o), s.mill[0], my, s.mill[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
+                // On the river side of the walls: before them, or behind.
+                float round = millRound + s.id * 0.37f;
+                boolean before = o <= 2 || o >= 6;
+                batch.add(sprites.millWheel(o, round), s.mill[0], my, s.mill[1], 1f, ColorRGBA.White, LIFT_HOUSE + (before ? 0.3f : -0.3f));
+                // Two paddles to an eighth of the way round.
+                if (Math.floor(round * 2f) != Math.floor((round - milled) * 2f)) {
+                    float[] way = ahead(o);
+                    float wx = s.mill[0] + way[0] * (float) Structures.WHEEL_OUT, wz = s.mill[1] + way[1] * (float) Structures.WHEEL_OUT;
+                    paddles.add(new float[]{wx, wz});
+                    hear(Sfx.Cue.MILL, wx, wz, 1f);
+                }
             }
             if (near && s.feastLeft > 0f && s.alarm <= 0f) {
                 // The harvest bonfire, bigger than any camp fire.
@@ -1247,7 +1277,7 @@ public final class WorldSprites {
             double a = w.gate();
             float x = s.x + (float) Math.cos(a) * w.r, z = s.z + (float) Math.sin(a) * w.r;
             if (!map.isWater(Math.round(x), Math.round(z))) {
-                batch.add(sprites.palisadeGate(Unit.direction((float) -Math.sin(a), (float) Math.cos(a)), w.shut()),
+                batch.add(sprites.palisadeGate(Unit.direction((float) -Math.sin(a), (float) Math.cos(a)), Math.max(0f, w.closed)),
                         x, map.elevationAt(x, z), z, 1f, Sprites.SCENERY, LIFT_SMALL);
             }
         }
@@ -1533,7 +1563,53 @@ public final class WorldSprites {
         }
     }
 
+    /** Eighths of a turn the mill wheels have made, and how many of them just now. */
+    private float millRound, milled;
+    private final List<float[]> paddles = new java.util.ArrayList<>(), steams = new java.util.ArrayList<>();
+    private final WellSide wellSide = new WellSide();
+
+    /** Where a paddle of a mill wheel went into the water since the last call: {x, z}. */
+    public List<float[]> drainPaddles() {
+        List<float[]> out = new java.util.ArrayList<>(paddles);
+        paddles.clear();
+        return out;
+    }
+
+    /** Where hot iron went into the tub since the last call: {x, height above the ground, z}. */
+    public List<float[]> drainSteams() {
+        List<float[]> out = new java.util.ArrayList<>(steams);
+        steams.clear();
+        return out;
+    }
+
+    /** The well on the square, and whoever has come to it for water. */
+    private void well(BattleMap map, Settlement s) {
+        boolean quiet = night < 0.45f && rain < 0.5f && snowFalls < 0.5f && s.alarm <= 0f && s.feastLeft <= 0f && s.population() > 0;
+        WellSide.Well w = wellSide.of(s, map, halted ? 0f : frameTime * Math.min(2f, pace), quiet);
+        batch.add(sprites.well(w.turns, w.full), s.x, map.elevationAt(s.x, s.z), s.z, WellSide.SIZE, Sprites.SCENERY, LIFT_SMALL);
+        for (float[] n : wellSide.noises) {
+            hear(n[2] == 0f ? Sfx.Cue.WINCH : Sfx.Cue.STEP_WATER, n[0], n[1], 1f);
+        }
+        wellSide.noises.clear();
+        WellSide.Carrier c = w.who;
+        if (c == null || c.seen <= 0f) {
+            return;
+        }
+        c.turned = c.course.turn(c.turned, c.facing, c.x, c.z, c.walking, frameTime);
+        Sprites.FigureSheet sheet = sprites.figure(Figure.Body.WOMAN, Figure.Item.PAILS);
+        int dir = Unit.finely(c.turned, c.facing);
+        boolean there = c.doing != WellSide.Doing.COMING && c.doing != WellSide.Doing.LEAVING;
+        Frame f = there ? sheet.frame(Figure.Anim.CRANK, dir, w.turns * Figure.Anim.CRANK.cycle)
+                : sheet.frame(c.poured > 0f ? Figure.Anim.CARRY : Figure.Anim.WALK, dir, c.walked * Unit.FRAMES_PER_UNIT);
+        batch.add(f, c.x, map.elevationAt(c.x, c.z), c.z, FIGURE_SCALE, fade(tint(villagerCloth(s.owner), c.look), c.seen),
+                LIFT_FIGURE + (there ? 0.6f : 0f));
+    }
+
     private void airs() {
+        // The stream drives it, until it is held fast in the ice.
+        milled = halted || frameTime <= 0f ? 0f : frameTime * 0.85f * Math.max(0f, 1f - 1.25f * snowLies);
+        millRound = (millRound + milled) % 8f;
+        milled = Math.min(milled, 0.4f);
         flapWait -= frameTime * Math.max(0f, wind - 0.10f) * 2.2f;
         flaps = flapWait <= 0f;
         if (flaps) {
@@ -1686,8 +1762,11 @@ public final class WorldSprites {
     }
 
     private void structures(BattleMap map, Settlement s, float realTime) {
-        Frame centre = s.centre == Settlement.Centre.WELL ? sprites.well() : sprites.monument();
-        batch.add(centre, s.x, map.elevationAt(s.x, s.z), s.z, 1f, Sprites.SCENERY, LIFT_SMALL);
+        if (s.centre == Settlement.Centre.WELL) {
+            well(map, s);
+        } else {
+            batch.add(sprites.monument(), s.x, map.elevationAt(s.x, s.z), s.z, 1f, Sprites.SCENERY, LIFT_SMALL);
+        }
 
         Float since = taken.get(s);
         float age = since == null ? Float.MAX_VALUE : realTime - since;

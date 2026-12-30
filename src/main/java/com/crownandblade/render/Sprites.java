@@ -348,6 +348,12 @@ public final class Sprites {
         return sheets.get("mill")[orientation & 7];
     }
 
+    /** Its wheel, {@code eighths} of a turn round. */
+    public Frame millWheel(int orientation, float eighths) {
+        int turn = Math.floorMod((int) Math.floor(eighths * Structures.WHEEL_TURNS), Structures.WHEEL_TURNS);
+        return sheets.get("millwheel")[(orientation & 7) * Structures.WHEEL_TURNS + turn];
+    }
+
     /** A ruin rebuilt as a fort. */
     public Frame fort() {
         return sheets.get("fort")[0];
@@ -379,8 +385,10 @@ public final class Sprites {
         }
     }
 
-    public Frame well() {
-        return sheets.get("well")[0];
+    /** @param turns the crank has let out, 0 with the bucket at the top; {@code full} once it has been down */
+    public Frame well(float turns, boolean full) {
+        int at = (int) Math.floor(Math.max(0f, turns) * Structures.CRANK_TURN + 0.5f), turn = at % Structures.CRANK_TURN;
+        return sheets.get("well")[(at >= Structures.CRANK_TURN ? 1 : full ? 2 : 0) * Structures.CRANK_TURN + turn];
     }
 
     public Frame monument() {
@@ -445,8 +453,10 @@ public final class Sprites {
     }
 
     /** The gate in it. */
-    public Frame palisadeGate(int direction, boolean shut) {
-        return sheets.get("gate")[(shut ? 1 : 0) * Structures.STAKE_WAYS + (direction & 3)];
+    /** @param shut 0 wide open .. 1 shut */
+    public Frame palisadeGate(int direction, float shut) {
+        int stage = Math.max(0, Math.min(Structures.GATE_STAGES - 1, Math.round(shut * (Structures.GATE_STAGES - 1))));
+        return sheets.get("gate")[stage * Structures.STAKE_WAYS + (direction & 3)];
     }
 
     public Frame ladder(int direction) {
@@ -944,6 +954,8 @@ public final class Sprites {
         Figure.Anim.LIFT, Figure.Anim.RISE, Figure.Anim.LEAN, Figure.Anim.LEAN_IN, Figure.Anim.WHISTLE, Figure.Anim.PIPING,
         Figure.Anim.PIPE_UP};
     private static final Figure.Anim[] BOAT_ANIMS = {Figure.Anim.HAUL, Figure.Anim.STOW, Figure.Anim.LET_GO, Figure.Anim.SWIG};
+    /** For water, with a yoke. */
+    private static final Figure.Anim[] WATER_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.CARRY, Figure.Anim.CRANK};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -1024,6 +1036,7 @@ public final class Sprites {
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
         planFigure(jobs, Figure.Body.BOY, Figure.Item.NONE, CHILD_ANIMS);
         planFigure(jobs, Figure.Body.GIRL, Figure.Item.NONE, CHILD_ANIMS);
+        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.PAILS, WATER_ANIMS);
     }
 
     private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
@@ -1097,9 +1110,8 @@ public final class Sprites {
                         r -> Trees.fruit(r, state, vv)));
             }
         }
-        for (int k = 0; k < Structures.STAKE_WAYS * 2; k++) {
-            final int way = k % Structures.STAKE_WAYS;
-            final boolean shut = k >= Structures.STAKE_WAYS;
+        for (int k = 0; k < Structures.STAKE_WAYS * Structures.GATE_STAGES; k++) {
+            final int way = k % Structures.STAKE_WAYS, shut = k / Structures.STAKE_WAYS;
             jobs.add(new Job("gate", k, 2.6, 4.2, SCALE, r -> Structures.palisadeGate(r, way, shut)));
         }
         for (int d = 0; d < 8; d++) {
@@ -1133,12 +1145,19 @@ public final class Sprites {
                 }
             }
         }
-        jobs.add(new Job("well", 0, 1.6, 2.6, SCALE, Structures::well));
+        for (int f = 0; f < Structures.WELL_FRAMES; f++) {
+            final int fr = f;
+            jobs.add(new Job("well", f, 1.6, 2.6, SCALE, r -> Structures.well(r, fr)));
+        }
         jobs.add(new Job("mine", 0, 2.4, 2.6, SCALE, Structures::mine));
         jobs.add(new Job("ruin", 0, 7.4, 4.2, SCALE, Structures::ruin));
         for (int o = 0; o < 8; o++) {
             final int oo = o;
             jobs.add(new Job("mill", o, 3.0, 3.6, SCALE, r -> Structures.mill(r, oo)));
+            for (int t = 0; t < Structures.WHEEL_TURNS; t++) {
+                final int turn = t;
+                jobs.add(new Job("millwheel", o * Structures.WHEEL_TURNS + t, 3.0, 2.6, SCALE, r -> Structures.millWheel(r, oo, turn)));
+            }
         }
         jobs.add(new Job("fort", 0, 7.4, 5.4, SCALE, Structures::fort));
         for (int k = 0; k < 2; k++) {
@@ -1780,6 +1799,7 @@ public final class Sprites {
             case "stones":
                 return 4f;
             case "mill":
+            case "millwheel":
             case "mine":
             case "market":
                 return 1.6f;

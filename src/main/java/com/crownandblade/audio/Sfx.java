@@ -124,7 +124,13 @@ public final class Sfx {
         /** A mouthful of grass torn off. */
         CROP,
         /** A bow drawn to the ear. */
-        BEND
+        BEND,
+        /** A paddle of the mill wheel going into the stream, and the axle in its bed. */
+        MILL,
+        /** Half a turn of the windlass over a well. */
+        WINCH,
+        /** The leaves of a gate swung on their hinges. */
+        GATE
     }
 
     /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
@@ -625,6 +631,9 @@ public final class Sfx {
             case HULL:
             case CROP:
             case BEND:
+            case MILL:
+            case WINCH:
+            case GATE:
                 return 0.08f;
             case DRAWN:
             case WHET:
@@ -708,10 +717,14 @@ public final class Sfx {
             case HULL:
             case WHET:
             case CROP:
+            case WINCH:
                 return 3;
+            case MILL:
+                return 4;
             case DRAWN:
             case LADDER:
             case BEND:
+            case GATE:
                 return 2;
             case THRESH:
             case SCRAPE:
@@ -945,6 +958,12 @@ public final class Sfx {
                 return 0.05f;
             case BEND:
                 return 0.07f;
+            case MILL:
+                return 0.07f;
+            case WINCH:
+                return 0.06f;
+            case GATE:
+                return 0.24f;
             case RAM:
                 return 0.46f;
             case ARROW_HIT:
@@ -985,6 +1004,19 @@ public final class Sfx {
             double t = i / (double) Synth.RATE;
             double env = Math.min(1.0, i / 24.0) * Math.exp(-t / decay);
             out[start + i] += (float) (Math.sin(t * freq * Math.PI * 2) * amp * env);
+        }
+    }
+
+    /** Timber turning dry on timber or iron: it sticks and lets go, higher in the middle of the pull. */
+    private static void groan(float[] out, double at, double seconds, double freq, double amp) {
+        int start = (int) (at * Synth.RATE), len = (int) (seconds * Synth.RATE);
+        double turn = 0;
+        for (int i = 0; i < len && start + i < out.length; i++) {
+            double u = i / (double) len, t = i / (double) Synth.RATE;
+            turn += 2 * Math.PI * freq * (1 + 0.24 * Math.sin(Math.PI * u) + 0.025 * Math.sin(2 * Math.PI * 7.3 * t)) / Synth.RATE;
+            double wood = Math.sin(turn) + 0.62 * Math.sin(2 * turn) + 0.48 * Math.sin(3 * turn) + 0.30 * Math.sin(5 * turn) + 0.16 * Math.sin(7 * turn);
+            double sticks = 0.5 + 0.5 * Math.sin(2 * Math.PI * (27 + 14 * u) * t);
+            out[start + i] += (float) (0.5 * amp * wood * Math.sin(Math.PI * Math.min(1, u * 1.05)) * (0.35 + 0.65 * sticks));
         }
     }
 
@@ -2638,6 +2670,63 @@ public final class Sfx {
                 Synth.bandPass(s, 1900 + 230 * take, 0.8);
                 Synth.lowPass(s, 4600);
                 Synth.fadeEnds(s, 0.004);
+                return s;
+            }
+
+            case MILL: {
+                // A flat board into running water, what it lifts falling back, and every other time a groan of the axle.
+                s = Synth.buffer(0.80);
+                float[] slap = Synth.buffer(0.80);
+                Synth.tone(slap, 0.01, 0.30, 1, 0.9, Synth.Wave.NOISE, 0.020, 0.060);
+                Synth.bandPass(slap, 640 + 90 * take, 0.7);
+                Synth.mix(s, slap, 0, 1.0);
+                float[] falls = Synth.buffer(0.80);
+                Synth.tone(falls, 0.16, 0.60, 1, 0.45, Synth.Wave.NOISE, 0.12, 0.16);
+                Synth.bandPass(falls, 1900 + 150 * take, 0.6);
+                Synth.mix(s, falls, 0, 0.5);
+                knock(s, 0.02, 92 + 6 * take, 0.40, 0.045);
+                for (int k = 0; k < 4; k++) {
+                    double f0 = 420 + 520 * r.nextDouble();
+                    Synth.sweep(s, 0.14 + 0.09 * k + 0.05 * r.nextDouble(), 0.035, f0, f0 * 1.6, 0.13, Synth.Wave.SINE);
+                }
+                if (take % 2 == 1) {
+                    groan(s, 0.10, 0.50, 128 + 9 * take, 0.12);
+                }
+                Synth.lowPass(s, 3800);
+                Synth.fadeEnds(s, 0.02);
+                return s;
+            }
+
+            case WINCH: {
+                // Wood in wood under a weight, a rope laid beside itself, and the pawl of the handle.
+                s = Synth.buffer(0.70);
+                groan(s, 0.02, 0.52, 236 + 22 * take, 0.30);
+                float[] rope = Synth.buffer(0.70);
+                for (int k = 0; k < 12; k++) {
+                    tick(rope, 0.04 + 0.045 * k + 0.012 * r.nextDouble(), 0.004, 0.5, r);
+                }
+                Synth.bandPass(rope, 1500, 0.8);
+                Synth.mix(s, rope, 0, 0.7);
+                knock(s, 0.55, 420 + 30 * take, 0.30, 0.012);
+                Synth.lowPass(s, 3200);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case GATE: {
+                // Iron straps on iron pins, two leaves a little apart; and home against the post.
+                s = Synth.buffer(1.75);
+                groan(s, 0.02, 1.10, 158 + 18 * take, 0.34);
+                groan(s, 0.13, 1.05, 214 + 14 * take, 0.24);
+                for (int k = 0; k < 2; k++) {
+                    double at = 1.22 + 0.11 * k;
+                    Synth.drum(s, at, 84 + 9 * take, 0.85 - 0.2 * k, 0.060, 0.4, 1301 + k + take * 5L);
+                    knock(s, at, 262, 0.35, 0.030);
+                    Synth.tone(s, at, 0.20, 1720 + 130 * k, 0.05, Synth.Wave.SINE, 0.001, 0.035);
+                }
+                Synth.lowPass(s, 3400);
+                Synth.reverb(s, 0.4, 0.55, 0.12, false);
+                Synth.fadeEnds(s, 0.02);
                 return s;
             }
 

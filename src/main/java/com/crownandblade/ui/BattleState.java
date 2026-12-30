@@ -4037,10 +4037,25 @@ public class BattleState extends BaseAppState {
         if (loudest(Sfx.Cue.SAW, worldSprites.drainStrokes(), strokeGap)) {
             strokeGap = 0.4f;
         }
+        for (float[] at : worldSprites.drainPaddles()) {
+            ripples.splash(at[0], at[1], 0.12f);
+        }
+        for (float[] at : worldSprites.drainSteams()) {
+            float near = ear.near(at[0], at[2]), ground = map.elevationAt(at[0], at[2]);
+            Sfx.play(Sfx.Cue.HISS, near * 0.6f, ear.pan(at[0], at[2]));
+            for (int i = 0; i < 5 && zoom < 62f; i++) {
+                float a = fxRng.nextFloat() * 6.2832f;
+                dust.breathe(at[0], ground + at[1] + 0.12f * i, at[2], 0.35f * (float) Math.cos(a), 0.35f * (float) Math.sin(a), 2.0f, 1f);
+            }
+        }
         for (float[] at : worldSprites.drainWalls()) {
             float near = ear.near(at[0], at[1]);
             if (at[2] == 2f) {
                 Sfx.play(Sfx.Cue.LADDER, near, ear.pan(at[0], at[1]));
+                continue;
+            }
+            if (at[2] == 3f) {
+                Sfx.play(Sfx.Cue.GATE, near, ear.pan(at[0], at[1]));
                 continue;
             }
             Sfx.play(at[2] == 0f ? Sfx.Cue.RAM : Sfx.Cue.SNAP, near, ear.pan(at[0], at[1]));

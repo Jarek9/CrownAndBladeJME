@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update176** (2026-12-30)
+Ostatnia aktualizacja: **update177** (2026-12-30)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Ruchome części budynków (update177)**
+
+- **Koło młyna** (`Structures.millWheel`): osobny obrazek w 16 fazach dla każdego z 8 ustawień. Łopaty wynurzają się mokre i ociekają wodą, na rzece zostają kręgi i piana. W mroźną zimę koło staje w lodzie.
+- **Brama palisady** (`palisadeGate`, `Walls.Ring.closed`): skrzydła obracają się na słupach w 9 fazach, w 1,3 s. Zamyka się na alarm jak dotąd, a rygiel zapada na końcu.
+- **Studnia** (`WellSide`): w dzień kobieta przychodzi z domu z nosidłem, kręci korbą, spuszcza i wyciąga wiadro, po czym wraca z pełnymi cebrami. W alarm, nocą i w ulewę nikt nie przychodzi. Nowe `Figure.Item.PAILS` i `Figure.Anim.CRANK`. Studnia jest rysowana o 20% większa, żeby korba była na wysokości pasa.
+- **Kuźnia**: w przerwie kowal hartuje żelazo w kadzi, z sykiem i kłębem pary.
+- **Dźwięki** (`Sfx.Cue`): `MILL`, `WINCH`, `GATE`.
+- To tylko wygląd: wodę noszą osoby spoza spisu mieszkańców, więc ludność i praca się nie zmieniają.
+- **Pamięć**: 1535 MB pamięci karty (było 1507), `sprites.cache` 480 MB (było 470).
 
 **Dźwięki z bliska (update176)**
 
@@ -1010,7 +1020,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update173 | Pierwsze wypiekanie grafiki około 2,5 raza szybsze. |
 | update174 | Ptaki z osobnych piór, haftowane sztandary, dokładne łodzie, taran, drabiny i stos sygnałowy. |
 | update175 | Płynniejszy ruch: 16 kierunków w chodzie i jeździe, kurs z przebytej drogi, więcej klatek. |
-| **update176** | 19 nowych dźwięków z bliska: kroki na sześciu podłożach, ładunki, broń, upadki, taran, sztandary, łodzie. |
+| update176 | 19 nowych dźwięków z bliska: kroki na sześciu podłożach, ładunki, broń, upadki, taran, sztandary, łodzie. |
+| **update177** | Obracające się koło młyna, brama na zawiasach, kobiety noszące wodę ze studni, hartowanie w kuźni. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1122,7 +1133,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Ruchome części budynków**: koło młyna, brama palisady, praca przy studni i kuźni.
+1. **Interfejs**: ostrość i detal ikon, paneli i minimapy przy 1440p i 4K.
 
 ---
 

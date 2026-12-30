@@ -162,6 +162,8 @@ public final class Foley {
 
     private static float spell(Sfx.Cue cue) {
         switch (cue) {
+            case MILL:
+                return 0.35f;
             case FLAP:
             case HULL:
                 return 0.9f;

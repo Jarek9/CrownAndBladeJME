@@ -993,7 +993,23 @@ public final class Structures {
 
     // ------------------------------------------------------------- centres
 
-    public static void well(Raster r) {
+    /** Pictures to a turn of the well's crank; the first turn with the bucket empty, then with it down, then full. */
+    public static final int CRANK_TURN = 20, WELL_FRAMES = CRANK_TURN * 3;
+    /** The crank, in the well's own axes: how far out its handle is, the height of the axle, the reach of the arm. */
+    private static final double CRANK_OUT = -0.98, AXLE = 1.30, CRANK = 0.25;
+    /** The way someone faces who turns it. */
+    public static final int WELL_FACES = 1;
+
+    /** Where to stand to turn the crank of a well drawn so large, as an offset in the world: {x, z}. */
+    public static double[] wellSide(double size, double figure) {
+        V f = View.facing(WELL_FACES), l = V.UP.cross(f).norm(), at = l.mul(CRANK_OUT * size).add(f, -Figure.CRANK_AHEAD * figure);
+        return new double[]{at.x, at.z};
+    }
+
+    /** @param frame of {@link #WELL_FRAMES}: the crank goes round one way as the bucket is let down */
+    public static void well(Raster r, int frame) {
+        double round = 2 * Math.PI * (frame % CRANK_TURN) / CRANK_TURN, let = frame % CRANK_TURN / (double) CRANK_TURN;
+        boolean down = frame / CRANK_TURN == 1;
         Structures s = new Structures(r, yaw(1));
         r.ink = 0.55;
         Mat st = stone(0x8E877C, 0.28);
@@ -1028,18 +1044,27 @@ public final class Structures {
             for (int k = -1; k <= 1; k += 2) {
                 r.capsule(s.w(e * 0.70, 1.36, 0), s.w(e * 0.70, 1.70, k * 0.34), 0.034, BEAM);
             }
-            r.sphere(s.w(e * 0.77, 1.30, 0), 0.040, IRONWORK);
+            r.sphere(s.w(e * 0.77, AXLE, 0), 0.040, IRONWORK);
         }
-        r.capsule(s.w(-0.60, 1.30, 0), s.w(0.60, 1.30, 0), 0.075, Mat.of(0x8A6440).as(Mat.Grain.TIMBER));
-        r.capsule(s.w(0.60, 1.30, 0), s.w(0.90, 1.30, 0), 0.020, IRONWORK);
-        r.capsule(s.w(0.90, 1.30, 0), s.w(0.90, 1.08, 0.12), 0.018, IRONWORK);
-        r.capsule(s.w(0.90, 1.08, 0.12), s.w(1.06, 1.08, 0.12), 0.026, POLE);
+        r.capsule(s.w(-0.60, AXLE, 0), s.w(0.60, AXLE, 0), 0.075, Mat.of(0x8A6440).as(Mat.Grain.TIMBER));
+        for (int k = 0; k < 6; k++) {
+            // Staves let into the drum, so that one sees it turn.
+            double a = k * Math.PI / 3 + round;
+            r.capsule(s.w(-0.52, AXLE + 0.074 * Math.cos(a), 0.074 * Math.sin(a)), s.w(0.52, AXLE + 0.074 * Math.cos(a), 0.074 * Math.sin(a)), 0.014, Mat.of(k % 2 == 0 ? 0x5E4228 : 0xA47C50));
+        }
+        double hy = AXLE + CRANK * Math.cos(round), hz = CRANK * Math.sin(round);
+        r.capsule(s.w(-0.60, AXLE, 0), s.w(CRANK_OUT + 0.08, AXLE, 0), 0.022, IRONWORK);
+        r.capsule(s.w(CRANK_OUT + 0.08, AXLE, 0), s.w(CRANK_OUT + 0.08, hy, hz), 0.020, IRONWORK);
+        r.capsule(s.w(CRANK_OUT + 0.08, hy, hz), s.w(CRANK_OUT - 0.09, hy, hz), 0.028, POLE);
         for (int k = 0; k < 9; k++) {
             hoop(r, s.w(-0.10 + 0.032 * k, 1.30, 0), s.wd(0.012, 0.088, 0), s.wd(0, 0, 0.088), 0.015, 12, ROPE.shade(0.88 + 0.06 * (k % 3)));
         }
-        r.capsule(s.w(0.04, 1.30, 0.088), s.w(0.04, 1.02, 0.03), 0.011, ROPE);
-        s.bucket(0.04, 0.70, 0.02, 1.0, true);
-        s.bucket(-0.98, 0.03, 0.62, 1.15, true);
+        double hangs = down ? -0.4 : 0.70 - 1.10 * let;
+        r.capsule(s.w(0.04, AXLE, 0.088), s.w(0.04, Math.max(0.42, hangs + 0.32), 0.03), 0.011, ROPE);
+        if (hangs > 0.02) {
+            s.bucket(0.04, hangs, 0.02, 1.0, frame >= CRANK_TURN * 2);
+        }
+        s.bucket(-1.02, 0.03, 0.74, 1.15, true);
         s.bucket(0.72, 0.03, 0.98, 1.05, false);
         s.roofGable(0.95, 0.75, 1.72, 0.55, thatch(0xB8924E, 0), true);
     }
@@ -1099,24 +1124,38 @@ public final class Structures {
             r.capsule(s.w(1.0 + 0.09 * Math.cos(a), 0.36 + 0.09 * Math.sin(a), -1.262 + 0.02 * Math.sin(a)), s.w(1.0 + 0.29 * Math.cos(a + 0.3), 0.36 + 0.29 * Math.sin(a + 0.3), -1.215 + 0.07 * Math.sin(a)), 0.009, Mat.of(0x6A6458));
         }
         s.roofGable(1.4, 1.15, 1.95, 1.05, thatch(0xA88A50, 0), true);
-        // The wheel stands out over the water on the river side, its axle
-        // through the wall.
-        double cz = 1.6, cy = 1.05, rad = 1.2;
-        r.capsule(s.w(0, cy, 0.7), s.w(0, cy, cz + 0.25), 0.075, dark);
-        for (double z : new double[]{0.92, cz - 0.36, cz + 0.36}) {
+        // The axle of the wheel comes through the wall.
+        r.capsule(s.w(0, 1.05, 0.7), s.w(0, 1.05, 1.24), 0.075, dark);
+        hoop(r, s.w(0, 1.05, 0.92), s.wd(0.085, 0, 0), s.wd(0, 0.085, 0), 0.015, 14, IRONWORK);
+    }
+
+    /** Pictures of the mill wheel until it looks as it did, and how many of those there are to a full turn. */
+    public static final int WHEEL_TURNS = 16, WHEEL_ALIKE = 8;
+    /** How far out from the middle of the mill the wheel stands. */
+    public static final double WHEEL_OUT = 1.6;
+
+    /** The wheel of a mill by itself: out over the water on the river side, a picture for each part of its turn. */
+    public static void millWheel(Raster r, int orientation, int turn) {
+        Structures s = new Structures(r, yaw(orientation));
+        r.ink = 0.5;
+        Mat plank = Mat.of(0x7E5A36).as(Mat.Grain.TIMBER), wet = Mat.of(0x4E3E2A).as(Mat.Grain.TIMBER), dark = Mat.of(0x3A2818);
+        double cz = WHEEL_OUT, cy = 1.05, rad = 1.2, round = 2 * Math.PI / WHEEL_ALIKE * turn / WHEEL_TURNS;
+        r.capsule(s.w(0, cy, 1.24), s.w(0, cy, cz + 0.25), 0.075, dark);
+        for (double z : new double[]{cz - 0.36, cz + 0.36}) {
             hoop(r, s.w(0, cy, z), s.wd(0.085, 0, 0), s.wd(0, 0.085, 0), 0.015, 14, IRONWORK);
         }
-        int spokes = 8, paddles = 16, rim = 32;
+        int spokes = WHEEL_ALIKE, paddles = 16, rim = 32;
         for (int k = -1; k <= 1; k += 2) {
             double zz = cz + k * 0.32;
             for (int i = 0; i < spokes; i++) {
-                double a = 2 * Math.PI * i / spokes;
+                double a = 2 * Math.PI * i / spokes + round;
                 r.capsule(s.w(0, cy, zz), s.w(Math.cos(a) * rad, cy + Math.sin(a) * rad, zz), 0.032, plank);
             }
             // The shrouds, in lengths, bolted where they meet; dark where they go through the water.
             for (int i = 0; i < rim; i++) {
-                double a0 = 2 * Math.PI * i / rim, a1 = 2 * Math.PI * (i + 1) / rim;
-                Mat m = Math.sin(a0) < -0.35 ? wet : plank.shade(0.90 + 0.18 * hash(i / 4, k, 233));
+                double a0 = 2 * Math.PI * i / rim + round, a1 = 2 * Math.PI * (i + 1) / rim + round;
+                // Alike every eighth of the way round, or the last picture would not run into the first.
+                Mat m = wetted(a0, plank.shade(0.90 + 0.18 * hash(i % 4 / 2, k, 233)), wet);
                 for (double q : new double[]{rad * 0.90, rad}) {
                     r.capsule(s.w(Math.cos(a0) * q, cy + Math.sin(a0) * q, zz), s.w(Math.cos(a1) * q, cy + Math.sin(a1) * q, zz), 0.040, m);
                 }
@@ -1127,18 +1166,30 @@ public final class Structures {
         }
         for (int i = 0; i < paddles; i++) {
             // The wheel turns about the axle, which runs along local z.
-            double a = 2 * Math.PI * i / paddles, c = Math.cos(a), sn = Math.sin(a);
-            Mat m = sn < -0.35 ? wet : plank.shade(0.84 + 0.28 * hash(i, 1, 235));
+            double a = 2 * Math.PI * i / paddles + round, c = Math.cos(a), sn = Math.sin(a);
+            Mat m = wetted(a, plank.shade(0.84 + 0.28 * hash(i % 2, 1, 235)), wet);
             r.box(s.w(c * rad * 0.99, cy + sn * rad * 0.99, cz), s.wd(c * 0.15, sn * 0.15, 0), s.wd(-sn * 0.022, c * 0.022, 0), s.wd(0, 0, 0.33), m);
-            if (sn < 0.2) {
-                // Weed trailing from it.
-                for (int k = 0; k < 3; k++) {
-                    double z = cz - 0.22 + 0.20 * k + 0.05 * hash(i, k, 237);
-                    V at = s.w(c * rad * 1.10, cy + sn * rad * 1.10, z);
-                    r.capsule(at, at.add(V.UP, -0.10 - 0.07 * hash(k, i, 239)), 0.020, 0.007, Mat.of(k == 1 ? 0x6A8A3C : 0x4A6A34));
+            // Weed trailing from it, and on the way up the water running off.
+            for (int k = 0; k < 3; k++) {
+                double z = cz - 0.22 + 0.20 * k + 0.05 * hash(i % 2, k, 237);
+                V at = s.w(c * rad * 1.10, cy + sn * rad * 1.10, z);
+                r.capsule(at, at.add(V.UP, -0.10 - 0.07 * hash(k, i % 2, 239)), 0.020, 0.007, Mat.of(k == 1 ? 0x6A8A3C : 0x4A6A34));
+                double drips = rises(a);
+                if (drips > 0.05) {
+                    r.capsule(at.add(V.UP, -0.10), at.add(V.UP, -0.10 - 0.34 * drips), 0.012, 0.005, Mat.of(0xB8D0DC).shine(0.6));
                 }
             }
         }
+    }
+
+    /** How wet what is so far round the wheel still is: out of the water it dries as it goes up and over. */
+    private static Mat wetted(double a, Mat dry, Mat wet) {
+        return Math.sin(a) < -0.35 || rises(a) > 0.35 ? wet : dry;
+    }
+
+    /** 1 just out of the water, on the side that comes up, .. 0 at the top; 0 on the side that goes down. */
+    private static double rises(double a) {
+        return Math.cos(a) <= 0 ? 0 : Math.max(0, Math.min(1, (0.55 - Math.sin(a)) / 1.2));
     }
 
     /**
@@ -3813,7 +3864,13 @@ public final class Structures {
     }
 
     /** The gate in a palisade: two stout posts, a beam over them, and its leaves shut or folded back. */
-    public static void palisadeGate(Raster r, int way, boolean shut) {
+    /** Pictures of the leaves of a gate from open to shut. */
+    public static final int GATE_STAGES = 9;
+
+    /** @param stage 0 wide open .. {@link #GATE_STAGES} - 1 shut and barred */
+    public static void palisadeGate(Raster r, int way, int stage) {
+        boolean shut = stage == GATE_STAGES - 1;
+        double ajar = 1 - stage / (GATE_STAGES - 1.0);
         r.ink = 0.6;
         V across = View.facing(way), out = V.UP.cross(across).norm();
         Mat post = Mat.of(0x80603A).as(Mat.Grain.TIMBER), wood = Mat.of(0x8A6440).as(Mat.Grain.TIMBER);
@@ -3826,9 +3883,11 @@ public final class Structures {
                 r.ellipsoid(foot.add(across, 0.25 * Math.cos(a)).add(out, 0.25 * Math.sin(a)).add(V.UP, 0.03), across.mul(0.10), V.UP.mul(0.085), out.mul(0.09), Mat.of(0x8C877A).shade(0.82 + 0.3 * hash(k, e, 227)));
             }
             // The leaf: six boards, ledges and a brace behind iron straps, all of it studded.
-            V mid = shut ? across.mul(e * 0.66).add(V.UP, 1.12) : across.mul(e * 1.40).add(out, 0.62).add(V.UP, 1.12);
-            V wide = shut ? across : out, thick = shut ? out : across;
-            double hinge = shut ? e : -1;
+            // It turns on its post: from across the way to out along the road.
+            double angle = ajar * Math.PI / 2, hinge = 1;
+            V reach = across.mul(-e * Math.cos(angle)).add(out, Math.sin(angle));
+            V mid = across.mul(e * (1.28 + 0.12 * ajar)).add(reach, 0.62).add(V.UP, 1.12);
+            V wide = reach.mul(-1), thick = V.UP.cross(wide).norm();
             for (int k = 0; k < 6; k++) {
                 r.box(mid.add(wide, -0.515 + k * 0.206).add(V.UP, 0.030 * (hash(k, e, 229) - 0.5)), wide.mul(0.098), V.UP.mul(1.02), thick.mul(0.050), wood.shade(0.80 + 0.32 * hash(k, e, 231)));
             }

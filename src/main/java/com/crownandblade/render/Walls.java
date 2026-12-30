@@ -76,6 +76,8 @@ final class Walls {
         /** Seconds since the last storm; those who came over in it go on over for a while. */
         private float over = 99f;
         private float built = -1f, look, quiet;
+        /** How far the gate is shut, 0..1; below 0 before it is first seen. */
+        float closed = -1f;
 
         private Ring(Settlement home) {
             this.home = home;
@@ -112,7 +114,9 @@ final class Walls {
 
     private final Map<Settlement, Ring> rings = new IdentityHashMap<>();
     private final Map<Unit, Over> climbing = new IdentityHashMap<>();
-    /** {x, z, kind}: 0 a blow of the ram, 1 stakes giving way, 2 a ladder set against them. */
+    /** Seconds for the leaves of a gate to swing to. */
+    private static final float SWINGS = 1.3f;
+    /** {x, z, kind}: 0 a blow of the ram, 1 stakes giving way, 2 a ladder set against them, 3 a gate on its hinges. */
     private final List<float[]> noises = new ArrayList<>();
 
     List<float[]> drain() {
@@ -159,6 +163,12 @@ final class Walls {
                 }
             }
             ram(w, foe, map, seconds);
+            float to = w.shut() ? 1f : 0f, was = w.closed;
+            w.closed = was < 0f ? to : was < to ? Math.min(to, was + seconds / SWINGS) : Math.max(to, was - seconds / SWINGS);
+            if (was >= 0f && (was == 0f && w.closed > 0f || was == 1f && w.closed < 1f)) {
+                double a = w.gate();
+                noises.add(new float[]{s.x + (float) Math.cos(a) * w.r, s.z + (float) Math.sin(a) * w.r, 3f});
+            }
             for (Iterator<Ladder> i = w.ladders.iterator(); i.hasNext(); ) {
                 Ladder l = i.next();
                 l.seen = w.quiet < 6f ? Math.min(1f, l.seen + seconds * 4f) : l.seen - seconds * 0.5f;

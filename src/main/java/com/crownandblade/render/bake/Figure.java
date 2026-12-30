@@ -43,7 +43,9 @@ public final class Figure {
         /** Tools held only while at that work: at the harvest, on the threshing floor, at the anvil. */
         SCYTHE, FLAIL, HAMMER,
         /** A shepherd's: a long staff with a hook to it. */
-        CROOK
+        CROOK,
+        /** Two pails on a yoke: empty on the way to the well, full on the way back. */
+        PAILS
     }
 
     /**
@@ -94,7 +96,9 @@ public final class Figure {
         /** Sitting in the grass with a pipe, and the pipe put to his mouth. */
         PIPING(12, 16), PIPE_UP(7, 3),
         /** A fisher in his boat: a net drawn in over the side; the rod laid down, the net let go; a drink in between. */
-        HAUL(16, 8), STOW(8, 5), LET_GO(8, 5), SWIG(18, 14);
+        HAUL(16, 8), STOW(8, 5), LET_GO(8, 5), SWIG(18, 14),
+        /** At the crank of a well, both hands on it: one turn. */
+        CRANK(20, 8);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -508,6 +512,10 @@ public final class Figure {
         Figure f = new Figure(r, body, direction);
         double t = frame / (double) anim.frames;
         Pose p = pose(body, item, anim, t);
+        if (item == Item.PAILS && anim != Anim.CRANK) {
+            p.load = Load.NONE;
+            steady(p, t, anim);
+        }
         f.fallAngle = p.back ? p.fall : -p.fall;
         f.tilt = p.tilt;
         if (p.off != null) {
@@ -520,6 +528,8 @@ public final class Figure {
         }
         if (anim == Anim.SAW) {
             f.sawhorse(p);
+        } else if (item == Item.PAILS && anim != Anim.CRANK) {
+            f.yoke(p, t, anim);
         } else if (anim == Anim.PUMP) {
             f.bellows(p, t);
         } else if (anim == Anim.MEND) {
@@ -530,6 +540,66 @@ public final class Figure {
             f.whetstone(p);
         }
     }
+
+    /** How far before her someone at the crank has its axle, its height, and the reach of its arm, before the scale of the figure. */
+    static final double CRANK_AHEAD = 0.42;
+    private static final double CRANK_UP = 0.918, CRANK_ARM = 0.176;
+
+    /** Round with it, bent low where it goes down and up on her toes where it comes over the top. */
+    private static Pose crank(double t) {
+        Pose p = new Pose();
+        double a = t * 2 * Math.PI, up = Math.cos(a), out = Math.sin(a);
+        p.pelvis = V.of(0, 0.875 + 0.022 * up, -0.03 + 0.035 * out);
+        p.lean = 0.24 - 0.12 * up + 0.05 * out;
+        p.headPitch = 0.10 - 0.04 * up;
+        p.footL = V.of(0.13, 0.06, 0.13);
+        p.footR = V.of(-0.13, 0.06, -0.15);
+        // It is a woman's work here, and she is a little smaller than the rig.
+        V grip = V.of(0, CRANK_UP + CRANK_ARM * up, CRANK_AHEAD + CRANK_ARM * out).mul(1 / Body.WOMAN.scale);
+        p.handL = grip.add(V.of(0.055, 0, 0));
+        p.handR = grip.add(V.of(-0.055, 0, 0));
+        return p;
+    }
+
+    /** Where a pail hangs below the end of the yoke, on the side {@code e}, swinging to her step. */
+    private static final double YOKE = 0.50, SLUNG = 0.70;
+
+    /** Her hands go to the ropes, to keep the pails from swinging. */
+    private static void steady(Pose p, double t, Anim anim) {
+        double sway = anim == Anim.IDLE ? 0 : 0.02 * Math.sin(t * 4 * Math.PI);
+        p.handL = V.of(YOKE - 0.06, 1.02, 0.06 + sway);
+        p.handR = V.of(-YOKE + 0.06, 1.02, 0.06 + sway);
+        p.lean = anim == Anim.CARRY ? 0.10 : 0.05;
+    }
+
+    private void yoke(Pose p, double t, Anim anim) {
+        boolean full = anim == Anim.CARRY;
+        double dip = p.pelvis.y - 0.90, swing = anim == Anim.IDLE ? 0 : (full ? 0.045 : 0.075) * Math.sin(t * 4 * Math.PI + 0.8);
+        V mid = V.of(0, 1.405 + dip, 0.0);
+        for (int e = -1; e <= 1; e += 2) {
+            // Hollowed for the neck, thinner to the ends, bowed under the load.
+            V in = mid.add(V.of(e * 0.13, 0.010, -0.050)), end = mid.add(V.of(e * YOKE, full ? -0.045 : -0.010, 0.02));
+            cap(mid.add(V.of(0, 0.0, -0.085)), in, 0.030, 0.032, WOOD);
+            cap(in, end, 0.032, 0.020, WOOD);
+            V pail = end.add(V.of(e * 0.015, -SLUNG, swing));
+            cap(end, pail.add(V.of(0, 0.29, 0)), 0.009, 0.009, STRING);
+            // Staves, two hoops, a bail, and water to a hand below the rim or none.
+            cap(pail.add(V.of(0, 0.015, 0)), pail.add(V.of(0, 0.125, 0)), 0.082, 0.098, WOOD);
+            for (int k = 0; k < 2; k++) {
+                cap(pail.add(V.of(0, 0.022 + 0.085 * k, 0)), pail.add(V.of(0, 0.036 + 0.085 * k, 0)), 0.0865 + 0.0125 * k, 0.0885 + 0.0125 * k, IRON_DARK);
+            }
+            ell(pail.add(V.of(0, 0.196, 0)), V.of(0.090, 0, 0), V.of(0, 0.030, 0), V.of(0, 0, 0.090), full ? POOL : WOOD_DARK);
+            for (int k = 0; k < 14; k++) {
+                double a0 = k * Math.PI / 7, a1 = a0 + Math.PI / 7;
+                cap(pail.add(V.of(0.097 * Math.cos(a0), 0.205, 0.097 * Math.sin(a0))), pail.add(V.of(0.097 * Math.cos(a1), 0.205, 0.097 * Math.sin(a1))), 0.013, 0.013, WOOD);
+            }
+            for (int k = -1; k <= 1; k += 2) {
+                cap(pail.add(V.of(0, 0.29, 0)), pail.add(V.of(k * 0.094, 0.20, 0)), 0.007, 0.007, IRON_DARK);
+            }
+        }
+    }
+
+    private static final Mat POOL = Mat.of(0x6E98AC).shine(0.8);
 
     // ----------------------------------------------------- round the fire
 
@@ -1008,6 +1078,8 @@ public final class Figure {
                 return run(t);
             case RING:
                 return ring(t);
+            case CRANK:
+                return crank(t);
             case SQUAT:
                 return squat(t);
             case SCATTER:
