@@ -31,23 +31,34 @@ final class Relief {
      */
     static BufferedImage strike(Sign sign, int px, Color ink, Color edge, float grow) {
         px = Math.max(8, px);
-        int fold = Math.max(3, (int) Math.ceil(160.0 / px)), n = px * fold;
-        int[] face = painted(sign, n, ink, 0f), rim = painted(sign, n, edge, grow);
+        return strike(sign, px, px, px / 64.0, Math.max(3, (int) Math.ceil(160.0 / px)), ink, edge, grow);
+    }
+
+    /**
+     * The same of any shape.
+     *
+     * @param unit pixels to one unit the sign is drawn in; strokes of five or so of them take the light best
+     * @param fold how many times larger it is painted first
+     */
+    static BufferedImage strike(Sign sign, int wide, int tall, double unit, int fold, Color ink, Color edge, float grow) {
+        int w = wide * fold, h = tall * fold;
+        float n = (float) (64 * unit * fold);
+        int[] face = painted(sign, w, h, unit * fold, ink, 0f), rim = painted(sign, w, h, unit * fold, edge, grow);
         // How high the metal stands: full in the middle of a stroke, falling to its edge.
-        float[] high = new float[n * n];
+        float[] high = new float[w * h];
         for (int i = 0; i < high.length; i++) {
             high[i] = (face[i] >>> 24) / 255f;
         }
         int soft = Math.max(1, Math.round(n * 0.016f));
-        high = blurred(blurred(high, n, soft), n, soft);
+        high = blurred(blurred(high, w, h, soft), w, h, soft);
         float steep = n * 0.055f;
-        float[] r = new float[px * px], g = new float[px * px], b = new float[px * px], a = new float[px * px];
+        float[] r = new float[wide * tall], g = new float[wide * tall], b = new float[wide * tall], a = new float[wide * tall];
         int drop = Math.max(1, Math.round(n * 0.022f));
-        for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) {
-                int i = y * n + x, to = y / fold * px + x / fold;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x, to = y / fold * wide + x / fold;
                 float fa = (face[i] >>> 24) / 255f, ra = (rim[i] >>> 24) / 255f;
-                float sa = x < drop || y < drop ? 0f : (rim[i - drop * n - drop] >>> 24) / 255f * 0.35f;
+                float sa = x < drop || y < drop ? 0f : (rim[i - drop * w - drop] >>> 24) / 255f * 0.35f;
                 float cr = 0f, cg = 0f, cb = 0f, ca = sa;
                 // The rim over the shade.
                 cr = (rim[i] >> 16 & 255) * ra;
@@ -55,11 +66,11 @@ final class Relief {
                 cb = (rim[i] & 255) * ra;
                 ca = ra + ca * (1f - ra);
                 if (fa > 0f) {
-                    float dx = high[y * n + Math.min(n - 1, x + 1)] - high[y * n + Math.max(0, x - 1)];
-                    float dy = high[Math.min(n - 1, y + 1) * n + x] - high[Math.max(0, y - 1) * n + x];
+                    float dx = high[y * w + Math.min(w - 1, x + 1)] - high[y * w + Math.max(0, x - 1)];
+                    float dy = high[Math.min(h - 1, y + 1) * w + x] - high[Math.max(0, y - 1) * w + x];
                     float nx = -dx * steep, ny = -dy * steep, nz = 1f, len = (float) Math.sqrt(nx * nx + ny * ny + 1f);
                     float lit = (-0.50f * nx - 0.62f * ny + 0.60f * nz) / len;
-                    float down = y / (float) n;
+                    float down = y / (float) h;
                     float shade = 0.58f + 0.62f * Math.max(0f, lit) + 0.10f * (0.5f - down);
                     float gleam = (float) Math.pow(Math.max(0f, lit), 14) * 70f;
                     // Metal goes warmer as it goes darker.
@@ -74,13 +85,13 @@ final class Relief {
                 a[to] += ca;
             }
         }
-        BufferedImage out = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage out = new BufferedImage(wide, tall, BufferedImage.TYPE_INT_ARGB);
         float per = fold * fold;
-        for (int i = 0; i < px * px; i++) {
+        for (int i = 0; i < wide * tall; i++) {
             if (a[i] <= 0f) {
                 continue;
             }
-            out.setRGB(i % px, i / px, byteOf(a[i] / per * 255f) << 24 | byteOf(r[i] / a[i]) << 16 | byteOf(g[i] / a[i]) << 8
+            out.setRGB(i % wide, i / wide, byteOf(a[i] / per * 255f) << 24 | byteOf(r[i] / a[i]) << 16 | byteOf(g[i] / a[i]) << 8
                     | byteOf(b[i] / a[i]));
         }
         return out;
@@ -104,26 +115,26 @@ final class Relief {
         return g;
     }
 
-    private static int[] painted(Sign sign, int n, Color colour, float grow) {
-        BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = pen(img, n / 64.0);
+    private static int[] painted(Sign sign, int w, int h, double scale, Color colour, float grow) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = pen(img, scale);
         g.setColor(colour);
         sign.draw(g, grow);
         g.dispose();
-        return img.getRGB(0, 0, n, n, null, 0, n);
+        return img.getRGB(0, 0, w, h, null, 0, w);
     }
 
     /** Averaged over a square, first along the rows and then down them. */
-    private static float[] blurred(float[] in, int n, int reach) {
+    private static float[] blurred(float[] in, int w, int h, int reach) {
         float[] mid = new float[in.length], out = new float[in.length];
         float per = 1f / (reach * 2 + 1);
         for (int pass = 0; pass < 2; pass++) {
             float[] from = pass == 0 ? in : mid, to = pass == 0 ? mid : out;
-            int along = pass == 0 ? 1 : n, over = pass == 0 ? n : 1;
-            for (int row = 0; row < n; row++) {
+            int along = pass == 0 ? 1 : w, over = pass == 0 ? w : 1, rows = pass == 0 ? h : w, n = pass == 0 ? w : h;
+            for (int row = 0; row < rows; row++) {
                 float sum = 0f;
-                for (int k = -reach; k <= reach; k++) {
-                    sum += k < 0 || k >= n ? 0f : from[row * over + k * along];
+                for (int k = 0; k <= reach && k < n; k++) {
+                    sum += from[row * over + k * along];
                 }
                 for (int k = 0; k < n; k++) {
                     to[row * over + k * along] = sum * per;

@@ -77,7 +77,106 @@ public final class TitleBanner {
      * @param seed      controls palette, slant and jitter
      */
     public static Geometry build(AssetManager am, String text, float capHeight, long seed) {
-        return new TitleBanner().make(am, text, capHeight, seed);
+        try {
+            return struck(am, text, capHeight, seed);
+        } catch (RuntimeException | Error e) {
+            // No faces to set it in: strokes will do.
+            return new TitleBanner().make(am, text, capHeight, seed);
+        }
+    }
+
+    /** The title in raised metal: capitals of a book face, a sword for a rule under them. */
+    private static Geometry struck(AssetManager am, String text, float capHeight, long seed) {
+        // The capitals of a book face are broader than strokes were, so they are cut a little lower.
+        java.awt.image.BufferedImage img = paint(text, capHeight * 0.80f, seed);
+        int w = img.getWidth(), h = img.getHeight();
+        Geometry g = new Geometry("title-banner", new com.jme3.scene.shape.Quad(w, h));
+        // Centred on its own origin, as the strokes are.
+        g.getMesh().getBuffer(VertexBuffer.Type.Position).updateData(BufferUtils.createFloatBuffer(
+                -w / 2f, -h / 2f, 0f, w / 2f, -h / 2f, 0f, w / 2f, h / 2f, 0f, -w / 2f, h / 2f, 0f));
+        g.getMesh().updateBound();
+        Material mat = new Material(am, "Common/MatDefs/Misc/Unshaded.j3md");
+        mat.setTexture("ColorMap", TitleBackdrop.texture(img));
+        mat.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+        g.setMaterial(mat);
+        return g;
+    }
+
+    static java.awt.image.BufferedImage paint(String text, float capHeight, long seed) {
+        Palette pal = PALETTES[new Random(seed).nextInt(PALETTES.length)];
+        // Forty-four units to a capital: its stems are then some six across, which the light takes best.
+        double unit = capHeight / 44.0;
+        java.awt.Font face = Type.face().deriveFont(java.awt.Font.BOLD, 60f);
+        java.awt.font.FontRenderContext ctx = new java.awt.font.FontRenderContext(null, true, true);
+        double cap = face.createGlyphVector(ctx, "E").getVisualBounds().getHeight();
+        face = face.deriveFont((float) (60.0 * 44.0 / cap));
+        java.awt.geom.GeneralPath all = new java.awt.geom.GeneralPath();
+        String[] lines = text.split("\\|");
+        double widest = 0;
+        java.awt.geom.GeneralPath[] set = new java.awt.geom.GeneralPath[lines.length];
+        for (int i = 0; i < lines.length; i++) {
+            java.awt.font.GlyphVector v = face.createGlyphVector(ctx, lines[i]);
+            set[i] = new java.awt.geom.GeneralPath();
+            for (int k = 0; k < v.getNumGlyphs(); k++) {
+                // Set wide, as an inscription is.
+                java.awt.Shape s = v.getGlyphOutline(k);
+                set[i].append(java.awt.geom.AffineTransform.getTranslateInstance(k * 4.5, 0).createTransformedShape(s), false);
+            }
+            widest = Math.max(widest, set[i].getBounds2D().getWidth());
+        }
+        double margin = 12, wide = widest + margin * 2, tall = lines.length * 64 - 20 + 26 + margin * 2;
+        for (int i = 0; i < lines.length; i++) {
+            java.awt.geom.Rectangle2D b = set[i].getBounds2D();
+            all.append(java.awt.geom.AffineTransform.getTranslateInstance(wide / 2 - b.getCenterX(), margin + 44 + i * 64).createTransformedShape(set[i]), false);
+        }
+        double cx = wide / 2, sy = margin + lines.length * 64 - 20 + 15, half = Math.min(widest * 0.47, 210);
+        java.awt.geom.GeneralPath steel = new java.awt.geom.GeneralPath(), hilt = new java.awt.geom.GeneralPath();
+        steel.moveTo(cx + half, sy);
+        steel.lineTo(cx + half - 14, sy - 3.4);
+        steel.lineTo(cx - half + 40, sy - 4.4);
+        steel.lineTo(cx - half + 40, sy + 4.4);
+        steel.lineTo(cx + half - 14, sy + 3.4);
+        steel.closePath();
+        hilt.append(new java.awt.geom.RoundRectangle2D.Double(cx - half + 34, sy - 14, 6, 28, 4, 4), false);
+        hilt.append(new java.awt.geom.Ellipse2D.Double(cx - half + 33, sy - 17, 8, 8), false);
+        hilt.append(new java.awt.geom.Ellipse2D.Double(cx - half + 33, sy + 9, 8, 8), false);
+        hilt.append(new java.awt.geom.RoundRectangle2D.Double(cx - half + 9, sy - 3, 26, 6, 3, 3), false);
+        hilt.append(new java.awt.geom.Ellipse2D.Double(cx - half - 1, sy - 6, 12, 12), false);
+        java.awt.Color top = awt(pal.top), low = awt(pal.bottom), rim = awt(pal.outline);
+        int pw = (int) Math.ceil(wide * unit), ph = (int) Math.ceil(tall * unit);
+        return Relief.strike((g, grow) -> {
+            if (grow > 0f) {
+                g.setStroke(new java.awt.BasicStroke(grow * 2f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                g.draw(all);
+                g.draw(steel);
+                g.draw(hilt);
+                g.fill(all);
+                g.fill(steel);
+                g.fill(hilt);
+                return;
+            }
+            for (int i = 0; i < lines.length; i++) {
+                java.awt.Shape clip = g.getClip();
+                g.clip(new java.awt.geom.Rectangle2D.Double(0, margin + i * 64 - 8, wide, 64));
+                g.setPaint(new java.awt.LinearGradientPaint(0f, (float) (margin + i * 64), 0f, (float) (margin + i * 64 + 44), new float[]{0f, 0.48f, 0.52f, 1f},
+                        new java.awt.Color[]{top, blend(top, low, 0.45f), blend(top, low, 0.72f), blend(top, low, 0.9f)}));
+                g.fill(all);
+                g.setClip(clip);
+            }
+            g.setColor(new java.awt.Color(214, 220, 232));
+            g.fill(steel);
+            g.setColor(blend(top, low, 0.35f));
+            g.fill(hilt);
+        }, pw, ph, unit, pw > 1400 ? 2 : 3, top, rim, 2.6f);
+    }
+
+    private static java.awt.Color awt(ColorRGBA c) {
+        return new java.awt.Color(c.r, c.g, c.b);
+    }
+
+    private static java.awt.Color blend(java.awt.Color a, java.awt.Color b, float k) {
+        return new java.awt.Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * k), Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * k),
+                Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * k));
     }
 
     private Geometry make(AssetManager am, String text, float capHeight, long seed) {

@@ -123,7 +123,7 @@ public final class Type {
 
     // ------------------------------------------------------------- the face
 
-    private static Font face() {
+    static synchronized Font face() {
         if (face == null) {
             for (String name : FACES) {
                 Font f = new Font(name, Font.PLAIN, 24);

@@ -115,7 +115,7 @@ public class WorldMapState extends BaseAppState {
     private static final float LAND_DELAY = 0.45f, LAND_FALL = 0.55f, LAND_SETTLE = 0.5f;
 
     private void startLanding() {
-        int chart = Math.max(256, Math.min(1024, Math.round(mapSize)));
+        int chart = Math.max(256, Math.min(2048, Math.round(mapSize)));
         int px = Math.max(16, Math.round(cell * 2f));
         landFlag = new Geometry("land-flag", new Quad(cell, cell));
         Material m = new Material(getApplication().getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
@@ -255,9 +255,9 @@ public class WorldMapState extends BaseAppState {
 
         map = new WorldMap(campaign.worldSeed());
 
-        mapSize = height * 0.70f;
-        mapX = width * 0.5f - mapSize * 0.5f;
-        mapY = height * 0.20f;
+        mapSize = Math.round(height * 0.70f);
+        mapX = Math.round(width * 0.5f - mapSize * 0.5f);
+        mapY = Math.round(height * 0.20f);
         cell = mapSize / Campaign.GRID;
 
         ui = new Node("worldmap-ui");
@@ -567,7 +567,7 @@ public class WorldMapState extends BaseAppState {
 
     // -------------------------------------------------------------- helpers
     private int chartSize() {
-        return Math.max(256, Math.min(1024, Math.round(mapSize)));
+        return Math.max(256, Math.min(2048, Math.round(mapSize)));
     }
 
     private void refreshTexture() {

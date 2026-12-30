@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update178** (2026-12-30)
+Ostatnia aktualizacja: **update179** (2026-12-30)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Mapa świata i ekran tytułowy (update179)**
+
+- **Mapa świata** (`ui/Chart.java`, `WorldMapArt`): rysowana jak na dawnych mapach, w rozmiarze, w jakim jest pokazywana (do 2048 zamiast 1024 pikseli). Szczyty ze śniegiem i cieniem po jednej stronie, pojedyncze drzewa, pagórki, linia brzegu z falami wzdłuż wybrzeża, róża wiatrów, statek i wąż morski. Papier ma włókna, plamy i zagięcia. Nazwy regionów są składane krojem interfejsu. Podgląd regionu na karcie używa tego samego rysunku.
+- **Tło tytułu** (`ui/Dusk.java`): malowane w rozmiarze ekranu. Pięć pasm wzgórz oświetlonych od strony zachodu, śnieg na dalekich szczytach, lasy na grzbietach, niebo bez widocznych pasów koloru, klucz gęsi. Zamek ma okrągłe baszty, blanki, dachy z rzędami dachówek i bramę z kratą, obok stoi wioska z zapalonymi oknami. Świerki są rysowane gałąź po gałęzi.
+- **Chmury** (`Dusk.clouds`): podświetlone od spodu, łączą się bez szwu przy przesuwaniu.
+- **Napis tytułowy** (`TitleBanner.struck`): wypukły metal z książkowych wersalików, pod nim miecz. Gdy systemu czcionek nie ma, zostaje dawny napis z kresek.
+- Ostatnie tło jest pamiętane (`TitleBackdrop.painted`), bo tytuł, mapa i ekran ładowania pokazują to samo.
 
 **Ostry interfejs (update178)**
 
@@ -1031,7 +1039,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update175 | Płynniejszy ruch: 16 kierunków w chodzie i jeździe, kurs z przebytej drogi, więcej klatek. |
 | update176 | 19 nowych dźwięków z bliska: kroki na sześciu podłożach, ładunki, broń, upadki, taran, sztandary, łodzie. |
 | update177 | Obracające się koło młyna, brama na zawiasach, kobiety noszące wodę ze studni, hartowanie w kuźni. |
-| **update178** | Ostry interfejs w każdej rozdzielczości: litery, wypukłe ikony, dokładna minimapa, drewniane panele, większy kursor. |
+| update178 | Ostry interfejs w każdej rozdzielczości: litery, wypukłe ikony, dokładna minimapa, drewniane panele, większy kursor. |
+| **update179** | Mapa świata rysowana jak dawne mapy, nowe tło tytułu z zamkiem i wioską, wypukły napis tytułowy. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1143,7 +1152,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Mapa świata i ekran tytułowy**: dokładniejsze góry, lasy i wybrzeża na mapie, więcej detalu w tle tytułu.
+1. **Teren z bliska**: dokładniejsza trawa, ziemia, skały i brzegi wody przy największym zbliżeniu.
 
 ---
 
