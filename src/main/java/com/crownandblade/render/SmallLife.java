@@ -44,6 +44,28 @@ public final class SmallLife {
     private static final float RX = 0.70710678f, RZ = -0.70710678f;
     private static final float UX = -0.44612f, UY = 0.77586f, UZ = -0.44612f;
 
+    /** Strips of ice the children slide on, for the next update: {x0, z0, x1, z1, how smooth 0..1}. */
+    private List<float[]> slides = java.util.Collections.emptyList();
+
+    public void setSlides(List<float[]> strips) {
+        slides = strips;
+    }
+
+    /** Laid over the ground piece by piece, as it rises and falls. */
+    private void ice(float[] s, float near) {
+        float dx = s[2] - s[0], dz = s[3] - s[1], far = Math.max(0.1f, (float) Math.hypot(dx, dz)), wx = -dz / far * 0.30f, wz = dx / far * 0.30f;
+        int n = 13;
+        float a = Math.min(1f, s[4] * 1.4f) * near;
+        for (int i = 0; i < n; i++) {
+            float u0 = i / (float) n, u1 = (i + 1f) / n, x0 = s[0] + dx * u0, z0 = s[1] + dz * u0, x1 = s[0] + dx * u1, z1 = s[1] + dz * u1;
+            float y0 = map.elevationAt(x0, z0), y1 = map.elevationAt(x1, z1);
+            // Where along the whole of it a piece lies goes with it, for its ends to be round.
+            quad((x0 + x1) / 2 + TX * 0.06f, (y0 + y1) / 2 + 0.03f + TY * 0.06f, (z0 + z1) / 2 + TZ * 0.06f, wx, 0f, wz,
+                    (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, ICE + (i + 0.5f) / n, n, 0.56f, 0.70f, 0.82f, 0.85f * a);
+        }
+    }
+
+    private static final int ICE = 8;
     private static final int WING = 0, BODY = 1, BLUR = 2, TAIL = 3, SHADE = 4, BEE = 5, STRIDER = 6, RING = 7;
     /** Whites, brimstones, coppers, blues, a peacock; with the number that picks the pattern of the wing. */
     private static final float[][] WINGS = {{0.93f, 0.92f, 0.86f, 0.1f}, {0.95f, 0.86f, 0.28f, 0.2f}, {0.88f, 0.42f, 0.12f, 0.5f},
@@ -173,6 +195,11 @@ public final class SmallLife {
         float warm = summer ? 1f : spring ? 0.75f : season == GameClock.Season.AUTUMN ? 0.25f : 0f;
         float near = Math.min(1f, (FAR - zoom) / (FAR - NEAR)), many = warm * day;
         apiaries(villages, x, z, zoom, snow, spring, near > 0f ? Math.min(1f, many * 1.4f) : 0f, time);
+        for (float[] s : slides) {
+            if (near > 0f && Math.abs(s[0] - x) < zoom * 2.2f && Math.abs(s[1] - z) < zoom * 2.2f) {
+                ice(s, near);
+            }
+        }
         if (many > 0.02f && near > 0f) {
             int reach = (int) Math.ceil(zoom * 2.0f / CELL), cx = (int) Math.floor(x / CELL), cz = (int) Math.floor(z / CELL);
             // From the middle out, so that what is dropped at the limit is at the edge.

@@ -1953,6 +1953,11 @@ public class BattleState extends BaseAppState {
                 Sfx.play(taken ? Sfx.Cue.CHEER : Sfx.Cue.HAMMER, earshot(site.x, site.z));
             }
         }
+        for (float[] h : worldSprites.drainSnowHits()) {
+            if (earshot(h[0], h[1]) > 0f) {
+                debris.burst(com.crownandblade.render.Debris.Kind.SNOW, h[0], h[1], h[2], 8);
+            }
+        }
         for (float[] w : worldSprites.drainShakes()) {
             if (earshot(w[0], w[1]) > 0f) {
                 debris.burst(com.crownandblade.render.Debris.Kind.WATER, w[0], w[1], 0.7f, 9);
@@ -4137,6 +4142,7 @@ public class BattleState extends BaseAppState {
         // They go to shelter one after another as the rain begins, and come out again after it.
         dryAir = Math.max(0f, Math.min(1f, dryAir + (weather.isFalling() ? -tpf / 3f : tpf / 6f)));
         float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
+        smallLife.setSlides(worldSprites.drainSlides());
         smallLife.update(realTime, clock.season(), fair, Math.min(1f, wind.strength()), snowCover(), settlements.all(), focus.x, focus.z, zoom);
         float hum = 0f, humPan = 0f;
         for (Settlement s : settlements.all()) {

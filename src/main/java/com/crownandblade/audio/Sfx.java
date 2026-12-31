@@ -140,7 +140,9 @@ public final class Sfx {
         /** Iron left on a field, stirred by the wind. */
         LOOSE_IRON,
         /** A house door: the latch lifted, or the leaf falling to. */
-        DOOR
+        DOOR,
+        /** A snowball bursting on somebody. */
+        SNOWBALL
     }
 
     /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
@@ -650,6 +652,7 @@ public final class Sfx {
             case EMBERS:
             case LOOSE_IRON:
             case DOOR:
+            case SNOWBALL:
                 return 0.08f;
             case DRAWN:
             case WHET:
@@ -739,6 +742,7 @@ public final class Sfx {
             case ADZE:
             case EMBERS:
             case DOOR:
+            case SNOWBALL:
                 return 4;
             case RAFTERS:
             case COLLAPSE:
@@ -999,6 +1003,8 @@ public final class Sfx {
                 return 0.06f;
             case DOOR:
                 return 0.07f;
+            case SNOWBALL:
+                return 0.09f;
             case RAM:
                 return 0.46f;
             case ARROW_HIT:
@@ -2838,6 +2844,22 @@ public final class Sfx {
                 knock(s, 0.20 + 0.03 * r.nextDouble(), 980 + 120 * r.nextDouble(), 0.10, 0.008);
                 knock(s, 0.27 + 0.03 * r.nextDouble(), 1120 + 120 * r.nextDouble(), 0.06, 0.007);
                 Synth.lowPass(s, 5000);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case SNOWBALL: {
+                // A soft slap, and crumbs of it falling.
+                s = Synth.buffer(0.42);
+                Synth.drum(s, 0.004, 128 + 12 * take, 0.60, 0.030, 0.8, 2001 + take);
+                float[] puff = Synth.buffer(0.42);
+                Synth.tone(puff, 0.003, 0.16, 1, 1.0, Synth.Wave.NOISE, 0.002, 0.034);
+                Synth.bandPass(puff, 950 + 110 * take, 0.6);
+                Synth.mix(s, puff, 0, 0.9);
+                for (int k = 0; k < 9; k++) {
+                    tick(s, 0.06 + 0.26 * r.nextDouble(), 0.004, 0.07 * r.nextDouble(), r);
+                }
+                Synth.lowPass(s, 2600);
                 Synth.fadeEnds(s, 0.01);
                 return s;
             }

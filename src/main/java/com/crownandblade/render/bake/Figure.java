@@ -102,7 +102,9 @@ public final class Figure {
         /** Standing about: the weight put on the other leg and a look to either side; and seeing to what he holds, or a stretch. Once through each. */
         EASE(20, 20), FIDDLE(24, 24),
         /** Blowing on his hands and stamping his feet: into it in the first six frames, and a round of twelve. */
-        COLD(18, 18);
+        COLD(18, 18),
+        /** Children in the snow: down for a handful, pressed, and thrown, once through; sliding along the ice; rolling a ball before them. */
+        THROW(24, 24), GLIDE(8, 8), PUSH(24, 8);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -133,6 +135,8 @@ public final class Figure {
     // ------------------------------------------------------------ palette
 
     private static final Mat SKIN = Mat.of(0xE2AE86);
+    /** Of snow. */
+    private static final Mat HANDFUL = Mat.of(0xEDF2F8);
     private static final Mat LIP = Mat.of(0xB0705A), EYE_WHITE = Mat.of(0xF0E8DC);
     private static final Mat HAIR_DARK = Mat.of(0x4E3220).as(Mat.Grain.HAIR);
     private static final Mat HAIR_FAIR = Mat.of(0x9A6A34).as(Mat.Grain.HAIR);
@@ -186,6 +190,8 @@ public final class Figure {
         double headPitch = 0;
         /** The head turned to his left, beyond what the body is. */
         double headYaw = 0;
+        /** A ball of snow in his right hand, by its radius. */
+        double ball = 0;
         V footL = V.of(0.11, 0.06, 0);
         V footR = V.of(-0.11, 0.06, 0);
         V handL = V.of(0.24, 0.74, 0.02);
@@ -1101,6 +1107,19 @@ public final class Figure {
                 return crank(t);
             case SQUAT:
                 return squat(t);
+            case THROW:
+                return throwing((t * anim.frames + 1) / (anim.frames + 1.0));
+            case GLIDE:
+                return gliding(t);
+            case PUSH: {
+                Pose p = walk(Item.NONE, t, false);
+                p.lean = 0.62;
+                p.headPitch = -0.34;
+                p.pelvis = p.pelvis.add(V.of(0, -0.10, -0.06));
+                p.handL = V.of(0.17, 0.80, 0.62);
+                p.handR = V.of(-0.17, 0.80, 0.62);
+                return p;
+            }
             case SCATTER:
                 return scatter(t);
             case WAVE:
@@ -1556,6 +1575,40 @@ public final class Figure {
     }
 
     /** A fold of the apron held up in one hand, grain taken from it and thrown out in a sweep. */
+    /** Stooping, both hands in the snow; up with it, back with the arm, and it is gone. */
+    private static Pose throwing(double t) {
+        Pose p = idle(Item.NONE, 0);
+        double down = during(t, 0, 0.40, 0.17), press = during(t, 0.30, 0.56, 0.10), back = during(t, 0.48, 0.76, 0.13);
+        double cast = ease((t - 0.620) / 0.150) * (1 - ease((t - 0.80) / 0.20));
+        p.pelvis = p.pelvis.add(V.of(0, -0.26 * down, -0.10 * down + 0.10 * cast));
+        p.lean = p.lean * (1 - down) + 0.80 * down - 0.14 * back + 0.34 * cast;
+        p.headPitch = -0.20 * down;
+        V low = V.of(0.10, 0.26, 0.46), chest = V.of(0.04, 1.02, 0.26);
+        p.handL = p.handL.lerp(low, down).lerp(chest, press).lerp(V.of(0.26, 1.18, 0.42), back).lerp(V.of(0.30, 0.84, -0.08), cast);
+        p.handR = p.handR.lerp(V.of(-0.10, 0.26, 0.46), down).lerp(V.of(-0.04, 1.04, 0.26), press).lerp(V.of(-0.36, 1.50, -0.26), back)
+                .lerp(V.of(-0.06, 1.10, 0.58), cast);
+        p.twist = -0.42 * back + 0.40 * cast;
+        p.footL = p.footL.add(V.of(0, 0, 0.16 * Math.max(back, cast)));
+        p.footR = p.footR.add(V.of(0, 0, -0.10 * Math.max(back, cast)));
+        p.ball = t > 0.20 && t < 0.71 ? 0.085 : 0;
+        return p;
+    }
+
+    /** One foot before the other, knees bent, arms out and never quite steady. */
+    private static Pose gliding(double t) {
+        Pose p = idle(Item.NONE, 0);
+        double s = Math.sin(2 * Math.PI * t), c = Math.cos(2 * Math.PI * t);
+        p.pelvis = p.pelvis.add(V.of(0.012 * s, -0.12, -0.03));
+        p.footL = p.footL.add(V.of(-0.04, 0, 0.22));
+        p.footR = p.footR.add(V.of(0.02, 0, -0.18));
+        p.lean = 0.12 + 0.03 * c;
+        p.twist = -0.30 + 0.05 * s;
+        p.handL = V.of(0.60, 1.18 + 0.10 * s, 0.06);
+        p.handR = V.of(-0.60, 1.18 - 0.10 * s, 0.00);
+        p.headYaw = 0.25;
+        return p;
+    }
+
     private static Pose scatter(double t) {
         Pose p = idle(Item.NONE, t);
         double dip = ease(t / 0.22) * (1 - ease((t - 0.34) / 0.16)), out = ease((t - 0.36) / 0.18) * (1 - ease((t - 0.70) / 0.28));
@@ -2918,6 +2971,9 @@ public final class Figure {
         }
         headwear(body, item, hair, head, up, front, side);
         turnAt = null;
+        if (p.ball > 0) {
+            ball(p.handR.add(V.of(0, 0.02, 0.03)), p.ball, HANDFUL);
+        }
         if (!armoured) {
             trade(body, item, p, pelvis, neck, head, up, front, side);
         }

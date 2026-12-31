@@ -995,7 +995,7 @@ public final class Sprites {
         Figure.Anim.DEATH_RIGHT};
     private static final Figure.Anim[] TUMBLE_ANIMS = {Figure.Anim.TUMBLE_LEFT, Figure.Anim.TUMBLE_RIGHT};
     private static final Figure.Anim[] CHILD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.RUN, Figure.Anim.RING,
-        Figure.Anim.SQUAT, Figure.Anim.SCATTER, Figure.Anim.WAVE};
+        Figure.Anim.SQUAT, Figure.Anim.SCATTER, Figure.Anim.WAVE, Figure.Anim.THROW, Figure.Anim.GLIDE, Figure.Anim.PUSH};
     private static final Figure.Anim[] SHEPHERD_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.CARRY, Figure.Anim.DEATH,
         Figure.Anim.LIFT, Figure.Anim.RISE, Figure.Anim.LEAN, Figure.Anim.LEAN_IN, Figure.Anim.WHISTLE, Figure.Anim.PIPING,
         Figure.Anim.PIPE_UP};
@@ -1176,13 +1176,18 @@ public final class Sprites {
                     final int vv = v, oo = o, ff = f, at = openIndex(kind, style, v, o);
                     Job j = new Job("fitting", at * Structures.FITTINGS + f, kind == null ? 4.3 : style > 0 ? 3.8 : 3.5, 5.0, SCALE,
                             r -> Structures.fitted(r, kind, style, vv, oo, ff));
-                    final int plain = f < Structures.AJAR ? -1 : -2;
+                    final int plain = f == Structures.ICE ? -4 : f < Structures.AJAR ? -1 : -2;
                     j.over = r -> Structures.fitted(r, kind, style, vv, oo, plain);
                     j.overKey = "fitting" + at + plain;
                     jobs.add(j);
                 }
             }
         }
+    }
+
+    /** Of snow: a ball being rolled, or how far a snowman has got; see Structures.snowman. */
+    public Frame snowman(int stage, int look) {
+        return sheets.get("snowman")[look * Structures.SNOWMAN + stage];
     }
 
     /** Washing on a line; see Structures.washing. */
@@ -1199,6 +1204,12 @@ public final class Sprites {
             }
         }
         planFittings(jobs, null, 0, Structures.TRADES);
+        for (int look = 0; look < Structures.SNOW_LOOKS; look++) {
+            for (int st = 0; st < Structures.SNOWMAN; st++) {
+                final int kk = look, ss = st;
+                jobs.add(new Job("snowman", look * Structures.SNOWMAN + st, 0.95, 1.8, SCALE, r -> Structures.snowman(r, ss, kk)));
+            }
+        }
         for (int way = 0; way < Structures.WASH_WAYS; way++) {
             for (int c = 0; c <= Structures.WASH_CLOTHS; c++) {
                 for (int f = 0; f < (c == 0 ? 1 : Structures.WASH_FRAMES); f++) {

@@ -765,10 +765,12 @@ public final class Structures {
     }
 
     /** Stages of a door on its way open, and of shutters on their way to. */
-    public static final int AJAR = 3, SHUT = 2, FITTINGS = AJAR + SHUT;
+    public static final int AJAR = 3, SHUT = 2, ICE = AJAR + SHUT, FITTINGS = ICE + 1;
     /** How far the front door is open and the shutters closed, 0..1. */
     private double ajar, shut;
-    /** Of what the picture is wanted: 1 the door, 2 the shutters, 0 all of it. */
+    /** Whether icicles hang from its eaves. */
+    private boolean iced;
+    /** Of what the picture is wanted: 1 the door, 2 the shutters, 3 the eaves, 0 all of it. */
     private int about;
 
     /**
@@ -776,15 +778,16 @@ public final class Structures {
      * differs from the plain one is all that is kept of the picture.
      *
      * @param kind    null for a trade house, whose trade is then the variant
-     * @param fitting a stage of the door, or after those one of the shutters; -1 the plain house
-     *                about its door, -2 about its windows, -3 all of it
+     * @param fitting a stage of the door, or after those one of the shutters, or ICE; -1 the plain
+     *                house about its door, -2 about its windows, -3 all of it, -4 about its eaves
      */
     public static void fitted(Raster r, Kind kind, int style, int variant, int orientation, int fitting) {
         Structures s = new Structures(r, yaw(orientation));
         r.ink = 0.55;
         s.ajar = fitting < 0 || fitting >= AJAR ? 0 : (fitting + 1.0) / AJAR;
-        s.shut = fitting < AJAR ? 0 : (fitting - AJAR + 1.0) / SHUT;
-        s.about = fitting == -3 ? 0 : fitting == -2 || fitting >= AJAR ? 2 : 1;
+        s.shut = fitting < AJAR || fitting >= ICE ? 0 : (fitting - AJAR + 1.0) / SHUT;
+        s.iced = fitting == ICE;
+        s.about = fitting == -3 ? 0 : fitting == -4 || fitting == ICE ? 3 : fitting == -2 || fitting >= AJAR ? 2 : 1;
         if (kind == null) {
             s.trade(variant);
         } else if (style > 0 && kind != Kind.BARN) {
@@ -796,8 +799,131 @@ public final class Structures {
 
     /** Whether anything of a stage can be seen on a house turned that way. */
     public static boolean fittingSeen(int orientation, int fitting) {
+        if (fitting == ICE) {
+            return true;
+        }
         double front = View.facing(orientation).dot(View.TOWARD);
         return front > (fitting < AJAR ? -0.1 : 0.1);
+    }
+
+    private static final Mat ICICLE = Mat.of(0xD2E4F0).shine(0.9), ICICLE_DEEP = Mat.of(0xA9C6DA).shine(0.9);
+
+    /** Icicles along an eave from a to b, in clusters as the melt runs down the thatch; {@code out} away from the wall. */
+    private void icicles(V a, V b, V out, int salt) {
+        if (about == 3) {
+            r.want(w(a), 0.42);
+            r.want(w(b), 0.42);
+        }
+        if (!iced) {
+            return;
+        }
+        double far = b.sub(a).len();
+        int n = (int) (far / 0.075);
+        for (int i = 1; i < n; i++) {
+            double at = (i + 0.7 * (hash(i, salt, 811) - 0.5)) / n;
+            double cluster = 0.5 + 0.5 * Math.sin(at * far * 3.1 + salt * 2.3) * Math.cos(at * far * 1.3 + salt);
+            double h = hash(i, salt, 812);
+            if (h > 0.30 + 0.62 * cluster) {
+                continue;
+            }
+            double len = 0.05 + (0.10 + 0.22 * cluster) * hash(i, salt, 813), thick = 0.011 + 0.045 * len;
+            V top = a.lerp(b, at).add(out, 0.02 + 0.03 * hash(i, salt, 814));
+            r.capsule(w(top), w(top.add(V.UP, -len * 0.55)), thick, thick * 0.62, hash(i, salt, 815) < 0.6 ? ICICLE : ICICLE_DEEP);
+            r.capsule(w(top.add(V.UP, -len * 0.55)), w(top.add(V.UP, -len)), thick * 0.62, 0.004, ICICLE);
+        }
+    }
+
+    /** Stages of a snowman: a ball, two, and all of him; before those a ball being rolled, small to large. */
+    public static final int SNOW_BALLS = 4, SNOWMAN = SNOW_BALLS + 3, SNOW_LOOKS = 2;
+    private static final Mat PACKED = Mat.of(0xEDF2F8), PACKED_LOW = Mat.of(0xD3DEEA);
+
+    /** The radius of a ball that is being rolled. */
+    public static double snowball(int stage) {
+        return stage == 0 ? 0.055 : 0.10 + 0.085 * stage;
+    }
+
+    /** A lump of snow, rolled and patted, not quite round. */
+    private static void lump(Raster r, V c, double rad, int salt) {
+        r.sphere(c, rad, PACKED);
+        for (int i = 0; i < 22; i++) {
+            double y = 1 - 2 * (i + 0.5) / 22, a = i * 2.39996 + salt, q = Math.sqrt(1 - y * y);
+            V d = V.of(Math.cos(a) * q, y, Math.sin(a) * q);
+            r.sphere(c.add(d, rad * (0.80 + 0.05 * hash(i, salt, 821))), rad * 0.26, hash(i, salt, 822) < 0.7 ? PACKED : PACKED_LOW);
+        }
+    }
+
+    /** Something made of snow by the children: a ball below SNOW_BALLS, or how far their snowman has got. */
+    public static void snowman(Raster r, int stage, int look) {
+        r.ink = 0.45;
+        if (stage < SNOW_BALLS) {
+            double rad = snowball(stage);
+            if (stage == 0) {
+                r.sphere(V.of(0, rad, 0), rad, PACKED);
+            } else {
+                lump(r, V.of(0, rad * 0.94, 0), rad, stage);
+            }
+            return;
+        }
+        V out = V.of(View.TOWARD.x, 0, View.TOWARD.z).norm(), side = V.of(View.RIGHT.x, 0, View.RIGHT.z).norm();
+        if (look == 1) {
+            out = out.add(side, 0.5).norm();
+            side = V.UP.cross(out).norm();
+        }
+        int parts = stage - SNOW_BALLS + 1;
+        // Snow heaped about his foot.
+        for (int i = 0; i < 9; i++) {
+            double a = i * 0.7;
+            r.ellipsoid(V.of(Math.cos(a) * 0.33, 0.02, Math.sin(a) * 0.33), V.of(0.14, 0, 0), V.of(0, 0.055, 0), V.of(0, 0, 0.14), PACKED_LOW);
+        }
+        lump(r, V.of(0, 0.31, 0), 0.355, 31 + look);
+        if (parts > 1) {
+            lump(r, V.of(0, 0.79, 0), 0.265, 33 + look);
+        }
+        if (parts < 3) {
+            return;
+        }
+        V head = V.of(0, 1.16, 0);
+        lump(r, head, 0.185, 35 + look);
+        Mat coal = Mat.of(0x17140F), stick = Mat.of(0x5A4028).as(Mat.Grain.TIMBER);
+        for (int e = -1; e <= 1; e += 2) {
+            r.sphere(head.add(out, 0.170).add(side, 0.068 * e).add(V.UP, 0.050), 0.024, coal);
+            V arm = V.of(0, 0.88, 0).add(side, 0.22 * e), hand = arm.add(side, 0.36 * e).add(V.UP, e > 0 ? 0.26 : 0.06).add(out, 0.08);
+            r.capsule(arm, hand, 0.022, 0.014, stick);
+            r.capsule(arm.lerp(hand, 0.72), hand.add(V.UP, 0.10).add(side, -0.03 * e), 0.011, 0.007, stick);
+            r.capsule(arm.lerp(hand, 0.80), hand.add(side, 0.08 * e).add(V.UP, -0.03), 0.011, 0.007, stick);
+        }
+        r.capsule(head.add(out, 0.17), head.add(out, 0.36).add(V.UP, -0.01), 0.032, 0.007, Mat.of(0xD8702A));
+        for (int i = -2; i <= 2; i++) {
+            r.sphere(head.add(out, 0.176 - 0.006 * i * i).add(side, 0.034 * i).add(V.UP, -0.075 + 0.008 * i * i), 0.012, coal);
+        }
+        for (int i = 0; i < 3; i++) {
+            r.sphere(V.of(0, 0.93 - 0.12 * i, 0).add(out, 0.235 + 0.028 * i), 0.024, coal);
+        }
+        if (look == 0) {
+            // A bucket on his head, somewhat aside.
+            V b = head.add(V.UP, 0.14), t = head.add(V.UP, 0.38).add(side, 0.05);
+            Mat wood = Mat.of(0x8A6238).as(Mat.Grain.TIMBER);
+            r.capsule(b, t, 0.150, 0.120, wood);
+            r.capsule(b.lerp(t, 0.25).add(side, -0.002), b.lerp(t, 0.33), 0.156, 0.150, Mat.of(0x57534E));
+        } else {
+            // An old straw hat.
+            Mat straw = Mat.of(0xC9A24E).as(Mat.Grain.WOVEN);
+            r.ellipsoid(head.add(V.UP, 0.15), side.mul(0.29), V.of(0, 0.022, 0), out.mul(0.29), straw);
+            r.ellipsoid(head.add(V.UP, 0.20), side.mul(0.155), V.of(0, 0.125, 0), out.mul(0.155), straw.shade(0.92));
+        }
+        // A rag of wool round his neck, an end of it hanging.
+        Mat wool = Mat.of(look == 0 ? 0xA83C30 : 0x3E6A92).as(Mat.Grain.CLOTH);
+        V last = null;
+        for (int i = 0; i <= 14; i++) {
+            double a = i * 2 * Math.PI / 14;
+            V p = V.of(0, 1.005, 0).add(side, Math.cos(a) * 0.185).add(out, Math.sin(a) * 0.185);
+            if (last != null) {
+                r.capsule(last, p, 0.042, wool);
+            }
+            last = p;
+        }
+        V knot = V.of(0, 0.99, 0).add(side, 0.10).add(out, 0.17);
+        r.capsule(knot, knot.add(V.UP, -0.27).add(out, 0.06), 0.040, 0.046, wool.shade(0.92));
     }
 
     /** What is behind an open door: a floor of trodden earth going back into the dark. */
@@ -1198,6 +1324,11 @@ public final class Structures {
             }
         }
         sparred(ra, rb, hz, height, m);
+        V hang = V.of(0, -0.155, 0);
+        icicles(a.add(hang), b.add(hang), V.of(0, 0, 1), 1);
+        icicles(d.add(hang), c.add(hang), V.of(0, 0, -1), 2);
+        icicles(b.add(hang), c.add(hang), V.of(1, 0, 0), 3);
+        icicles(a.add(hang), d.add(hang), V.of(-1, 0, 0), 4);
     }
 
     /** Gable roof with the ridge along x; gable ends are walled. */
@@ -1250,6 +1381,9 @@ public final class Structures {
         r.capsule(w(d), w(ra), 0.05, BEAM);
         r.capsule(w(b), w(rb), 0.05, BEAM);
         r.capsule(w(c), w(rb), 0.05, BEAM);
+        V hang = V.of(0, thick ? -0.145 : -0.02, 0);
+        icicles(a.add(hang), b.add(hang), V.of(0, 0, 1), 1);
+        icicles(d.add(hang), c.add(hang), V.of(0, 0, -1), 2);
     }
 
     // --------------------------------------------------------------- ruins

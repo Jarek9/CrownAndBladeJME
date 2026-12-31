@@ -17,8 +17,9 @@ import java.util.Random;
 
 /**
  * What goes on about a village's square besides work: children at tag, in a
- * ring, over knucklebones or feeding the hens; hens and a cock, geese where
- * there is water, a pig or two.
+ * ring, over knucklebones or feeding the hens, and in winter at snowballs, a
+ * snowman or a slide; hens and a cock, geese where there is water, a pig or
+ * two.
  *
  * Scenery, like the crowd at the stalls: nobody the village counts, and
  * nothing in the world knows of them or can touch them. When the alarm is
@@ -27,7 +28,28 @@ import java.util.Random;
  */
 final class Yard {
 
-    enum Game { TAG, RING, BONES, HENS, WATCH }
+    enum Game { TAG, RING, BONES, HENS, WATCH,
+        /** Only where snow lies: throwing it, building with it, and a strip of ice to slide on. */
+        SNOWBALLS, SNOWMAN, SLIDE }
+
+    /** What a child is about besides walking and standing. */
+    enum Act { NONE, THROW, GLIDE, PUSH }
+
+    /** A snowball in the air, from one point to another. */
+    static final class Ball {
+        float x0, y0, z0, x1, z1, at, takes;
+        Child whom;
+        float x, z, up;
+    }
+
+    /** What the children have built, and how far they have got: balls 0..2, and 3 once he has a face. */
+    static final class Snowman {
+        float x, z;
+        int done, look;
+        /** The ball being rolled up to him: where, and how far on its way, 0..1; below 0 none. */
+        float bx, bz, rolled = -1f, fromX, fromZ;
+        float dressing;
+    }
 
     static final class Child {
         float x, z, tx, tz, seen, ran, speed;
@@ -40,6 +62,11 @@ final class Yard {
         /** Which way round he goes about whatever is in his way. */
         private int side = 1;
         boolean moving, running;
+        Act act = Act.NONE;
+        /** Seconds into it; until the next; whether the ball has left his hand; his turn on the slide. */
+        float at, rest;
+        boolean thrown;
+        int leg;
 
         Child(Random r) {
             girl = r.nextBoolean();
@@ -91,6 +118,14 @@ final class Yard {
         int it;
         float grace, cluck = 3f, call;
         boolean in, begun;
+        final List<Ball> balls = new ArrayList<>();
+        /** Null while there is none. */
+        Snowman man;
+        /** The slide: from where to where, and how smooth it is by now, 0..1; null while there is none. */
+        float[] ice;
+        float polish, snow;
+        /** Whether there was snow enough to play with already. */
+        boolean saidSnow;
         private final Random rng;
 
         Life(Settlement s) {
@@ -107,6 +142,17 @@ final class Yard {
     private final List<float[]> calls = new ArrayList<>();
     /** What is heard: the first number of each of {@link #drainCalls}. */
     static final int CLUCK = 0, HONK = 1, GRUNT = 2;
+    /** Where snowballs have burst since the last call: {x, z, how high}. */
+    private final List<float[]> hits = new ArrayList<>();
+
+    List<float[]> drainHits() {
+        if (hits.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new ArrayList<>(hits);
+        hits.clear();
+        return out;
+    }
 
     List<float[]> drainCalls() {
         if (calls.isEmpty()) {
@@ -151,6 +197,8 @@ final class Yard {
         int hens = people < 3 ? 0 : Math.min(6, 2 + people / 4), geese = people < 8 || !watery(s, map) ? 0 : 3;
         int pigs = people < 7 ? 0 : people < 16 ? 1 : 2;
         stock(l, map, stall, kids, snow > 0.6f ? hens / 2 : hens, geese, pigs);
+        l.snow = snow;
+        winter(l, seconds);
         play(l, map, seconds, stall, friend);
         yardBirds(l, map, seconds, stall, night > 0.6f || homes == 0, trouble, dogs);
         for (Pig p : l.pigs) {
@@ -364,6 +412,7 @@ final class Yard {
             l.on = false;
             l.left = 0f;
             for (Child c : l.children) {
+                c.act = Act.NONE;
                 Settlement.House best = null;
                 float near = Float.MAX_VALUE;
                 for (Settlement.House h : l.village.houses) {
@@ -391,11 +440,19 @@ final class Yard {
             c.seen = Math.min(1f, c.seen + seconds * 1.5f);
         }
         l.left -= seconds;
+        if (l.snow >= SNOWY && !l.saidSnow) {
+            // Snow! Whatever it was they were at can wait.
+            l.left = Math.min(l.left, 1.5f);
+        }
+        l.saidSnow = l.snow >= SNOWY;
         if (friend != null && l.game != Game.WATCH) {
             // Soldiers of their own: the game can wait.
             l.game = Game.WATCH;
             l.on = false;
             l.left = 14f;
+            for (Child c : l.children) {
+                c.act = Act.NONE;
+            }
             stand(l, map, stall, friend.captain.x, friend.captain.z);
         } else if (l.left <= 0f) {
             choose(l, map, stall);
@@ -421,6 +478,15 @@ final class Yard {
         switch (l.game) {
             case TAG:
                 tag(l, map, stall, seconds);
+                break;
+            case SNOWBALLS:
+                snowballs(l, map, stall, seconds);
+                break;
+            case SNOWMAN:
+                build(l, map, stall, seconds);
+                break;
+            case SLIDE:
+                slide(l, map, stall, seconds);
                 break;
             case RING: {
                 l.turn += seconds * 0.95f * l.spin;
@@ -464,9 +530,445 @@ final class Yard {
         return 0.55f + 0.24f * n;
     }
 
+    // ------------------------------------------------------------ in the snow
+
+    /** Snow enough to play with; and below what there is left of it their snowman and the slide are gone. */
+    private static final float SNOWY = 0.45f, THAWED = 0.12f;
+    /** Seconds of a throw, and when in it the ball leaves the hand; how fast it flies; how fast a ball is rolled, and from how far. */
+    static final float THROWS = 1.45f;
+    private static final float LETS_GO = 0.69f, FLIES = 8.5f, ROLLS = 0.75f, ROLL_FROM = 4.6f;
+    static final float SLIDE = 5.2f;
+    private static final float RUN_UP = 2.4f;
+
+    /** What goes on whatever the game: balls in the air, and the thaw. */
+    private void winter(Life l, float seconds) {
+        for (Iterator<Ball> i = l.balls.iterator(); i.hasNext(); ) {
+            Ball b = i.next();
+            b.at += seconds / b.takes;
+            float u = Math.min(1f, b.at);
+            b.x = b.x0 + (b.x1 - b.x0) * u;
+            b.z = b.z0 + (b.z1 - b.z0) * u;
+            // From above the shoulder to the chest, over a low arch.
+            b.up = b.y0 + (0.55f - b.y0) * u + 1.1f * b.takes * u * (1f - u);
+            if (b.at >= 1f) {
+                boolean struck = b.whom != null && Math.hypot(b.whom.x - b.x, b.whom.z - b.z) < 0.55;
+                hits.add(new float[]{b.x, b.z, struck ? 0.55f : 0.05f});
+                i.remove();
+            }
+        }
+        if (l.snow < THAWED) {
+            l.man = null;
+            l.ice = null;
+        }
+        if (l.game != Game.SLIDE) {
+            // Snow drifts over it again.
+            l.polish = Math.max(0f, l.polish - seconds / 60f);
+        }
+    }
+
+    private static void still(Child c) {
+        c.moving = c.running = false;
+        c.speed = 0f;
+    }
+
+    private void snowballs(Life l, BattleMap map, boolean stall, float seconds) {
+        int n = l.children.size();
+        for (int i = 0; i < n; i++) {
+            Child c = l.children.get(i);
+            // The one across, or whoever is nearest of the other side.
+            Child foe = null;
+            float near = 9f;
+            for (int k = 0; k < n; k++) {
+                Child o = l.children.get(k);
+                float d = (float) Math.hypot(o.x - c.x, o.z - c.z);
+                if ((k & 1) != (i & 1) && d < near) {
+                    near = d;
+                    foe = o;
+                }
+            }
+            if (foe == null) {
+                still(c);
+                continue;
+            }
+            if (c.act == Act.THROW) {
+                still(c);
+                c.facing = Unit.direction(foe.x - c.x, foe.z - c.z);
+                c.at += seconds;
+                if (!c.thrown && c.at >= THROWS * LETS_GO) {
+                    c.thrown = true;
+                    Ball b = new Ball();
+                    float dx = foe.x - c.x, dz = foe.z - c.z, d = Math.max(0.3f, (float) Math.hypot(dx, dz));
+                    boolean wide = l.rng.nextInt(3) == 0;
+                    b.x0 = c.x + dx / d * 0.25f;
+                    b.z0 = c.z + dz / d * 0.25f;
+                    b.y0 = 0.95f * c.size;
+                    b.x1 = foe.x + (wide ? dx / d * 1.2f + (l.rng.nextFloat() - 0.5f) * 1.4f : -dx / d * 0.12f);
+                    b.z1 = foe.z + (wide ? dz / d * 1.2f + (l.rng.nextFloat() - 0.5f) * 1.4f : -dz / d * 0.12f);
+                    b.x = b.x0;
+                    b.z = b.z0;
+                    b.up = b.y0;
+                    b.takes = Math.max(0.18f, d / FLIES);
+                    b.whom = wide ? null : foe;
+                    l.balls.add(b);
+                }
+                if (c.at >= THROWS) {
+                    c.act = Act.NONE;
+                    c.rest = 0.5f + 1.6f * l.rng.nextFloat();
+                    dodge(l, c, foe, map, stall);
+                }
+                continue;
+            }
+            c.rest -= seconds;
+            if (Math.hypot(c.tx - c.x, c.tz - c.z) > 0.15 && c.rest > -2f) {
+                go(l, c, map, stall, seconds, RUN * 0.9f);
+            } else {
+                still(c);
+                c.facing = Unit.direction(foe.x - c.x, foe.z - c.z);
+                if (c.rest <= 0f && near < 6.5f) {
+                    c.act = Act.THROW;
+                    c.at = 0f;
+                    c.thrown = false;
+                } else if (c.rest <= 0f) {
+                    dodge(l, c, foe, map, stall);
+                    c.rest = 0.8f;
+                }
+            }
+        }
+    }
+
+    /** Somewhere else to stand, some three or four paces from the other, not too far from the middle of the game. */
+    private static void dodge(Life l, Child c, Child foe, BattleMap map, boolean stall) {
+        for (int k = 0; k < 8; k++) {
+            double a = Math.atan2(c.z - foe.z, c.x - foe.x) + (l.rng.nextFloat() - 0.5f) * 1.8f;
+            float r = 2.8f + 1.8f * l.rng.nextFloat(), x = foe.x + (float) Math.cos(a) * r, z = foe.z + (float) Math.sin(a) * r;
+            if (Math.hypot(x - l.x, z - l.z) < 5.5 && open(l.village, map, stall, x, z, 0.2f)) {
+                c.tx = x;
+                c.tz = z;
+                return;
+            }
+        }
+        c.tx = l.x + (l.rng.nextFloat() - 0.5f) * 2f;
+        c.tz = l.z + (l.rng.nextFloat() - 0.5f) * 2f;
+    }
+
+    /** One or two roll the balls up, the others look on and lend a hand; at the last he gets a face and a hat. */
+    private void build(Life l, BattleMap map, boolean stall, float seconds) {
+        Snowman m = l.man;
+        if (m == null) {
+            l.left = 0f;
+            return;
+        }
+        int n = l.children.size(), roller = m.done % n;
+        if (m.done >= 3) {
+            // Done: a while round him, hand in hand if there are enough of them.
+            l.left = Math.min(l.left, 6f);
+        } else if (m.rolled < 0f) {
+            // A run of clean snow to roll it over.
+            m.rolled = 0f;
+            m.fromX = m.x;
+            m.fromZ = m.z;
+            for (int k = 0; k < 16; k++) {
+                double a = l.rng.nextFloat() * Math.PI * 2;
+                float x = m.x + (float) Math.cos(a) * ROLL_FROM, z = m.z + (float) Math.sin(a) * ROLL_FROM;
+                float hx = (x + m.x) / 2, hz = (z + m.z) / 2;
+                if (open(l.village, map, stall, x, z, 0.5f) && open(l.village, map, stall, hx, hz, 0.4f)) {
+                    m.fromX = x;
+                    m.fromZ = z;
+                    break;
+                }
+            }
+            m.bx = m.fromX;
+            m.bz = m.fromZ;
+        }
+        for (int i = 0; i < n; i++) {
+            Child c = l.children.get(i);
+            c.act = Act.NONE;
+            if (m.done < 3 && i == roller) {
+                if (m.done == 2 && m.rolled >= 1f) {
+                    // Eyes, a nose, a scarf.
+                    float[] by = beside(m, i, n, 0.62f);
+                    c.tx = by[0];
+                    c.tz = by[1];
+                    if (Math.hypot(c.tx - c.x, c.tz - c.z) > 0.15 && m.dressing <= 0f) {
+                        go(l, c, map, stall, seconds, WALK);
+                        l.call += seconds;
+                        if (l.call > 5f) {
+                            m.dressing = 0.01f;
+                        }
+                    } else {
+                        still(c);
+                        c.facing = Unit.direction(m.x - c.x, m.z - c.z);
+                        m.dressing += seconds;
+                        if (m.dressing > 4f) {
+                            m.done = 3;
+                            m.rolled = -1f;
+                        }
+                    }
+                    continue;
+                }
+                float dx = m.x - m.fromX, dz = m.z - m.fromZ, far = Math.max(0.1f, (float) Math.hypot(dx, dz));
+                float behind = 0.34f + 0.18f * m.rolled;
+                c.tx = m.bx - dx / far * behind;
+                c.tz = m.bz - dz / far * behind;
+                float gap = (float) Math.hypot(c.tx - c.x, c.tz - c.z);
+                if (m.rolled <= 0f && gap > 0.2f) {
+                    go(l, c, map, stall, seconds, gap > 3f ? RUN * 0.8f : WALK);
+                    l.call += seconds;
+                    if (l.call < 8f) {
+                        continue;
+                    }
+                }
+                l.call = 0f;
+                m.rolled = Math.min(1f, m.rolled + seconds * ROLLS / far);
+                m.bx = m.fromX + dx * m.rolled;
+                m.bz = m.fromZ + dz * m.rolled;
+                float was = c.ran;
+                c.x = m.bx - dx / far * behind;
+                c.z = m.bz - dz / far * behind;
+                c.ran = was + seconds * ROLLS;
+                c.facing = Unit.direction(dx, dz);
+                c.moving = true;
+                c.running = false;
+                c.act = Act.PUSH;
+                if (m.rolled >= 1f) {
+                    if (m.done < 2) {
+                        m.done++;
+                        m.rolled = -1f;
+                    } else {
+                        m.dressing = 0f;
+                    }
+                }
+                continue;
+            }
+            float[] by = beside(m, i, n, m.done >= 3 ? 1.5f : 1.35f);
+            c.tx = by[0];
+            c.tz = by[1];
+            if (Math.hypot(c.tx - c.x, c.tz - c.z) > 0.25) {
+                go(l, c, map, stall, seconds, WALK);
+            } else {
+                still(c);
+                c.facing = Unit.direction((m.rolled >= 0f && m.rolled < 1f ? m.bx : m.x) - c.x, (m.rolled >= 0f && m.rolled < 1f ? m.bz : m.z) - c.z);
+            }
+        }
+    }
+
+    private final float[] place = new float[2];
+
+    private float[] beside(Snowman m, int i, int n, float r) {
+        double a = i * Math.PI * 2 / n + 0.9;
+        place[0] = m.x + (float) Math.cos(a) * r;
+        place[1] = m.z + (float) Math.sin(a) * r;
+        return place;
+    }
+
+    /** One after another: a run up, down the ice with arms out, and back round to the end of the line. */
+    private void slide(Life l, BattleMap map, boolean stall, float seconds) {
+        if (l.ice == null) {
+            l.left = 0f;
+            return;
+        }
+        float ux = (l.ice[2] - l.ice[0]) / SLIDE, uz = (l.ice[3] - l.ice[1]) / SLIDE;
+        l.polish = Math.min(1f, l.polish + seconds / 14f);
+        l.grace -= seconds;
+        int n = l.children.size(), waiting = 0;
+        for (Child c : l.children) {
+            c.act = Act.NONE;
+            switch (c.leg) {
+                case 1: {
+                    // Running up to it.
+                    c.tx = l.ice[0];
+                    c.tz = l.ice[1];
+                    go(l, c, map, stall, seconds, RUN);
+                    c.at += seconds;
+                    if (Math.hypot(c.tx - c.x, c.tz - c.z) < 0.15 || c.at > 3f) {
+                        c.leg = 2;
+                        c.at = 0f;
+                    }
+                    break;
+                }
+                case 2: {
+                    // It carries him well, and then it does not.
+                    float far = c.at, v = RUN * (1f - 0.72f * far / SLIDE);
+                    c.at = Math.min(SLIDE, far + v * seconds);
+                    c.x = l.ice[0] + ux * c.at;
+                    c.z = l.ice[1] + uz * c.at;
+                    c.facing = Unit.direction(ux, uz);
+                    c.moving = true;
+                    c.running = false;
+                    c.act = Act.GLIDE;
+                    if (c.at >= SLIDE) {
+                        c.leg = 3;
+                        c.at = 0f;
+                        c.speed = 1f;
+                    }
+                    break;
+                }
+                case 3: {
+                    // Back along the side of it.
+                    c.tx = l.ice[0] - ux * (RUN_UP - 0.5f) - uz * 1.3f;
+                    c.tz = l.ice[1] - uz * (RUN_UP - 0.5f) + ux * 1.3f;
+                    if (Math.abs((c.x - l.ice[0]) * -uz + (c.z - l.ice[1]) * ux) < 0.9f && (c.x - l.ice[0]) * ux + (c.z - l.ice[1]) * uz > 1f) {
+                        c.tx = c.x - uz * 1.2f - ux * 0.4f;
+                        c.tz = c.z + ux * 1.2f - uz * 0.4f;
+                    }
+                    go(l, c, map, stall, seconds, WALK * 1.1f);
+                    c.at += seconds;
+                    if (Math.hypot(l.ice[0] - ux * (RUN_UP - 0.5f) - uz * 1.3f - c.x, l.ice[1] - uz * (RUN_UP - 0.5f) + ux * 1.3f - c.z) < 0.4 || c.at > 12f) {
+                        c.leg = 0;
+                        c.at = 0f;
+                    }
+                    break;
+                }
+                default: {
+                    // In the line, longest there first.
+                    int before = 0;
+                    c.at += seconds;
+                    for (Child o : l.children) {
+                        before += o != c && o.leg == 0 && (o.at > c.at || o.at == c.at && o.look < c.look) ? 1 : 0;
+                    }
+                    c.tx = l.ice[0] - ux * (RUN_UP + 0.55f * before) - uz * 0.12f * (before & 1);
+                    c.tz = l.ice[1] - uz * (RUN_UP + 0.55f * before) + ux * 0.12f * (before & 1);
+                    boolean there = Math.hypot(c.tx - c.x, c.tz - c.z) < 0.3;
+                    if (there) {
+                        still(c);
+                        c.facing = Unit.direction(ux, uz);
+                    } else {
+                        go(l, c, map, stall, seconds, WALK);
+                    }
+                    if (before == 0 && l.grace <= 0f && (there || c.at > 9f)) {
+                        c.leg = 1;
+                        c.at = 0f;
+                        l.grace = Math.max(1.7f, 5.5f / n);
+                    }
+                    waiting++;
+                    break;
+                }
+            }
+        }
+        if (l.left < 4f && waiting < n) {
+            // Nobody is stopped on the ice.
+            boolean on = false;
+            for (Child c : l.children) {
+                on |= c.leg == 2;
+            }
+            l.left = on ? Math.max(l.left, 0.5f) : l.left;
+        }
+    }
+
+    /** Ground for a slide: open all along, and nearly level. */
+    private static float[] strip(Life l, BattleMap map, boolean stall) {
+        for (int k = 0; k < 14; k++) {
+            float[] p = spot(l, map, stall, 0.5f);
+            if (p == null) {
+                return null;
+            }
+            double a = l.rng.nextFloat() * Math.PI * 2;
+            float ux = (float) Math.cos(a), uz = (float) Math.sin(a), low = 1e9f, high = -1e9f;
+            boolean clear = true;
+            for (float q = -RUN_UP - 0.6f; q <= SLIDE + 0.6f && clear; q += 0.6f) {
+                float x = p[0] + ux * q, z = p[1] + uz * q;
+                clear = open(l.village, map, stall, x, z, 0.45f) && (l.man == null || Math.hypot(l.man.x - x, l.man.z - z) > 1.5);
+                if (clear && q >= 0f) {
+                    float y = map.elevationAt(x, z);
+                    low = Math.min(low, y);
+                    high = Math.max(high, y);
+                }
+            }
+            if (clear && high - low < 0.7f) {
+                return new float[]{p[0], p[1], p[0] + ux * SLIDE, p[1] + uz * SLIDE};
+            }
+        }
+        return null;
+    }
+
+    /** A game for the snow, or false for one of the others. */
+    private static boolean snowy(Life l, BattleMap map, boolean stall, Game was) {
+        int n = l.children.size();
+        if (l.snow < SNOWY || l.rng.nextInt(8) == 0) {
+            return false;
+        }
+        int first = l.rng.nextInt(3);
+        for (int k = 0; k < 3; k++) {
+            Game g = Game.values()[Game.SNOWBALLS.ordinal() + (first + k) % 3];
+            if (g == was) {
+                continue;
+            }
+            if (g == Game.SNOWMAN && (l.man == null || l.man.done < 3)) {
+                if (l.man == null) {
+                    float[] p = spot(l, map, stall, 1.6f);
+                    if (p == null) {
+                        continue;
+                    }
+                    l.man = new Snowman();
+                    l.man.x = p[0];
+                    l.man.z = p[1];
+                    l.man.look = l.rng.nextInt(com.crownandblade.render.bake.Structures.SNOW_LOOKS);
+                }
+                l.game = g;
+                l.left = 60f;
+                l.x = l.man.x;
+                l.z = l.man.z;
+                return true;
+            }
+            if (g == Game.SLIDE) {
+                l.ice = l.ice != null && l.polish > 0f ? l.ice : strip(l, map, stall);
+                if (l.ice == null) {
+                    continue;
+                }
+                l.game = g;
+                l.left = 35f + 15f * l.rng.nextFloat();
+                l.x = l.ice[0];
+                l.z = l.ice[1];
+                return true;
+            }
+            if (g == Game.SNOWBALLS && n >= 2) {
+                float[] p = spot(l, map, stall, 1.6f);
+                if (p == null) {
+                    continue;
+                }
+                l.game = g;
+                l.left = 25f + 15f * l.rng.nextFloat();
+                l.x = p[0];
+                l.z = p[1];
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void choose(Life l, BattleMap map, boolean stall) {
         int n = l.children.size();
         Game was = l.game;
+        for (Child c : l.children) {
+            c.act = Act.NONE;
+            c.at = 0f;
+            c.rest = l.rng.nextFloat() * 1.5f;
+            c.leg = 0;
+        }
+        l.on = false;
+        l.call = 0f;
+        l.grace = 0f;
+        l.it = 0;
+        if (snowy(l, map, stall, was)) {
+            for (int i = 0; i < n; i++) {
+                Child c = l.children.get(i);
+                // Two sides across from each other; or merely to where it is.
+                double a = l.game == Game.SNOWBALLS ? (i & 1) * Math.PI + ((i >> 1) - 0.5) * 0.8 : i * Math.PI * 2 / n;
+                float r = l.game == Game.SNOWBALLS ? 1.9f : l.game == Game.SLIDE ? 0f : 1.4f;
+                c.tx = l.x + (float) Math.cos(a) * r;
+                c.tz = l.z + (float) Math.sin(a) * r;
+                if (l.game == Game.SLIDE) {
+                    float ux = (l.ice[2] - l.ice[0]) / SLIDE, uz = (l.ice[3] - l.ice[1]) / SLIDE;
+                    c.tx = l.ice[0] - ux * (RUN_UP + 0.55f * i);
+                    c.tz = l.ice[1] - uz * (RUN_UP + 0.55f * i);
+                    c.at = 0.1f * (n - i);
+                }
+            }
+            return;
+        }
+        if (was.ordinal() >= Game.SNOWBALLS.ordinal()) {
+            l.game = Game.WATCH;
+        }
         for (int i = 0; i < 8; i++) {
             Game g = Game.values()[l.rng.nextInt(5)];
             if (g != was && (g != Game.RING || n >= 3) && (g != Game.TAG || n >= 2) && (g != Game.HENS || !l.birds.isEmpty())) {

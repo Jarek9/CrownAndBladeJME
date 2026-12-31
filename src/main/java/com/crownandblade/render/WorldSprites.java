@@ -2078,7 +2078,16 @@ public final class WorldSprites {
             Sprites.FigureSheet sheet = sprites.figure(c.girl ? Figure.Body.GIRL : Figure.Body.BOY, Figure.Item.NONE);
             Figure.Anim anim = Figure.Anim.IDLE;
             float time = lastRealTime * 3f + c.look;
-            if (l.on && l.game == Yard.Game.RING) {
+            if (c.act == Yard.Act.THROW) {
+                anim = Figure.Anim.THROW;
+                time = Math.min(0.999f, c.at / Yard.THROWS) * Figure.Anim.THROW.cycle;
+            } else if (c.act == Yard.Act.GLIDE) {
+                anim = Figure.Anim.GLIDE;
+                time = lastRealTime * 7f + c.look;
+            } else if (c.act == Yard.Act.PUSH) {
+                anim = Figure.Anim.PUSH;
+                time = c.ran * Unit.FRAMES_PER_UNIT / (0.66f * c.size);
+            } else if (l.on && l.game == Yard.Game.RING) {
                 anim = Figure.Anim.RING;
                 time = (l.spin > 0f ? c.ran : -c.ran) * 9f + 8000f;
             } else if (c.running) {
@@ -2101,6 +2110,7 @@ public final class WorldSprites {
             batch.add(sheet.frame(anim, Unit.finely(c.turned, c.facing), time), c.x, map.elevationAt(c.x, c.z), c.z,
                     FIGURE_SCALE * c.size, fade(tint(cloth, c.look), c.seen), LIFT_FIGURE * 0.7f);
         }
+        snowWork(map, l);
         for (Yard.Bird b : l.birds) {
             if (b.seen <= 0f) {
                 continue;
@@ -2120,6 +2130,54 @@ public final class WorldSprites {
             p.drawn = p.walked;
             batch.add(sprites.pig(animOf(p.posture), Unit.finely(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
                     1.45f * p.size, 1f, 1f, 1f, 1f, LIFT_FIGURE);
+        }
+    }
+
+    /** Slides seen since the last call, for the ground: {x0, z0, x1, z1, how smooth 0..1}. */
+    private final List<float[]> slides = new java.util.ArrayList<>();
+    private final List<float[]> snowHits = new java.util.ArrayList<>();
+
+    public List<float[]> drainSlides() {
+        List<float[]> out = new java.util.ArrayList<>(slides);
+        slides.clear();
+        return out;
+    }
+
+    /** Snowballs burst since the last call: {x, z, how high}. */
+    public List<float[]> drainSnowHits() {
+        List<float[]> out = new java.util.ArrayList<>(snowHits);
+        snowHits.clear();
+        return out;
+    }
+
+    /** What the children have made of the snow. */
+    private void snowWork(BattleMap map, Yard.Life l) {
+        for (float[] h : yard.drainHits()) {
+            hear(Sfx.Cue.SNOWBALL, h[0], h[1], 1f);
+            if (snowHits.size() < 32) {
+                snowHits.add(h);
+            }
+        }
+        for (Yard.Ball b : l.balls) {
+            batch.add(sprites.snowman(0, 0), b.x, map.elevationAt(b.x, b.z) + b.up, b.z, 1.1f, ColorRGBA.White, LIFT_FIGURE * 0.8f);
+        }
+        if (l.ice != null && l.polish > 0f) {
+            slides.add(new float[]{l.ice[0], l.ice[1], l.ice[2], l.ice[3], l.polish});
+        }
+        Yard.Snowman m = l.man;
+        if (m == null) {
+            return;
+        }
+        // He sinks as it thaws.
+        float left = Math.max(0f, Math.min(1f, (snowLies - 0.10f) / 0.30f)), size = 0.55f + 0.45f * left;
+        float ground = map.elevationAt(m.x, m.z);
+        if (m.done > 0) {
+            batch.add(sprites.snowman(Structures.SNOW_BALLS + m.done - 1, m.look), m.x, ground, m.z, size, fade(ColorRGBA.White, Math.min(1f, left * 4f)), LIFT_SMALL * 0.5f);
+        }
+        if (m.rolled >= 0f && m.rolled < 1f) {
+            int stage = 1 + Math.min(2, (int) (m.rolled * 3f));
+            batch.add(sprites.snowman(stage, 0), m.bx, map.elevationAt(m.bx, m.bz), m.bz, (0.9f + 0.1f * (m.rolled * 3f % 1f)) * (m.done == 2 ? 0.8f : 1f),
+                    ColorRGBA.White, LIFT_FIGURE * 0.7f);
         }
     }
 
@@ -2303,7 +2361,8 @@ public final class WorldSprites {
     /** The door and shutters of a house, wherever they are not as in its picture; how far the shutters are to. */
     private float fittings(Settlement s, Settlement.House h, float ground, float realTime) {
         Household.Home home = household.home(s, h);
-        if (home == null || home.ajar <= 0f && home.shut <= 0f) {
+        float ice = h.burning > 0f || h.kind == Settlement.HouseKind.BARN ? 0f : Math.max(0f, Math.min(1f, (snowLies - 0.30f) * 3f));
+        if (home == null || home.ajar <= 0f && home.shut <= 0f && ice <= 0f) {
             return 0f;
         }
         boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
@@ -2311,6 +2370,10 @@ public final class WorldSprites {
         int style = hall || s.style == null ? 0 : s.style.ordinal(), variant = hall ? h.trade.ordinal() : h.variant;
         int o = Unit.direction(s.x - h.x, s.z - h.z);
         int door = Math.round(home.ajar * Structures.AJAR), shutters = Math.round(home.shut * Structures.SHUT);
+        Frame hang = ice <= 0f ? null : sprites.fitting(kind, style, variant, o, Structures.ICE);
+        if (hang != null) {
+            batch.add(hang, h.x, ground, h.z, 1f, fade(Sprites.SCENERY, ice), LIFT_HOUSE + 0.01f);
+        }
         Frame f = shutters == 0 ? null : sprites.fitting(kind, style, variant, o, Structures.AJAR + shutters - 1);
         if (f != null) {
             batch.add(f, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE + 0.02f);

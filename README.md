@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update191** (2026-12-30)
+Ostatnia aktualizacja: **update192** (2026-12-31)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Zima z bliska (update192)**
+
+- **Sople** (`Structures.icicles`) wiszą na okapach domów, gęściej tam, gdzie spływa woda. Pojawiają się i znikają razem ze śniegiem.
+- **Zabawy na śniegu** (`render/Yard.java`) zastępują zwykłe, gdy śniegu jest dość:
+  - śnieżki: dwie strony, każdy lepi, celuje i odskakuje, a kula leci łukiem i rozpryskuje się (`Sfx.Cue.SNOWBALL`);
+  - bałwan: dzieci toczą po kolei trzy kule, a na koniec dostaje oczy, nos z marchwi, szalik i wiadro albo kapelusz. Stoi do odwilży i wtedy maleje;
+  - ślizgawka: rozbieg, ślizg z rozłożonymi rękami i powrót do kolejki. Lód wygładza się w miarę ślizgania (`SmallLife.ice`).
+- Nowe ruchy dzieci: `Figure.Anim.THROW`, `GLIDE`, `PUSH`.
+- **Sprite'y są przeliczane raz** przy pierwszym uruchomieniu.
 
 **Drobne życie łąk i lasu (update191)**
 
@@ -1156,7 +1166,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update188 | Zwierzęta otrząsają się, grzebią kopytem, drapią się, przeciągają i skubią bok, widać pracę szczęki. Jednorazowe przeliczenie sprite'ów. |
 | update189 | Stojący ludzie przestępują z nogi na nogę, rozglądają się, poprawiają broń, przeciągają się i grzeją dłonie na mrozie. Jednorazowe przeliczenie sprite'ów. |
 | update190 | Otwierane drzwi, domownicy na progu, okiennice zamykane na noc i przed burzą, pranie na sznurach. Jednorazowe przeliczenie sprite'ów. |
-| **update191** | Motyle nad kwiatami, ważki i nartniki nad wodą, ule z pszczołami przy sadach, płatki z kwitnących drzew. |
+| update191 | Motyle nad kwiatami, ważki i nartniki nad wodą, ule z pszczołami przy sadach, płatki z kwitnących drzew. |
+| **update192** | Sople na okapach, śnieżki, bałwan i ślizgawka. Jednorazowe przeliczenie sprite'ów. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1268,7 +1279,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Zima z bliska**: sople na okapach, bałwan na placu, dzieci na śnieżki i ślizgawce. Jednorazowe przeliczenie sprite'ów.
+1. **Dożynki z bliska**: grajkowie z melodią słyszaną z placu, tańczące pary, stoły z jadłem i dzbanami, wieniec i lampiony. Jednorazowe przeliczenie sprite'ów.
 
 ---
 

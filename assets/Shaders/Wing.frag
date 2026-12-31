@@ -5,7 +5,7 @@
 varying vec2 corner;
 // Whole part: 0 a butterfly's wings on one side, 1 its body, 2 the four wings
 // of a dragonfly, 3 its body, 4 a shadow, 5 a bee, 6 a water strider, 7 the
-// ring it leaves; the rest is the creature's own number.
+// ring it leaves, 8 a piece of a slide; the rest is the creature's own number.
 varying float seed;
 // How far a wing is turned to the light; how old a ring is.
 varying float age;
@@ -77,6 +77,14 @@ void main() {
         vec2 q = abs(p);
         float leg = abs(q.y - 0.16 - 0.72 * pow(q.x, 1.5));
         a = max((1.0 - smoothstep(0.05, 0.11, leg)) * step(q.x, 0.95), 1.0 - smoothstep(0.10, 0.16, length(vec2(q.x, max(0.0, q.y - 0.42)))));
+    } else if (kind > 7.5) {
+        // Snow trodden and slid to ice: grey-blue, streaked the way they slide, a gleam down the middle.
+        float along = own + p.y * 0.5 / age;
+        float round = length(vec2(p.x, max(0.0, abs(along - 0.5) - 0.44) * 16.0));
+        float streak = fract(sin(floor(p.x * 9.0) * 12.99) * 43758.5);
+        a = 1.0 - smoothstep(0.72, 1.0, round + 0.10 * streak);
+        rgb *= 0.86 + 0.26 * streak;
+        rgb += vec3(0.30) * (1.0 - smoothstep(0.0, 0.16, abs(p.x + 0.22 + 0.04 * sin(along * 21.0))));
     } else {
         float r = length(p), at = 0.15 + 0.78 * age;
         a = (1.0 - smoothstep(0.04, 0.12, abs(r - at))) * (1.0 - age) * (1.0 - age);
