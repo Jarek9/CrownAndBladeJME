@@ -36,6 +36,9 @@ public final class Figure {
         }
     }
 
+    /** Things held for one gesture only. */
+    private enum Prop { LUTE, TABOR, PIPE, MUG }
+
     public enum Item {
         NONE, HOE, AXE, BOW, ROD, SPEAR, SWORD,
         /** A hunter with no weapon finishes his kill with a belt knife. */
@@ -104,7 +107,11 @@ public final class Figure {
         /** Blowing on his hands and stamping his feet: into it in the first six frames, and a round of twelve. */
         COLD(18, 18),
         /** Children in the snow: down for a handful, pressed, and thrown, once through; sliding along the ice; rolling a ball before them. */
-        THROW(24, 24), GLIDE(8, 8), PUSH(24, 8);
+        THROW(24, 24), GLIDE(8, 8), PUSH(24, 8),
+        /** At a feast, eight ticks to two beats: dancing in a pair, hands joined; clapping; a mug raised and drunk from, once through. */
+        SWING(16, 8), CLAP(8, 4), TOAST(24, 24),
+        /** Those who play to it: on a lute, a tabor and a pipe. */
+        STRUM(16, 8), DRUMMING(16, 8), TOOTLE(16, 8);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -135,6 +142,8 @@ public final class Figure {
     // ------------------------------------------------------------ palette
 
     private static final Mat SKIN = Mat.of(0xE2AE86);
+    private static final Mat LINEN_FOAM = Mat.of(0xEFE6D0), LUTE_BACK = Mat.of(0x8A5428).as(Mat.Grain.TIMBER), LUTE_FACE = Mat.of(0xD9AE68).as(Mat.Grain.TIMBER);
+    private static final Mat TABOR_SIDE = Mat.of(0xA8402E);
     /** Of snow. */
     private static final Mat HANDFUL = Mat.of(0xEDF2F8);
     private static final Mat LIP = Mat.of(0xB0705A), EYE_WHITE = Mat.of(0xF0E8DC);
@@ -190,6 +199,8 @@ public final class Figure {
         double headPitch = 0;
         /** The head turned to his left, beyond what the body is. */
         double headYaw = 0;
+        /** What he plays or drinks from; see render. */
+        Prop prop = null;
         /** A ball of snow in his right hand, by its radius. */
         double ball = 0;
         V footL = V.of(0.11, 0.06, 0);
@@ -1111,6 +1122,23 @@ public final class Figure {
                 return throwing((t * anim.frames + 1) / (anim.frames + 1.0));
             case GLIDE:
                 return gliding(t);
+            case SWING:
+                return swinging(t);
+            case CLAP: {
+                Pose p = idle(Item.NONE, 0);
+                double wide = 0.5 + 0.5 * Math.cos(2 * Math.PI * t), bob = Math.abs(Math.sin(Math.PI * t));
+                p.handL = V.of(0.045 + 0.17 * wide, 1.18 + 0.03 * wide, 0.36);
+                p.handR = V.of(-0.045 - 0.17 * wide, 1.18 + 0.03 * wide, 0.36);
+                p.pelvis = p.pelvis.add(V.of(0, -0.025 * bob, 0));
+                p.headPitch = 0.04 - 0.08 * bob;
+                return p;
+            }
+            case TOAST:
+                return toast(t);
+            case STRUM:
+            case DRUMMING:
+            case TOOTLE:
+                return playing(anim, t);
             case PUSH: {
                 Pose p = walk(Item.NONE, t, false);
                 p.lean = 0.62;
@@ -1575,6 +1603,67 @@ public final class Figure {
     }
 
     /** A fold of the apron held up in one hand, grain taken from it and thrown out in a sweep. */
+    /** Two steps and two hops to the bar, both hands held out to the other. */
+    private static Pose swinging(double t) {
+        Pose p = new Pose();
+        double a = 2 * Math.PI * t, hop = Math.abs(Math.sin(a));
+        p.footL = V.of(0.10 + 0.05 * Math.cos(a), 0.06 + (t < 0.5 ? 0.17 * hop : 0), 0.03 + (t < 0.5 ? 0.16 * hop : 0));
+        p.footR = V.of(-0.10 - 0.05 * Math.cos(a), 0.06 + (t < 0.5 ? 0 : 0.17 * hop), 0.03 + (t < 0.5 ? 0 : 0.16 * hop));
+        p.pelvis = V.of(0.02 * Math.sin(a), 0.87 + 0.05 * hop, 0);
+        p.lean = -0.07;
+        p.twist = 0.10 * Math.sin(a);
+        p.headPitch = -0.04;
+        p.headYaw = 0.16 * Math.sin(a);
+        p.handL = V.of(0.20, 1.20 + 0.05 * hop, 0.46);
+        p.handR = V.of(-0.20, 1.20 + 0.05 * hop, 0.46);
+        return p;
+    }
+
+    /** The mug at his chest, held up to the company, drunk from with the head back, and down again. */
+    private static Pose toast(double t) {
+        Pose p = idle(Item.NONE, 0);
+        double up = during(t, 0.10, 0.46, 0.13), drink = during(t, 0.42, 0.84, 0.13);
+        V chest = V.of(-0.13, 1.06, 0.30);
+        p.handR = chest.lerp(V.of(-0.16, 1.66, 0.40), up).lerp(V.of(-0.035, 1.42, 0.27), drink);
+        p.handL = p.handL.lerp(V.of(0.185, 0.985, 0.115), 1);
+        p.headPitch = -0.10 * up - 0.34 * drink;
+        p.lean -= 0.10 * drink;
+        p.prop = Prop.MUG;
+        return p;
+    }
+
+    /** One of the players, keeping time with a knee. */
+    private static Pose playing(Anim anim, double t) {
+        Pose p = idle(Item.NONE, 0);
+        double a = 2 * Math.PI * t, beat = Math.abs(Math.sin(a));
+        p.pelvis = p.pelvis.add(V.of(0.015 * Math.sin(a), -0.020 * beat, 0));
+        p.footR = p.footR.add(V.of(-0.03, 0.035 * Math.max(0, Math.sin(2 * a)), 0.07));
+        p.twist = 0.06 * Math.sin(a);
+        if (anim == Anim.STRUM) {
+            double s = Math.sin(4 * a);
+            p.handL = V.of(0.43, 1.30 + 0.012 * Math.sin(2 * a), 0.25);
+            p.handR = V.of(-0.05 + 0.012 * s, 1.07 - 0.050 * s, 0.37);
+            p.headYaw = 0.30;
+            p.headPitch = 0.10;
+            p.prop = Prop.LUTE;
+        } else if (anim == Anim.DRUMMING) {
+            // Long, short-short: the right hand on the beat, the left between.
+            double r = Math.pow(Math.abs(Math.cos(a)), 3), l = Math.pow(Math.abs(Math.cos(2 * a)), 3) * (1 - r);
+            p.handR = V.of(-0.05, 1.20 - 0.17 * r, 0.40);
+            p.handL = V.of(0.24, 1.18 - 0.14 * l, 0.36);
+            p.headPitch = 0.05 * beat;
+            p.prop = Prop.TABOR;
+        } else {
+            double x = Math.max(0, Math.sin(3 * a)), y = Math.max(0, -Math.sin(3 * a));
+            p.handL = V.of(0.045, 1.28 + 0.012 * x, 0.35);
+            p.handR = V.of(-0.045, 1.19 + 0.012 * y, 0.41);
+            p.headPitch = 0.08 - 0.08 * beat;
+            p.lean += 0.04 * Math.sin(a);
+            p.prop = Prop.PIPE;
+        }
+        return p;
+    }
+
     /** Stooping, both hands in the snow; up with it, back with the arm, and it is gone. */
     private static Pose throwing(double t) {
         Pose p = idle(Item.NONE, 0);
@@ -3050,7 +3139,36 @@ public final class Figure {
         } else {
             drawItem(item, p, handL, handR);
         }
-        if (p.piping) {
+        if (p.prop == Prop.MUG) {
+            V at = p.handR.add(V.of(0, 0, 0.045)), axis = V.of(0, 1, p.headPitch < -0.2 ? -0.9 : 0).norm();
+            cap(at.add(axis, -0.05), at.add(axis, 0.055), 0.042, 0.047, WOOD);
+            ball(at.add(axis, 0.082), 0.036, LINEN_FOAM);
+        } else if (p.prop == Prop.LUTE) {
+            // Its round back to his chest, the neck out along the left arm.
+            V bowl = V.of(-0.05, 1.07, 0.27), neckEnd = p.handL.add(V.of(0.03, 0.02, 0.01)), d = neckEnd.sub(bowl).norm(), n = V.of(0, 0.10, 1).norm(), u = n.cross(d).norm();
+            ell(bowl, d.mul(0.185), u.mul(0.130), n.mul(0.070), LUTE_BACK);
+            ell(bowl.add(n, 0.030), d.mul(0.172), u.mul(0.120), n.mul(0.045), LUTE_FACE);
+            ball(bowl.add(n, 0.068).add(d, 0.035), 0.026, LEATHER);
+            cap(bowl.add(d, 0.15).add(n, 0.035), neckEnd.add(n, 0.02), 0.024, 0.018, LUTE_BACK);
+            cap(neckEnd.add(n, 0.02), neckEnd.add(n, -0.09).add(u, 0.02), 0.022, 0.016, LUTE_BACK);
+            for (int i = -1; i <= 1; i++) {
+                cap(bowl.add(n, 0.078).add(d, -0.10).add(u, 0.014 * i), neckEnd.add(n, 0.042).add(u, 0.006 * i), 0.0035, 0.0035, LINEN_FOAM);
+            }
+        } else if (p.prop == Prop.TABOR) {
+            V c = V.of(0.10, 0.93, 0.30), n = V.of(-0.10, 0.90, 0.42).norm(), e1 = n.cross(V.of(1, 0, 0)).norm(), e2 = n.cross(e1).norm();
+            for (int i = 0; i < 14; i++) {
+                double a = i * 2 * Math.PI / 14, b = (i + 1) * 2 * Math.PI / 14;
+                V p0 = c.add(e1, Math.cos(a) * 0.150).add(e2, Math.sin(a) * 0.150), p1 = c.add(e1, Math.cos(b) * 0.150).add(e2, Math.sin(b) * 0.150);
+                cap(p0.add(n, 0.075), p1.add(n, 0.075), 0.015, 0.015, LUTE_BACK);
+                cap(p0.add(n, -0.075), p1.add(n, -0.075), 0.015, 0.015, LUTE_BACK);
+                cap(p0.add(n, -0.075), p1.add(n, 0.075), 0.007, 0.007, LINEN_FOAM);
+            }
+            ell(c, e1.mul(0.146), e2.mul(0.146), n.mul(0.070), TABOR_SIDE);
+            ell(c.add(n, 0.060), e1.mul(0.142), e2.mul(0.142), n.mul(0.022), LINEN_FOAM);
+            cap(p.handR, p.handR.add(V.of(0.13, -0.10, 0.02)), 0.010, 0.013, WOOD);
+            cap(V.of(0.16, 1.36, 0.10), c.add(e1, 0.14).add(n, 0.05), 0.012, 0.012, LEATHER);
+        }
+        if (p.piping || p.prop == Prop.PIPE) {
             V mouth = head.add(front, 0.105).add(up, -0.055), end = p.handR.lerp(p.handL, 0.5).sub(mouth).norm();
             cap(mouth, mouth.add(end, 0.40), 0.013, 0.019, WOOD);
         }

@@ -33,6 +33,8 @@ public final class Ambience {
         CORN, RAIN_ROOF, RAIN_WATER, BLAZE,
         /** Bees about their hives. */
         HIVES,
+        /** Lute, pipe and tabor at a harvest home. */
+        FEAST,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -181,7 +183,13 @@ public final class Ambience {
         panTargets[Bed.HIVES.ordinal()] = pan;
     }
 
-    private float corn, blaze, hives;
+    /** How near the players of a village feast are, 0..1, and which side they are on. */
+    public void setFeast(float value, float pan) {
+        feast = clamp(value);
+        panTargets[Bed.FEAST.ordinal()] = pan;
+    }
+
+    private float corn, blaze, hives, feast;
 
     /** What the column is walking on, for the sound of its feet. */
     public enum Ground { GRASS, MUD, STONE, SNOW, WATER }
@@ -227,6 +235,7 @@ public final class Ambience {
         targets[Bed.CAMP.ordinal()] = camp * 0.14f;
         targets[Bed.BLAZE.ordinal()] = blaze * (0.06f + 0.11f * closeness);
         targets[Bed.HIVES.ordinal()] = season == GameClock.Season.WINTER ? 0f : hives * closeness * 0.045f * (season == GameClock.Season.AUTUMN ? 0.4f : 1f);
+        targets[Bed.FEAST.ordinal()] = feast * (0.05f + 0.17f * closeness) * (1f - 0.7f * battle);
         targets[Bed.CORN.ordinal()] = corn * closeness * 0.095f * (0.15f + 0.95f * windHere) * (rain ? 0.6f : 1f);
         // What the rain falls on, close to: a patter on thatch and shingles, a ringing on water.
         targets[Bed.RAIN_ROOF.ordinal()] = rain ? storm * village * closeness * 0.075f : 0f;
@@ -279,7 +288,7 @@ public final class Ambience {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
             for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP,
-                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE, Bed.HIVES}) {
+                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE, Bed.HIVES, Bed.FEAST}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -504,6 +513,8 @@ public final class Ambience {
                 return blaze();
             case HIVES:
                 return hives();
+            case FEAST:
+                return feastTune();
             case MARCH_MUD:
                 return marchMud();
             case MARCH_STONE:
@@ -709,6 +720,95 @@ public final class Ambience {
         Synth.lowPass(out, 6500);
         Synth.fadeEnds(out, 0.25);
         Synth.normalize(out, 0.55f);
+        return out;
+    }
+
+    /** Beats of the dance, in seconds: two of them to a dancer's step (Revel). */
+    private static final double DANCE_BEAT = 0.46;
+    /**
+     * The tune, in eighths, as degrees of the Dorian scale over D; -9 holds the
+     * note before. Two halves of eight bars, each played twice with another ending.
+     */
+    private static final int[][] DANCE_TUNE = {
+        {4, 4, 5, 4, 3, 2, 3, 4}, {2, -9, 1, 2, 0, -9, 0, 1}, {2, 2, 3, 2, 1, 0, 1, 2}, {1, -9, 0, -1, 0, 1, 2, 3},
+        {4, 4, 5, 4, 3, 2, 3, 4}, {2, -9, 1, 2, 0, -9, 0, 1}, {2, 3, 4, 2, 3, 1, 2, -1}, {0, -9, 0, 0, 0, -9, -9, -9},
+        {7, -9, 7, 6, 5, 6, 7, 5}, {4, -9, 4, 5, 6, 5, 4, 3}, {5, -9, 5, 4, 3, 4, 5, 3}, {2, -9, 2, 3, 4, 3, 2, 1},
+        {7, -9, 7, 6, 5, 6, 7, 5}, {4, -9, 4, 5, 6, 5, 4, 3}, {2, 3, 4, 2, 3, 1, 2, -1}, {0, -9, 0, 0, 0, -9, -9, -9}};
+    /** What the lute strikes under each bar. */
+    private static final int[] DANCE_CHORDS = {0, 0, 6, 3, 0, 0, 4, 0, 0, 4, 3, 0, 0, 4, 4, 0};
+
+    private static double dorian(int degree, double base) {
+        int[] steps = {0, 2, 3, 5, 7, 9, 10};
+        return base * Math.pow(2, Math.floorDiv(degree, 7) + steps[Math.floorMod(degree, 7)] / 12.0);
+    }
+
+    /** A dance on a green: pipe over lute and tabor, clapped to in the second half. */
+    private static float[] feastTune() {
+        Random r = new Random(379);
+        int bars = DANCE_TUNE.length;
+        double beat = DANCE_BEAT, len = bars * 4 * beat;
+        float[] out = Synth.buffer(len), pipe = Synth.buffer(len), claps = Synth.buffer(len);
+        for (int b = 0; b < bars; b++) {
+            double bar = b * 4 * beat;
+            int[] notes = DANCE_TUNE[b];
+            for (int e = 0; e < 8; e++) {
+                if (notes[e] == -9) {
+                    continue;
+                }
+                int held = 1;
+                while (e + held < 8 && notes[e + held] == -9) {
+                    held++;
+                }
+                double at = bar + e * beat / 2 + 0.004 * r.nextDouble(), f = dorian(notes[e], 587.33), lasts = held * beat / 2 * 0.92;
+                double loud = (e % 4 == 0 ? 0.30 : 0.23);
+                if (e % 4 == 0 && held > 1) {
+                    // A quick turn from the note above.
+                    Synth.voiced(pipe, at, 0.055, dorian(notes[e] + 1, 587.33), new double[]{1.0, 0.22, 0.10}, 0, 0, 0, 8, 0.1, 0.2, 0.10, loud * 0.8);
+                    at += 0.05;
+                    lasts -= 0.05;
+                }
+                Synth.voiced(pipe, at, lasts, f, new double[]{1.0, 0.24, 0.12, 0.04}, 5.4, held > 1 ? 0.007 : 0.002, 0.012, 22, 0.05, 0.16, 0.14, loud);
+            }
+            int root = DANCE_CHORDS[b];
+            for (int k = 0; k < 8; k++) {
+                double at = bar + k * beat / 2;
+                if (k % 4 == 0) {
+                    Synth.pluck(out, at, beat * 2.4, dorian(root, 146.83), 0.42, 0.35, 0.9965, r.nextLong());
+                } else if (k % 2 == 0 || k == 3 || k == 7) {
+                    // Strummed across: root, fifth, octave, third.
+                    int[] chord = {root, root + 4, root + 7, root + 9};
+                    for (int c = 0; c < chord.length; c++) {
+                        Synth.pluck(out, at + 0.009 * c, beat * 1.3, dorian(chord[c], 146.83), (k % 2 == 0 ? 0.17 : 0.10), 0.55, 0.994, r.nextLong());
+                    }
+                }
+            }
+            for (int k = 0; k < 8; k++) {
+                double at = bar + k * beat / 2, hit = k % 4 == 0 ? 0.62 : k == 3 || k == 6 || k == 7 ? 0.26 : k == 2 ? 0.36 : 0;
+                if (hit > 0) {
+                    Synth.drum(out, at, k % 4 == 0 ? 92 : 148, hit, k % 4 == 0 ? 0.11 : 0.05, 0.7, 2100 + 31L * b + k);
+                }
+            }
+            if (b >= 8) {
+                for (int k = 0; k < 2; k++) {
+                    for (int h = 0; h < 4; h++) {
+                        Synth.tone(claps, bar + (1 + 2 * k) * beat + 0.016 * r.nextDouble(), 0.06, 1, 0.16 + 0.10 * r.nextDouble(), Synth.Wave.NOISE, 0.0006, 0.010);
+                    }
+                }
+            }
+        }
+        Synth.bandPass(claps, 1350, 0.7);
+        Synth.mix(out, claps, 0, 1.3);
+        Synth.lowPass(pipe, 4200);
+        Synth.mix(out, pipe, 0, 0.95);
+        for (int k = 0; k < 2; k++) {
+            // Somebody whoops at the end of each half.
+            double at = (8 * (k + 1) - 0.5) * 4 * beat;
+            Synth.voiced(out, at, 0.22, 330 + 60 * k, new double[]{1.0, 0.7, 0.5, 0.3}, 0, 0, -0.35, 9, 0.1, 0.4, 0.3, 0.10);
+            Synth.voiced(out, at + 0.24, 0.30, 470 + 60 * k, new double[]{1.0, 0.6, 0.4, 0.2}, 0, 0, 0.2, 7, 0.1, 0.5, 0.3, 0.09);
+        }
+        Synth.lowPass(out, 6000);
+        Synth.reverb(out, 0.4, 0.6, 0.10, true);
+        Synth.normalize(out, 0.6f);
         return out;
     }
 

@@ -48,6 +48,13 @@ public final class Soundtrack extends BaseAppState {
     private final Map<Music.Track, Integer> takes = new EnumMap<>(Music.Track.class);
     private boolean rested;
     private static float musicVolume = 0.6f;
+    /** How far the music stands back for some other that is played in the world, 0..1; and how far it is asked to. */
+    private static float way, wayAsked;
+
+    /** Asks the music to stand back, for this frame, before players who are heard as near as this, 0..1. */
+    public static void giveWay(float near) {
+        wayAsked = Math.max(wayAsked, Math.max(0f, Math.min(1f, near * 1.6f)));
+    }
 
     public Soundtrack() {
         instance = this;
@@ -303,7 +310,10 @@ public final class Soundtrack extends BaseAppState {
             score.silence();
             rested = false;
         }
-        float master = Sfx.isMuted() ? 0f : musicVolume;
+        // Whoever asks for it must go on asking: a frame without, and it comes back.
+        way += (wayAsked - way) * Math.min(1f, tpf * 1.5f);
+        wayAsked = 0f;
+        float master = Sfx.isMuted() ? 0f : musicVolume * (1f - 0.88f * way);
         float step = tpf / FADE_SECONDS;
         for (Music.Track t : Music.Track.values()) {
             float target = target(t);

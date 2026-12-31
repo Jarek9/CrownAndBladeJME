@@ -852,6 +852,153 @@ public final class Structures {
         }
     }
 
+    /** What is set out for a feast: a laid table with its benches, four ways round; the harvest crown; a garland with lanterns. */
+    public static final int FEAST_CROWN = 4, FEAST_GARLAND = 5, FEAST_THINGS = 6;
+
+    public static void feast(Raster r, int thing) {
+        r.ink = 0.55;
+        if (thing == FEAST_CROWN) {
+            crown(r);
+            return;
+        }
+        if (thing == FEAST_GARLAND) {
+            garland(r);
+            return;
+        }
+        Structures s = new Structures(r, yaw(thing));
+        Mat board = planks(0x94683A, 0.18), leg = Mat.of(0x6A4626).as(Mat.Grain.TIMBER), linen = Mat.of(0xE8DFC8).as(Mat.Grain.CLOTH);
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = -1; k <= 1; k += 2) {
+                r.capsule(s.w(e * 0.82, 0, k * 0.30), s.w(e * 0.78, 0.70, -k * 0.16), 0.032, 0.030, leg);
+                r.capsule(s.w(e * 0.80, 0, k * 0.84), s.w(e * 0.80, 0.38, k * 0.80), 0.034, 0.030, leg);
+            }
+            s.box(0, 0.40, e * 0.82, 1.02, 0.026, 0.13, board);
+        }
+        s.box(0, 0.73, 0, 1.12, 0.030, 0.40, board);
+        // A runner of linen along it, hanging over the ends.
+        s.box(0, 0.764, 0, 1.125, 0.006, 0.23, linen);
+        for (int e = -1; e <= 1; e += 2) {
+            s.box(e * 1.130, 0.62, 0, 0.007, 0.145, 0.23, linen.shade(0.92));
+            s.box(e * 1.139, 0.53, 0, 0.004, 0.018, 0.23, Mat.of(0xA8402E));
+        }
+        double y = 0.775;
+        Mat bread = Mat.of(0xB9793A), crust = Mat.of(0xD8A45C), cheese = Mat.of(0xE8C454), meat = Mat.of(0x8E4A26), pot = Mat.of(0x9C5A38), wood = Mat.of(0xB08A58).as(Mat.Grain.TIMBER);
+        for (int i = 0; i < 3; i++) {
+            double x = -0.92 + 0.17 * i, z = 0.10 * ((i & 1) * 2 - 1);
+            r.ellipsoid(s.w(x, y + 0.055, z), s.wd(0.105, 0, 0.03), s.wd(0, 0.062, 0), s.wd(-0.02, 0, 0.075), bread);
+            r.ellipsoid(s.w(x, y + 0.088, z), s.wd(0.070, 0, 0.02), s.wd(0, 0.034, 0), s.wd(-0.01, 0, 0.020), crust);
+        }
+        s.turnedRing(-0.40, 0.02, y, 0.115, y + 0.085, 0.112, cheese);
+        r.ellipsoid(s.w(-0.40, y + 0.086, 0.02), s.wd(0.112, 0, 0), s.wd(0, 0.008, 0), s.wd(0, 0, 0.112), cheese.shade(1.08));
+        // A roast on its platter, apples round it.
+        r.ellipsoid(s.w(0.06, y + 0.012, 0), s.wd(0.25, 0, 0), s.wd(0, 0.016, 0), s.wd(0, 0, 0.17), wood);
+        r.ellipsoid(s.w(0.05, y + 0.095, 0), s.wd(0.16, 0, 0), s.wd(0, 0.085, 0), s.wd(0, 0, 0.105), meat);
+        r.capsule(s.w(0.17, y + 0.09, 0.05), s.w(0.27, y + 0.13, 0.08), 0.030, 0.016, meat.shade(1.15));
+        r.capsule(s.w(0.17, y + 0.09, -0.05), s.w(0.27, y + 0.13, -0.08), 0.030, 0.016, meat.shade(1.15));
+        for (int i = 0; i < 7; i++) {
+            double a = i * 0.9;
+            r.sphere(s.w(0.06 + Math.cos(a) * 0.205, y + 0.040, Math.sin(a) * 0.135), 0.030, i % 3 == 0 ? Mat.of(0x9DAE3E) : Mat.of(0xB8342A));
+        }
+        // Two jugs, and mugs and bowls down both sides.
+        for (int i = 0; i < 2; i++) {
+            double x = 0.50 + 0.30 * i, z = i == 0 ? 0.03 : -0.06;
+            r.ellipsoid(s.w(x, y + 0.095, z), s.wd(0.078, 0, 0), s.wd(0, 0.100, 0), s.wd(0, 0, 0.078), i == 0 ? pot : pot.shade(0.82));
+            r.capsule(s.w(x, y + 0.17, z), s.w(x, y + 0.235, z), 0.042, 0.050, i == 0 ? pot : pot.shade(0.82));
+            r.capsule(s.w(x + 0.05, y + 0.21, z), s.w(x + 0.10, y + 0.14, z), 0.012, 0.012, pot.shade(0.9));
+            r.capsule(s.w(x + 0.10, y + 0.14, z), s.w(x + 0.07, y + 0.07, z), 0.012, 0.012, pot.shade(0.9));
+        }
+        for (int i = 0; i < 8; i++) {
+            double x = -0.90 + 0.52 * (i >> 1) + 0.07 * (i & 1), z = (i & 1) == 0 ? 0.30 : -0.30;
+            r.ellipsoid(s.w(x, y + 0.012, z), s.wd(0.070, 0, 0), s.wd(0, 0.026, 0), s.wd(0, 0, 0.070), wood);
+            r.capsule(s.w(x + 0.14, y, z), s.w(x + 0.14, y + 0.075, z), 0.031, 0.033, wood.shade(0.8));
+        }
+        s.cask(1.42, 0, -0.35, 0.20, 0.52, Mat.of(0xA87C4C));
+    }
+
+    /** A ring of a plain colour between two heights, round at the edge. */
+    private void turnedRing(double x, double z, double y0, double r0, double y1, double r1, Mat m) {
+        for (int i = 0; i < 18; i++) {
+            turned(x, z, y0, r0, y1, r1, i * 2 * Math.PI / 18, (i + 1) * 2 * Math.PI / 18, m);
+        }
+    }
+
+    /** The harvest crown: hoops bound with ears of corn and poppies, on a tall pole with ribbons. */
+    private static void crown(Raster r) {
+        Mat pole = Mat.of(0x7A5530).as(Mat.Grain.TIMBER), ear = Mat.of(0xDDB24A), husk = Mat.of(0xB98C30), poppy = Mat.of(0xC8342A), corn = Mat.of(0x4668B8);
+        r.capsule(V.of(0, 0, 0), V.of(0, 2.55, 0), 0.045, 0.034, pole);
+        int n = 30;
+        for (int i = 0; i < n; i++) {
+            double a = i * 2 * Math.PI / n;
+            V c = V.of(Math.cos(a) * 0.40, 2.02, Math.sin(a) * 0.40), t = V.of(-Math.sin(a), 0.25 * ((i & 1) * 2 - 1), Math.cos(a)).norm();
+            r.capsule(c.add(t, -0.075), c.add(t, 0.075), 0.046, 0.026, (i & 1) == 0 ? ear : husk);
+            r.capsule(c, c.add(V.of(Math.cos(a) * 0.09, 0.03 * ((i % 3) - 1), Math.sin(a) * 0.09)), 0.022, 0.010, ear);
+            if (i % 5 == 0) {
+                r.sphere(c.add(V.of(Math.cos(a) * 0.05, 0.03, Math.sin(a) * 0.05)), 0.038, i % 10 == 0 ? poppy : corn);
+            }
+        }
+        // Four bows from the hoop up to the top of the pole.
+        for (int k = 0; k < 4; k++) {
+            double a = k * Math.PI / 2 + 0.4;
+            V last = null;
+            for (int i = 0; i <= 9; i++) {
+                double u = i / 9.0, q = 0.40 * Math.cos(u * Math.PI / 2);
+                V p = V.of(Math.cos(a) * q, 2.02 + 0.50 * Math.sin(u * Math.PI / 2), Math.sin(a) * q);
+                if (last != null) {
+                    r.capsule(last, p, 0.040, i % 2 == 0 ? ear : husk);
+                }
+                last = p;
+            }
+        }
+        r.sphere(V.of(0, 2.58, 0), 0.070, poppy);
+        int[] dyes = {0xC8342A, 0xE6D9B8, 0x3E6A92, 0xD8A030};
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4 + 0.2;
+            Mat m = Mat.of(dyes[k & 3]).as(Mat.Grain.CLOTH);
+            V last = V.of(Math.cos(a) * 0.38, 1.97, Math.sin(a) * 0.38);
+            for (int i = 1; i <= 6; i++) {
+                V p = V.of(Math.cos(a) * (0.38 + 0.03 * Math.sin(i * 1.4 + k)), 1.97 - 0.125 * i, Math.sin(a) * (0.38 + 0.03 * Math.sin(i * 1.4 + k)));
+                r.capsule(last, p, 0.020, m);
+                last = p;
+            }
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 3;
+            r.capsule(V.of(Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17), V.of(0, 0.46, 0), 0.055, 0.030, husk);
+            r.capsule(V.of(0, 0.44, 0), V.of(Math.cos(a) * 0.14, 0.72, Math.sin(a) * 0.14), 0.035, 0.042, ear);
+        }
+    }
+
+    /** Two poles, a rope of green between them, pennants and paper lanterns. */
+    private static void garland(Raster r) {
+        V along = V.of(View.RIGHT.x, 0, View.RIGHT.z).norm(), out = View.facing(0);
+        Mat pole = Mat.of(0x7A5530).as(Mat.Grain.TIMBER), leaf = Mat.of(0x4E7030);
+        int[] dyes = {0xB8342A, 0xE0B040, 0x3E6A92, 0xE8DFC8};
+        for (int e = -1; e <= 1; e += 2) {
+            r.capsule(along.mul(1.55 * e), along.mul(1.55 * e).add(V.UP, 2.05), 0.042, 0.034, pole);
+            r.sphere(along.mul(1.55 * e).add(V.UP, 2.09), 0.055, Mat.of(0xD8A030));
+        }
+        V last = null;
+        for (int i = 0; i <= 32; i++) {
+            double u = i / 32.0;
+            V p = along.mul(1.55 * (2 * u - 1)).add(V.UP, 1.98 - 0.42 * 4 * u * (1 - u));
+            if (last != null) {
+                r.capsule(last, p, 0.024, leaf.shade(0.85 + 0.3 * hash(i, 3, 901)));
+                r.capsule(p, p.add(V.UP, -0.05).add(along, 0.04 * (hash(i, 5, 902) - 0.5)), 0.018, 0.006, leaf);
+            }
+            if (i % 4 == 2) {
+                Mat m = Mat.of(dyes[i / 4 & 3]).as(Mat.Grain.CLOTH);
+                r.triangle(p.add(along, -0.075), p.add(along, 0.075), p.add(V.UP, -0.23), out, out, out, m);
+            }
+            if (i == 8 || i == 16 || i == 24) {
+                V c = p.add(V.UP, -0.19);
+                r.capsule(p, c.add(V.UP, 0.10), 0.006, 0.006, pole);
+                r.ellipsoid(c, along.mul(0.088), V.of(0, 0.110, 0), out.mul(0.088), Mat.glow(0xF0B450));
+                r.capsule(c.add(V.UP, 0.10), c.add(V.UP, 0.115), 0.040, 0.034, pole);
+            }
+            last = p;
+        }
+    }
+
     /** Something made of snow by the children: a ball below SNOW_BALLS, or how far their snowman has got. */
     public static void snowman(Raster r, int stage, int look) {
         r.ink = 0.45;

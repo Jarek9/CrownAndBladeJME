@@ -1058,19 +1058,21 @@ public final class WorldSprites {
                     hear(Sfx.Cue.MILL, wx, wz, 1f);
                 }
             }
-            if (near && s.feastLeft > 0f && s.alarm <= 0f) {
+            Revel.Party party = revel.of(s);
+            float blazes = s.feastLeft > 0f ? 1f : party == null ? 0f : party.laid;
+            if (near && blazes > 0f && s.alarm <= 0f) {
                 // The harvest bonfire, bigger than any camp fire.
                 float fx = s.x + Settlement.FEAST_OFFSET, fz = s.z + Settlement.FEAST_OFFSET;
                 float gy = map.elevationAt(fx, fz);
                 if (flames != null) {
-                    fire(fx, gy, fz, 5, 1.0f, 2.3f, 0.55f, 1f, 0.3f, (int) (fx * 7));
+                    fire(fx, gy, fz, 5, 1.0f, 0.5f + 1.8f * blazes, 0.55f, blazes, 0.3f, (int) (fx * 7));
                     flames.embers(fx, gy + 1.2f, fz, 14, 0.5f, 3.0f, (fx * 0.05f) % 1f, realTime);
                     flames.hotAir(fx, gy + 1.8f, fz, 1.5f, 0.8f);
                 } else {
                     batch.add(sprites.fire((int) (air.flap() * 1.2f)), fx, gy, fz, 1.3f, ColorRGBA.White, 0.3f);
                 }
                 if (glow != null) {
-                    glow.pool(fx, gy, fz, 7.5f, 0.55f, realTime, (fx * 0.05f) % 1f);
+                    glow.pool(fx, gy, fz, 7.5f, 0.55f * blazes, realTime, (fx * 0.05f) % 1f);
                 }
                 if (smoke != null) {
                     smoke.column(fx, gy + 2f, fz, 1f, (fx * 0.05f) % 1f, 6, 0.6f, 0.4f, 0.75f, 0.7f);
@@ -1079,6 +1081,9 @@ public final class WorldSprites {
             ColorRGBA cloth = villagerCloth(s.owner);
             if (near) {
                 yard(map, s, bands, cloth);
+                if (party != null) {
+                    revel(map, party, villagerCloth(s.owner), realTime);
+                }
                 cloth = villagerCloth(s.owner);
                 afterDark(map, s, cloth, realTime);
             }
@@ -1596,6 +1601,9 @@ public final class WorldSprites {
 
     private void camps(BattleMap map, Settlements settlements, List<Warband> bands, float realTime) {
         camps.update(bands, settlements, map, halted ? 0f : frameTime * pace, snowLies, snowFalls);
+        if (!halted) {
+            revel.update(frameTime * Math.min(2f, pace), gameSeconds / 8f, Math.max(rain, snowFalls), map);
+        }
         for (Camps.Camp c : camps.all()) {
             if (!seen(c.x, c.z, 14f)) {
                 continue;
@@ -2130,6 +2138,66 @@ public final class WorldSprites {
             p.drawn = p.walked;
             batch.add(sprites.pig(animOf(p.posture), Unit.finely(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
                     1.45f * p.size, 1f, 1f, 1f, 1f, LIFT_FIGURE);
+        }
+    }
+
+    private final Revel revel = new Revel();
+
+    /** A village keeps its harvest home; see Revel. */
+    public void feast(Settlement s) {
+        revel.begin(s);
+    }
+
+    /** How loud the players of a village are at their own fire, 0..1. */
+    public float feastMusic(Settlement s) {
+        Revel.Party p = revel.of(s);
+        return p == null ? 0f : Revel.music(p);
+    }
+
+    private static final Figure.Anim[] PLAYERS = {Figure.Anim.STRUM, Figure.Anim.TOOTLE, Figure.Anim.DRUMMING};
+
+    private void revel(BattleMap map, Revel.Party p, ColorRGBA cloth, float realTime) {
+        for (float[] t : p.things) {
+            int what = (int) t[2];
+            float ground = map.elevationAt(t[0], t[1]);
+            batch.add(sprites.feast(what), t[0], ground, t[1], 1.25f, fade(ColorRGBA.White, p.laid), LIFT_SMALL * 0.6f);
+            if (glow != null && lamps > 0.05f && what == Structures.FEAST_GARLAND) {
+                glow.pool(t[0], ground, t[1], 3.2f, 0.30f * lamps * p.laid, realTime, (t[0] * 0.07f) % 1f);
+            }
+        }
+        // Two beats to a step, for all of them alike.
+        float beat = p.time / Revel.STEP * 8f;
+        for (Revel.Guest g : p.guests) {
+            if (g.seen <= 0f) {
+                continue;
+            }
+            Figure.Body body = g.role == Revel.Role.PLAYER ? (g.number & 1) == 0 ? Figure.Body.MAN : Figure.Body.NEIGHBOUR
+                    : g.role == Revel.Role.DANCER ? (g.number & 1) == 0 ? (g.look & 1) == 0 ? Figure.Body.MAN : Figure.Body.NEIGHBOUR
+                    : (g.look & 1) == 0 ? Figure.Body.WOMAN : Figure.Body.MAID : FOLK[g.look & 3];
+            g.turned = g.course.turn(g.turned, g.facing, g.x, g.z, g.moving, frameTime);
+            if (g.role == Revel.Role.DANCER && g.there) {
+                // Round and round is turned by the dance, not by degrees.
+                g.turned = g.facing;
+            }
+            Figure.Anim anim;
+            float time = beat;
+            if (g.moving) {
+                anim = Figure.Anim.WALK;
+                time = g.walked * Unit.FRAMES_PER_UNIT;
+            } else if (g.role == Revel.Role.PLAYER) {
+                anim = PLAYERS[g.number];
+            } else if (g.role == Revel.Role.DANCER) {
+                anim = p.time < 4f ? Figure.Anim.IDLE : p.pairs ? Figure.Anim.SWING : Figure.Anim.RING;
+            } else if (g.role == Revel.Role.CLAPPER) {
+                anim = Figure.Anim.CLAP;
+            } else {
+                anim = Figure.Anim.TOAST;
+                // One toast in five or six seconds, each in his own time; between them the mug rests at his chest.
+                float each = 5.2f + 0.37f * (g.look % 4), into = (p.time + g.look * 1.3f) % each;
+                time = into < 3.6f ? into / 3.6f * 23.9f : 0f;
+            }
+            batch.add(sprites.figure(body, Figure.Item.NONE).frame(anim, Unit.finely(g.turned, g.facing), time), g.x, map.elevationAt(g.x, g.z), g.z,
+                    FIGURE_SCALE, fade(tint(cloth, g.look), Math.min(1f, g.seen)), LIFT_FIGURE);
         }
     }
 

@@ -1003,6 +1003,8 @@ public final class Sprites {
     /** For water, with a yoke. */
     private static final Figure.Anim[] WATER_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.CARRY, Figure.Anim.CRANK};
     private static final Figure.Anim[] STILL_ANIMS = {Figure.Anim.EASE, Figure.Anim.FIDDLE, Figure.Anim.COLD};
+    private static final Figure.Anim[] FEAST_ANIMS = {Figure.Anim.RING, Figure.Anim.SWING, Figure.Anim.CLAP, Figure.Anim.TOAST};
+    private static final Figure.Anim[] PLAYERS = {Figure.Anim.STRUM, Figure.Anim.DRUMMING, Figure.Anim.TOOTLE};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -1084,6 +1086,11 @@ public final class Sprites {
         planFigure(jobs, Figure.Body.BOY, Figure.Item.NONE, CHILD_ANIMS);
         planFigure(jobs, Figure.Body.GIRL, Figure.Item.NONE, CHILD_ANIMS);
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.PAILS, WATER_ANIMS);
+        for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
+            planFigure(jobs, body, Figure.Item.NONE, FEAST_ANIMS);
+        }
+        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, PLAYERS);
+        planFigure(jobs, Figure.Body.NEIGHBOUR, Figure.Item.NONE, PLAYERS);
         // Standing about, for all who are seen to stand about.
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
             for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
@@ -1185,6 +1192,11 @@ public final class Sprites {
         }
     }
 
+    /** What is set out for a feast; see Structures.feast. */
+    public Frame feast(int thing) {
+        return sheets.get("feast")[thing];
+    }
+
     /** Of snow: a ball being rolled, or how far a snowman has got; see Structures.snowman. */
     public Frame snowman(int stage, int look) {
         return sheets.get("snowman")[look * Structures.SNOWMAN + stage];
@@ -1204,6 +1216,10 @@ public final class Sprites {
             }
         }
         planFittings(jobs, null, 0, Structures.TRADES);
+        for (int th = 0; th < Structures.FEAST_THINGS; th++) {
+            final int what = th;
+            jobs.add(new Job("feast", th, 1.9, 2.8, SCALE, r -> Structures.feast(r, what)));
+        }
         for (int look = 0; look < Structures.SNOW_LOOKS; look++) {
             for (int st = 0; st < Structures.SNOWMAN; st++) {
                 final int kk = look, ss = st;

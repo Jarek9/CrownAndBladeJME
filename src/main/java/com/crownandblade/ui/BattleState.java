@@ -1917,6 +1917,7 @@ public class BattleState extends BaseAppState {
             Sfx.play(Sfx.Cue.HAMMER, earshot(s.mill[0], s.mill[1]));
         }
         for (Settlement s : settlements.drainFeasts()) {
+            worldSprites.feast(s);
             if (s.owner == band.faction || earshot(s.x, s.z) > 0.05f) {
                 log.post(I18n.get("msg.feast", s.name), s.x, s.z);
             }
@@ -4154,6 +4155,18 @@ public class BattleState extends BaseAppState {
             }
         }
         ambience.setHives(hum * fair, humPan);
+        // The players at a harvest home: heard from their fire, and the music of the region gives way to them.
+        float tune = 0f, tunePan = 0f;
+        for (Settlement s : settlements.all()) {
+            float plays = worldSprites.feastMusic(s);
+            plays = plays <= 0f ? 0f : plays * earshot(s.x + Settlement.FEAST_OFFSET, s.z + Settlement.FEAST_OFFSET);
+            if (plays > tune) {
+                tune = plays;
+                tunePan = panOf(s.x, s.z);
+            }
+        }
+        ambience.setFeast(tune, tunePan);
+        com.crownandblade.audio.Soundtrack.giveWay(tune);
         afterRain(tpf);
         creakGap -= tpf;
         strokeGap -= tpf;
