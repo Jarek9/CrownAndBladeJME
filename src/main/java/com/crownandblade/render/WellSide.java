@@ -208,7 +208,7 @@ final class WellSide {
         for (int k = 0; k <= n; k++) {
             float x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
             if (!Unit.passable(map, x, z, false) || Math.hypot(x - s.x, z - s.z) < 1.7
-                    || Math.abs(x - (s.x - 4.4f)) < 1.7f && Math.abs(z - (s.z + 0.6f)) < 1.3f) {
+                    || Math.abs(x - (s.x + Bazaar.SQUARE_X)) < 1.7f && Math.abs(z - (s.z + Bazaar.SQUARE_Z)) < 2.0f) {
                 return false;
             }
             for (Settlement.House h : s.houses) {

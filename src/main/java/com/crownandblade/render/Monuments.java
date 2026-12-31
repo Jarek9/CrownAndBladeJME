@@ -42,13 +42,14 @@ public final class Monuments {
     private final AssetManager assets;
     private final BattleMap map;
     private final Node node = new Node("monuments");
-    private final Material solid;
+    private final Material solid, dry;
     private final Map<Landmarks.Site, Place> all = new IdentityHashMap<>();
 
     public Monuments(AssetManager assets, BattleMap map) {
         this.assets = assets;
         this.map = map;
         solid = BridgeMesh.timber(assets, false);
+        dry = BridgeMesh.timber(assets, false);
     }
 
     public Node node() {
@@ -71,10 +72,13 @@ public final class Monuments {
 
     public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet, float blaze) {
         BridgeMesh.light(solid, time, tint, clouds, mist, air, snow, wet, blaze);
+        // Under a roof.
+        BridgeMesh.light(dry, time, tint, clouds, mist, air, 0f, 0f, blaze);
     }
 
     public void fires(Vector4f[] fires, int count) {
         BridgeMesh.fires(solid, fires, count);
+        BridgeMesh.fires(dry, fires, count);
     }
 
     /** Follows what is built, stacked and burnt. */
@@ -123,7 +127,12 @@ public final class Monuments {
         Shade dark = new Shade(map);
         float g = map.groundAt(s.x, s.z);
         if (s.kind == Landmarks.Kind.SHRINE) {
-            shrine(c, s, g);
+            Carpentry under = new Carpentry();
+            shrine(c, under, s, g);
+            Geometry niche = BridgeMesh.unpicked("niche", dry);
+            niche.setMesh(under.mesh());
+            niche.updateModelBound();
+            p.node.attachChild(niche);
             dark.under(s.x, s.z, 1.15f, 3.2f, 0.40f);
             float[] at = Structures.spot(1, SLAB_X, 0, SLAB_Z);
             for (int k = 0; k < p.candles.length; k++) {
@@ -155,8 +164,8 @@ public final class Monuments {
 
     // ------------------------------------------------------------- the shrine
 
-    /** Toward the viewer, and across to his left as one looks out of the shrine. */
-    private static final float FX = 0.70710678f, FZ = 0.70710678f, SX = 0.70710678f, SZ = -0.70710678f;
+    /** The way it faces: between those who kneel before it and the viewer; and across. */
+    private static final float FX = 0.92388f, FZ = 0.38268f, SX = 0.38268f, SZ = -0.92388f;
 
     private static float[] across(float k) {
         return new float[]{SX * k, 0f, SZ * k};
@@ -170,7 +179,7 @@ public final class Monuments {
         return new float[]{0f, k, 0f};
     }
 
-    private void shrine(Carpentry c, Landmarks.Site s, float g) {
+    private void shrine(Carpentry c, Carpentry under, Landmarks.Site s, float g) {
         float x = s.x, z = s.z, low = g;
         for (int q = 0; q < 8; q++) {
             low = Math.min(low, map.groundAt(x + (float) Math.cos(q * Math.PI / 4) * 1.1f, z + (float) Math.sin(q * Math.PI / 4) * 1.1f));
@@ -208,32 +217,32 @@ public final class Monuments {
             c.log(x + ax * 0.10f, b0 - 0.46f, z + az * 0.10f, x + ax * 0.42f, b0 - 0.02f, z + az * 0.42f, 0.050f, 0.050f, Carpentry.LOG, 0.2f * k, oak, 0f, 0f, 0f);
         }
         // The box: a floor, a back, two sides; open in front under an arch.
-        c.beam(x, b0, z, forward(0.42f), across(0.56f), up(0.045f), 0.4f, Carpentry.dye(BOARD, 0.95f));
+        under.beam(x, b0, z, forward(0.42f), across(0.56f), up(0.045f), 0.4f, Carpentry.dye(BOARD, 0.95f));
         for (int k = 0; k < 4; k++) {
             float a = -0.39f + 0.26f * k, h = hash(x, z + k, 302);
-            c.beam(x + SX * a - FX * 0.34f, b0 + 0.55f, z + SZ * a - FZ * 0.34f, across(0.125f), up(0.52f), forward(0.025f), h, Carpentry.dye(BOARD, 0.80f + 0.3f * h));
+            under.beam(x + SX * a - FX * 0.34f, b0 + 0.55f, z + SZ * a - FZ * 0.34f, across(0.125f), up(0.52f), forward(0.025f), h, Carpentry.dye(BOARD, 0.80f + 0.3f * h));
         }
-        c.beam(x - FX * 0.305f, b0 + 0.55f, z - FZ * 0.305f, across(0.47f), up(0.50f), forward(0.006f), 0.5f, Carpentry.dye(0x40547C, 1f));
+        under.beam(x - FX * 0.305f, b0 + 0.55f, z - FZ * 0.305f, across(0.47f), up(0.50f), forward(0.006f), 0.5f, Carpentry.dye(0x40547C, 1f));
         for (int e = -1; e <= 1; e += 2) {
             for (int k = 0; k < 2; k++) {
-                c.beam(x + SX * 0.51f * e + FX * (-0.17f + 0.33f * k), b0 + 0.55f, z + SZ * 0.51f * e + FZ * (-0.17f + 0.33f * k), forward(0.16f), up(0.52f), across(0.025f), 0.3f + 0.3f * k, Carpentry.dye(BOARD, 0.9f + 0.1f * k));
+                under.beam(x + SX * 0.51f * e + FX * (-0.17f + 0.33f * k), b0 + 0.55f, z + SZ * 0.51f * e + FZ * (-0.17f + 0.33f * k), forward(0.16f), up(0.52f), across(0.025f), 0.3f + 0.3f * k, Carpentry.dye(BOARD, 0.9f + 0.1f * k));
             }
-            c.beam(x + SX * 0.49f * e + FX * 0.36f, b0 + 0.55f, z + SZ * 0.49f * e + FZ * 0.36f, across(0.055f), up(0.55f), forward(0.05f), 0.6f, oak);
+            under.beam(x + SX * 0.49f * e + FX * 0.36f, b0 + 0.55f, z + SZ * 0.49f * e + FZ * 0.36f, across(0.055f), up(0.55f), forward(0.05f), 0.6f, oak);
             for (int k = 0; k < 3; k++) {
                 // The arch, in three pieces a side.
                 double a0 = Math.PI / 2 * k / 3, a1 = Math.PI / 2 * (k + 1) / 3;
                 float x0 = 0.45f * (float) Math.cos(a0) * e, y0 = 0.72f + 0.30f * (float) Math.sin(a0), x1 = 0.45f * (float) Math.cos(a1) * e, y1 = 0.72f + 0.30f * (float) Math.sin(a1);
-                c.log(x + SX * x0 + FX * 0.37f, b0 + y0, z + SZ * x0 + FZ * 0.37f, x + SX * x1 + FX * 0.37f, b0 + y1, z + SZ * x1 + FZ * 0.37f, 0.045f, 0.045f, Carpentry.PLANK, 0.4f, Carpentry.dye(BOARD, 1.1f), 0f, 0f, 0f);
+                under.log(x + SX * x0 + FX * 0.37f, b0 + y0, z + SZ * x0 + FZ * 0.37f, x + SX * x1 + FX * 0.37f, b0 + y1, z + SZ * x1 + FZ * 0.37f, 0.045f, 0.045f, Carpentry.PLANK, 0.4f, Carpentry.dye(BOARD, 1.1f), 0f, 0f, 0f);
             }
         }
         // She who is carved there, in a blue cloak, gold about her head.
-        c.turned(x, b0 + 0.04f, z, new float[]{0.19f, 0.20f, 0.15f, 0.13f, 0.05f}, new float[]{0f, 0.10f, 0.35f, 0.48f, 0.56f}, 12, Carpentry.CAP + 0.3f, Carpentry.dye(0x5878B0, 1f), 0f);
-        c.beam(x + FX * 0.135f, b0 + 0.28f, z + FZ * 0.135f, across(0.055f), up(0.22f), forward(0.05f), 0.5f, Carpentry.dye(0xEAE2D0, 1f));
-        ball(c, x + FX * 0.02f, b0 + 0.665f, z + FZ * 0.02f, 0.095f, 0xE4BE98);
+        under.turned(x, b0 + 0.04f, z, new float[]{0.19f, 0.20f, 0.15f, 0.13f, 0.05f}, new float[]{0f, 0.10f, 0.35f, 0.48f, 0.56f}, 12, Carpentry.CAP + 0.3f, Carpentry.dye(0x5878B0, 1f), 0f);
+        under.beam(x + FX * 0.135f, b0 + 0.28f, z + FZ * 0.135f, across(0.055f), up(0.22f), forward(0.05f), 0.5f, Carpentry.dye(0xEAE2D0, 1f));
+        ball(under, x + FX * 0.02f, b0 + 0.665f, z + FZ * 0.02f, 0.095f, 0xE4BE98);
         for (int k = 0; k < 12; k++) {
             double a = k * Math.PI / 6, d = a + Math.PI / 6;
             float r = 0.165f;
-            c.log(x + SX * r * (float) Math.cos(a) - FX * 0.05f, b0 + 0.68f + r * (float) Math.sin(a), z + SZ * r * (float) Math.cos(a) - FZ * 0.05f, x + SX * r * (float) Math.cos(d) - FX * 0.05f, b0 + 0.68f + r * (float) Math.sin(d),
+            under.log(x + SX * r * (float) Math.cos(a) - FX * 0.05f, b0 + 0.68f + r * (float) Math.sin(a), z + SZ * r * (float) Math.cos(a) - FZ * 0.05f, x + SX * r * (float) Math.cos(d) - FX * 0.05f, b0 + 0.68f + r * (float) Math.sin(d),
                     z + SZ * r * (float) Math.cos(d) - FZ * 0.05f, 0.016f, 0.016f, Carpentry.CAP, 0.5f, Carpentry.dye(GOLD, 1.05f), 0f, 0f, 0f);
         }
         // The roof, of shingles, wide enough to keep the rain off her, and an iron cross.
@@ -264,11 +273,11 @@ public final class Monuments {
         c.beam(x + k0[0], map.groundAt(x + k0[0], z + k0[2]) + 0.09f, z + k0[2], forward(0.16f), across(1.0f), up(0.075f), 0.6f, Carpentry.dye(BOARD, 0.95f));
     }
 
-    private static void ball(Carpentry c, float x, float y, float z, float r, int rgb) {
+    static void ball(Carpentry c, float x, float y, float z, float r, int rgb) {
         c.turned(x, y - r, z, new float[]{r * 0.05f, r * 0.62f, r, r * 0.80f, r * 0.05f}, new float[]{0f, r * 0.25f, r, r * 1.6f, r * 2f}, 9, Carpentry.CAP + 0.4f, Carpentry.dye(rgb, 1f), 0f);
     }
 
-    private static void flowers(Carpentry c, float x, float y, float z, boolean jar) {
+    static void flowers(Carpentry c, float x, float y, float z, boolean jar) {
         if (jar) {
             c.turned(x, y, z, new float[]{0.075f, 0.11f, 0.095f, 0.065f, 0.08f}, new float[]{0f, 0.09f, 0.17f, 0.21f, 0.24f}, 10, Carpentry.CAP + 0.3f, Carpentry.dye(0xB07A58, 1f), 0f);
             y += 0.22f;

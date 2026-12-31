@@ -303,10 +303,10 @@ final class Yard {
 
     /** Open ground: not in a wall, the well, the stall or the water. */
     static boolean open(Settlement s, BattleMap map, boolean stall, float x, float z, float room) {
-        if (!Unit.passable(map, x, z, false) || Math.hypot(x - s.x, z - s.z) < 1.0f + room) {
+        if (!Unit.passable(map, x, z, false) || Math.hypot(x - s.x, z - s.z) < 1.45f + room) {
             return false;
         }
-        if (stall && Math.abs(x - (s.x - 4.4f)) < 1.6f + room && Math.abs(z - (s.z + 0.6f)) < 1.2f + room) {
+        if (stall && Math.abs(x - (s.x - 4.4f)) < 1.6f + room && Math.abs(z - (s.z + 0.6f)) < 1.75f + room) {
             return false;
         }
         for (Settlement.House h : s.houses) {

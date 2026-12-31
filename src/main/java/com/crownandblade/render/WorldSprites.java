@@ -635,6 +635,11 @@ public final class WorldSprites {
     private final Bazaar bazaar = new Bazaar();
 
     /** Sellers behind the stalls and whoever has come to buy; nobody in the dark or in a downpour. */
+    /** Whether anybody stands behind the stalls at this hour. */
+    private boolean trades() {
+        return 1.6f - night * 3f > 0.05f;
+    }
+
     private void stallFolk(Bazaar.Crowd c, int most, ColorRGBA dress, BattleMap map, float realTime) {
         ColorRGBA cloth = dress.clone();
         float there = Math.max(0f, Math.min(1f, 1.6f - night * 3f));
@@ -1012,6 +1017,9 @@ public final class WorldSprites {
         if (monuments != null) {
             monuments.update();
         }
+        if (squares != null) {
+            squares.update();
+        }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             // A burning beacon's smoke stands well above it.
             if (!seen(l.x, l.z, l.lit > 0f ? 30f : 12f)) {
@@ -1032,16 +1040,20 @@ public final class WorldSprites {
                     batch.add(sprites.banner((int) air.flap() + (int) l.x), f.tx + 1.2f, f.walk(), f.tz - 1.2f, 1.25f, l.owner.colour(), 0.6f);
                 } else {
                     batch.add(sprites.banner((int) air.flap() + (int) l.x), l.x + 0.5f,
-                            map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
+                            map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : l.kind == com.crownandblade.world.Landmarks.Kind.MARKET && squares != null ? 0f : 1.8f), l.z - 0.5f, 0.9f,
                             l.owner.colour(), LIFT_HOUSE + 0.5f);
                 }
+            }
+            boolean fair = squares != null && l.kind == com.crownandblade.world.Landmarks.Kind.MARKET;
+            if (fair) {
+                squares.market(l, trades());
             }
             if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
                 stallFolk(bazaar.market(l, l.x, l.z), 1 + Math.min(3, (int) (l.work / 2f)), villagerCloth(l.owner), map, realTime);
             }
-            boolean solid = forts != null && Forts.cleared(l), stands = monuments != null && Monuments.shows(l);
+            boolean solid = forts != null && Forts.cleared(l), stands = fair || monuments != null && Monuments.shows(l);
             if (!solid && stands) {
-                // Built of solid stone and wood; see Monuments.
+                // Built of solid stone and wood; see Monuments and Squares.
             } else if (!solid) {
                 batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
                         LIFT_HOUSE);
@@ -1774,7 +1786,11 @@ public final class WorldSprites {
     private void well(BattleMap map, Settlement s) {
         boolean quiet = night < 0.45f && rain < 0.5f && snowFalls < 0.5f && s.alarm <= 0f && s.feastLeft <= 0f && s.population() > 0;
         WellSide.Well w = wellSide.of(s, map, halted ? 0f : frameTime * Math.min(2f, pace), quiet);
-        batch.add(sprites.well(w.turns, w.full), s.x, map.elevationAt(s.x, s.z), s.z, WellSide.SIZE, Sprites.SCENERY, LIFT_SMALL);
+        if (squares != null) {
+            squares.well(s, w.turns, w.full);
+        } else {
+            batch.add(sprites.well(w.turns, w.full), s.x, map.elevationAt(s.x, s.z), s.z, WellSide.SIZE, Sprites.SCENERY, LIFT_SMALL);
+        }
         for (float[] n : wellSide.noises) {
             hear(n[2] == 0f ? Sfx.Cue.WINCH : Sfx.Cue.STEP_WATER, n[0], n[1], 1f);
         }
@@ -1961,6 +1977,8 @@ public final class WorldSprites {
     private void structures(BattleMap map, Settlement s, float realTime) {
         if (s.centre == Settlement.Centre.WELL) {
             well(map, s);
+        } else if (squares != null) {
+            squares.monument(s);
         } else {
             batch.add(sprites.monument(), s.x, map.elevationAt(s.x, s.z), s.z, 1f, Sprites.SCENERY, LIFT_SMALL);
         }
@@ -1999,10 +2017,17 @@ public final class WorldSprites {
         }
 
         palisade(map, s);
-        if (s.prosperity > 0.4f && s.alarm <= 0f && s.population() > 0) {
+        boolean sells = s.prosperity > 0.4f && s.population() > 0;
+        if (squares != null) {
+            // In an alarm the goods are carried in; the stall stays where it is.
+            squares.stall(s, sells, s.alarm <= 0f && trades());
+        }
+        if (sells && s.alarm <= 0f) {
             // A village doing well by its market has a stall on its own square.
-            float sx = s.x - 4.4f, sz = s.z + 0.6f;
-            batch.add(sprites.stall(), sx, map.elevationAt(sx, sz), sz, 1f, Sprites.SCENERY, LIFT_SMALL);
+            float sx = s.x + Bazaar.SQUARE_X, sz = s.z + Bazaar.SQUARE_Z;
+            if (squares == null) {
+                batch.add(sprites.stall(), sx, map.elevationAt(sx, sz), sz, 1f, Sprites.SCENERY, LIFT_SMALL);
+            }
             stallFolk(bazaar.square(s, sx, sz), s.prosperity > 0.7f ? 2 : 1, villagerCloth(s.owner), map, realTime);
         }
 
@@ -2736,6 +2761,12 @@ public final class WorldSprites {
                 batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
             }
         }
+    }
+
+    private Squares squares;
+
+    public void setSquares(Squares all) {
+        squares = all;
     }
 
     private Monuments monuments;

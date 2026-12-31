@@ -21,16 +21,21 @@ final class Bazaar {
 
     /** Units a second they stroll. */
     private static final float PACE = 1.9f;
+    /** Where the stall of a square stands from the middle of it, and the two of a market by the road. */
+    static final float SQUARE_X = -4.4f, SQUARE_Z = 0.6f;
+    static final float[][] MARKET = {{-0.9f, 2.1f}, {0.8f, -2.1f}};
 
     static final class Stall {
         /** Where the seller stands, and the middle of the counter's front. */
-        final float sellerX, sellerZ, frontX, frontZ;
+        final float x, z, sellerX, sellerZ, frontX, frontZ;
 
-        Stall(float x, float z) {
-            // As drawn, a stall is open toward +x (Structures.awning at yaw 1).
-            sellerX = x - 1.25f;
-            sellerZ = z;
-            frontX = x + 1.75f;
+        Stall(float x, float z, float wide) {
+            this.x = x;
+            this.z = z;
+            // A stall is open toward +x (Squares.booth). He keeps to the end of the counter, where the awning does not hide him.
+            sellerX = x - 0.62f;
+            sellerZ = z + wide - 0.30f;
+            frontX = x + 1.85f;
             frontZ = z;
         }
 
@@ -70,15 +75,15 @@ final class Bazaar {
 
     private final Map<Object, Crowd> all = new IdentityHashMap<>();
 
-    /** The crowd at a market by the road, whose two stalls stand as Structures.market has them. */
+    /** The crowd at a market by the road, whose two stalls stand as Squares has them. */
     Crowd market(Object site, float x, float z) {
         return all.computeIfAbsent(site, k -> new Crowd(x, z, null,
-                new Stall(x - 0.7f, z + 1.35f), new Stall(x + 0.55f, z - 1.25f)));
+                new Stall(x + MARKET[0][0], z + MARKET[0][1], Squares.WIDE), new Stall(x + MARKET[1][0], z + MARKET[1][1], Squares.WIDE)));
     }
 
     /** The crowd at the one stall on a village's square. */
     Crowd square(Settlement s, float x, float z) {
-        return all.computeIfAbsent(s, k -> new Crowd(x, z, s, new Stall(x, z)));
+        return all.computeIfAbsent(s, k -> new Crowd(x, z, s, new Stall(x, z, Squares.room(s, x, z) ? Squares.WIDE : Squares.NARROW)));
     }
 
     /** @param most how many buyers there may be at once; those there go home when it is none */
@@ -215,7 +220,7 @@ final class Bazaar {
     /** Whether a straight walk keeps off the walls, the well, and the backs of the stalls. */
     private static boolean clear(Crowd c, float ax, float az, float bx, float bz) {
         for (Stall s : c.stalls) {
-            if (near(s.sellerX + 1f, s.sellerZ, ax, az, bx, bz) < 1.5f) {
+            if (near(s.x, s.z, ax, az, bx, bz) < 1.7f) {
                 return false;
             }
         }
