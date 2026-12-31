@@ -23,6 +23,64 @@ varying vec3 normal;
 varying vec4 grain;
 varying vec4 look;
 
+#ifdef VANES
+uniform vec4 m_Mill;
+uniform vec4 m_Vanes;
+uniform vec2 m_Throw;
+
+// The shadow of a windmill on the ground: from each spot of it a line is drawn
+// toward the sun, and what it goes through of the mill is worked out.
+void main() {
+    vec3 o = worldPos - m_Mill.xyz, s = vec3(-m_Throw.x, 1.0, -m_Throw.y);
+    float ca = cos(m_Mill.w), sa = sin(m_Mill.w);
+    o = vec3(o.x * ca - o.z * sa, o.y, o.x * sa + o.z * ca);
+    s = vec3(s.x * ca - s.z * sa, s.y, s.x * sa + s.z * ca);
+    // The body: how long the line is within its walls, floor and roof.
+    float from = 0.0, to = 20.0;
+    for (int i = 0; i < 7; i++) {
+        vec4 p = i == 0 ? vec4(1.0, 0.0, 0.0, 1.0) : i == 1 ? vec4(-1.0, 0.0, 0.0, 1.0) : i == 2 ? vec4(0.0, 0.0, 1.0, 0.88) : i == 3 ? vec4(0.0, 0.0, -1.0, 0.88)
+                : i == 4 ? vec4(0.0, -1.0, 0.0, -1.55) : i == 5 ? vec4(0.0, 0.707, 0.707, 3.27) : vec4(0.0, 0.707, -0.707, 3.27);
+        float along = dot(p.xyz, s), left = p.w - dot(p.xyz, o);
+        if (abs(along) < 1e-4) {
+            to = left < 0.0 ? -1.0 : to;
+        } else if (along > 0.0) {
+            to = min(to, left / along);
+        } else {
+            from = max(from, left / along);
+        }
+    }
+    float dark = smoothstep(0.0, 0.22, to - from);
+    // The post and its props, near the ground.
+    float h = clamp(-(o.x * s.x + o.z * s.z) / max(1e-4, s.x * s.x + s.z * s.z), 0.0, 1.6);
+    dark = max(dark, 0.9 * (1.0 - smoothstep(0.14, 0.30, length(o.xz + s.xz * h))));
+    dark = max(dark, 0.55 * (1.0 - smoothstep(0.35, 1.35, length(o.xz))));
+    // The sails: where the line comes through the plane they turn in.
+    vec3 n = vec3(0.9945, 0.1045, 0.0), hub = vec3(1.32, 3.86, 0.0);
+    float slant = dot(s, n), t = dot(hub - o, n) / (abs(slant) < 0.02 ? 0.02 : slant);
+    if (t > 0.0) {
+        vec3 q = o + s * t - hub;
+        vec2 p = vec2(dot(q, vec3(-0.1045, 0.9945, 0.0)), q.z);
+        float c = cos(m_Vanes.x), d = sin(m_Vanes.x);
+        p = vec2(p.x * c + p.y * d, p.y * c - p.x * d);
+        // Four alike: turned until it is the arm along x.
+        for (int i = 0; i < 3; i++) {
+            if (p.x < abs(p.y)) {
+                p = vec2(p.y, -p.x);
+            }
+        }
+        float soft = 0.05 + 0.7 * length(fwidth(q));
+        float whip = 1.0 - smoothstep(0.05, 0.05 + soft, abs(p.y));
+        float sail = smoothstep(-0.60 - soft, -0.60, p.y) * (1.0 - smoothstep(0.0, soft, p.y)) * smoothstep(0.62 - soft, 0.62, p.x);
+        float cloth = p.x < 0.62 + 2.6 * m_Vanes.y ? 1.0 : 0.38;
+        dark = max(dark, max(whip, sail * cloth) * (1.0 - smoothstep(3.25, 3.25 + soft, p.x)));
+    }
+    dark *= m_Vanes.z * (1.0 - smoothstep(0.8, 1.0, look.a));
+    if (dark < 0.01) {
+        discard;
+    }
+    gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
+}
+#else
 #ifdef AFLOAT
 void main() {
     float kind = floor(grain.z + 0.01), own = fract(grain.z + 0.01);
@@ -98,6 +156,10 @@ void main() {
     float kind = floor(grain.z + 0.001), own = fract(grain.z + 0.001);
     float u = grain.x, v = grain.y, over = grain.w;
     vec3 n = normalize(normal);
+#ifdef TURNING
+    // Cloth has two sides: the one that is seen is the one that is lit.
+    n = dot(n, vec3(0.5487, 0.6310, 0.5487)) < 0.0 ? -n : n;
+#endif
     vec3 rgb = look.rgb;
     float worn = look.a;
     // From far off the fine lines would only glitter.
@@ -158,6 +220,14 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 12.5) {
+        // Sailcloth: strips sewn side by side, the weave when seen from close by, washed and weathered.
+        float weave = 0.5 + 0.25 * sin(u * 260.0) + 0.25 * sin(v * 260.0);
+        rgb *= (0.86 + 0.24 * cnoise(vec2(u * 2.3 + own * 40.0, v * 5.0))) * (1.0 - 0.16 * weave * fine);
+        rgb *= 1.0 - 0.38 * speck(abs(fract(u * 2.4 + own) - 0.5), 0.045);
+        // A patch here and there.
+        vec2 cell = floor(vec2(u * 1.6, v * 3.0) + own * 9.0);
+        rgb = mix(rgb, rgb * vec3(0.80, 0.74, 0.66), step(0.86, chash(cell)) * step(length(max(abs(fract(vec2(u * 1.6, v * 3.0) + own * 9.0) - 0.5) - 0.28, 0.0)), 0.02));
     } else if (kind > 11.5) {
         // Water standing in a trough: the sky in it, stirred now and then.
         float stir = cnoise(worldPos.xz * 5.0 + vec2(m_Time * 0.25, -m_Time * 0.18));
@@ -276,4 +346,5 @@ void main() {
     lit = mist(lit, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(lit), 1.0);
 }
+#endif
 #endif

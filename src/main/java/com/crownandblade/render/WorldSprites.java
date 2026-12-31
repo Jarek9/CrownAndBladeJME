@@ -1060,6 +1060,7 @@ public final class WorldSprites {
             landing(map, s);
             jetty(map, s, bands, realTime);
             fold(map, s, bands, realTime);
+            windmill(s, realTime);
             if (s.orchard != null) {
                 orchard(map, s);
             }
@@ -1622,6 +1623,11 @@ public final class WorldSprites {
     }
 
     private float pace = 1f;
+
+    /** Seconds gone by since the last frame for those who are only looked at: none while the game stands, at most twice as fast. */
+    public float lively() {
+        return halted ? 0f : frameTime * Math.min(2f, pace);
+    }
 
     /** Where tents went up or came down since the last call: {x, z}. */
     public List<float[]> drainCampWork() {
@@ -2479,6 +2485,51 @@ public final class WorldSprites {
                     fade(tint(villagerCloth(s.owner), s.id + 4), f.there * in), LIFT_FIGURE);
         }
     }
+
+    private Windmills windmills;
+
+    public void setWindmills(Windmills all) {
+        windmills = all;
+    }
+
+    /** The miller at his windmill, white with flour: sacks to carry up, and the whole mill to turn when the wind goes round. */
+    private void windmill(Settlement s, float realTime) {
+        Windmills.Mill m = windmills == null ? null : windmills.of(s);
+        if (m == null || !seen(m.x, m.z, 6f)) {
+            return;
+        }
+        for (float[] p : windmills.passed()) {
+            if (p[0] == m.x && p[1] == m.z) {
+                hear(Sfx.Cue.VANE, m.x, m.z, Math.min(1f, 0.35f + 0.45f * p[2]));
+            }
+        }
+        if (m.there <= 0f) {
+            return;
+        }
+        Frame f;
+        float steps = m.done * Windmills.WALKS * Unit.FRAMES_PER_UNIT;
+        Sprites.FigureSheet with = sprites.figure(Figure.Body.MAN, Figure.Item.HOE), bare = sprites.figure(Figure.Body.MAN, Figure.Item.NONE);
+        switch (m.act) {
+            case LIFT:
+                f = with.frame(Figure.Anim.LIFT, m.facing, Math.min(11.99f, m.done / Windmills.LIFTS * 11.99f));
+                break;
+            case IN:
+            case WITHIN:
+                f = with.frame(Figure.Anim.CARRY, m.facing, steps);
+                break;
+            case REST:
+                f = bare.frame(Figure.Anim.IDLE, m.facing, realTime * 3f);
+                break;
+            case PUSH:
+                f = bare.frame(Figure.Anim.WALK, m.facing, m.done * 0.42f * Unit.FRAMES_PER_UNIT);
+                break;
+            default:
+                f = bare.frame(Figure.Anim.WALK, m.facing, steps);
+        }
+        batch.add(f, m.mx, m.my, m.mz, FIGURE_SCALE, fade(FLOURY, m.there), LIFT_FIGURE);
+    }
+
+    private static final ColorRGBA FLOURY = new ColorRGBA(0.95f, 0.92f, 0.86f, 1f);
 
     private Woodland woodland;
 

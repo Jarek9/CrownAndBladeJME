@@ -14,14 +14,14 @@ package com.crownandblade.render;
 public final class Wind {
 
     /** Toward the right of the screen and a little up it; it never turns so far as to blow left. */
-    private static final float PREVAILING = -0.29f, WANDER = 0.85f;
+    private static final float PREVAILING = -1.13f, WANDER = 0.85f;
     /** Units a second: gusts at a breeze and what a gale adds, the same for clouds. */
     private static final float GUST = 6f, GUST_MORE = 10f, CLOUD = 0.6f, CLOUD_MORE = 2.4f;
 
     private final float start;
     private float time;
     private float strength = 0.2f;
-    private float dirX = 0.957f, dirZ = -0.29f;
+    private float dirX = 0.427f, dirZ = -0.904f;
     private float airX, airZ, gustX, gustZ, flap;
 
     /** @param seed so that every land has its own weather */

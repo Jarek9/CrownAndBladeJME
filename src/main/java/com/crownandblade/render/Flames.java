@@ -93,7 +93,7 @@ public final class Flames {
         this.dirZ = air.dirZ();
     }
 
-    private float wind, dirX = 0.957f, dirZ = -0.29f;
+    private float wind, dirX = 0.427f, dirZ = -0.904f;
 
     // ------------------------------------------------------------ hot air
 

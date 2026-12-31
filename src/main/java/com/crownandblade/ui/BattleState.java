@@ -1002,6 +1002,9 @@ public class BattleState extends BaseAppState {
         pastures = new com.crownandblade.render.Pastures(app.getAssetManager(), map);
         worldNode.attachChild(pastures.node());
         worldSprites.setPastures(pastures);
+        windmills = new com.crownandblade.render.Windmills(app.getAssetManager(), map);
+        worldNode.attachChild(windmills.node());
+        worldSprites.setWindmills(windmills);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3681,6 +3684,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Jetties jetties;
     private com.crownandblade.render.Woodland woodland;
     private com.crownandblade.render.Pastures pastures;
+    private com.crownandblade.render.Windmills windmills;
     private com.crownandblade.render.Waysides waysides;
     private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
@@ -4180,6 +4184,10 @@ public class BattleState extends BaseAppState {
         pastures.update(settlements, clock.season(), clock.seasonProgress(), woodland.places());
         pastures.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         pastures.fires(worldSprites.fires(), worldSprites.firesLit());
+        windmills.place(settlements, pastures.places(), woodland.places(), wind);
+        windmills.update(worldSprites.lively(), wind, daylight.night(), weather.isFalling() ? weather.intensity() : 0f, daylight.sun(overcast));
+        windmills.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        windmills.fires(worldSprites.fires(), worldSprites.firesLit());
         waysides.update(settlements);
         waysides.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         waysides.fires(worldSprites.fires(), worldSprites.firesLit());

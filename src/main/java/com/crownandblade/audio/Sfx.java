@@ -127,6 +127,8 @@ public final class Sfx {
         BEND,
         /** A paddle of the mill wheel going into the stream, and the axle in its bed. */
         MILL,
+        /** A sail of a windmill coming down past the body, and the wooden wheels within. */
+        VANE,
         /** Half a turn of the windlass over a well. */
         WINCH,
         /** The leaves of a gate swung on their hinges. */
@@ -643,6 +645,7 @@ public final class Sfx {
             case HULL:
             case CROP:
             case BEND:
+            case VANE:
             case MILL:
             case WINCH:
             case GATE:
@@ -738,6 +741,7 @@ public final class Sfx {
             case CROP:
             case WINCH:
                 return 3;
+            case VANE:
             case MILL:
             case ADZE:
             case EMBERS:
@@ -987,6 +991,8 @@ public final class Sfx {
                 return 0.07f;
             case MILL:
                 return 0.07f;
+            case VANE:
+                return 0.06f;
             case WINCH:
                 return 0.06f;
             case GATE:
@@ -2711,6 +2717,27 @@ public final class Sfx {
                 Synth.bandPass(s, 1900 + 230 * take, 0.8);
                 Synth.lowPass(s, 4600);
                 Synth.fadeEnds(s, 0.004);
+                return s;
+            }
+
+            case VANE: {
+                // Air pushed aside, swelling and gone; the cogs knocking under it, and at times the shaft in its neck.
+                s = Synth.buffer(1.0);
+                float[] air = Synth.buffer(1.0);
+                for (int k = 0; k < 9; k++) {
+                    double u = k / 8.0;
+                    Synth.tone(air, 0.04 + 0.075 * k, 0.26, 1, 0.55 * Math.sin(Math.PI * (0.08 + 0.84 * u)), Synth.Wave.NOISE, 0.09, 0.10);
+                }
+                Synth.bandPass(air, 420 + 60 * take, 0.6);
+                Synth.mix(s, air, 0, 1.0);
+                for (int k = 0; k < 4; k++) {
+                    knock(s, 0.06 + 0.20 * k + 0.012 * r.nextDouble(), 300 + 26 * take + 18 * (k % 2), 0.20, 0.012);
+                }
+                if (take == 2) {
+                    groan(s, 0.18, 0.55, 172, 0.12);
+                }
+                Synth.lowPass(s, 2600);
+                Synth.fadeEnds(s, 0.03);
                 return s;
             }
 

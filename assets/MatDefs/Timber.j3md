@@ -20,6 +20,13 @@ MaterialDef CnbTimber {
         Int FireCount : 0
         // What lies on the water: foam, weed, the shadow of the deck.
         Boolean Afloat
+        // Made about its own middle and turned: the body and the sails of a windmill.
+        Boolean Turning
+        // The shadow of a windmill: where it stands and which way it faces; how far its
+        // sails are round, how much cloth is set, how dark; what a unit of height throws.
+        Vector4 Mill
+        Vector4 Vanes
+        Vector2 Throw
     }
 
     Technique {
@@ -28,10 +35,13 @@ MaterialDef CnbTimber {
 
         WorldParameters {
             ViewProjectionMatrix
+            WorldMatrix
         }
 
         Defines {
             AFLOAT : Afloat
+            TURNING : Turning
+            VANES : Vanes
         }
 
         RenderState {

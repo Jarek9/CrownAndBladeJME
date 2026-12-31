@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12, CLOTH = 13;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -83,6 +83,39 @@ final class Carpentry {
         face(c[1], c[5], c[7], c[3], ax, 0f, az, 1, own, rgb, 0f);
         face(c[0], c[1], c[5], c[4], -bx, 0f, -bz, 2, own, rgb, 0f);
         face(c[2], c[3], c[7], c[6], bx, 0f, bz, 2, own, rgb, 0f);
+    }
+
+    /**
+     * A squared timber or a board lying any way at all. {@code a} is half of it
+     * across, {@code b} half of it along the grain, {@code t} half through it.
+     */
+    void beam(float x, float y, float z, float[] a, float[] b, float[] t, float own, float[] rgb) {
+        float[][] axes = {a, b, t};
+        float long1 = size(b);
+        for (int k = 0; k < 3; k++) {
+            float[] n = axes[k], p = axes[(k + 1) % 3], q = axes[(k + 2) % 3];
+            float l = size(n);
+            for (int s = -1; s <= 1; s += 2) {
+                for (int c : FAN) {
+                    float e = c == 0 || c == 3 ? -1f : 1f, f = c < 2 ? -1f : 1f;
+                    // Along the grain, and across it: on the edges a narrow strip, at the ends cut through.
+                    float u = k == 0 ? e * long1 : k == 1 ? e * 0.5f : f * long1, v = k == 0 ? f * 0.3f : k == 1 ? f * 0.5f : e;
+                    corner(x + n[0] * s + p[0] * e + q[0] * f, y + n[1] * s + p[1] * e + q[1] * f, z + n[2] * s + p[2] * e + q[2] * f,
+                            n[0] / l * s, n[1] / l * s, n[2] / l * s, u, v, (k == 1 ? END : PLANK) + own, 9f, rgb, 0f);
+                }
+            }
+        }
+    }
+
+    private static float size(float[] v) {
+        return Math.max(1e-5f, (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+    }
+
+    /** A piece of cloth stretched between four corners, each {x, y, z, along, across}. */
+    void cloth(float[][] q, float nx, float ny, float nz, float own, float[] rgb) {
+        for (int c : FAN) {
+            corner(q[c][0], q[c][1], q[c][2], nx, ny, nz, q[c][3], q[c][4], CLOTH + own, 9f, rgb, 0f);
+        }
     }
 
     private static final int[] FAN = {0, 1, 2, 0, 2, 3};

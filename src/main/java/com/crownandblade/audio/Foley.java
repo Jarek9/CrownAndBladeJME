@@ -165,6 +165,8 @@ public final class Foley {
         switch (cue) {
             case MILL:
                 return 0.35f;
+            case VANE:
+                return 0.6f;
             case FLAP:
             case HULL:
                 return 0.9f;
