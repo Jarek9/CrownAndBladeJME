@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update203** (2026-12-31)
+Ostatnia aktualizacja: **update204** (2026-12-31)
 
 ---
 
@@ -455,6 +455,18 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Kopalnie z bliska (update204)**
+
+- **Kopalnia** (`render/Mines.java`) jest teraz cała z brył 3D zamiast sprite'a: łupane skały (`Carpentry.crag`), wejście w obudowie z belek, deski nad nim, latarnia i stemple oparte o skałę.
+- **Wózek**: górnik wypycha go po drewnianych szynach, przechyla na hałdę i wraca z pustym. Tam, gdzie grunt opada, szyny stoją na kozłach.
+- **Szyb** z kołowrotem: kobieta kręci korbą, kubeł wyjeżdża z rudą i zjeżdża pusty.
+- **Dymarka**: gliniany piec z żarem w otworze i gardzieli, miech poruszany dźwignią, węgiel drzewny i żużel. Hutnik na zmianę dmucha i wygarnia. Nocą piec tylko się żarzy.
+- Każda część staje tylko tam, gdzie ma równe i wolne miejsce, więc niektóre kopalnie mają samo wejście.
+- **Dźwięki** (`Sfx.Cue.BELLOWS`, `SPOIL`): miech i sypiący się urobek.
+- **Poprawione proporcje**: wiatrak jest 1,6 raza większy, a szałas pasterski 1,55 raza. Wcześniej ludzie byli ponad dwa razy wyżsi od ich drzwi.
+- **Miękkie cienie** (`render/Shade.java`) pod kopalniami, szałasami i stertami siana. Siano i strzecha mają spokojniejszy kolor.
+- Wydobycie się nie zmienia, nic nie jest zapisywane. Bez ponownego przeliczania sprite'ów.
 
 **Wiatraki z bliska (update203)**
 
@@ -1294,7 +1306,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update200 | Drogi z bliska: drogowskazy na rozstajach, kamienie graniczne, płoty i bramy przy wjazdach, deski na mokrych odcinkach. |
 | update201 | Lasy z bliska: paprocie, grzyby, omszałe pnie, dymiący mielerz ze smolarzem. |
 | update202 | Pastwiska z bliska: zagroda z owcami, kamienny szałas, pasterz z fujarką, poidło, sterty siana zależne od pory roku. |
-| **update203** | Wiatraki z bliska: skrzydła kręcące się z wiatrem, budynek obracany dyszlem, młynarz z workami, ruchomy cień, dźwięk skrzydeł. |
+| update203 | Wiatraki z bliska: skrzydła kręcące się z wiatrem, budynek obracany dyszlem, młynarz z workami, ruchomy cień, dźwięk skrzydeł. |
+| **update204** | Kopalnie z bliska: skały i wejście w 3D, wózek na szynach, szyb z kołowrotem, dymarka z miechem; większe wiatraki i szałasy. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1406,7 +1419,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Kopalnie z bliska**: hałdy urobku, kołowrót nad szybem, wózek jeżdżący po torach, dymarka z żarem i dymem.
+1. **Proporcje i cienie**: porównanie obiektów 3D z update195-201 (mielerze, pomosty, drogowskazy, cmentarze, mosty) z wielkością ludzi, poprawki i miękkie cienie pod nimi.
 
 ---
 

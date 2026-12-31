@@ -166,7 +166,10 @@ public final class Foley {
             case MILL:
                 return 0.35f;
             case VANE:
+            case BELLOWS:
                 return 0.6f;
+            case SPOIL:
+                return 0.8f;
             case FLAP:
             case HULL:
                 return 0.9f;

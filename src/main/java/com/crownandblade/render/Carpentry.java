@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12, CLOTH = 13;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12, CLOTH = 13, COALS = 14;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -109,6 +109,81 @@ final class Carpentry {
 
     private static float size(float[] v) {
         return Math.max(1e-5f, (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+    }
+
+    /** Makes everything built since there were so many corners larger, about one point. */
+    void grow(int since, float x, float y, float z, float by) {
+        for (int i = since; i < n; i++) {
+            pos[i * 3] = x + (pos[i * 3] - x) * by;
+            pos[i * 3 + 1] = y + (pos[i * 3 + 1] - y) * by;
+            pos[i * 3 + 2] = z + (pos[i * 3 + 2] - z) * by;
+        }
+    }
+
+    /** Makes coals of everything built since there were so many corners. */
+    void kindle(int since, float what, float bright) {
+        for (int i = since; i < n; i++) {
+            tex[i * 4 + 2] = what;
+            col[i * 4 + 3] = bright;
+        }
+    }
+
+    private static final float GOLD = 1.618034f;
+    private static final float[][] ICO = {{-1, GOLD, 0}, {1, GOLD, 0}, {-1, -GOLD, 0}, {1, -GOLD, 0}, {0, -1, GOLD}, {0, 1, GOLD}, {0, -1, -GOLD}, {0, 1, -GOLD}, {GOLD, 0, -1}, {GOLD, 0, 1}, {-GOLD, 0, -1}, {-GOLD, 0, 1}};
+    private static final int[][] SIDES = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11},
+        {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
+
+    /**
+     * Broken rock, all flat faces and edges. {@code (fx, fz)} is the way it is
+     * {@code deep}; {@code wide} is across that. {@code fine} splits every face
+     * in four.
+     */
+    void crag(float x, float y, float z, float fx, float fz, float wide, float high, float deep, float own, float[] rgb, boolean fine) {
+        float[][] p = new float[12][];
+        for (int i = 0; i < 12; i++) {
+            p[i] = chip(ICO[i], own, fine ? 0.20f : 0.34f);
+        }
+        for (int[] s : SIDES) {
+            float[] a = p[s[0]], b = p[s[1]], c = p[s[2]];
+            if (!fine) {
+                facet(x, y, z, fx, fz, wide, high, deep, a, b, c, own, rgb);
+                continue;
+            }
+            float[] ab = chip(mid(ICO[s[0]], ICO[s[1]]), own, 0.30f), bc = chip(mid(ICO[s[1]], ICO[s[2]]), own, 0.30f), ca = chip(mid(ICO[s[2]], ICO[s[0]]), own, 0.30f);
+            facet(x, y, z, fx, fz, wide, high, deep, a, ab, ca, own, rgb);
+            facet(x, y, z, fx, fz, wide, high, deep, ab, b, bc, own, rgb);
+            facet(x, y, z, fx, fz, wide, high, deep, ca, bc, c, own, rgb);
+            facet(x, y, z, fx, fz, wide, high, deep, ab, bc, ca, own, rgb);
+        }
+    }
+
+    private static float[] mid(float[] a, float[] b) {
+        return new float[]{(a[0] + b[0]) / 2f, (a[1] + b[1]) / 2f, (a[2] + b[2]) / 2f};
+    }
+
+    /** A corner of a rock, in or out of the round by what is its own: the same whichever face asks. */
+    private static float[] chip(float[] d, float own, float rough) {
+        float l = (float) Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        float h = Churchyards.hash(d[0] * 3.1f + own * 17f, d[1] * 5.3f + d[2] * 7.7f, 71), k = (1f - rough * h) / l;
+        // Blockier than a ball: what lies near an axis is pressed flat.
+        float x = d[0] * k, y = d[1] * k, z = d[2] * k;
+        return new float[]{Math.max(-0.80f, Math.min(0.80f, x)), Math.max(-0.78f, Math.min(0.78f, y)), Math.max(-0.80f, Math.min(0.80f, z))};
+    }
+
+    private void facet(float x, float y, float z, float fx, float fz, float wide, float high, float deep, float[] a, float[] b, float[] c, float own, float[] rgb) {
+        float[][] q = {a, b, c}, w = new float[3][];
+        for (int i = 0; i < 3; i++) {
+            float s = q[i][0] * wide, f = q[i][2] * deep;
+            w[i] = new float[]{x - fz * s + fx * f, y + q[i][1] * high, z + fx * s + fz * f};
+        }
+        float ux = w[1][0] - w[0][0], uy = w[1][1] - w[0][1], uz = w[1][2] - w[0][2], vx = w[2][0] - w[0][0], vy = w[2][1] - w[0][1], vz = w[2][2] - w[0][2];
+        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.max(1e-6f, (float) Math.sqrt(nx * nx + ny * ny + nz * nz));
+        // Outward, whichever way round the corners were given.
+        float mx = (w[0][0] + w[1][0] + w[2][0]) / 3f - x, my = (w[0][1] + w[1][1] + w[2][1]) / 3f - y, mz = (w[0][2] + w[1][2] + w[2][2]) / 3f - z;
+        l = nx * mx + ny * my + nz * mz < 0f ? -l : l;
+        for (float[] v : w) {
+            corner(v[0], v[1], v[2], nx / l, ny / l, nz / l, 0f, 0f, STONE + own, 9f, rgb, 0.1f);
+        }
     }
 
     /** A piece of cloth stretched between four corners, each {x, y, z, along, across}. */

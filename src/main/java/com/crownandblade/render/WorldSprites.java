@@ -990,7 +990,9 @@ public final class WorldSprites {
             if (!seen(d[0], d[1], 4f)) {
                 continue;
             }
-            batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
+            if (mines == null) {
+                batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
+            }
         }
         for (float[] b : map.boulders()) {
             if (!seen(b[0], b[1], 3f)) {
@@ -1032,6 +1034,7 @@ public final class WorldSprites {
         }
         crews(map);
         colliers(map, bands, realTime);
+        miners(map, bands, realTime);
         graves(map, settlements.all(), realTime);
         float passed = daysPassed;
         daysPassed = 0f;
@@ -2495,7 +2498,7 @@ public final class WorldSprites {
     /** The miller at his windmill, white with flour: sacks to carry up, and the whole mill to turn when the wind goes round. */
     private void windmill(Settlement s, float realTime) {
         Windmills.Mill m = windmills == null ? null : windmills.of(s);
-        if (m == null || !seen(m.x, m.z, 6f)) {
+        if (m == null || !seen(m.x, m.z, 11f)) {
             return;
         }
         for (float[] p : windmills.passed()) {
@@ -2507,7 +2510,7 @@ public final class WorldSprites {
             return;
         }
         Frame f;
-        float steps = m.done * Windmills.WALKS * Unit.FRAMES_PER_UNIT;
+        float steps = m.done * Windmills.WALKS * Windmills.SIZE * Unit.FRAMES_PER_UNIT;
         Sprites.FigureSheet with = sprites.figure(Figure.Body.MAN, Figure.Item.HOE), bare = sprites.figure(Figure.Body.MAN, Figure.Item.NONE);
         switch (m.act) {
             case LIFT:
@@ -2521,7 +2524,7 @@ public final class WorldSprites {
                 f = bare.frame(Figure.Anim.IDLE, m.facing, realTime * 3f);
                 break;
             case PUSH:
-                f = bare.frame(Figure.Anim.WALK, m.facing, m.done * 0.42f * Unit.FRAMES_PER_UNIT);
+                f = bare.frame(Figure.Anim.WALK, m.facing, m.done * 0.95f * Unit.FRAMES_PER_UNIT);
                 break;
             default:
                 f = bare.frame(Figure.Anim.WALK, m.facing, steps);
@@ -2530,6 +2533,70 @@ public final class WorldSprites {
     }
 
     private static final ColorRGBA FLOURY = new ColorRGBA(0.95f, 0.92f, 0.86f, 1f);
+
+    private Mines mines;
+
+    public void setMines(Mines all) {
+        mines = all;
+    }
+
+    /** At an iron mine: one behind the tub, one at the windlass, one who feeds the bloomery its wind and rakes it out. */
+    private void miners(BattleMap map, List<Warband> bands, float realTime) {
+        if (mines == null) {
+            return;
+        }
+        for (Mines.Mine m : mines.all()) {
+            if (!seen(m.x, m.z, 14f)) {
+                continue;
+            }
+            m.calm = !Haunts.troubled(bands, m.x, m.z, 14f);
+            float seed = (m.x * 0.071f) % 1f;
+            ColorRGBA cloth = villagerCloth(m.village.owner);
+            if (m.lantern != null && glow != null && lamps > 0.05f && m.live) {
+                glow.pool(m.lantern[0], map.groundAt(m.lantern[0], m.lantern[2]), m.lantern[2], 3.4f, 0.30f * lamps, realTime, seed);
+            }
+            for (float[] n : m.noises) {
+                hear(Sfx.Cue.values()[(int) n[0]], n[1], n[2], n[3]);
+            }
+            m.noises.clear();
+            if (m.there > 0f && m.pusher[3] > 0f) {
+                float[] p = m.pusher;
+                batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.NONE).frame(p[5] > 0f ? Figure.Anim.WALK : Figure.Anim.IDLE, (int) p[4], p[5] > 0f ? p[6] * Unit.FRAMES_PER_UNIT : realTime * 3f), p[0], p[1], p[2],
+                        FIGURE_SCALE, fade(tint(EARTHY, m.village.id + 1), m.there * p[3]), LIFT_FIGURE);
+            }
+            if (m.shaft != null && m.there > 0f) {
+                float[] p = m.winder;
+                batch.add(sprites.figure(Figure.Body.WOMAN, Figure.Item.PAILS).frame(Figure.Anim.CRANK, (int) p[2], m.turns * Figure.Anim.CRANK.cycle), p[0], map.groundAt(p[0], p[1]), p[1], FIGURE_SCALE,
+                        fade(tint(cloth, m.village.id + 2), m.there), LIFT_FIGURE + 0.3f);
+            }
+            if (m.stack == null) {
+                continue;
+            }
+            float ground = map.groundAt(m.stack[0], m.stack[1]);
+            if (m.live) {
+                float top = ground + Mines.STACK;
+                if (smoke != null) {
+                    smoke.column(m.stack[0], top + 0.3f, m.stack[1], 1.1f, seed, 10, 0.95f, 0.30f + 0.35f * m.there, 0.42f, 0.25f * lamps);
+                }
+                if (flames != null) {
+                    fire(m.stack[0], top - 0.12f, m.stack[1], 3, 0.42f, 0.55f + 0.65f * m.heat, 0.16f, 0.55f + 0.45f * m.heat, 0.4f, (int) (m.x * 7));
+                    if (m.heat > 0.6f) {
+                        flames.embers(m.stack[0], top + 0.2f, m.stack[1], 5, 0.2f, 2.4f, seed, realTime);
+                    }
+                }
+                if (glow != null) {
+                    glow.pool(m.stack[2], ground, m.stack[3], 3.6f, (0.10f + 0.34f * lamps) * (0.5f + 0.5f * m.heat), realTime, seed);
+                }
+            }
+            if (m.there > 0f) {
+                float[] p = m.rakes ? m.raker : m.blower;
+                batch.add(sprites.figure(Figure.Body.MAN, m.rakes ? Figure.Item.HOE : Figure.Item.NONE).frame(m.rakes ? Figure.Anim.WORK : Figure.Anim.PUMP, (int) p[2], m.rakes ? realTime * 5.2f : m.blown * Figure.Anim.PUMP.cycle), p[0],
+                        map.groundAt(p[0], p[1]), p[1], FIGURE_SCALE, fade(SOOT, m.there * m.shown), LIFT_FIGURE);
+            }
+        }
+    }
+
+    private static final ColorRGBA EARTHY = new ColorRGBA(0.62f, 0.47f, 0.38f, 1f);
 
     private Woodland woodland;
 

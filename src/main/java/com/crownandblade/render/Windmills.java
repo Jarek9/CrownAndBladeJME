@@ -33,16 +33,18 @@ public final class Windmills {
 
     private static final int OAK = 0x8A7C68, BOARD = 0x9C8E78, SHINGLE = 0x7E7466, STONE = 0x928D82, CANVAS = 0xD9CDB0, SACKING = 0xC4AE84;
     /** From the middle: to the front and the sides of the body; its floor, its eaves and its ridge; as in the shadow's shader. */
+    /** How large the mill below is built: a man is nearly three units tall, as high as a cottage's eaves. */
+    static final float SIZE = 1.6f;
     private static final float DEEP = 1.0f, WIDE = 0.88f, FLOOR = 1.55f, EAVES = 3.72f, RIDGE = 4.60f;
     private static final float HUB_X = 1.32f, HUB_Y = 3.86f, TILT = 0.1047f, ARM = 3.25f;
     /** Where the steps come down behind, and the end of the pole it is turned by. */
     private static final float FOOT = 2.55f, STEPS = 0.42f, POLE = 3.25f, POLE_SIDE = -0.34f;
     /** The way the miller walks round it, and where his sacks are. */
     private static final float ROUND = 3.75f, SACKS = 4.35f;
-    static final float REACH = 5.0f;
+    static final float REACH = 8.0f;
     /** So many fields want a mill even where farming is not the village's trade. */
     private static final int MANY = 8;
-    static final float WALKS = 0.85f, PATCH = 10f;
+    static final float WALKS = 0.85f, PATCH = 15f;
 
     enum Act { REST, LIFT, IN, WITHIN, OUT, TO_POLE, PUSH, FROM_POLE }
 
@@ -75,15 +77,15 @@ public final class Windmills {
         /** The world about it, from its own front and right. */
         float[] at(float front, float right) {
             float c = (float) Math.cos(yaw), s = (float) Math.sin(yaw);
-            return new float[]{x + front * c + right * s, z - front * s + right * c};
+            return new float[]{x + (front * c + right * s) * SIZE, z + (right * c - front * s) * SIZE};
         }
     }
 
     private final BattleMap map;
     private final Node node = new Node("windmills");
-    private final Material solid, turning, bare;
+    private final Material turning, bare;
     private final Material shadow;
-    private final Geometry ground;
+    private int corners;
     private final Map<Settlement, Mill> mills = new IdentityHashMap<>();
     private final Mesh[] sets = new Mesh[3];
     private boolean sited;
@@ -92,7 +94,6 @@ public final class Windmills {
 
     public Windmills(AssetManager assets, BattleMap map) {
         this.map = map;
-        solid = BridgeMesh.timber(assets, false);
         turning = BridgeMesh.timber(assets, false);
         turning.setBoolean("Turning", true);
         bare = BridgeMesh.timber(assets, false);
@@ -101,8 +102,6 @@ public final class Windmills {
         shadow.setVector4("Vanes", new Vector4f());
         shadow.setVector4("Mill", new Vector4f());
         shadow.setVector2("Throw", new Vector2f());
-        ground = BridgeMesh.unpicked("windmill feet", solid);
-        node.attachChild(ground);
     }
 
     public Node node() {
@@ -125,20 +124,18 @@ public final class Windmills {
     /** For tests: corners of the feet of them all, of one body, and of one set of sails. */
     public int[] corners() {
         for (Mill m : mills.values()) {
-            return new int[]{ground.getMesh().getVertexCount(), ((Geometry) m.body.getChild(0)).getMesh().getVertexCount(), sets[2].getVertexCount()};
+            return new int[]{corners, ((Geometry) m.body.getChild(0)).getMesh().getVertexCount(), sets[2].getVertexCount()};
         }
         return new int[3];
     }
 
     public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet, float blaze) {
-        BridgeMesh.light(solid, time, tint, clouds, mist, air, snow, wet, blaze);
         BridgeMesh.light(turning, time, tint, clouds, mist, air, snow, wet, blaze);
         // What goes round shakes the snow off.
         BridgeMesh.light(bare, time, tint, clouds, mist, air, snow * 0.35f, wet, blaze);
     }
 
     public void fires(Vector4f[] fires, int count) {
-        BridgeMesh.fires(solid, fires, count);
         BridgeMesh.fires(turning, fires, count);
         BridgeMesh.fires(bare, fires, count);
     }
@@ -156,7 +153,6 @@ public final class Windmills {
         for (float[] p : kilns) {
             taken.add(new float[]{p[0], p[1], 9f});
         }
-        Carpentry c = new Carpentry();
         Mesh house = null;
         for (Settlement s : settlements.all()) {
             Mill m = site(s, settlements, taken);
@@ -170,7 +166,15 @@ public final class Windmills {
                 }
             }
             mills.put(s, m);
+            Carpentry c = new Carpentry();
             feet(c, m);
+            Geometry feet = BridgeMesh.unpicked("windmill feet", turning);
+            feet.setMesh(c.mesh());
+            feet.updateModelBound();
+            feet.setLocalTranslation(m.x, m.y, m.z);
+            feet.setLocalScale(SIZE);
+            node.attachChild(feet);
+            corners += feet.getMesh().getVertexCount();
             m.yaw = m.aim = facing(wind);
             m.spin = 6.28f * Churchyards.hash(m.x, m.z, 41);
             Geometry walls = BridgeMesh.unpicked("windmill body", turning);
@@ -183,6 +187,7 @@ public final class Windmills {
             m.body.attachChild(walls);
             m.body.attachChild(m.sails);
             m.body.setLocalTranslation(m.x, m.y, m.z);
+            m.body.setLocalScale(SIZE);
             node.attachChild(m.body);
             m.dark = shadow.clone();
             m.dark.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
@@ -194,8 +199,6 @@ public final class Windmills {
             node.attachChild(m.shade);
             rest(m);
         }
-        ground.setMesh(c.mesh());
-        ground.updateModelBound();
     }
 
     /** The turn that brings its front into the wind. */
@@ -244,14 +247,14 @@ public final class Windmills {
             m.sails.setLocalRotation(new Quaternion().fromAngleAxis(TILT, Vector3f.UNIT_Z).mult(new Quaternion().fromAngleAxis(m.spin, Vector3f.UNIT_X)));
             float[] cast = thrown(sun);
             m.dark.setVector4("Mill", new Vector4f(m.x, m.y, m.z, m.yaw));
-            m.dark.setVector4("Vanes", new Vector4f(m.spin, m.cloth * 0.5f, 0.42f * sun.z, 0f));
+            m.dark.setVector4("Vanes", new Vector4f(m.spin, m.cloth * 0.5f, 0.42f * sun.z, SIZE));
             m.dark.setVector2("Throw", new Vector2f(cast[0], cast[1]));
         }
     }
 
     /** Turns of the sails, in radians a second. */
     static float speed(float blows, int cloth) {
-        return blows < 0.04f ? 0f : (cloth == 1 ? 1.45f : 1.75f) * (float) Math.sqrt(Math.min(1.3f, blows));
+        return blows < 0.04f ? 0f : (cloth == 1 ? 1.20f : 1.45f) * (float) Math.sqrt(Math.min(1.3f, blows));
     }
 
     List<float[]> passed() {
@@ -356,7 +359,7 @@ public final class Windmills {
 
     private void rest(Mill m) {
         float a = m.side;
-        stand(m, m.x + (float) Math.cos(a) * ROUND, m.z + (float) Math.sin(a) * ROUND, m.x + (float) Math.cos(a) * SACKS, m.z + (float) Math.sin(a) * SACKS);
+        stand(m, m.x + (float) Math.cos(a) * ROUND * SIZE, m.z + (float) Math.sin(a) * ROUND * SIZE, m.x + (float) Math.cos(a) * SACKS * SIZE, m.z + (float) Math.sin(a) * SACKS * SIZE);
     }
 
     private void stand(Mill m, float x, float z, float tx, float tz) {
@@ -382,16 +385,16 @@ public final class Windmills {
         float x, z, y, ox, oz;
         if (gone < arc) {
             double a = m.side + Math.signum(turn) * gone / ROUND;
-            x = m.x + (float) Math.cos(a) * ROUND;
-            z = m.z + (float) Math.sin(a) * ROUND;
+            x = m.x + (float) Math.cos(a) * ROUND * SIZE;
+            z = m.z + (float) Math.sin(a) * ROUND * SIZE;
             y = map.groundAt(x, z);
             ox = -(float) Math.sin(a) * Math.signum(turn);
             oz = (float) Math.cos(a) * Math.signum(turn);
         } else if (gone < arc + in || !steps) {
             double a = m.side + turn;
             float r = ROUND - (gone - arc);
-            x = m.x + (float) Math.cos(a) * r;
-            z = m.z + (float) Math.sin(a) * r;
+            x = m.x + (float) Math.cos(a) * r * SIZE;
+            z = m.z + (float) Math.sin(a) * r * SIZE;
             y = map.groundAt(x, z);
             ox = -(float) Math.cos(a);
             oz = -(float) Math.sin(a);
@@ -402,7 +405,7 @@ public final class Windmills {
             z = p[1];
             float[] foot = m.at(-FOOT, right);
             float g = map.groundAt(foot[0], foot[1]);
-            y = g + (m.y + FLOOR - g) * t;
+            y = g + (m.y + FLOOR * SIZE - g) * t;
             ox = q[0] - x;
             oz = q[1] - z;
         }
@@ -423,7 +426,7 @@ public final class Windmills {
         float most = -Float.MAX_VALUE, home = map.groundAt(s.x, s.z);
         for (int k = 0; k < 260; k++) {
             double a = k * 2.39996 + s.id;
-            float d = s.radius + 12f + 32f * (k / 260f), x = s.x + (float) Math.cos(a) * d, z = s.z + (float) Math.sin(a) * d;
+            float d = s.radius + 15f + 34f * (k / 260f), x = s.x + (float) Math.cos(a) * d, z = s.z + (float) Math.sin(a) * d;
             if (x < 14 || z < 14 || x > BattleMap.VERTS - 15 || z > BattleMap.VERTS - 15 || map.coverAt(x, z) > 0.15f || map.landmarks().occupied(x, z, REACH + 1f)) {
                 continue;
             }
@@ -432,7 +435,7 @@ public final class Windmills {
                 clear &= Math.hypot(t[0] - x, t[1] - z) > t[2] + REACH;
             }
             for (Settlement o : settlements.all()) {
-                clear &= Math.hypot(o.x - x, o.z - z) > o.radius + 11f;
+                clear &= Math.hypot(o.x - x, o.z - z) > o.radius + 14f;
                 Mill m = mills.get(o);
                 clear &= m == null || Math.hypot(m.x - x, m.z - z) > 40;
                 for (Settlement.Field f : o.fields) {
@@ -441,16 +444,16 @@ public final class Windmills {
                 clear &= o.mill == null || Math.hypot(o.mill[0] - x, o.mill[1] - z) > REACH + 3;
             }
             for (float[] d0 : settlements.deposits()) {
-                clear &= Math.hypot(d0[0] - x, d0[1] - z) > REACH + 4;
+                clear &= Math.hypot(d0[0] - x, d0[1] - z) > REACH + 9;
             }
             float ground = map.groundAt(x, z), off = 0f, around = 0f;
             for (int q = 0; q < 24 && clear; q++) {
                 double b = q * Math.PI / 4;
-                float r = q < 8 ? 1.5f : q < 16 ? 3.4f : REACH, px = x + (float) Math.cos(b) * r, pz = z + (float) Math.sin(b) * r;
+                float r = q < 8 ? 2.4f : q < 16 ? 5.4f : REACH, px = x + (float) Math.cos(b) * r, pz = z + (float) Math.sin(b) * r;
                 clear = Unit.passable(map, px, pz, false) && map.riverDepthAt(px, pz) < 0.05f && map.marshAt(px, pz) < 0.1f && map.tracks().roadAt(px, pz) < 0.05f && !map.reservedAt(px, pz)
                         && map.coverAt(px, pz) < 0.35f;
                 float diff = Math.abs(map.groundAt(px, pz) - ground);
-                clear &= diff < (q < 8 ? 0.35f : q < 16 ? 0.75f : 1.8f);
+                clear &= diff < (q < 8 ? 0.50f : q < 16 ? 1.10f : 2.6f);
                 off = Math.max(off, q < 16 ? diff : 0f);
             }
             if (!clear) {
@@ -458,7 +461,7 @@ public final class Windmills {
             }
             for (int q = 0; q < 8; q++) {
                 double b = q * Math.PI / 4;
-                around += map.groundAt(x + (float) Math.cos(b) * 12f, z + (float) Math.sin(b) * 12f) / 8f;
+                around += map.groundAt(x + (float) Math.cos(b) * 14f, z + (float) Math.sin(b) * 14f) / 8f;
             }
             float good = 1.0f * (ground - around) + 0.5f * Math.min(6f, ground - home) - 1.5f * off - 0.03f * (d - s.radius);
             if (good > most) {
@@ -495,14 +498,19 @@ public final class Windmills {
         return c.mesh();
     }
 
+    /** The ground at a place about a mill, in the mill's own measure. */
+    private float level(Mill m, float x, float z) {
+        return (map.groundAt(m.x + x * SIZE, m.z + z * SIZE) - m.y) / SIZE;
+    }
+
     /** What stays where it is: the piers, the crossed beams, the post and its props; a worn stone and the sacks. */
     private void feet(Carpentry c, Mill m) {
         float[] oak = Carpentry.dye(OAK, 0.82f);
         double turn = hash(m.x, m.z, 42) * Math.PI;
         for (int k = 0; k < 4; k++) {
             double a = turn + k * Math.PI / 2;
-            float ca = (float) Math.cos(a), sa = (float) Math.sin(a), lift = (k % 2) * 0.20f, y = m.y + 0.42f + lift;
-            float px = m.x + ca * 1.18f, pz = m.z + sa * 1.18f, g = map.groundAt(px, pz);
+            float ca = (float) Math.cos(a), sa = (float) Math.sin(a), lift = (k % 2) * 0.20f, y = 0.42f + lift;
+            float px = ca * 1.18f, pz = sa * 1.18f, g = level(m, px, pz);
             for (int q = 0; q < 7; q++) {
                 // The pier, of field stones.
                 float h = hash(px + q, pz, 43), b = (float) (q * 2.4);
@@ -510,24 +518,24 @@ public final class Windmills {
                 c.stone(px + (float) Math.cos(b) * 0.13f, yy, pz + (float) Math.sin(b) * 0.13f, 0.21f, 0.12f, h, Carpentry.dye(STONE, 0.8f + 0.35f * h));
             }
             if (k < 2) {
-                c.beam(m.x, y, m.z, new float[]{-sa * 0.10f, 0f, ca * 0.10f}, new float[]{ca * 1.42f, 0f, sa * 1.42f}, new float[]{0f, 0.10f, 0f}, hash(px, pz, 44), oak);
+                c.beam(0f, y, 0f, new float[]{-sa * 0.10f, 0f, ca * 0.10f}, new float[]{ca * 1.42f, 0f, sa * 1.42f}, new float[]{0f, 0.10f, 0f}, hash(px, pz, 44), oak);
             }
-            c.log(px * 0.9f + m.x * 0.1f, y + 0.06f, pz * 0.9f + m.z * 0.1f, m.x + ca * 0.14f, m.y + 1.38f, m.z + sa * 0.14f, 0.075f, 0.065f, Carpentry.LOG, hash(px, pz, 45), oak, 1f, 0f, 0f);
+            c.log(px * 0.9f, y + 0.06f, pz * 0.9f, ca * 0.14f, 1.38f, sa * 0.14f, 0.075f, 0.065f, Carpentry.LOG, hash(px, pz, 45), oak, 1f, 0f, 0f);
         }
-        c.log(m.x, m.y + 0.45f, m.z, m.x, m.y + FLOOR + 0.05f, m.z, 0.20f, 0.17f, Carpentry.LOG, 0.3f, oak, 1f, 0f, 0f);
+        c.log(0f, 0.45f, 0f, 0f, FLOOR + 0.05f, 0f, 0.20f, 0.17f, Carpentry.LOG, 0.3f, oak, 1f, 0f, 0f);
         // A millstone worn out, leaned on one of the piers.
-        float a = m.side + 1.25f, sx = m.x + (float) Math.cos(a) * 4.3f, sz = m.z + (float) Math.sin(a) * 4.3f, g = map.groundAt(sx, sz), ux = (float) Math.cos(a), uz = (float) Math.sin(a);
+        float a = m.side + 1.25f, sx = (float) Math.cos(a) * 4.3f, sz = (float) Math.sin(a) * 4.3f, g = level(m, sx, sz), ux = (float) Math.cos(a), uz = (float) Math.sin(a);
         c.log(sx - ux * 0.02f, g + 0.10f, sz - uz * 0.02f, sx + ux * 0.05f, g + 0.24f, sz + uz * 0.05f, 0.44f, 0.43f, Carpentry.STONE, 0.4f, Carpentry.dye(0xA8A296, 1f), 0f, 0f, 0f);
         c.log(sx + ux * 0.05f, g + 0.241f, sz + uz * 0.05f, sx + ux * 0.055f, g + 0.252f, sz + uz * 0.055f, 0.10f, 0.10f, Carpentry.PLANK, 0.4f, Carpentry.dye(0x2A2622, 1f), 0f, 0f, 0f);
         // Sacks on a few boards, out of the wet.
-        float px = m.x + (float) Math.cos(m.side) * (SACKS + 0.25f), pz = m.z + (float) Math.sin(m.side) * (SACKS + 0.25f), ca = (float) Math.cos(m.side), sa = (float) Math.sin(m.side);
+        float px = (float) Math.cos(m.side) * (SACKS + 0.25f), pz = (float) Math.sin(m.side) * (SACKS + 0.25f), ca = (float) Math.cos(m.side), sa = (float) Math.sin(m.side);
         for (int k = -1; k <= 1; k++) {
             float bx = px + ca * 0.24f * k, bz = pz + sa * 0.24f * k;
-            c.beam(bx, map.groundAt(px, pz) + 0.09f, bz, new float[]{ca * 0.11f, 0f, sa * 0.11f}, new float[]{-sa * 0.62f, 0f, ca * 0.62f}, new float[]{0f, 0.022f, 0f}, 0.2f + 0.2f * k, Carpentry.dye(BOARD, 0.9f));
+            c.beam(bx, level(m, px, pz) + 0.09f, bz, new float[]{ca * 0.11f, 0f, sa * 0.11f}, new float[]{-sa * 0.62f, 0f, ca * 0.62f}, new float[]{0f, 0.022f, 0f}, 0.2f + 0.2f * k, Carpentry.dye(BOARD, 0.9f));
         }
         for (int k = 0; k < 6; k++) {
             float side = k < 3 ? -0.40f + 0.38f * k : k < 5 ? -0.22f + 0.40f * (k - 3) : 0.02f, out = k < 3 ? 0.14f : k < 5 ? -0.16f : 0.02f, up = k == 5 ? 0.42f : 0f, h = hash(px + k, pz, 46);
-            sack(c, px + ca * out - sa * side, map.groundAt(px, pz) + 0.11f + up, pz + sa * out + ca * side, h);
+            sack(c, px + ca * out - sa * side, level(m, px, pz) + 0.11f + up, pz + sa * out + ca * side, h);
         }
     }
 

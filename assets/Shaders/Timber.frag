@@ -31,7 +31,7 @@ uniform vec2 m_Throw;
 // The shadow of a windmill on the ground: from each spot of it a line is drawn
 // toward the sun, and what it goes through of the mill is worked out.
 void main() {
-    vec3 o = worldPos - m_Mill.xyz, s = vec3(-m_Throw.x, 1.0, -m_Throw.y);
+    vec3 o = (worldPos - m_Mill.xyz) / m_Vanes.w, s = vec3(-m_Throw.x, 1.0, -m_Throw.y);
     float ca = cos(m_Mill.w), sa = sin(m_Mill.w);
     o = vec3(o.x * ca - o.z * sa, o.y, o.x * sa + o.z * ca);
     s = vec3(s.x * ca - s.z * sa, s.y, s.x * sa + s.z * ca);
@@ -164,7 +164,7 @@ void main() {
     float worn = look.a;
     // From far off the fine lines would only glitter.
     float fine = 1.0 - smoothstep(0.03, 0.10, length(fwidth(worldPos)));
-    float seam = 1.0, mossy = 0.0;
+    float seam = 1.0, mossy = 0.0, live = 0.0;
     vec2 g = vec2(u * 1.7 + own * 91.0, v * 5.0 + own * 37.0);
     if (kind < 0.5) {
         // Sawn: long lines bent round a knot here and there.
@@ -220,6 +220,12 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 13.5) {
+        // Coals: black crusts drifting over what glows under them; as bright as the piece is told to be.
+        float crust = cnoise(worldPos.xz * 9.0 + worldPos.y * 7.0 + own * 40.0) * 0.6 + cnoise(worldPos.xz * 21.0 - worldPos.y * 17.0) * 0.4;
+        live = worn * (0.25 + 0.95 * smoothstep(0.35, 0.65, crust)) * (0.85 + 0.15 * sin(m_Time * 3.1 + own * 30.0 + crust * 9.0));
+        rgb *= 0.7 + 0.6 * crust;
+        worn = 0.0;
     } else if (kind > 12.5) {
         // Sailcloth: strips sewn side by side, the weave when seen from close by, washed and weathered.
         float weave = 0.5 + 0.25 * sin(u * 260.0) + 0.25 * sin(v * 260.0);
@@ -281,7 +287,8 @@ void main() {
         // Field stone.
         rgb *= 0.72 + 0.56 * cfbm(worldPos.xz * 3.7 + worldPos.y * 2.9 + own * 30.0);
         rgb *= 1.0 - 0.35 * speck(abs(cnoise(worldPos.zy * 5.0 + own * 50.0) - 0.5), 0.035);
-        mossy = 0.75;
+        // Broken rock, told by a trace of wear, is barer than what has lain in the field.
+        mossy = worn > 0.05 && worn < 0.25 ? 0.42 : 0.75;
         if (worn > 0.25) {
             // In the stream: wet as high as it splashes, green where it always is.
             float line = over + (cnoise(worldPos.xz * 9.0 + own * 9.0) - 0.5) * 0.10;
@@ -297,7 +304,7 @@ void main() {
     rgb *= 1.0 - 0.34 * m_Wet;
 
     // Fire: planks go first and the piles are left, burnt down to the water.
-    float ember = 0.0;
+    float ember = live;
     if (m_Burn > 0.0) {
         vec3 q = worldPos * 1.7;
         float ate = cnoise(q.xz + q.y * 0.7) * 0.65 + cnoise(q.xz * 3.7 + q.y * 2.9) * 0.35;

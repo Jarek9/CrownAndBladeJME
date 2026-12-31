@@ -129,6 +129,10 @@ public final class Sfx {
         MILL,
         /** A sail of a windmill coming down past the body, and the wooden wheels within. */
         VANE,
+        /** The leather bellows of a bloomery pressed down, and the fire answering. */
+        BELLOWS,
+        /** A tub of broken rock tipped out, and the last of it rolling. */
+        SPOIL,
         /** Half a turn of the windlass over a well. */
         WINCH,
         /** The leaves of a gate swung on their hinges. */
@@ -645,6 +649,8 @@ public final class Sfx {
             case HULL:
             case CROP:
             case BEND:
+            case BELLOWS:
+            case SPOIL:
             case VANE:
             case MILL:
             case WINCH:
@@ -741,6 +747,8 @@ public final class Sfx {
             case CROP:
             case WINCH:
                 return 3;
+            case BELLOWS:
+            case SPOIL:
             case VANE:
             case MILL:
             case ADZE:
@@ -992,6 +1000,8 @@ public final class Sfx {
             case MILL:
                 return 0.07f;
             case VANE:
+            case BELLOWS:
+            case SPOIL:
                 return 0.06f;
             case WINCH:
                 return 0.06f;
@@ -2717,6 +2727,36 @@ public final class Sfx {
                 Synth.bandPass(s, 1900 + 230 * take, 0.8);
                 Synth.lowPass(s, 4600);
                 Synth.fadeEnds(s, 0.004);
+                return s;
+            }
+
+            case BELLOWS: {
+                s = Synth.buffer(1.1);
+                float[] air = Synth.buffer(1.1);
+                Synth.tone(air, 0.03, 0.75, 1, 0.9, Synth.Wave.NOISE, 0.16, 0.22);
+                Synth.bandPass(air, 780 + 70 * take, 0.7);
+                Synth.mix(s, air, 0, 1.0);
+                float[] roar = Synth.buffer(1.1);
+                Synth.tone(roar, 0.16, 0.85, 1, 0.8, Synth.Wave.NOISE, 0.22, 0.30);
+                Synth.lowPass(roar, 240);
+                Synth.mix(s, roar, 0, 1.1);
+                knock(s, 0.02, 210 + 14 * take, 0.16, 0.02);
+                Synth.fadeEnds(s, 0.03);
+                return s;
+            }
+
+            case SPOIL: {
+                s = Synth.buffer(1.7);
+                for (int k = 0; k < 46; k++) {
+                    double u = r.nextDouble(), at = 0.03 + 1.25 * Math.pow(u, 1.7);
+                    knock(s, at, 520 + 1100 * r.nextDouble(), 0.34 * (1.1 - 0.75 * u), 0.004 + 0.008 * r.nextDouble());
+                }
+                float[] dirt = Synth.buffer(1.7);
+                Synth.tone(dirt, 0.02, 0.95, 1, 0.5, Synth.Wave.NOISE, 0.08, 0.5);
+                Synth.bandPass(dirt, 900 + 90 * take, 0.6);
+                Synth.mix(s, dirt, 0, 0.8);
+                Synth.lowPass(s, 3600);
+                Synth.fadeEnds(s, 0.03);
                 return s;
             }
 

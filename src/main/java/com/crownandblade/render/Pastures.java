@@ -29,9 +29,9 @@ import java.util.Random;
  */
 public final class Pastures {
 
-    private static final int RAIL = 0x8E7C64, STONE = 0x928D82, HAY = 0xC2A862, THATCH = 0xA08A58, WATER = 0x3E5C68;
+    private static final int RAIL = 0x8E7C64, STONE = 0x928D82, HAY = 0xB6A87C, THATCH = 0x958869, WATER = 0x3E5C68;
     /** The pen's radius, and how far from the middle of it all else lies. */
-    static final float PEN = 2.8f, REACH = 6.6f;
+    static final float PEN = 2.8f, REACH = 7.4f;
     private static final int MOST = 7;
 
     /** One of the sheep in a pen. */
@@ -135,6 +135,7 @@ public final class Pastures {
         }
     }
 
+    private final AssetManager assets;
     private final BattleMap map;
     private final Node node = new Node("pastures");
     private final Material solid;
@@ -143,6 +144,7 @@ public final class Pastures {
     private int stamp = -1;
 
     public Pastures(AssetManager assets, BattleMap map) {
+        this.assets = assets;
         this.map = map;
         solid = BridgeMesh.timber(assets, false);
         geom = BridgeMesh.unpicked("pastures", solid);
@@ -197,6 +199,14 @@ public final class Pastures {
             }
             geom.setMesh(c.mesh());
             geom.updateModelBound();
+            Shade dark = new Shade(map);
+            for (Fold f : folds.values()) {
+                float[] h = f.at(-1.2f, -5.3f), a = f.at(-2.9f, 3.0f), b = f.at(-4.6f, 0.9f);
+                dark.under(h[0], h[1], 1.9f, 2.6f, 0.44f);
+                dark.under(a[0], a[1], 0.95f, 1.4f, 0.38f);
+                dark.under(b[0], b[1], 0.80f, 0.7f, 0.30f);
+            }
+            node.attachChild(dark.done(assets));
         }
         // A fifth of a season at a time.
         int now = season.ordinal() * 5 + Math.min(4, (int) (through * 5f));
@@ -269,7 +279,7 @@ public final class Pastures {
                 clear &= o.mill == null || Math.hypot(o.mill[0] - x, o.mill[1] - z) > REACH + 3;
             }
             for (float[] d0 : settlements.deposits()) {
-                clear &= Math.hypot(d0[0] - x, d0[1] - z) > REACH + 4;
+                clear &= Math.hypot(d0[0] - x, d0[1] - z) > REACH + 9;
             }
             float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
             for (int q = 0; q < 24 && clear; q++) {
@@ -306,7 +316,7 @@ public final class Pastures {
 
     private void draw(Carpentry c, Fold f) {
         pen(c, f);
-        hut(c, f.at(-0.9f, -4.6f), f.at(0.4f, -2.2f));
+        hut(c, f.at(-1.2f, -5.3f), f.at(0.4f, -2.2f));
         trough(c, f);
         // A salt stone on a stump, and a bucket.
         float[] p = f.at(PEN + 0.9f, 1.7f);
@@ -355,6 +365,7 @@ public final class Pastures {
     private void hut(Carpentry c, float[] at, float[] to) {
         float x = at[0], z = at[1], g = map.groundAt(x, z), r = 1.02f;
         double door = Math.atan2(to[1] - z, to[0] - x);
+        int from = c.corners();
         float[] mortar = Carpentry.dye(0x4E4A42, 1f);
         c.turned(x, g - 0.15f, z, new float[]{r * 0.94f, r * 0.92f}, new float[]{0f, 1.35f}, 16, Carpentry.STONE + 0.4f, mortar, 0f);
         for (int row = 0; row < 7; row++) {
@@ -389,6 +400,8 @@ public final class Pastures {
             }
             c.stone(x + ca * r * 1.36f, g + 0.86f, z + sa * r * 1.36f, 0.09f, 0.10f, 0.2f * k, Carpentry.dye(STONE, 0.9f));
         }
+        // To the measure of the people, who are drawn large.
+        c.grow(from, x, g, z, 1.55f);
     }
 
     /** Boards nailed into a long box on two blocks, with water in it. */
