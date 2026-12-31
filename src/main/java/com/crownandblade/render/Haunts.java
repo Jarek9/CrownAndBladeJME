@@ -140,7 +140,9 @@ final class Haunts {
     }
 
     static final class Ruin {
-        final Landmarks.Site site;
+        final float x, z;
+        /** Where they may sit: {x, y, z} from the middle. */
+        final List<float[]> ledges;
         final List<Raven> ravens = new ArrayList<>();
         final Random rng;
         /** Seconds more they stay up, frightened. */
@@ -149,10 +151,12 @@ final class Haunts {
         float up;
         float round;
 
-        Ruin(Landmarks.Site site, List<float[]> ledges) {
-            this.site = site;
-            rng = new Random((long) (site.x * 6151) * 31 + (long) (site.z * 7919));
-            int n = Math.min(ledges.size() - 1, 4 + rng.nextInt(3));
+        Ruin(float x, float z, List<float[]> ledges, int fewest) {
+            this.x = x;
+            this.z = z;
+            this.ledges = ledges;
+            rng = new Random((long) (x * 6151) * 31 + (long) (z * 7919));
+            int n = Math.min(ledges.size() - 1, fewest + rng.nextInt(3));
             for (int k = 0; k < n; k++) {
                 Raven r = new Raven();
                 r.ledge = free(ledges.size());
@@ -380,12 +384,40 @@ final class Haunts {
     // ------------------------------------------------------------ the ravens
 
     Ruin ruin(Landmarks.Site site, List<Warband> bands, float seconds, float night) {
-        Ruin r = ruins.computeIfAbsent(site, k -> new Ruin(k, ledges));
+        Ruin r = ruins.computeIfAbsent(site, k -> new Ruin(k.x, k.z, ledges, 4));
+        flock(r, troubled(bands, site.x, site.z, 13f) || site.owner != null, seconds, night, calls);
+        return r;
+    }
+
+    private final Map<Object, Ruin> roosts = new IdentityHashMap<>();
+    private final List<float[]> cries = new ArrayList<>();
+
+    /** Gulls on the piles of a jetty, two or three where there is room; they live as the ravens of a ruin do. */
+    Ruin gulls(Object jetty, float x, float z, List<float[]> heads, List<Warband> bands, float seconds, float night) {
+        if (heads.size() < 2) {
+            return null;
+        }
+        Ruin r = roosts.computeIfAbsent(jetty, k -> new Ruin(x, z, heads, 1));
+        flock(r, troubled(bands, x, z, 9f), seconds, night, cries);
+        return r;
+    }
+
+    /** Gulls heard since the last call: {x, z, how loud}. */
+    List<float[]> drainCries() {
+        if (cries.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> was = new ArrayList<>(cries);
+        cries.clear();
+        return was;
+    }
+
+    private void flock(Ruin r, boolean troubled, float seconds, float night, List<float[]> calls) {
         boolean was = r.alarm > 0f;
-        r.alarm = troubled(bands, site.x, site.z, 13f) || site.owner != null ? 7f : Math.max(0f, r.alarm - seconds);
+        r.alarm = troubled ? 7f : Math.max(0f, r.alarm - seconds);
         boolean fright = r.alarm > 0f;
         if (fright && !was) {
-            calls.add(new float[]{site.x, site.z, 1f});
+            calls.add(new float[]{r.x, r.z, 1f});
         }
         r.up = Math.max(0f, Math.min(1f, r.up + (fright ? seconds * 0.55f : -seconds * 0.4f)));
         r.round += seconds;
@@ -393,16 +425,16 @@ final class Haunts {
         if (r.call <= 0f) {
             r.call = 9f + 22f * r.rng.nextFloat();
             if (night < 0.5f && r.up <= 0f) {
-                calls.add(new float[]{site.x, site.z, 0.7f});
+                calls.add(new float[]{r.x, r.z, 0.7f});
             }
         }
         for (int k = 0; k < r.ravens.size(); k++) {
             fly(r, r.ravens.get(k), k, seconds, night);
         }
-        return r;
     }
 
-    private void fly(Ruin r, Raven v, int number, float seconds, float night) {
+    private static void fly(Ruin r, Raven v, int number, float seconds, float night) {
+        List<float[]> ledges = r.ledges;
         v.beat += seconds;
         if (!v.flies()) {
             v.poseLeft -= seconds;

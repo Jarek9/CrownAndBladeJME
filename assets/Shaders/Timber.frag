@@ -158,6 +158,20 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 7.5) {
+        // Fish: silver below, dark along the back.
+        rgb *= (0.70 + 0.45 * cnoise(vec2(u * 40.0, v * 40.0))) * mix(1.15, 0.45, smoothstep(0.55, 0.95, n.y));
+    } else if (kind > 6.5) {
+        // A net: only its cords are there; from far off a thin veil.
+        vec2 q = vec2(u + v, u - v) * 9.0;
+        vec2 cord = abs(fract(q) - 0.5);
+        float wide = clamp(length(fwidth(q)) * 0.55, 0.07, 0.30);
+        float there = step(0.5 - wide, max(cord.x, cord.y));
+        float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+        if (there < 0.5 || (wide > 0.28 && dither > 0.62)) {
+            discard;
+        }
+        rgb *= 0.75 + 0.5 * cnoise(q * 3.0);
     } else if (kind > 5.5) {
         // Earth: clods while it is fresh, then blades of grass, thicker as it greens.
         float clod = cnoise(worldPos.xz * 11.0 + worldPos.y * 5.0) * 0.6 + cnoise(worldPos.xz * 27.0 + own * 9.0) * 0.4;

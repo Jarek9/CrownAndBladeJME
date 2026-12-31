@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -177,8 +177,34 @@ final class Carpentry {
         }
     }
 
+    /** Staves bellied out between two heads, with hoops; closed with a lid a little under the rim. */
+    void barrel(float x, float y, float z, float r, float high, float own, float[] wood, float[] iron) {
+        int staves = 11;
+        float[] at = {0f, 0.22f, 0.5f, 0.78f, 1f}, wide = {0.84f, 0.96f, 1f, 0.96f, 0.84f};
+        for (int e = 0; e < staves; e++) {
+            for (int k = 0; k + 1 < at.length; k++) {
+                for (int c : FAN) {
+                    int kk = c == 0 || c == 1 ? k : k + 1;
+                    float v = c == 0 || c == 3 ? -1f : 1f;
+                    double a = (e + (v > 0f ? 1 : 0)) * Math.PI * 2 / staves, m = (e + 0.5) * Math.PI * 2 / staves;
+                    corner(x + (float) Math.cos(a) * r * wide[kk], y + high * at[kk], z + (float) Math.sin(a) * r * wide[kk], (float) Math.cos(m), 0f, (float) Math.sin(m), (at[kk] - 0.5f) * high, v,
+                            PLANK + (own * 0.5f + e * 0.041f) % 0.97f, 9f, wood, 0f);
+                }
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            float t = k == 0 ? 0.07f : k == 1 ? 0.25f : k == 2 ? 0.73f : 0.91f, w = r * (k == 0 || k == 3 ? 0.895f : 0.985f);
+            log(x, y + high * t - 0.014f, z, x, y + high * t + 0.014f, z, w, w, STONE, own, iron, 0f, 0f, 0f);
+        }
+        plank(x, y + high * 0.955f, z, 1f, 0f, 0f, 1f, r * 0.57f, r * 0.57f, 0.006f, 0f, own, wood, 0f);
+    }
+
     /** A long low heap, bare earth or grown over: {@code (ux, uz)} is the way it lies. */
     void mound(float x, float y, float z, float ux, float uz, float len, float wide, float high, float own, float[] turf, float[] soil, float green) {
+        mound(x, y, z, ux, uz, len, wide, high, own, turf, soil, green, SOIL);
+    }
+
+    void mound(float x, float y, float z, float ux, float uz, float len, float wide, float high, float own, float[] turf, float[] soil, float green, int kind) {
         float[] rgb = {soil[0] + (turf[0] - soil[0]) * green, soil[1] + (turf[1] - soil[1]) * green, soil[2] + (turf[2] - soil[2]) * green};
         int round = 12, up = 3;
         for (int j = 0; j < up; j++) {
@@ -190,7 +216,7 @@ final class Carpentry {
                     float cb = (float) Math.cos(b) * lump, sb = (float) Math.sin(b), p = (float) Math.cos(a) * cb, q = (float) Math.sin(a) * cb;
                     float nx = p / len, ny = sb / high, nz = q / wide, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                     corner(x + ux * p * len - uz * q * wide, y - 0.03f + sb * high, z + uz * p * len + ux * q * wide, (ux * nx - uz * nz) / l, ny / l, (uz * nx + ux * nz) / l, p, q,
-                            SOIL + own, sb * high, rgb, green);
+                            kind + own, sb * high, rgb, green);
                 }
             }
         }

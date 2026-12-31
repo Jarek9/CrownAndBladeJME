@@ -1057,6 +1057,7 @@ public final class WorldSprites {
                 structures(map, s, realTime);
             }
             landing(map, s);
+            jetty(map, s, bands, realTime);
             if (s.orchard != null) {
                 orchard(map, s);
             }
@@ -2411,10 +2412,10 @@ public final class WorldSprites {
     }
 
     private void ravens(BattleMap map, Haunts.Ruin r) {
-        float ground = map.elevationAt(r.site.x, r.site.z), flyY = (float) Animals.BIRD_FLY_Y * RAVEN;
+        float ground = map.elevationAt(r.x, r.z), flyY = (float) Animals.BIRD_FLY_Y * RAVEN;
         for (Haunts.Raven v : r.ravens) {
             int dir = Unit.direction(v.hx, v.hz);
-            float x = r.site.x + v.x, y = ground + v.y, z = r.site.z + v.z;
+            float x = r.x + v.x, y = ground + v.y, z = r.z + v.z;
             if (v.flies()) {
                 boolean glide = Math.sin(v.beat * 0.9f + v.ledge) > 0.45 && r.up > 0.5f;
                 batch.add(sprites.bird(true, true, dir, glide ? 0f : v.beat * 11f), x, y - flyY, z, RAVEN, ColorRGBA.White, LIFT_HOUSE + 0.8f);
@@ -2428,6 +2429,58 @@ public final class WorldSprites {
     }
 
     private static final float RAVEN = 1.35f;
+
+    private Jetties jetties;
+
+    public void setJetties(Jetties all) {
+        jetties = all;
+    }
+
+    /** At a village's jetty: an angler at the end of it, one mending nets on the bank, gulls on the piles. */
+    private void jetty(BattleMap map, Settlement s, List<Warband> bands, float realTime) {
+        if (jetties == null) {
+            return;
+        }
+        float seconds = halted ? 0f : frameTime * Math.min(2f, pace);
+        boolean out = s.population() > 2 && s.alarm <= 0f && s.feastLeft <= 0f && s.sickDays <= 0f && night < 0.4f && Math.max(rain, snowFalls) < 0.5f && snowLies < 0.4f;
+        for (Jetties.Jetty j : jetties.of(s)) {
+            if (!seen(j.x + j.ox * 3f, j.z + j.oz * 3f, 8f)) {
+                continue;
+            }
+            j.angler = Math.max(0f, Math.min(1f, j.angler + (out ? seconds : -seconds) * 0.7f));
+            j.mender = Math.max(0f, Math.min(1f, j.mender + (out && j.rack != null ? seconds : -seconds) * 0.7f));
+            ColorRGBA cloth = villagerCloth(s.owner);
+            if (j.angler > 0f) {
+                float[] p = j.at(j.length - 0.32f, 0f);
+                batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.ROD).frame(Figure.Anim.WORK, Unit.direction(j.ox, j.oz), realTime * 2.2f + s.id), p[0], j.deck, p[1], FIGURE_SCALE,
+                        fade(tint(cloth, s.id + 7), j.angler), LIFT_FIGURE);
+            }
+            if (j.mender > 0f) {
+                // On the land side of the nets, his face to them and the water.
+                float x = j.rack[0] - j.ox * 0.95f, z = j.rack[1] - j.oz * 0.95f;
+                batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.NONE).frame(Figure.Anim.MEND, Unit.direction(j.ox, j.oz), realTime * 3.4f + s.id), x, map.elevationAt(x, z), z, FIGURE_SCALE,
+                        fade(tint(cloth, s.id + 9), j.mender), LIFT_FIGURE);
+            }
+            Haunts.Ruin gulls = haunts.gulls(j, j.x, j.z, j.heads, bands, seconds, night);
+            if (gulls == null) {
+                continue;
+            }
+            for (Haunts.Raven v : gulls.ravens) {
+                int dir = Unit.direction(v.hx, v.hz);
+                float x = j.x + v.x, y = j.water + v.y, z = j.z + v.z;
+                if (v.flies()) {
+                    int f = Math.sin(v.beat * 0.8f + v.ledge) > 0.1 && gulls.up > 0.5f ? Animals.FOWL_GLIDE : (int) (v.beat * 13f % Animals.FOWL_BEAT);
+                    batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y - (float) Animals.BIRD_FLY_Y, z, 1f, ColorRGBA.White, 0.9f);
+                } else {
+                    int f = night > 0.5f ? Animals.FOWL_PREENS : v.pose == 2 ? Animals.FOWL_CALLS : v.pose == 1 ? Animals.FOWL_PREENS : Animals.FOWL_STANDS;
+                    batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
+                }
+            }
+        }
+        for (float[] c : haunts.drainCries()) {
+            hear(Sfx.Cue.GULL, c[0], c[1], c[2] * 0.6f);
+        }
+    }
 
     private final Revel revel = new Revel();
 
