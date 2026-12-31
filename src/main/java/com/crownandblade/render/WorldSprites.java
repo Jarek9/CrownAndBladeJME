@@ -813,9 +813,9 @@ public final class WorldSprites {
                 l.lit * 4f + 0.1f));
         float seed = (l.x * 0.05f) % 1f;
         if (flames != null) {
-            fire(l.x, ground + 0.3f, l.z, 9, 1.35f, 4.2f * up, 0.75f, up, LIFT_HOUSE + 0.3f, (int) (l.x * 7));
+            fire(l.x, ground + 0.3f, l.z, 11, 1.9f, 6.2f * up, 1.05f, up, LIFT_HOUSE + 0.6f, (int) (l.x * 7));
             flames.embers(l.x, ground + 2f, l.z, (int) (26 * up), 0.7f, 5f, seed, realTime);
-            flames.hotAir(l.x, ground + 3f, l.z, 2.2f, up);
+            flames.hotAir(l.x, ground + 4.6f, l.z, 3.2f, up);
         } else {
             batch.add(sprites.fire((int) (air.flap() * 1.2f)), l.x, ground + 0.3f, l.z, 1.8f, ColorRGBA.White, LIFT_HOUSE + 0.3f);
         }
@@ -823,7 +823,7 @@ public final class WorldSprites {
             glow.pool(l.x, ground, l.z, 13f, 0.65f * up, realTime, seed);
         }
         if (smoke != null) {
-            smoke.column(l.x, ground + 3.4f, l.z, 1.2f, seed, 15, 1.5f, 0.62f * up, 0.34f, 0.8f);
+            smoke.column(l.x, ground + 5.2f, l.z, 1.4f, seed, 16, 2.0f, 0.62f * up, 0.34f, 0.8f);
         }
     }
 
@@ -1009,6 +1009,9 @@ public final class WorldSprites {
             }
             forts.gates.clear();
         }
+        if (monuments != null) {
+            monuments.update();
+        }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             // A burning beacon's smoke stands well above it.
             if (!seen(l.x, l.z, l.lit > 0f ? 30f : 12f)) {
@@ -1036,8 +1039,10 @@ public final class WorldSprites {
             if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
                 stallFolk(bazaar.market(l, l.x, l.z), 1 + Math.min(3, (int) (l.work / 2f)), villagerCloth(l.owner), map, realTime);
             }
-            boolean solid = forts != null && Forts.cleared(l);
-            if (!solid) {
+            boolean solid = forts != null && Forts.cleared(l), stands = monuments != null && Monuments.shows(l);
+            if (!solid && stands) {
+                // Built of solid stone and wood; see Monuments.
+            } else if (!solid) {
                 batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
                         LIFT_HOUSE);
             } else {
@@ -2411,7 +2416,12 @@ public final class WorldSprites {
         for (int k = 0; k < Structures.CANDLES; k++) {
             standing = s.candles[k] > 0f ? k + 1 : standing;
         }
-        batch.add(sprites.votive(standing), s.stoneX, ground, s.stoneZ, 1.3f, Sprites.SCENERY, LIFT_HOUSE + 0.3f);
+        float size = monuments == null ? 1.3f : Monuments.SLAB;
+        if (monuments == null) {
+            batch.add(sprites.votive(standing), s.stoneX, ground, s.stoneZ, size, Sprites.SCENERY, LIFT_HOUSE + 0.3f);
+        } else {
+            monuments.candles(s.site, standing);
+        }
         for (int k = 0; k < standing && flames != null; k++) {
             if (s.candles[k] <= 0f) {
                 continue;
@@ -2419,7 +2429,7 @@ public final class WorldSprites {
             // The last of the wax gutters.
             float[] w = Structures.wick(k);
             float left = Math.min(1f, s.candles[k] / 6f), high = (0.21f + 0.03f * (float) Math.sin(realTime * 7f + k * 2.3f)) * (0.45f + 0.55f * left);
-            flames.tongue(s.stoneX + w[0] * 1.3f, ground + w[1] * 1.3f, s.stoneZ + w[2] * 1.3f, 0.11f, high, (k * 0.37f + 0.1f) % 1f, 0.5f, LIFT_HOUSE + 0.6f);
+            flames.tongue(s.stoneX + w[0] * size, ground + w[1] * size, s.stoneZ + w[2] * size, 0.085f * size, high * size / 1.3f, (k * 0.37f + 0.1f) % 1f, 0.5f, LIFT_HOUSE + 0.6f);
         }
         int burning = s.burning();
         if (glow != null && lamps > 0.05f && burning > 0) {
@@ -2726,6 +2736,12 @@ public final class WorldSprites {
                 batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
             }
         }
+    }
+
+    private Monuments monuments;
+
+    public void setMonuments(Monuments all) {
+        monuments = all;
     }
 
     private Forts forts;

@@ -110,7 +110,8 @@ public final class Picker {
         }
 
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
-            float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.4f : 1f;
+            float size = l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE ? 1.9f : l.kind == com.crownandblade.world.Landmarks.Kind.BEACON ? 1.75f
+                    : l.kind == com.crownandblade.world.Landmarks.Kind.STONES ? 1.4f : 1f;
             float depth = frameDepth(cam, cursor, l.x, map.elevationAt(l.x, l.z), l.z,
                     sprites.landmarkFrame(l), size);
             if (depth < bestDepth) {

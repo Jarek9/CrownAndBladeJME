@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update211** (2026-12-31)
+Ostatnia aktualizacja: **update212** (2026-12-31)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Kapliczka, kamienny krąg i stos sygnałowy z bliska (update212)**
+
+- **Kapliczka** (`render/Monuments.java`): trzy stopnie z ciosanego kamienia, słup ze wstążkami, nisza z figurą, dach z gontu, żelazny krzyż, kwiaty i klęcznik z połowy pnia. Świece na płycie są bryłami, zapalają się i gasną jak dotąd.
+- **Kamienny krąg**: dwanaście głazów wysokości 2,7-4,6 jednostki, dwie pary nakryte kamienną belką, jeden głaz przewrócony, pośrodku ołtarz na dwóch kamieniach. Każdy krąg jest inny.
+- **Stos sygnałowy**: słup z kołkami i żelaznym koszem, krąg kamieni, popiół ułożony według terenu. Przybywa po jednej kłodzie (do 20), pełny stos ma chrust, linę i beczkę smoły. Podczas pożaru kłody są zwęglone i żarzą się, potem zostają niedopałki. Ogień i dym są wyższe.
+- **Pielgrzymi** (`Haunts.lead`) wyznaczają najkrótszą drogę wokół kapliczki i płyty ze świecami. Wcześniej potrafili przejść po płycie.
+- Głazy z `render/Rocks.java` nie leżą w tych miejscach, a pole kliknięcia myszą jest powiększone.
 
 **Gródek z bliska (update211)**
 
@@ -1379,7 +1387,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update208 | Obóz z bliska: zaostrzone paliki, proporce przy wejściu, stojaki z włóczniami i tarczami, skrzynie, stół, drewno. |
 | update209 | Wybrzeże z bliska: skały w morzu z falującą pianą i mewami, wodorosty, muszle, wyrzucone pnie, wraki łodzi. |
 | update210 | Mokradła z bliska: pałki wodne, turzyca, lilie, spróchniałe pnie, martwe drzewa, błędne ogniki nocą. |
-| **update211** | Gródek z bliska: palisada, brama, dom załogi i kamienna wieża w 3D, budowa etapami, wartownik i ogień na wieży. |
+| update211 | Gródek z bliska: palisada, brama, dom załogi i kamienna wieża w 3D, budowa etapami, wartownik i ogień na wieży. |
+| **update212** | Kapliczka, kamienny krąg i stos sygnałowy w 3D i w ludzkiej skali, stos rosnący po kłodzie, pielgrzymi omijający świece. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1491,7 +1500,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Kapliczka, kamienny krąg i stos sygnałowy z bliska**: te trzy miejsca w 3D zamiast sprite'ów i w ludzkiej skali.
+1. **Plac osady z bliska**: studnia, pomnik i stragany w 3D zamiast sprite'ów i w ludzkiej skali.
 
 ---
 

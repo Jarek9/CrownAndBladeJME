@@ -134,6 +134,19 @@ final class Carpentry {
         }
     }
 
+    /** One flat face of stone, turned away from a point inside it. */
+    void face(float[] a, float[] b, float[] d, float mx, float my, float mz, float own, float[] rgb) {
+        float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (l < 1e-7f) {
+            return;
+        }
+        l = nx * (a[0] - mx) + ny * (a[1] - my) + nz * (a[2] - mz) < 0f ? -l : l;
+        for (float[] p : new float[][]{a, b, d}) {
+            corner(p[0], p[1], p[2], nx / l, ny / l, nz / l, 0f, 0f, STONE + own, 9f, rgb, 0f);
+        }
+    }
+
     /** Makes everything built since there were so many corners larger, about one point. */
     void grow(int since, float x, float y, float z, float by) {
         for (int i = since; i < n; i++) {

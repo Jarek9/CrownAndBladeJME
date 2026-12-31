@@ -67,7 +67,7 @@ final class Haunts {
         Shrine(Landmarks.Site site, BattleMap map) {
             this.site = site;
             rng = new Random((long) (site.x * 7919) * 31 + (long) (site.z * 6151));
-            float[] stone = Structures.spot(1, -1.25, 0, 0.75);
+            float[] stone = Structures.spot(1, Monuments.SLAB_X, 0, Monuments.SLAB_Z);
             stoneX = site.x + stone[0];
             stoneZ = site.z + stone[2];
             for (int k = 0; k < 4; k++) {
@@ -82,7 +82,7 @@ final class Haunts {
                 double a = k * Math.PI / 12;
                 float dx = (float) Math.cos(a), dz = (float) Math.sin(a), road = 0f;
                 boolean open = true;
-                for (float d = 2.6f; d <= FAR && open; d += 0.7f) {
+                for (float d = 3.0f; d <= FAR && open; d += 0.7f) {
                     float px = site.x + dx * d, pz = site.z + dz * d;
                     open = Unit.passable(map, px, pz, false) && map.coverAt(px, pz) < 0.6f && !map.reservedAt(px, pz);
                     road += map.tracks().roadAt(px, pz);
@@ -113,7 +113,7 @@ final class Haunts {
 
         /** The spot before the shrine where the k-th of them kneels. */
         float[] place(int k) {
-            float[] at = Structures.spot(1, k == 0 ? 0 : k == 1 ? 1.45 : -0.55, 0, k == 0 ? 2.0 : k == 1 ? 2.3 : 3.5);
+            float[] at = Structures.spot(1, k == 0 ? 0 : k == 1 ? 2.55 : -0.65, 0, k == 0 ? 2.5 : k == 1 ? 2.6 : 4.1);
             return new float[]{site.x + at[0], site.z + at[2]};
         }
     }
@@ -277,34 +277,55 @@ final class Haunts {
         s.pilgrims.add(p);
     }
 
-    /** Sets him on his way to a point, round the shrine and the stone with the candles if they are between. */
+    /** How near the middle of a shrine, and of the slab with the candles, nobody walks. */
+    private static final float PLINTH = 1.4f, STONE = 1.02f;
+
+    /** Sets him on his way to a point by the shortest way that leads neither over the shrine nor over the slab with the candles. */
     private static void lead(Shrine s, Pilgrim p, float[] to) {
         p.way.clear();
         p.next = 0;
-        float[] by = round(p.x, p.z, to, s.site.x, s.site.z, 1.5f, 1.9f);
-        float[] candles = round(by == null ? p.x : by[0], by == null ? p.z : by[1], to, s.stoneX, s.stoneZ, 0.70f, 0.95f);
-        if (by != null) {
-            float[] first = round(p.x, p.z, by, s.stoneX, s.stoneZ, 0.70f, 0.95f);
-            if (first != null) {
-                p.way.add(first);
+        List<float[]> at = new ArrayList<>();
+        at.add(new float[]{p.x, p.z});
+        at.add(to);
+        for (int k = 0; k < 24; k++) {
+            float a = k % 12 * 0.5236f, r = k < 12 ? PLINTH * 1.12f : STONE * 1.12f;
+            float x = (k < 12 ? s.site.x : s.stoneX) + (float) Math.cos(a) * r, z = (k < 12 ? s.site.z : s.stoneZ) + (float) Math.sin(a) * r;
+            if (Math.hypot(x - s.site.x, z - s.site.z) > PLINTH && Math.hypot(x - s.stoneX, z - s.stoneZ) > STONE) {
+                at.add(new float[]{x, z});
             }
-            p.way.add(by);
         }
-        if (candles != null) {
-            p.way.add(candles);
+        int n = at.size();
+        float[] far = new float[n];
+        int[] by = new int[n];
+        boolean[] done = new boolean[n];
+        java.util.Arrays.fill(far, 1e9f);
+        far[0] = 0f;
+        for (int round = 0; round < n; round++) {
+            int k = -1;
+            for (int i = 0; i < n; i++) {
+                k = !done[i] && (k < 0 || far[i] < far[k]) ? i : k;
+            }
+            done[k] = true;
+            float[] q = at.get(k);
+            for (int i = 0; i < n; i++) {
+                float[] o = at.get(i);
+                float way = far[k] + (float) Math.hypot(o[0] - q[0], o[1] - q[1]);
+                if (!done[i] && way < far[i] && !meets(q, o, s.site.x, s.site.z, PLINTH) && !meets(q, o, s.stoneX, s.stoneZ, STONE)) {
+                    far[i] = way;
+                    by[i] = k;
+                }
+            }
+        }
+        for (int k = far[1] < 1e8f ? by[1] : 0; k != 0; k = by[k]) {
+            p.way.add(0, at.get(k));
         }
         p.way.add(to);
     }
 
-    /** A point that takes him past something at (x, z) in his way, on the nearer side; null when nothing is in it. */
-    private static float[] round(float fromX, float fromZ, float[] to, float x, float z, float room, float clear) {
-        float dx = to[0] - fromX, dz = to[1] - fromZ, far = Math.max(0.01f, (float) Math.hypot(dx, dz));
-        float along = ((x - fromX) * dx + (z - fromZ) * dz) / far, off = ((x - fromX) * dz - (z - fromZ) * dx) / far;
-        if (along <= 0f || along >= far || Math.abs(off) >= room) {
-            return null;
-        }
-        float side = off > 0f ? -clear : clear;
-        return new float[]{x + dz / far * side, z - dx / far * side};
+    /** Whether the way from a to b leads nearer to a point than so much. */
+    private static boolean meets(float[] a, float[] b, float x, float z, float room) {
+        float dx = b[0] - a[0], dz = b[1] - a[1], l = Math.max(1e-6f, dx * dx + dz * dz), t = Math.max(0f, Math.min(1f, ((x - a[0]) * dx + (z - a[1]) * dz) / l));
+        return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < room;
     }
 
     private static void go(Shrine s, Pilgrim p) {
@@ -349,7 +370,7 @@ final class Haunts {
                     } else {
                         p.doing = Doing.TO_CANDLES;
                         p.place = -1;
-                        float[] at = Structures.spot(1, -1.45, 0, 1.75);
+                        float[] at = Structures.spot(1, Monuments.SLAB_X - 0.25, 0, Monuments.SLAB_Z + 1.35);
                         lead(s, p, new float[]{s.site.x + at[0], s.site.z + at[2]});
                     }
                 }

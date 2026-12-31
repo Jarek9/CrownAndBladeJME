@@ -113,10 +113,10 @@ public final class Forts {
         return reached(map, x, z, RING + 2.8f);
     }
 
-    /** Whether a stone so large would lie in a ruin, which may yet be made a fort. */
+    /** Whether a stone so large would lie in a ruin, which may yet be made a fort, or in another old place. */
     static boolean ground(BattleMap map, float x, float z, float r) {
         for (Landmarks.Site s : map.landmarks().all()) {
-            if (s.kind == Landmarks.Kind.RUIN && s.distanceTo(x, z) < RING + 1f + r) {
+            if (s.distanceTo(x, z) < (s.kind == Landmarks.Kind.RUIN ? RING + 1f : s.kind == Landmarks.Kind.STONES ? Monuments.RING + 1f : s.kind == Landmarks.Kind.BEACON ? 3f : s.kind == Landmarks.Kind.SHRINE ? 2.6f : 0f) + r) {
                 return true;
             }
         }
