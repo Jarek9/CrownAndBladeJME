@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update195** (2026-12-31)
+Ostatnia aktualizacja: **update196** (2026-12-31)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Budowa z bliska (update196)**
+
+- **Młyn rośnie etapami** (`BridgeMesh.mill`): kamienna podmurówka, szkielet z belek i zastrzałów, krokwie, na końcu deski na ścianach. Koło powstaje obok, oparte o ścianę. Po ukończeniu ściany gotowego młyna zamykają się nad szkieletem w ok. 4 sekundy.
+- **Grobla rośnie od strony wsi** (`BridgeMesh.begun`): ułożone bale, przed nimi faszyna, a dalej paliki wyznaczające drogę.
+- **Cieśle** (`render/Crews.java`) pracują przy moście, grobli i młynie: jeden wbija gwoździe tam, gdzie kończy się robota, drugi ciosa belkę na kozłach, trzeci nosi kłody ze stosu. Co kilka uderzeń robią przerwę.
+- **Plac budowy**: stos kłód i desek maleje z postępem, przy kozłach leżą wióry, a spod narzędzi lecą drzazgi.
+- Robota ustaje w nocy, w ulewie, podczas alarmu, święta i choroby. Cieśle to tylko obraz: nie liczą się do ludności i nie zmieniają tempa budowy.
+- Bez ponownego przeliczania sprite'ów.
 
 **Mosty i groble z bliska (update195)**
 
@@ -1204,7 +1213,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update192 | Sople na okapach, śnieżki, bałwan i ślizgawka. Jednorazowe przeliczenie sprite'ów. |
 | update193 | Dożynki: grajkowie z melodią, tańce w parach i w łańcuchu, stoły, wieniec i lampiony. Jednorazowe przeliczenie sprite'ów. |
 | update194 | Osady zawsze na płaskowyżach. Dawne miejsca z bliska: pielgrzymi i świece, kruki i nietoperze, mgła i światła w kręgu. Jednorazowe przeliczenie sprite'ów. |
-| **update195** | Mosty i groble z bliska: słoje, kora i lina, woda przy palach, widoczna budowa mostu, zwęglone pale po pożarze. |
+| update195 | Mosty i groble z bliska: słoje, kora i lina, woda przy palach, widoczna budowa mostu, zwęglone pale po pożarze. |
+| **update196** | Budowa z bliska: młyny i groble rosną etapami, cieśle przy robocie, stosy drewna, kozły i wióry. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1316,7 +1326,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Budowa z bliska**: groble i młyny rosnące etapami jak mosty, cieśle przy robocie na budowie, stosy drewna i wióry.
+1. **Rzeki z bliska**: kamienie w nurcie, bystrza i małe progi tam, gdzie rzeka opada, piana i szum wody przy nich.
 
 ---
 

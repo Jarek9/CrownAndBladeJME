@@ -1,9 +1,11 @@
 package com.crownandblade.render;
 
+import com.crownandblade.render.bake.Structures;
 import com.crownandblade.render.bake.View;
 import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.Settlement;
 import com.crownandblade.world.Settlements;
+import com.crownandblade.world.Unit;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
 import com.jme3.material.RenderState;
@@ -15,7 +17,9 @@ import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
 import com.jme3.scene.Node;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Timber bridges over the rivers and causeways of logs over the fens.
@@ -23,8 +27,9 @@ import java.util.List;
  * Each is built as it would have been: piles driven into the bed in pairs
  * with a cap across them and braces between, three beams from one to the
  * next, planks nailed over those, and rails of peeled poles lashed to posts.
- * A bridge a village is still saving timber for stands there as far as it
- * has got, with the rest stacked on the bank; one that was burnt leaves its
+ * A bridge, a causeway or a mill a village is still saving timber for stands
+ * there as far as it has got, with the rest stacked by it, a beam on trestles
+ * and the carpenters at their places (Crews); one that was burnt leaves its
  * charred piles in the river. The river heaps up before the piles and trails
  * foam and weed behind them, and the deck throws its shadow on the water.
  *
@@ -43,14 +48,26 @@ public final class BridgeMesh {
     private static final float BURNS = 24f;
     private static final float TX = 0.5487f, TY = 0.6310f, TZ = 0.5487f;
 
-    /** A bridge that is going up: where, and how much of it stands, 0..1. */
-    private static final class Work {
+    static final int BRIDGE = 0, MILL = 1, CAUSEWAY = 2;
+
+    /** Something that is going up: where, how much of it stands, 0..1, and where the men are at work on it. */
+    static final class Work {
+        final Settlement village;
+        final int kind;
         final float[] site;
         final float share;
-        /** Which bank the timber lies on. */
+        /** Which bank the timber lies on; or which of eight ways a mill faces. */
         final int from;
+        /** The stretches of a causeway, from the village out. */
+        List<float[]> spans;
+        /** Where one stands hammering and another hewing: {x, y, z, the way he looks}; null for no room. */
+        float[] strikes, hews;
+        /** From the stack to where the timber is wanted, for the one who carries it: {x, y, z} after {x, y, z}. */
+        final List<float[]> haul = new ArrayList<>();
 
-        Work(float[] site, float share, int from) {
+        Work(Settlement village, int kind, float[] site, float share, int from) {
+            this.village = village;
+            this.kind = kind;
             this.site = site;
             this.share = share;
             this.from = from;
@@ -73,12 +90,14 @@ public final class BridgeMesh {
     private final BattleMap map;
     private final Node node = new Node("bridges");
     private final Material timber, water;
-    private final Geometry built, afloat, shade;
+    private final Geometry built, rising, afloat, shade;
     private final List<Pyre> pyres = new ArrayList<>();
     private final List<Material> all = new ArrayList<>();
     private final List<Work> works = new ArrayList<>();
+    /** Mills just finished: the frame stays for a moment, while the walls close over it. */
+    private final Map<Settlement, Integer> closing = new IdentityHashMap<>();
     private final List<float[]> falls = new ArrayList<>();
-    private int stamp = -1, worksStamp;
+    private int stamp = -1, worksStamp, worksBuilt;
     private float look;
     private final Vector3f cast = new Vector3f(Float.NaN, 0f, 0f);
 
@@ -88,6 +107,9 @@ public final class BridgeMesh {
         water = material(assets, true);
         built = new Geometry("timber", new Carpentry().mesh());
         built.setMaterial(timber);
+        rising = new Geometry("timber-rising", new Carpentry().mesh());
+        rising.setMaterial(timber);
+        node.attachChild(rising);
         shade = new Geometry("bridge-shadows", new Carpentry().mesh());
         afloat = new Geometry("bridge-foam", new Carpentry().mesh());
         for (Geometry g : new Geometry[]{shade, afloat}) {
@@ -127,7 +149,7 @@ public final class BridgeMesh {
 
     /** For tests: corners of the timber and of what floats, bridges going up, and burnt. */
     public int[] counts() {
-        return new int[]{built.getMesh().getVertexCount(), afloat.getMesh().getVertexCount(), works.size(), pyres.size()};
+        return new int[]{built.getMesh().getVertexCount() + rising.getMesh().getVertexCount(), afloat.getMesh().getVertexCount(), works.size(), pyres.size()};
     }
 
     // ------------------------------------------------------------ the light
@@ -166,9 +188,11 @@ public final class BridgeMesh {
             look = 1.5f;
             survey(settlements);
         }
-        int now = (map.bridges().size() + map.causeways().size() * 1000) * 31 + worksStamp;
-        if (now != stamp) {
+        int now = map.bridges().size() + map.causeways().size() * 1000;
+        boolean anew = now != stamp;
+        if (anew || worksBuilt != worksStamp) {
             stamp = now;
+            worksBuilt = worksStamp;
             pyres.removeIf(p -> {
                 boolean again = taken(p.site);
                 if (again) {
@@ -177,7 +201,7 @@ public final class BridgeMesh {
                 }
                 return again;
             });
-            rebuild();
+            rebuild(anew);
             cast.x = Float.NaN;
         }
         if (Float.isNaN(cast.x) || Math.abs(cast.x - sun.x) > 0.02f || Math.abs(cast.y - sun.y) > 0.02f || Math.abs(cast.z - sun.z) > 0.03f) {
@@ -204,34 +228,201 @@ public final class BridgeMesh {
             }
         }
         for (Work w : works) {
-            if (Math.hypot(w.site[0] - site[0], w.site[1] - site[1]) < 6) {
+            if (w.kind == BRIDGE && Math.hypot(w.site[0] - site[0], w.site[1] - site[1]) < 6) {
                 return true;
             }
         }
         return false;
     }
 
-    /** Which villages have a bridge in hand, and how far they have got. */
+    /** What stands half finished, for those who work on it. */
+    List<Work> works() {
+        return works;
+    }
+
+    /** What the villages have in hand, and how far they have got. */
     private void survey(Settlements settlements) {
+        List<Work> before = new ArrayList<>(works);
         works.clear();
-        int s0 = 0;
+        int seen = 0;
         for (Settlement s : settlements.all()) {
-            if (s.bridgeTimber <= 0f) {
-                continue;
+            if (s.bridgeTimber > 0f) {
+                float[] site = map.bridgeSite(s.x, s.z, s.radius + 55f);
+                int steps = (int) (Math.min(1f, s.bridgeTimber / Settlements.BRIDGE_WOOD) * 14f);
+                if (site != null && !taken(site) && !ruined(site, steps)) {
+                    int from = (s.x - site[0]) * site[2] + (s.z - site[1]) * site[3] > 0f ? 1 : -1;
+                    Work w = new Work(s, BRIDGE, site, Math.max(0.05f, steps / 14f), from);
+                    atBridge(w);
+                    works.add(w);
+                    seen = seen * 31 + steps + 1 + s.id * 17;
+                }
             }
-            float[] site = map.bridgeSite(s.x, s.z, s.radius + 55f);
-            if (site == null || taken(site)) {
-                continue;
+            float[] mill = s.mill;
+            int stays = closing.getOrDefault(s, 0);
+            if (mill == null && s.millTimber > 0f) {
+                mill = settlements.millSite(s);
+            } else if (mill != null && stays == 0) {
+                for (Work w : before) {
+                    stays = w.kind == MILL && w.village == s && w.share < 1f ? 4 : stays;
+                }
             }
-            int steps = (int) (Math.min(1f, s.bridgeTimber / Settlements.BRIDGE_WOOD) * 14f);
-            if (ruined(site, steps)) {
-                continue;
+            if (mill != null && (s.mill == null || stays > 1)) {
+                int steps = s.mill != null ? 14 : Math.min(13, (int) (s.millTimber / Settlements.MILL_WOOD * 14f));
+                Work w = new Work(s, MILL, mill, Math.max(0.04f, steps / 14f), Unit.direction(mill[2] - mill[0], mill[3] - mill[1]));
+                if (s.mill == null) {
+                    atMill(w);
+                }
+                works.add(w);
+                seen = seen * 31 + steps + 40 + s.id * 19;
             }
-            int from = (s.x - site[0]) * site[2] + (s.z - site[1]) * site[3] > 0f ? 1 : -1;
-            works.add(new Work(site, Math.max(0.05f, steps / 14f), from));
-            s0 = s0 * 31 + steps + 1 + s.id * 17;
+            if (stays > 0) {
+                closing.put(s, stays - 1);
+                if (stays == 1) {
+                    closing.remove(s);
+                }
+            }
+            if (s.causewayPlan != null && s.causewayTimber > 0f) {
+                List<float[]> way = new ArrayList<>();
+                for (int k = 0; k + 1 < s.causewayPlan.length; k += 2) {
+                    way.add(new float[]{s.causewayPlan[k], s.causewayPlan[k + 1]});
+                }
+                int steps = (int) (Math.min(1f, s.causewayTimber / Math.max(1f, s.causewayCost)) * 30f);
+                Work w = new Work(s, CAUSEWAY, s.causewayPlan, steps / 30f, 0);
+                w.spans = com.crownandblade.world.Roads.spans(map, way);
+                if (!w.spans.isEmpty()) {
+                    atCauseway(w);
+                    works.add(w);
+                    seen = seen * 31 + steps + 90 + s.id * 23;
+                }
+            }
         }
-        worksStamp = s0;
+        worksStamp = seen;
+    }
+
+    // ------------------------------------------------------- the building yard
+
+    private boolean firm(float x, float z) {
+        return Unit.passable(map, x, z, false) && map.riverDepthAt(x, z) < 0.05f;
+    }
+
+    private float[] stand(float x, float y, float z, float lookX, float lookZ) {
+        return new float[]{x, y, z, lookX, lookZ};
+    }
+
+    private float[] point(float x, float z) {
+        return new float[]{x, map.groundAt(x, z), z};
+    }
+
+    /** The bench: a beam on trestles; {x, z} of its middle, and he stands across it from {@code (tx, tz)}. */
+    private float[] hewer(float x, float z, float tx, float tz) {
+        float px = x - tx * 0.62f, pz = z - tz * 0.62f;
+        return firm(px, pz) && firm(x, z) ? stand(px, map.groundAt(px, pz), pz, tx, tz) : null;
+    }
+
+    private void atBridge(Work w) {
+        float[] b = w.site;
+        float ax = b[2] * w.from, az = b[3] * w.from, bx = -b[3], bz = b[2], half = b[4], y = map.deckHeight(b);
+        float laid = Math.max(0f, (w.share - 0.60f) / 0.40f) * half * 2f, bank = half + 0.75f;
+        float t = laid > 1f ? half - laid + 0.55f : bank;
+        float x = b[0] + ax * t + bx * 0.45f, z = b[1] + az * t + bz * 0.45f;
+        w.strikes = laid > 1f || firm(x, z) ? stand(x, laid > 1f ? y : map.groundAt(x, z), z, -ax, -az) : null;
+        float hx = b[0] + ax * (half + 4.4f) - bx * 1.2f, hz = b[1] + az * (half + 4.4f) - bz * 1.2f;
+        w.hews = hewer(hx, hz, -bx, -bz);
+        float sx = b[0] + ax * (half + 2.6f) + bx * 0.45f, sz = b[1] + az * (half + 2.6f) + bz * 0.45f;
+        if (firm(sx, sz)) {
+            w.haul.add(point(sx, sz));
+            w.haul.add(point(b[0] + ax * (half + 0.9f) - bx * 0.45f, b[1] + az * (half + 0.9f) - bz * 0.45f));
+            if (laid > 1.8f) {
+                w.haul.add(new float[]{b[0] + ax * half - bx * 0.45f, y, b[1] + az * half - bz * 0.45f});
+                w.haul.add(new float[]{b[0] + ax * (t + 0.7f) - bx * 0.45f, y, b[1] + az * (t + 0.7f) - bz * 0.45f});
+            }
+        }
+    }
+
+    private static final float STACK_X = 2.7f, STACK_Z = -2.6f;
+
+    private void atMill(Work w) {
+        // In the mill's own axes the river is before it: the yard is behind.
+        float[] at = yard(w, -1.75f, -0.75f), look = Structures.spot(w.from, 1, 0, 0.1);
+        w.strikes = firm(at[0], at[1]) ? stand(at[0], map.groundAt(at[0], at[1]), at[1], look[0], look[2]) : null;
+        float[] bench = yard(w, -2.4f, -3.1f), toward = Structures.spot(w.from, 0, 0, 1);
+        w.hews = hewer(bench[0], bench[1], toward[0], toward[2]);
+        float[] from = yard(w, STACK_X - 1.5f, STACK_Z - 0.3f), to = yard(w, 0.5f, -1.75f);
+        if (firm(from[0], from[1]) && firm(to[0], to[1])) {
+            w.haul.add(point(from[0], from[1]));
+            w.haul.add(point(to[0], to[1]));
+        }
+    }
+
+    private static float[] yard(Work w, float x, float z) {
+        float[] p = Structures.spot(w.from, x, 0, z);
+        return new float[]{w.site[0] + p[0], w.site[1] + p[2]};
+    }
+
+    private static float length(float[] line) {
+        float all = 0f;
+        for (int k = 2; k + 1 < line.length; k += 2) {
+            all += (float) Math.hypot(line[k] - line[k - 2], line[k + 1] - line[k - 1]);
+        }
+        return all;
+    }
+
+    /** {x, z, the way it goes on} so far along a line. */
+    private static float[] along(float[] line, float far) {
+        for (int k = 2; k + 1 < line.length; k += 2) {
+            float dx = line[k] - line[k - 2], dz = line[k + 1] - line[k - 1], len = Math.max(1e-4f, (float) Math.hypot(dx, dz));
+            if (far <= len || k + 3 >= line.length) {
+                float t = Math.max(0f, Math.min(len, far));
+                return new float[]{line[k - 2] + dx / len * t, line[k - 1] + dz / len * t, dx / len, dz / len};
+            }
+            far -= len;
+        }
+        return new float[]{line[0], line[1], 1f, 0f};
+    }
+
+    /** How much of each stretch is laid: which one is being worked on, and how far along it they are. */
+    private static float[] reached(Work w) {
+        float all = 0f;
+        for (float[] sp : w.spans) {
+            all += length(sp);
+        }
+        float left = all * w.share;
+        for (int k = 0; k < w.spans.size(); k++) {
+            float len = length(w.spans.get(k));
+            if (left < len || k == w.spans.size() - 1) {
+                return new float[]{k, Math.min(len, left)};
+            }
+            left -= len;
+        }
+        return new float[]{0f, 0f};
+    }
+
+    /** Where the timber for a causeway lies: beside the first step of the stretch in hand. */
+    private float[] heap(float[] span) {
+        float[] a = along(span, 0f);
+        for (int side = 1; side >= -1; side -= 2) {
+            float x = a[0] - a[2] * 1.6f - a[3] * 2.3f * side, z = a[1] - a[3] * 1.6f + a[2] * 2.3f * side;
+            if (firm(x, z)) {
+                return new float[]{x, z, a[2], a[3], side};
+            }
+        }
+        return null;
+    }
+
+    private void atCauseway(Work w) {
+        float[] now = reached(w), span = w.spans.get((int) now[0]), at = along(span, Math.max(0f, now[1] - 0.5f));
+        w.strikes = stand(at[0] - at[3] * 0.4f, map.groundAt(at[0], at[1]) + 0.16f, at[1] + at[2] * 0.4f, at[2], at[3]);
+        float[] heap = heap(span);
+        if (heap == null) {
+            return;
+        }
+        float hx = heap[0] - heap[2] * 2.3f, hz = heap[1] - heap[3] * 2.3f;
+        w.hews = hewer(hx, hz, -heap[3] * heap[4], heap[2] * heap[4]);
+        w.haul.add(point(heap[0] + heap[3] * 1.5f * heap[4], heap[1] - heap[2] * 1.5f * heap[4]));
+        for (float t = 0f; t < now[1] - 1.4f; t += 2f) {
+            float[] p = along(span, t);
+            w.haul.add(new float[]{p[0] + p[3] * 0.4f, map.groundAt(p[0], p[1]) + 0.16f, p[1] - p[2] * 0.4f});
+        }
     }
 
     /** Whether burnt piles are still in the way: they are drawn out only once there is timber enough for new ones. */
@@ -257,22 +448,36 @@ public final class BridgeMesh {
         stamp = -1;
     }
 
-    private void rebuild() {
-        Carpentry wood = new Carpentry(), foam = new Carpentry();
+    /** @param anew whether anything finished has changed, too */
+    private void rebuild(boolean anew) {
+        Carpentry wood = anew ? new Carpentry() : null, begun = new Carpentry(), foam = new Carpentry();
         for (float[] b : map.bridges()) {
             bridge(wood, foam, b, map.deckLevel(b), 1f, 0);
         }
         for (Work w : works) {
-            bridge(wood, foam, w.site, map.deckHeight(w.site), w.share, w.from);
+            if (w.kind == BRIDGE) {
+                bridge(begun, foam, w.site, map.deckHeight(w.site), w.share, w.from);
+            } else if (w.kind == MILL) {
+                mill(begun, w);
+            } else {
+                begun(begun, w);
+            }
+            if (w.hews != null) {
+                bench(begun, w.hews);
+            }
         }
+        rising.setMesh(begun.mesh());
+        rising.updateModelBound();
         for (Pyre p : pyres) {
             bridge(null, foam, p.site, p.site.length > 5 ? p.site[5] : map.deckHeight(p.site), 1f, 0);
         }
-        for (float[] line : map.causeways()) {
-            causeway(wood, line);
+        if (anew) {
+            for (float[] line : map.causeways()) {
+                causeway(wood, line, Float.MAX_VALUE);
+            }
+            built.setMesh(wood.mesh());
+            built.updateModelBound();
         }
-        built.setMesh(wood.mesh());
-        built.updateModelBound();
         afloat.setMesh(foam.mesh());
         afloat.updateModelBound();
     }
@@ -429,7 +634,13 @@ public final class BridgeMesh {
     /** Timber waiting on the bank for a bridge that is going up: logs in a heap and sawn boards crosswise by them. */
     private void stack(Carpentry wood, float[] b, int from, float left) {
         float ax = b[2], az = b[3], bx = -az, bz = ax, t = (b[4] + 2.6f) * from;
-        float x = b[0] + ax * t + bx * 1.9f, z = b[1] + az * t + bz * 1.9f, g = map.groundAt(x, z);
+        heaped(wood, b[0] + ax * t + bx * 1.9f, b[1] + az * t + bz * 1.9f, ax, az, left);
+        sheets(wood, b[0] + ax * t - bx * 1.7f, b[1] + az * t - bz * 1.7f, ax, az, left);
+    }
+
+    /** Logs in a heap, lying along {@code -a, a} turned by a quarter. */
+    private void heaped(Carpentry wood, float x, float z, float ax, float az, float left) {
+        float bx = -az, bz = ax, g = map.groundAt(x, z);
         if (map.riverDepthAt(x, z) > 0.05f) {
             return;
         }
@@ -441,8 +652,15 @@ public final class BridgeMesh {
                         0.125f, 0.110f, Carpentry.LOG, h0, Carpentry.dye(BARK, 0.9f + 0.25f * h0), 0f, 0.012f, 0f);
             }
         }
+    }
+
+    /** Sawn boards, two and two. */
+    private void sheets(Carpentry wood, float sx, float sz, float ax, float az, float left) {
         int sheets = Math.round(8 * left);
-        float sx = b[0] + ax * t - bx * 1.7f, sz = b[1] + az * t - bz * 1.7f, sg = map.groundAt(sx, sz);
+        float bx = -az, bz = ax, sg = map.groundAt(sx, sz);
+        if (map.riverDepthAt(sx, sz) > 0.05f) {
+            return;
+        }
         for (int k = 0; k < sheets; k++) {
             float h0 = hash(sx, sz + k, 73);
             wood.plank(sx + ax * ((k & 1) * 0.31f - 0.155f), sg + 0.08f + (k >> 1) * 0.085f, sz + az * ((k & 1) * 0.31f - 0.155f), bz + ax * 0f, -bx, bx, bz, 0.145f,
@@ -489,7 +707,7 @@ public final class BridgeMesh {
             shadow(c, b, map.deckLevel(b), -b[4], b[4]);
         }
         for (Work w : works) {
-            float decked = Math.max(0f, (w.share - 0.60f) / 0.40f) * 2f * w.site[4];
+            float decked = w.kind != BRIDGE ? 0f : Math.max(0f, (w.share - 0.60f) / 0.40f) * 2f * w.site[4];
             if (decked > 0.4f) {
                 shadow(c, w.site, map.deckHeight(w.site), w.from > 0 ? w.site[4] - decked : -w.site[4], w.from > 0 ? w.site[4] : -w.site[4] + decked);
             }
@@ -537,18 +755,22 @@ public final class BridgeMesh {
      * on, a pole along either edge to hold them down, pinned by stakes, and
      * brushwood sticking out from under.
      */
-    private void causeway(Carpentry wood, float[] line) {
-        float carry = 0f;
+    private void causeway(Carpentry wood, float[] line, float upto) {
+        float carry = 0f, gone = 0f;
         int n = 0;
         float[][] was = new float[2][];
         for (int k = 2; k + 1 < line.length; k += 2) {
             float x0 = line[k - 2], z0 = line[k - 1], x1 = line[k], z1 = line[k + 1], len = (float) Math.hypot(x1 - x0, z1 - z0);
             if (carry >= len) {
                 carry -= len;
+                gone += len;
                 continue;
             }
             float ax = (x1 - x0) / len, az = (z1 - z0) / len, bx = -az, bz = ax;
             for (float t = carry; t < len; t += LOG_STEP, n++) {
+                if (gone + t > upto) {
+                    return;
+                }
                 float x = x0 + ax * t, z = z0 + az * t, y = map.elevationAt(x, z);
                 float h0 = hash(x, z, 81), h1 = hash(x, z, 82), h2 = hash(x, z, 83);
                 float r = 0.130f + 0.045f * h0, reach = 1.22f + 0.22f * h1, off = 0.16f * (h2 - 0.5f), skew = 0.09f * (h0 - 0.5f), sunk = y + 0.03f + 0.05f * h2;
@@ -578,6 +800,174 @@ public final class BridgeMesh {
                     }
                 }
                 carry = t + LOG_STEP - len;
+            }
+            gone += len;
+        }
+    }
+
+    /** A causeway in hand: logs as far as they have got, brushwood strewn before them, and stakes to show the way. */
+    private void begun(Carpentry wood, Work w) {
+        float[] now = reached(w);
+        for (int k = 0; k < w.spans.size(); k++) {
+            float[] span = w.spans.get(k);
+            float len = length(span), laid = k < (int) now[0] ? len : k > (int) now[0] ? 0f : now[1];
+            if (laid > 0.2f) {
+                causeway(wood, span, laid);
+            }
+            for (float t = laid + 0.3f; t < Math.min(len, laid + 3.4f) && k == (int) now[0]; t += 0.22f) {
+                float[] p = along(span, t);
+                for (int q = 0; q < 3; q++) {
+                    float a = hash(p[0] + q, p[1], 91), c = hash(p[0], p[1] + q, 92), o = (a - 0.5f) * 2.2f, turn = (c - 0.5f) * 1.2f;
+                    float dx = -p[3] + p[2] * turn, dz = p[2] + p[3] * turn, x = p[0] - p[3] * o, z = p[1] + p[2] * o, y = map.groundAt(x, z) + 0.03f + 0.05f * c;
+                    wood.log(x - dx * 0.45f, y, z - dz * 0.45f, x + dx * 0.45f, y + 0.04f * a, z + dz * 0.45f, 0.026f, 0.010f, Carpentry.LOG, a, Carpentry.dye(BEAM, 0.75f + 0.4f * a),
+                            0f, 0.03f, 0f);
+                }
+            }
+            for (float t = laid + 1.2f; t < len; t += 2.6f) {
+                float[] p = along(span, t);
+                for (int side = -1; side <= 1; side += 2) {
+                    float h0 = hash(p[0], p[1], 95 + side), x = p[0] - p[3] * 1.2f * side, z = p[1] + p[2] * 1.2f * side, y = map.groundAt(x, z);
+                    wood.log(x, y - 0.2f, z, x + 0.08f * (h0 - 0.5f), y + 0.62f + 0.16f * h0, z + 0.06f * h0, 0.042f, 0.036f, Carpentry.LOG, h0, Carpentry.dye(FRESH, 0.85f + 0.15f * h0), 0.8f, 0f, 0f);
+                }
+            }
+        }
+        float[] heap = heap(w.spans.get((int) now[0]));
+        if (heap != null) {
+            heaped(wood, heap[0], heap[1], -heap[3], heap[2], 1f - 0.8f * w.share);
+        }
+    }
+
+    // ------------------------------------------------------------ the bench
+
+    /** A beam on two trestles, squared as far as he has got, and the ground white with chips. */
+    private void bench(Carpentry wood, float[] stand) {
+        float tx = stand[3], tz = stand[4], x = stand[0] + tx * 0.62f, z = stand[2] + tz * 0.62f, ax = -tz, az = tx, g = map.groundAt(x, z), own = hash(x, z, 101);
+        for (int e = -1; e <= 1; e += 2) {
+            float ex = x + ax * 0.62f * e, ez = z + az * 0.62f * e;
+            for (int s = -1; s <= 1; s += 2) {
+                wood.log(ex - tx * 0.24f * s, g - 0.05f, ez - tz * 0.24f * s, ex + tx * 0.13f * s, g + 0.56f, ez + tz * 0.13f * s, 0.036f, 0.032f, Carpentry.LOG, own, Carpentry.dye(POLE, 0.95f), 0.5f, 0f, 0f);
+            }
+        }
+        wood.plank(x + ax * 0.45f, g + 0.52f, z + az * 0.45f, tx, tz, ax, az, 0.095f, 0.65f, 0.09f, 0f, own, Carpentry.dye(FRESH, 1.0f), 0.05f);
+        wood.log(x - ax * 0.20f, g + 0.52f, z - az * 0.20f, x - ax * 1.15f, g + 0.52f, z - az * 1.15f, 0.115f, 0.110f, Carpentry.LOG, own, Carpentry.dye(BARK, 1f), 0f, 0.008f, 0f);
+        for (int k = 0; k < 34; k++) {
+            float a = hash(x + k, z, 103) * 6.2832f, d = 0.25f + 1.05f * hash(x, z + k, 104), c = hash(x + k, z + k, 105);
+            float px = x + (float) Math.cos(a) * d, pz = z + (float) Math.sin(a) * d, ca = (float) Math.cos(a * 3f), sa = (float) Math.sin(a * 3f);
+            wood.plank(px, map.groundAt(px, pz) + 0.022f, pz, ca, sa, -sa, ca, 0.022f + 0.018f * c, 0.045f + 0.05f * c, 0.006f, 0.012f * c, c, Carpentry.dye(0xE2C898, 0.85f + 0.2f * c), 0.05f);
+        }
+    }
+
+    // ------------------------------------------------------------- the mill
+
+    /** A point of the mill in the world, in its own axes: across, up, and toward the river. */
+    private float[] of(Work w, double x, double y, double z) {
+        float[] p = Structures.spot(w.from, x, y, z);
+        return new float[]{w.site[0] + p[0], map.groundAt(w.site[0], w.site[1]) + p[1], w.site[1] + p[2]};
+    }
+
+    private void beam(Carpentry wood, Work w, double x0, double y0, double z0, double x1, double y1, double z1, float r, int salt) {
+        float[] a = of(w, x0, y0, z0), b = of(w, x1, y1, z1);
+        float h0 = hash(w.site[0] + salt, w.site[1], 111);
+        wood.log(a[0], a[1], a[2], b[0], b[1], b[2], r, r * 0.92f, Carpentry.LOG, h0, Carpentry.dye(FRESH, 0.78f + 0.16f * h0), 1f, 0.006f, 0f);
+    }
+
+    /** How far a stage has got between two shares of the whole. */
+    private static float stage(float share, float from, float to) {
+        return Math.max(0f, Math.min(1f, (share - from) / (to - from)));
+    }
+
+    /** The mill as it goes up, to the measure of the finished one: footing, frame, rafters, boards and last the wheel. */
+    private void mill(Carpentry wood, Work w) {
+        float footing = stage(w.share, 0f, 0.22f), frame = stage(w.share, 0.20f, 0.48f), roof = stage(w.share, 0.48f, 0.68f), walls = stage(w.share, 0.66f, 0.96f);
+        int stones = 46, put = Math.round(stones * footing);
+        for (int i = 0; i < put; i++) {
+            // Twice round, the second course over the joints of the first.
+            float t = (i % 23 + (i >= 23 ? 0.5f : 0f)) / 23f * 9.2f, h0 = hash(w.site[0] + i, w.site[1], 121);
+            float x = t < 2.5f ? t - 1.25f : t < 4.6f ? 1.25f : t < 7.1f ? 5.85f - t : -1.25f, z = t < 2.5f ? -1.05f : t < 4.6f ? t - 3.55f : t < 7.1f ? 1.05f : 8.15f - t;
+            float[] p = of(w, x, i >= 23 ? 0.27 : 0.05, z);
+            wood.stone(p[0], p[1], p[2], 0.21f + 0.05f * h0, 0.21f + 0.03f * h0, h0, Carpentry.dye(STONES, 0.85f + 0.3f * h0));
+        }
+        double[] xs = {-1.15, 0, 1.15}, zs = {-1.0, 0.80};
+        int pieces = Math.round(frame * 20), n = 0;
+        for (double z : zs) {
+            if (n++ < pieces) {
+                beam(wood, w, -1.25, 0.55, z, 1.25, 0.55, z, 0.075f, n);
+            }
+        }
+        for (double x : new double[]{-1.15, 1.15}) {
+            if (n++ < pieces) {
+                beam(wood, w, x, 0.56, -1.05, x, 0.56, 0.85, 0.070f, n);
+            }
+        }
+        for (double x : xs) {
+            for (double z : zs) {
+                if (n++ < pieces) {
+                    beam(wood, w, x, 0.55, z, x, 1.93, z, 0.070f, n);
+                }
+            }
+        }
+        for (double z : zs) {
+            if (n++ < pieces) {
+                beam(wood, w, -1.32, 1.95, z, 1.32, 1.95, z, 0.072f, n);
+            }
+        }
+        for (double x : xs) {
+            if (n++ < pieces) {
+                beam(wood, w, x, 1.96, -1.12, x, 1.96, 0.92, 0.066f, n);
+            }
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            for (double z : zs) {
+                if (n++ < pieces) {
+                    beam(wood, w, e * 1.12, 1.25, z, e * 0.55, 1.90, z, 0.042f, n);
+                }
+            }
+        }
+        int pairs = Math.round(roof * 6);
+        for (int k = 0; k < pairs; k++) {
+            double x = -1.35 + 0.54 * k;
+            for (int e = -1; e <= 1; e += 2) {
+                beam(wood, w, x, 1.90, -0.1 + e * 1.12, x, 3.0, -0.1 - e * 0.03, 0.045f, 30 + k * 2 + e);
+            }
+        }
+        if (roof > 0.8f) {
+            beam(wood, w, -1.42, 2.98, -0.1, 1.42, 2.98, -0.1, 0.050f, 50);
+        }
+        int courses = Math.round(walls * 9);
+        for (int k = 0; k < courses; k++) {
+            float y = 0.70f + 0.148f * k;
+            for (int side = 0; side < 4; side++) {
+                boolean end = side < 2;
+                double off = side % 2 == 0 ? -1 : 1;
+                float h0 = hash(w.site[0] + k, w.site[1] + side, 131);
+                float[] m = end ? of(w, off * 1.21, y, -0.1) : of(w, 0, y, off < 0 ? -1.07 : 0.87), a = Structures.spot(w.from, end ? 1 : 0, 0, end ? 0 : 1);
+                // The door is left open on the side away from the river.
+                boolean door = side == 2 && k < 6;
+                for (int half = door ? -1 : 0; half <= (door ? 1 : 0); half += 2) {
+                    float[] c = door ? of(w, half * 0.78, y, -1.07) : m;
+                    wood.plank(c[0], c[1], c[2], a[0], a[2], -a[2], a[0], 0.022f, door ? 0.42f : end ? 0.93f : 1.20f, 0.070f, 0f, h0, Carpentry.dye(FRESH, 0.80f + 0.22f * h0), 0.05f);
+                    if (!door) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (w.share < 1f) {
+            float left = 1f - w.share;
+            float[] a = yard(w, STACK_X, STACK_Z), d = Structures.spot(w.from, 0, 0, 1), s = yard(w, STACK_X - 0.2f, STACK_Z - 2.1f);
+            heaped(wood, a[0], a[1], d[0], d[2], left);
+            sheets(wood, s[0], s[1], d[0], d[2], left);
+        }
+        if (w.share > 0.45f && w.share < 1f) {
+            // The wheel is made meanwhile, and leans on the wall till it is wanted.
+            int cut = Math.round(stage(w.share, 0.45f, 0.85f) * 12);
+            for (int k = 0; k < cut; k++) {
+                double p = k * Math.PI / 6, q = (k + 1) * Math.PI / 6, r = 0.88;
+                double x = 1.62, tilt = 0.20;
+                beam(wood, w, x - tilt * Math.sin(p), 0.95 + r * Math.sin(p), -0.1 + r * Math.cos(p), x - tilt * Math.sin(q), 0.95 + r * Math.sin(q), -0.1 + r * Math.cos(q), 0.045f, 60 + k);
+                if (k % 2 == 0) {
+                    beam(wood, w, x, 0.95, -0.1, x - tilt * Math.sin(p), 0.95 + r * Math.sin(p), -0.1 + r * Math.cos(p), 0.034f, 80 + k);
+                }
             }
         }
     }

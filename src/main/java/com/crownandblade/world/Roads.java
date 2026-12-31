@@ -213,6 +213,17 @@ public final class Roads {
      */
     public static List<float[]> layCauseway(BattleMap map, Pathfinder paths, List<float[]> way) {
         // The bog stretches first, while the map still shows them as bog.
+        List<float[]> spans = spans(map, way);
+        lay(map, way);
+        for (float[] sp : spans) {
+            map.buildCauseway(sp);
+        }
+        paths.setRoads(map.tracks());
+        return spans;
+    }
+
+    /** The stretches of a way that run through bog, a step of firm ground at either end: each {x0, z0, x1, z1, ...}. */
+    public static List<float[]> spans(BattleMap map, List<float[]> way) {
         List<float[]> spans = new ArrayList<>();
         List<Float> run = new ArrayList<>();
         for (int k = 0; k < way.size(); k++) {
@@ -236,11 +247,6 @@ public final class Roads {
             spans.add(toArray(run));
         }
         spans.removeIf(sp -> sp.length < 6);
-        lay(map, way);
-        for (float[] sp : spans) {
-            map.buildCauseway(sp);
-        }
-        paths.setRoads(map.tracks());
         return spans;
     }
 

@@ -1030,6 +1030,7 @@ public final class WorldSprites {
                 ravens(map, haunts.ruin(l, bands, halted ? 0f : frameTime * Math.min(1.5f, pace), night));
             }
         }
+        crews(map);
         float passed = daysPassed;
         daysPassed = 0f;
         for (Settlement s : settlements.all()) {
@@ -1058,10 +1059,18 @@ public final class WorldSprites {
             if (s.orchard != null) {
                 orchard(map, s);
             }
+            float shut = closed(s);
             if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
                 float my = map.elevationAt(s.mill[0], s.mill[1]);
                 batch.add(sprites.mill(o), s.mill[0], my, s.mill[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
+                if (shut < 1f) {
+                    batch.part(FrameBatch.RISING, 0.10f + 0.90f * shut);
+                }
+            }
+            if (s.mill != null && shut >= 1f && seen(s.mill[0], s.mill[1], 4f)) {
+                int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
+                float my = map.elevationAt(s.mill[0], s.mill[1]);
                 // On the river side of the walls: before them, or behind.
                 float round = millRound + s.id * 0.37f;
                 boolean before = o <= 2 || o >= 6;
@@ -2064,6 +2073,101 @@ public final class WorldSprites {
             batch.add(sprites.figure(Figure.Body.MAN, k == 0 ? Figure.Item.HAMMER : Figure.Item.AXE).frame(Figure.Anim.WORK, dir, time), x, map.elevationAt(x, z), z, FIGURE_SCALE,
                     fade(tint(villagerCloth(s.owner), s.id + 5 + k), w.crew), LIFT_FIGURE);
         }
+    }
+
+    private final Crews crews = new Crews();
+    private BridgeMesh timberwork;
+    /** Chips off an adze since the last call: {x, z, how high over the ground, how many}. */
+    private final List<float[]> chips = new java.util.ArrayList<>();
+
+    /** What is going up in timber, for the men at work on it. */
+    public void setTimberwork(BridgeMesh mesh) {
+        timberwork = mesh;
+    }
+
+    public List<float[]> drainChips() {
+        if (chips.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<float[]> out = new java.util.ArrayList<>(chips);
+        chips.clear();
+        return out;
+    }
+
+    private void crews(BattleMap map) {
+        if (timberwork == null) {
+            return;
+        }
+        for (Crews.Gang g : crews.update(timberwork.works(), halted ? 0f : frameTime * Math.min(2f, pace), night > 0.55f || Math.max(rain, snowFalls) > 0.7f)) {
+            if (g.there <= 0f) {
+                continue;
+            }
+            ColorRGBA cloth = villagerCloth(g.village.owner);
+            float before = g.struck - (halted ? 0f : frameTime * Math.min(2f, pace));
+            for (int k = 0; k < 2; k++) {
+                float[] at = k == 0 ? g.work.strikes : g.work.hews;
+                if (at == null || !seen(at[0], at[2], 3f)) {
+                    continue;
+                }
+                float speed = 7.0f + 0.9f * k + 0.1f * (g.look % 5), off = 3.7f * k + g.look, time = g.struck * speed + off;
+                int dir = Unit.direction(at[3], at[4]);
+                // A few strokes, and a look at what he has done.
+                float round = time / 8f % (k == 0 ? 7f : 9f);
+                boolean rests = round > (k == 0 ? 5f : 7f);
+                if (!rests && g.there > 0.5f && Math.floor((before * speed + off) / 8f) != Math.floor(time / 8f)) {
+                    hear(k == 0 ? Sfx.Cue.HAMMER : Sfx.Cue.ADZE, at[0], at[2], k == 0 ? 0.40f : 0.8f);
+                    if (chips.size() < 32) {
+                        chips.add(new float[]{at[0] + at[3] * 0.62f, at[2] + at[4] * 0.62f, k == 0 ? at[1] - map.groundAt(at[0], at[2]) + 0.15f : 0.62f, k == 0 ? 1f : 3f});
+                    }
+                }
+                Figure.Item tool = k == 0 ? Figure.Item.HAMMER : Figure.Item.AXE;
+                Frame f = rests && k == 1 ? sprites.figure(Figure.Body.MAN, tool).frame(Figure.Anim.IDLE, dir, g.struck * 1.6f)
+                        : rests ? sprites.figure(Figure.Body.MAN, tool).frame(Figure.Anim.WORK, dir, 0f)
+                        : sprites.figure(Figure.Body.MAN, tool).frame(Figure.Anim.WORK, dir, time);
+                batch.add(f, at[0], at[1], at[2], FIGURE_SCALE, fade(tint(cloth, g.look + k), g.there), LIFT_FIGURE);
+            }
+            if (g.work.haul.size() < 2 || !seen(g.x, g.z, 3f)) {
+                continue;
+            }
+            g.turned = g.course.turn(g.turned, g.facing, g.x, g.z, g.walking, frameTime);
+            Sprites.FigureSheet sheet = sprites.figure(Figure.Body.MAN, Figure.Item.AXE);
+            int dir = Unit.finely(g.turned, g.facing);
+            Frame f;
+            if (g.walking) {
+                f = sheet.frame(g.back ? Figure.Anim.WALK : Figure.Anim.CARRY, dir, g.walked * Unit.FRAMES_PER_UNIT);
+            } else {
+                // Up from the stack onto the shoulder; at the other end the same backwards.
+                float t = Math.max(0f, Math.min(1f, 1f - g.stands / Crews.LIFTS));
+                f = sheet.frame(Figure.Anim.LIFT, dir, (g.gone > 0.5f ? 1f - t : t) * 11.99f);
+            }
+            batch.add(f, g.x, g.y, g.z, FIGURE_SCALE, fade(tint(cloth, g.look + 2), g.there), LIFT_FIGURE);
+        }
+    }
+
+    /** Mills whose walls are closing over their frame: seconds since. */
+    private final java.util.Map<Settlement, Float> closing = new java.util.IdentityHashMap<>();
+    private final java.util.Map<Settlement, Boolean> hadMill = new java.util.IdentityHashMap<>();
+
+    /** How far a mill has closed over its frame, 0..1; 1 for one that was there before anybody looked. */
+    private float closed(Settlement s) {
+        Boolean had = hadMill.put(s, s.mill != null);
+        if (s.mill == null) {
+            return 0f;
+        }
+        if (had != null && !had) {
+            closing.put(s, 0f);
+        }
+        Float t = closing.get(s);
+        if (t == null) {
+            return 1f;
+        }
+        t += halted ? 0f : frameTime / 4f;
+        if (t >= 1f) {
+            closing.remove(s);
+            return 1f;
+        }
+        closing.put(s, t);
+        return t;
     }
 
     private final Yard yard = new Yard();

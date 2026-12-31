@@ -992,6 +992,7 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(leaves.geometry());
         bridgeMesh = new com.crownandblade.render.BridgeMesh(app.getAssetManager(), map);
         worldNode.attachChild(bridgeMesh.node());
+        worldSprites.setTimberwork(bridgeMesh);
         oldAir = new com.crownandblade.render.OldAir(app.getAssetManager(), map);
         worldNode.attachChild(oldAir.node());
         smallLife = new com.crownandblade.render.SmallLife(app.getAssetManager(), map);
@@ -4192,6 +4193,11 @@ public class BattleState extends BaseAppState {
         }
         if (loudest(Sfx.Cue.SAW, worldSprites.drainStrokes(), strokeGap)) {
             strokeGap = 0.4f;
+        }
+        for (float[] at : worldSprites.drainChips()) {
+            if (zoom < 60f) {
+                debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, at[0], at[1], at[2], (int) at[3]);
+            }
         }
         for (float[] at : worldSprites.drainPaddles()) {
             ripples.splash(at[0], at[1], 0.12f);

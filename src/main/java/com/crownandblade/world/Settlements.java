@@ -1815,7 +1815,8 @@ public final class Settlements implements java.io.Serializable {
         }
     }
 
-    private float[] millSite(Settlement s) {
+    /** Where a village would put its mill: {x, z, the water its wheel stands in}; null for nowhere. */
+    public float[] millSite(Settlement s) {
         float[] river = map.riverPointNear(s.x, s.z, s.radius + 45f);
         if (river == null) {
             return null;
