@@ -18,7 +18,7 @@ final class Carpentry {
     /** What a piece is; as the shader knows it. */
     static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12, CLOTH = 13, COALS = 14, LEAF = 15;
     /** What lies on the water. */
-    static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
+    static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7, SWELL = 8;
 
     private float[] pos = new float[4096], nor = new float[4096], tex = new float[6000], col = new float[6000];
     private int n;
@@ -149,6 +149,13 @@ final class Carpentry {
             pos[i * 3 + 1] = y + dy * up + dx * out + up * by;
             nor[i * 3] = my * out - mx * up;
             nor[i * 3 + 1] = my * up + mx * out;
+        }
+    }
+
+    /** Stands everything built since there were so many corners in water of so high a level: wet and weedy just above it. */
+    void soak(int since, float level) {
+        for (int i = since; i < n; i++) {
+            tex[i * 4 + 3] = pos[i * 3 + 1] - level;
         }
     }
 

@@ -128,6 +128,16 @@ void main() {
         float r = length(vec2(p.x, p.y * 0.5 + 0.35)), turn = own * 40.0;
         float boil = cnoise(vec2(p.x * 3.2 + turn, p.y * 3.4 - m_Time * 1.5)) * 0.6 + cnoise(vec2(p.x * 7.0 - m_Time * 0.6, p.y * 7.5 - m_Time * 2.2)) * 0.4;
         a = smoothstep(0.30, 0.58, boil + 0.35 * (1.0 - r)) * (1.0 - smoothstep(0.55, 1.05, r));
+    } else if (kind > 7.5) {
+        // Swell washing about a rock in the sea: it climbs, falls back and leaves its lace spreading on the water.
+        float r = length(p), round = atan(p.y, p.x), beat = m_Time * 0.85 + own * 6.2832;
+        float swell = 0.5 + 0.5 * sin(beat), gone = fract(beat / 6.2832);
+        float torn = cnoise(vec2(round * 3.0 + own * 40.0, r * 6.0 - m_Time * 0.35)) * 0.6 + cnoise(p * 7.5 + own * 20.0 + 0.2 * m_Time) * 0.4;
+        float edge = 0.55 + 0.13 * swell + 0.16 * (torn - 0.5);
+        float white = smoothstep(0.34, 0.46, r) * (1.0 - smoothstep(edge, edge + 0.07, r));
+        float crest = 0.60 + 0.40 * gone;
+        float lace = (1.0 - smoothstep(0.02, 0.10, abs(r - crest + 0.12 * (torn - 0.5)))) * smoothstep(0.40, 0.62, torn) * (1.0 - gone);
+        a = max(white * (0.40 + 0.60 * smoothstep(0.34, 0.60, torn)) * (0.65 + 0.35 * swell), 0.8 * lace) * (1.0 - smoothstep(0.92, 1.0, r));
     } else if (kind > 6.5) {
         // Spray, hanging and thinning as it rises.
         float r = length(p), up = m_Time * 0.55;

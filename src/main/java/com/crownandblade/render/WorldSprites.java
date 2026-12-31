@@ -1035,6 +1035,7 @@ public final class WorldSprites {
         crews(map);
         colliers(map, bands, realTime);
         miners(map, bands, realTime);
+        skerries(bands);
         graves(map, settlements.all(), realTime);
         float passed = daysPassed;
         daysPassed = 0f;
@@ -2684,20 +2685,47 @@ public final class WorldSprites {
                 batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.NONE).frame(Figure.Anim.MEND, Unit.direction(j.ox, j.oz), realTime * 3.4f + s.id), x, map.elevationAt(x, z), z, FIGURE_SCALE,
                         fade(tint(cloth, s.id + 9), j.mender), LIFT_FIGURE);
             }
-            Haunts.Ruin gulls = haunts.gulls(j, j.x, j.z, j.heads, bands, seconds, night);
-            if (gulls == null) {
-                continue;
+            roost(j, j.x, j.water, j.z, j.heads, bands, seconds);
+        }
+        for (float[] c : haunts.drainCries()) {
+            hear(Sfx.Cue.GULL, c[0], c[1], c[2] * 0.6f);
+        }
+    }
+
+    /** Gulls on whatever stands in the water: two or three, up when somebody comes. */
+    private void roost(Object at, float x0, float y0, float z0, List<float[]> heads, List<Warband> bands, float seconds) {
+        Haunts.Ruin gulls = haunts.gulls(at, x0, z0, heads, bands, seconds, night);
+        if (gulls == null) {
+            return;
+        }
+        for (Haunts.Raven v : gulls.ravens) {
+            int dir = Unit.direction(v.hx, v.hz);
+            float x = x0 + v.x, y = y0 + v.y, z = z0 + v.z;
+            if (v.flies()) {
+                int f = Math.sin(v.beat * 0.8f + v.ledge) > 0.1 && gulls.up > 0.5f ? Animals.FOWL_GLIDE : (int) (v.beat * 13f % Animals.FOWL_BEAT);
+                batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y - (float) Animals.BIRD_FLY_Y, z, 1f, ColorRGBA.White, 0.9f);
+            } else {
+                int f = night > 0.5f ? Animals.FOWL_PREENS : v.pose == 2 ? Animals.FOWL_CALLS : v.pose == 1 ? Animals.FOWL_PREENS : Animals.FOWL_STANDS;
+                batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
             }
-            for (Haunts.Raven v : gulls.ravens) {
-                int dir = Unit.direction(v.hx, v.hz);
-                float x = j.x + v.x, y = j.water + v.y, z = j.z + v.z;
-                if (v.flies()) {
-                    int f = Math.sin(v.beat * 0.8f + v.ledge) > 0.1 && gulls.up > 0.5f ? Animals.FOWL_GLIDE : (int) (v.beat * 13f % Animals.FOWL_BEAT);
-                    batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y - (float) Animals.BIRD_FLY_Y, z, 1f, ColorRGBA.White, 0.9f);
-                } else {
-                    int f = night > 0.5f ? Animals.FOWL_PREENS : v.pose == 2 ? Animals.FOWL_CALLS : v.pose == 1 ? Animals.FOWL_PREENS : Animals.FOWL_STANDS;
-                    batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
-                }
+        }
+    }
+
+    private Shores shores;
+
+    public void setShores(Shores all) {
+        shores = all;
+    }
+
+    /** Gulls on the rocks off the coast. */
+    private void skerries(List<Warband> bands) {
+        if (shores == null) {
+            return;
+        }
+        float seconds = halted ? 0f : frameTime * Math.min(2f, pace);
+        for (Shores.Skerry s : shores.skerries()) {
+            if (seen(s.x, s.z, 6f)) {
+                roost(s, s.x, 0f, s.z, s.heads, bands, seconds);
             }
         }
         for (float[] c : haunts.drainCries()) {

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update208** (2026-12-31)
+Ostatnia aktualizacja: **update209** (2026-12-31)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Wybrzeże z bliska (update209)**
+
+- **Skały w morzu** (`render/Shores.java`) stoją przy stromych brzegach, od dwóch do czterech razem. Nad wodą są mokre i ciemne, a wokół nich faluje piana (`SWELL` w `Timber.frag`).
+- **Mewy** siadają na skałach, wzlatują, gdy zbliża się oddział, i wracają. Zachowują się tak samo jak te na pomostach.
+- **Linia przypływu** na łagodnych brzegach: splątane wodorosty, muszle, a czasem rozgwiazda.
+- **Drewno wyrzucone przez morze**: wybielone pnie z resztkami korzeni i konarów.
+- **Wraki łodzi**: przechylony kil z żebrami i resztkami poszycia, obok oderwane deski. Najwyżej 3 na region, tylko tam, gdzie cały kadłub mieści się na lądzie; w wielu regionach nie ma żadnego.
+- Wszystko omija wsie, przystanie, pola i ujścia rzek. Nie blokuje ruchu ani łodzi, nic nie jest zapisywane. Bez ponownego przeliczania sprite'ów.
 
 **Obóz wojskowy z bliska (update208)**
 
@@ -1349,7 +1358,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update205 | Proporcje i cienie: większe mielerze, cmentarze, drogowskazy, płoty i pomosty, miękkie cienie pod nimi. |
 | update206 | Obejścia chat: ogródki z warzywami zależne od pory roku, drewutnie, kurniki, beczki na deszczówkę, domownik przy pracy. |
 | update207 | Skały z bliska: głazy w 3D, rumowiska pod stromymi zboczami, kopczyki kamieni na szczytach i przy drogach. |
-| **update208** | Obóz z bliska: zaostrzone paliki, proporce przy wejściu, stojaki z włóczniami i tarczami, skrzynie, stół, drewno. |
+| update208 | Obóz z bliska: zaostrzone paliki, proporce przy wejściu, stojaki z włóczniami i tarczami, skrzynie, stół, drewno. |
+| **update209** | Wybrzeże z bliska: skały w morzu z falującą pianą i mewami, wodorosty, muszle, wyrzucone pnie, wraki łodzi. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1461,7 +1471,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Wybrzeże z bliska**: drewno wyrzucone przez morze, wraki łodzi, skały w płytkiej wodzie z pianą wokół, wodorosty i muszle na piasku.
+1. **Mokradła z bliska**: pałki wodne i kępy turzycy przy oczkach, spróchniałe pnie w wodzie, lilie wodne i błędne ogniki nocą.
 
 ---
 
