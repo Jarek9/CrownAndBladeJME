@@ -220,6 +220,15 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 14.5) {
+        // A broad leaf: cut out of its strip, a pale rib down the middle and veins going off it.
+        float side = abs(v), wide = pow(max(0.0, sin(3.1416 * pow(clamp(u, 0.0, 1.0), 0.72))), 0.7) * (0.93 + 0.07 * sin(u * 34.0 + own * 20.0));
+        if (side > max(wide, 0.10 * step(u, 0.3))) {
+            discard;
+        }
+        float vein = 1.0 - smoothstep(0.05, 0.16, abs(fract(u * 5.0 - side * 0.8) - 0.5));
+        rgb *= (0.78 + 0.34 * u) * (0.86 + 0.28 * cnoise(vec2(u * 7.0 + own * 30.0, v * 5.0)));
+        rgb = mix(rgb, rgb * 1.45 + vec3(0.02, 0.03, 0.01), (0.35 * vein * step(side, wide * 0.85) + 0.8 * (1.0 - smoothstep(0.05, 0.11, side))) * fine);
     } else if (kind > 13.5) {
         // Coals: black crusts drifting over what glows under them; as bright as the piece is told to be.
         float crust = cnoise(worldPos.xz * 9.0 + worldPos.y * 7.0 + own * 40.0) * 0.6 + cnoise(worldPos.xz * 21.0 - worldPos.y * 17.0) * 0.4;

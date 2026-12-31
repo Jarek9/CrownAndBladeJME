@@ -1064,6 +1064,7 @@ public final class WorldSprites {
             jetty(map, s, bands, realTime);
             fold(map, s, bands, realTime);
             windmill(s, realTime);
+            homestead(map, s, realTime);
             if (s.orchard != null) {
                 orchard(map, s);
             }
@@ -3008,15 +3009,68 @@ public final class WorldSprites {
         return home.shut;
     }
 
+    private float[] sill(Settlement of, Settlement.House h) {
+        boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
+        return h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
+                hall || of.style == null ? 0 : of.style.ordinal(), hall ? h.trade.ordinal() : h.variant, Unit.direction(of.x - h.x, of.z - h.z));
+    }
+
+    private Homesteads homesteads;
+
+    public void setHomesteads(Homesteads all) {
+        homesteads = all;
+        household.homesteads = all;
+    }
+
+    /** Lets the gardens and sheds follow the houses and the seasons. */
+    public void tend(Settlements settlements, com.crownandblade.core.GameClock.Season now, float through) {
+        if (homesteads != null) {
+            homesteads.update(settlements, now, through, this::sill);
+        }
+    }
+
+    private static final float AT_HOME = 34f;
+
+    /** One of the village about the houses: splitting wood at a shed, or hoeing between the beds. */
+    private void homestead(BattleMap map, Settlement s, float realTime) {
+        Homesteads.Place p = homesteads == null ? null : homesteads.of(s);
+        if (p == null || p.pieces.isEmpty()) {
+            return;
+        }
+        float seconds = halted ? 0f : frameTime * Math.min(2f, pace);
+        boolean out = s.population() > 3 && s.alarm <= 0f && s.feastLeft <= 0f && s.sickDays <= 0f && night < 0.4f && Math.max(rain, snowFalls) < 0.5f, cold = snowLies > 0.3f || season == com.crownandblade.core.GameClock.Season.WINTER;
+        if (p.at == null || p.done > AT_HOME && p.there <= 0f) {
+            // On to the next that wants seeing to; nobody hoes in the snow.
+            p.at = null;
+            p.done = 0f;
+            for (int k = 0; k < p.pieces.size() && p.at == null; k++) {
+                Homesteads.Piece q = p.pieces.get(++p.turn % p.pieces.size());
+                p.at = q.kind == Homesteads.SHED || q.kind == Homesteads.GARDEN && !cold ? q : null;
+            }
+            if (p.at == null) {
+                return;
+            }
+        }
+        p.done += out ? seconds : AT_HOME;
+        p.there = Math.max(0f, Math.min(1f, p.there + (out && p.done < AT_HOME ? seconds : -seconds) * 0.9f));
+        if (p.there <= 0f || !seen(p.at.x, p.at.z, 4f)) {
+            return;
+        }
+        boolean wood = p.at.kind == Homesteads.SHED;
+        float[] at = wood ? p.at.at(1.35f + 0.95f, 0.35f) : p.at.at(0f, p.done % 16f < 8f ? -0.75f : 0.75f), to = wood ? p.at.at(1.35f, 0.35f) : p.at.at(0.66f * (p.done % 8f < 4f ? 1f : -1f), p.done % 16f < 8f ? -0.75f : 0.75f);
+        float time = p.done * 6.2f;
+        if (wood && Math.floor((time - 4f) / Figure.Anim.WORK.cycle) != Math.floor((time - seconds * 6.2f - 4f) / Figure.Anim.WORK.cycle)) {
+            hear(Sfx.Cue.CHOP, at[0], at[1], 0.6f);
+        }
+        batch.add(sprites.figure(wood ? Figure.Body.MAN : Figure.Body.WOMAN, wood ? Figure.Item.AXE : Figure.Item.HOE).frame(Figure.Anim.WORK, Unit.direction(to[0] - at[0], to[1] - at[1]), time), at[0], map.elevationAt(at[0], at[1]), at[1],
+                FIGURE_SCALE, fade(tint(villagerCloth(s.owner), s.id + 5), p.there), LIFT_FIGURE);
+    }
+
     /** Those who step out of their doors, and the washing they hang out. */
     private void household(BattleMap map, Settlement s) {
         boolean cold = season == com.crownandblade.core.GameClock.Season.WINTER || snowLies > 0.2f;
         Household.Life l = household.update(s, map, halted ? 0f : frameTime * Math.min(2f, pace), night, Math.max(rain, snowFalls), cold,
-                (of, h) -> {
-                    boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
-                    return h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
-                            hall || of.style == null ? 0 : of.style.ordinal(), hall ? h.trade.ordinal() : h.variant, Unit.direction(of.x - h.x, of.z - h.z));
-                });
+                this::sill);
         for (float[] d : household.drainDoors()) {
             hear(Sfx.Cue.DOOR, d[0], d[1], 1f);
         }

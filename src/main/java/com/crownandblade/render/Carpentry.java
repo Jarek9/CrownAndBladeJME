@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12, CLOTH = 13, COALS = 14;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12, CLOTH = 13, COALS = 14, LEAF = 15;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -109,6 +109,20 @@ final class Carpentry {
 
     private static float size(float[] v) {
         return Math.max(1e-5f, (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+    }
+
+    /** A leaf growing out one way, up at first by {@code up} and hanging over by {@code droop} at its tip. */
+    void leaf(float x, float y, float z, float dx, float dz, float len, float wide, float up, float droop, float own, float[] rgb) {
+        int parts = 3;
+        for (int k = 0; k < parts; k++) {
+            float t0 = k / (float) parts, t1 = (k + 1f) / parts;
+            float[] at = {t0, t0, t1, t1}, side = {-1f, 1f, 1f, -1f};
+            for (int c : FAN) {
+                float t = at[c], s = side[c] * wide, rise = up * t - (up + droop) * t * t, slope = (up - 2f * (up + droop) * t) / Math.max(0.05f, len), l = (float) Math.sqrt(1f + slope * slope);
+                // Its edges stand a little higher than its rib.
+                corner(x + dx * len * t - dz * s, y + rise + 0.12f * wide, z + dz * len * t + dx * s, -dx * slope / l - dz * side[c] * -0.25f, 1f / l, -dz * slope / l + dx * side[c] * -0.25f, t, side[c], LEAF + own, 9f, rgb, 0f);
+            }
+        }
     }
 
     /** Makes everything built since there were so many corners larger, about one point. */

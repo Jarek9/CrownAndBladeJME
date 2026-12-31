@@ -101,6 +101,8 @@ final class Household {
     private static final float WALK = 1.35f, ROUND = 2.75f, OFF = 3.35f;
 
     private final Map<Settlement, Life> all = new IdentityHashMap<>();
+    /** What stands about the houses, for the lines to keep clear of; or null. */
+    Homesteads homesteads;
     private final List<float[]> doors = new ArrayList<>();
 
     /** Doors that have begun to open or fallen to since the last call: {x, z}. */
@@ -220,6 +222,9 @@ final class Household {
             float fx = home.sill[2], fz = home.sill[3];
             for (int e = -1; e <= 1; e += 2) {
                 float x = h.x + fz * e * OFF + fx * 0.25f, z = h.z - fx * e * OFF + fz * 0.25f;
+                if (homesteads != null && (homesteads.stands(s, x, z, 0.7f) || homesteads.stands(s, x + fx * 1.3f, z + fz * 1.3f, 0.3f) || homesteads.stands(s, x - fx * 1.3f, z - fz * 1.3f, 0.3f))) {
+                    continue;
+                }
                 if (room(s, map, h, x, z) && room(s, map, h, x + fx * 1.3f, z + fz * 1.3f) && room(s, map, h, x - fx * 1.3f, z - fz * 1.3f)) {
                     l.lines.add(new Line(h, x, z, e, Unit.direction(fx, fz)));
                     break;
