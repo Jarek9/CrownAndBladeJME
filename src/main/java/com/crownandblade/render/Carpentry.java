@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10, HAY = 11, POOL = 12;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -67,13 +67,18 @@ final class Carpentry {
      */
     void plank(float x, float y, float z, float ax, float az, float bx, float bz, float wide, float len, float thick, float rise,
                float own, float[] rgb, float worn) {
+        plank(x, y, z, ax, az, bx, bz, wide, len, thick, rise, own, rgb, worn, PLANK);
+    }
+
+    void plank(float x, float y, float z, float ax, float az, float bx, float bz, float wide, float len, float thick, float rise,
+               float own, float[] rgb, float worn, int kind) {
         float[][] c = new float[8][];
         for (int i = 0; i < 8; i++) {
             float p = (i & 1) == 0 ? -1 : 1, q = (i & 2) == 0 ? -1 : 1, h = (i & 4) == 0 ? -1 : 1;
             c[i] = new float[]{x + ax * p * wide + bx * q * len, y + h * thick + p * rise, z + az * p * wide + bz * q * len, p, q * len};
         }
         float up = (float) Math.sqrt(Math.max(0.05f, 1f - rise / wide * rise / wide)), lean = -rise / wide;
-        face(c[4], c[5], c[7], c[6], ax * lean, up, az * lean, 0, own, rgb, worn);
+        face(c[4], c[5], c[7], c[6], ax * lean, up, az * lean, 0, own + kind, rgb, worn);
         face(c[0], c[4], c[6], c[2], -ax, 0f, -az, 1, own, rgb, 0f);
         face(c[1], c[5], c[7], c[3], ax, 0f, az, 1, own, rgb, 0f);
         face(c[0], c[1], c[5], c[4], -bx, 0f, -bz, 2, own, rgb, 0f);
@@ -172,6 +177,28 @@ final class Carpentry {
                     float nx = ca * cb, ny = sb * wide / high, nz = sa * cb, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                     corner(x + ca * cb * wide * lump, y - high * 0.25f + sb * high * lump, z + sa * cb * wide * 0.85f * lump, nx / l, ny / l, nz / l, 0f, 0f,
                             STONE + own, sb * high, rgb, soaked);
+                }
+            }
+        }
+    }
+
+    /**
+     * A thing as if turned on a wheel: a ring of so great a radius at each
+     * height, from the bottom up.
+     *
+     * @param uneven how far its outline wanders in and out
+     */
+    void turned(float x, float y, float z, float[] r, float[] up, int round, float what, float[] rgb, float uneven) {
+        float own = what - (int) what;
+        for (int k = 0; k + 1 < r.length; k++) {
+            float slope = (r[k] - r[k + 1]) / Math.max(1e-3f, up[k + 1] - up[k]), l = (float) Math.sqrt(1f + slope * slope);
+            for (int e = 0; e < round; e++) {
+                for (int c : FAN) {
+                    int kk = c == 0 || c == 3 ? k : k + 1, ee = c >= 2 ? e + 1 : e;
+                    double a = ee * Math.PI * 2 / round;
+                    float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                    float w = r[kk] + uneven * (float) (Math.sin((ee % round) * 2.7 + kk * 1.9 + own * 40) + 0.5 * Math.sin((ee % round) * 5.3 + kk));
+                    corner(x + ca * w, y + up[kk], z + sa * w, ca / l, slope / l, sa / l, up[kk], ee / (float) round, what, 9f, rgb, 0f);
                 }
             }
         }

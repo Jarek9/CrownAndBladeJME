@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update201** (2026-12-31)
+Ostatnia aktualizacja: **update202** (2026-12-31)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Pastwiska z bliska (update202)**
+
+- **Zagroda** (`render/Pastures.java`): krąg z plecionych żerdzi z uchyloną bramką, na równej łące za polami. Ma ją ok. 2/3 osad.
+- **Owce i jagnięta** w zagrodzie skubią, przechodzą z miejsca na miejsce i kładą się na noc. W dzień jest ich 3, w nocy, w śniegu i w ulewie 7. Nie liczą się do owiec pasących się w regionie i nie można na nie polować.
+- **Szałas pasterski**: okrągły, z polnych kamieni układanych na sucho, pod strzechą przywiązaną linami z kamieniami.
+- **Pasterz** stoi oparty o kij przy bramce albo siedzi z fujarką. Obok są poidło z wodą, kamień solny i wiadro.
+- **Sterty siana** rosną przez lato, jesienią są pełne, a zimą i wiosną ubywa ich.
+- To tylko obraz, nic nie jest zapisywane.
+- Bez ponownego przeliczania sprite'ów.
 
 **Lasy z bliska (update201)**
 
@@ -1270,7 +1280,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update198 | Cmentarze przy osadach: groby po zmarłych mieszkańcach, pogrzeby z dzwonem, lampki i odwiedzający. |
 | update199 | Przystań z bliska: pomosty, beczki, kosze z rybami, sieci na żerdziach, wędkarz, mewy na palach. |
 | update200 | Drogi z bliska: drogowskazy na rozstajach, kamienie graniczne, płoty i bramy przy wjazdach, deski na mokrych odcinkach. |
-| **update201** | Lasy z bliska: paprocie, grzyby, omszałe pnie, dymiący mielerz ze smolarzem. |
+| update201 | Lasy z bliska: paprocie, grzyby, omszałe pnie, dymiący mielerz ze smolarzem. |
+| **update202** | Pastwiska z bliska: zagroda z owcami, kamienny szałas, pasterz z fujarką, poidło, sterty siana zależne od pory roku. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1382,7 +1393,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Pastwiska z bliska**: szałas pasterski i zagroda z żerdzi dla owiec, poidło, sterty siana na zimę.
+1. **Wiatraki z bliska**: drewniany wiatrak na wzniesieniu przy osadach rolniczych bez młyna wodnego, skrzydła kręcące się zgodnie z wiatrem, młynarz z workami.
 
 ---
 

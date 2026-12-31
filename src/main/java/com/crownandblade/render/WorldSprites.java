@@ -1059,6 +1059,7 @@ public final class WorldSprites {
             }
             landing(map, s);
             jetty(map, s, bands, realTime);
+            fold(map, s, bands, realTime);
             if (s.orchard != null) {
                 orchard(map, s);
             }
@@ -2430,6 +2431,54 @@ public final class WorldSprites {
     }
 
     private static final float RAVEN = 1.35f;
+
+    private Pastures pastures;
+
+    public void setPastures(Pastures all) {
+        pastures = all;
+    }
+
+    /** The sheep in a village's fold, and the old man who minds them. */
+    private void fold(BattleMap map, Settlement s, List<Warband> bands, float realTime) {
+        Pastures.Fold f = pastures == null ? null : pastures.of(s);
+        if (f == null || !seen(f.x, f.z, 7f)) {
+            return;
+        }
+        float seconds = halted ? 0f : frameTime * Math.min(2f, pace);
+        boolean trouble = s.population() == 0 || Haunts.troubled(bands, f.x, f.z, 12f), late = night > 0.45f;
+        f.live(seconds, s.population() == 0 ? 0 : late || snowLies > 0.3f || Math.max(rain, snowFalls) > 0.6f ? 7 : 3, night > 0.7f);
+        for (Pastures.Ewe e : f.flock) {
+            if (e.seen <= 0f) {
+                e.drawn = e.walked;
+                continue;
+            }
+            float size = (e.lamb ? 0.62f : 1f) * ANIMAL_SCALE;
+            e.turned = e.course.turn(e.turned, e.facing, e.x, e.z, e.moving, frameTime);
+            e.posture.update(seconds, e.moving, false, (e.walked - e.drawn) * Animals.ticks(Animals.Beast.SHEEP, false, size), late && !e.moving, 0.6f);
+            e.drawn = e.walked;
+            batch.add(sprites.sheep(animOf(e.posture), Unit.finely(e.turned, e.facing), e.posture.at), e.x, map.elevationAt(e.x, e.z), e.z, size, fade(ColorRGBA.White, Math.min(1f, e.seen)),
+                    LIFT_FIGURE * size);
+        }
+        f.call -= seconds;
+        if (f.call <= 0f) {
+            f.call = 7f + 16f * f.rng.nextFloat();
+            if (!late && s.population() > 0) {
+                hear(Sfx.Cue.BLEAT, f.x, f.z, 0.45f);
+            }
+        }
+        boolean out = !trouble && !late && s.alarm <= 0f && Math.max(rain, snowFalls) < 0.6f;
+        f.there = Math.max(0f, Math.min(1f, f.there + (out ? seconds : -seconds) * 0.7f));
+        if (f.there > 0f) {
+            // Now leaning on his crook at the gate, now sitting by it with his pipe.
+            float round = (realTime + s.id * 13f) % 70f;
+            boolean sits = round > 40f;
+            float in = Math.min(1f, Math.min(sits ? round - 40f : round, sits ? 70f - round : 40f - round) * 1.4f);
+            float[] p = f.at(Pastures.PEN + 0.75f, sits ? -1.5f : -0.85f);
+            int dir = Unit.direction(f.x - p[0], f.z - p[1]);
+            batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.CROOK).frame(sits ? Figure.Anim.PIPING : Figure.Anim.LEAN, dir, realTime * (sits ? 4.5f : 2.2f)), p[0], map.elevationAt(p[0], p[1]), p[1], FIGURE_SCALE,
+                    fade(tint(villagerCloth(s.owner), s.id + 4), f.there * in), LIFT_FIGURE);
+        }
+    }
 
     private Woodland woodland;
 

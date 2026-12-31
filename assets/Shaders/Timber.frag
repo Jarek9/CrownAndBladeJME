@@ -158,6 +158,17 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 11.5) {
+        // Water standing in a trough: the sky in it, stirred now and then.
+        float stir = cnoise(worldPos.xz * 5.0 + vec2(m_Time * 0.25, -m_Time * 0.18));
+        rgb = mix(rgb, vec3(0.42, 0.55, 0.62), 0.25 + 0.45 * smoothstep(0.45, 0.75, stir));
+    } else if (kind > 10.5) {
+        // Hay and thatch: strands hanging down, combed one way, bleached outside and darker between.
+        float round = v * 6.2832;
+        float strand = cnoise(vec2(v * 150.0, u * 3.2 + own * 30.0)) * 0.6 + cnoise(vec2(v * 320.0 + 7.0, u * 7.0)) * 0.4;
+        float wisp = cnoise(vec2(v * 46.0 + u * 2.5, u * 11.0 + own * 9.0));
+        rgb *= 0.50 + 0.72 * strand + 0.24 * wisp;
+        rgb *= 0.90 + 0.12 * sin(u * 21.0 + 1.5 * sin(round * 3.0));
     } else if (kind > 9.5) {
         // A cap, smooth and a little shiny, darker at the rim; a fly agaric has its flecks.
         float r = length(vec2(u, v));
