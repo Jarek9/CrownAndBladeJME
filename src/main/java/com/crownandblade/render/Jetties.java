@@ -26,7 +26,7 @@ import java.util.Map;
 public final class Jetties {
 
     private static final int PLANK = 0xA8967A, PILE = 0x6E5E4C, STAVE = 0x86643E, IRON = 0x3A3834, HEMP = 0xB49C6C, WICKER = 0xA5854E, POLE = 0x8E7658, NET = 0x6A6250, FISH = 0xB4BEC4;
-    private static final float TX = 0.5487f, TY = 0.6310f, TZ = 0.5487f, WIDE = 0.62f;
+    private static final float TX = 0.5487f, TY = 0.6310f, TZ = 0.5487f, WIDE = 0.82f;
 
     static final class Jetty {
         final Settlement village;
@@ -159,8 +159,8 @@ public final class Jetties {
                 continue;
             }
             float out = edge;
-            while (out < edge + 9f && wet(x + ox * (out + 1f), z + oz * (out + 1f)) && wet(x + ox * out - oz * 1.6f, z + oz * out + ox * 1.6f)
-                    && wet(x + ox * out + oz * 1.6f, z + oz * out - ox * 1.6f) && map.riverDepthAt(x + ox * out, z + oz * out) < 0.05f) {
+            while (out < edge + 9f && wet(x + ox * (out + 1f), z + oz * (out + 1f)) && wet(x + ox * out - oz * 1.8f, z + oz * out + ox * 1.8f)
+                    && wet(x + ox * out + oz * 1.8f, z + oz * out - ox * 1.8f) && map.riverDepthAt(x + ox * out, z + oz * out) < 0.05f) {
                 out += 0.5f;
             }
             float run = out - edge;
@@ -182,7 +182,7 @@ public final class Jetties {
         List<Landing.Berth> berths = landing.of(s, map, 0f);
         for (Landing.Berth b : berths) {
             float out = (b.x - fx) * j.ox + (b.z - fz) * j.oz, aside = Math.abs((b.z - fz) * j.ox - (b.x - fx) * j.oz);
-            if (!b.ashore && out > 0f && out < length + 1f && aside < 1.5f) {
+            if (!b.ashore && out > 0f && out < length + 1f && aside < 1.7f) {
                 return null;
             }
         }
@@ -192,11 +192,11 @@ public final class Jetties {
             boolean room = map.landmarks().near(com.crownandblade.world.Landmarks.Kind.SHRINE, r[0], r[1], 4f) == null && map.tracks().roadAt(r[0], r[1]) < 0.1f;
             for (int k = 0; k < 6; k++) {
                 double a = k * Math.PI / 3;
-                float px = r[0] + (float) Math.cos(a) * 1.15f, pz = r[1] + (float) Math.sin(a) * 1.15f;
+                float px = r[0] + (float) Math.cos(a) * 1.45f, pz = r[1] + (float) Math.sin(a) * 1.45f;
                 room &= Unit.passable(map, px, pz, false) && !wet(px, pz) && Math.abs(map.groundAt(px, pz) - map.groundAt(r[0], r[1])) < 0.95f && !map.reservedAt(px, pz);
             }
             for (Landing.Berth b : berths) {
-                room &= Math.hypot(b.x - r[0], b.z - r[1]) > 2.9;
+                room &= Math.hypot(b.x - r[0], b.z - r[1]) > 3.2;
             }
             for (Settlement.House h : s.houses) {
                 room &= Math.hypot(h.x - r[0], h.z - r[1]) > 4.2;
@@ -229,7 +229,7 @@ public final class Jetties {
         for (int k = 0; k < rows; k++) {
             float out = 1.4f + (j.length - 1.6f) * k / (rows - 1f);
             for (int side = -1; side <= 1; side += 2) {
-                float h0 = hash(j.x + k, j.z, 3 + side), up = j.deck + (k == rows - 1 || h0 > 0.55f ? 0.42f + 0.25f * h0 : -0.06f), r = 0.095f + 0.025f * h0;
+                float h0 = hash(j.x + k, j.z, 3 + side), up = j.deck + (k == rows - 1 || h0 > 0.55f ? 0.62f + 0.36f * h0 : -0.06f), r = 0.120f + 0.030f * h0;
                 float[] p = j.at(out, side * (WIDE + 0.06f));
                 c.log(p[0] + ax * side * 0.05f, j.water - 0.6f, p[1] + az * side * 0.05f, p[0], up, p[1], r * 1.05f, r * 0.92f, Carpentry.PILE, h0, Carpentry.dye(PILE, 0.9f + 0.25f * h0), 0f, 0.012f, j.water);
                 if (up > j.deck) {
@@ -249,7 +249,7 @@ public final class Jetties {
             c.log(a[0], j.deck - 0.17f, a[1], b[0], j.deck - 0.17f, b[1], 0.070f, 0.066f, Carpentry.LOG, hash(a[0], a[1], 6), Carpentry.dye(POLE, 0.9f), 0f, 0.006f, 0f);
         }
         for (int side = -1; side <= 1; side += 2) {
-            float[] a = j.at(0.5f, side * 0.42f), b = j.at(j.length, side * 0.42f), m = j.at(1.4f, side * 0.42f);
+            float[] a = j.at(0.5f, side * 0.56f), b = j.at(j.length, side * 0.56f), m = j.at(1.4f, side * 0.56f);
             c.log(a[0], deckAt(map, j, 0.5f) - 0.09f, a[1], m[0], j.deck - 0.09f, m[1], 0.055f, 0.055f, Carpentry.LOG, own, Carpentry.dye(POLE, 0.9f), 0f, 0f, 0f);
             c.log(m[0], j.deck - 0.09f, m[1], b[0], j.deck - 0.09f, b[1], 0.058f, 0.050f, Carpentry.LOG, own, Carpentry.dye(POLE, 0.9f), 0f, 0.008f, 0f);
         }
@@ -287,32 +287,34 @@ public final class Jetties {
     /** Barrels and a basket on the deck, more of them on the bank. */
     private void clutter(Carpentry c, Jetty j) {
         float h = hash(j.x, j.z, 21);
-        float[] a = j.at(j.length - 1.15f, h < 0.5f ? 0.36f : -0.36f);
-        basket(c, a[0], j.deck, a[1], 0.17f, h, true);
+        float[] a = j.at(j.length - 1.15f, h < 0.5f ? 0.44f : -0.44f);
+        basket(c, a[0], j.deck, a[1], 0.27f, h, true);
         float side = h < 0.5f ? 1f : -1f;
         for (int k = 0; k < 4; k++) {
             float h0 = hash(j.x + k, j.z, 23);
-            float[] p = j.at(-0.35f - 0.40f * (k / 2) - 0.1f * h0, side * (1.12f + 0.44f * (k % 2)));
+            float[] p = j.at(-0.35f - 0.64f * (k / 2) - 0.1f * h0, side * (1.50f + 0.68f * (k % 2)));
             if (wet(p[0], p[1])) {
                 continue;
             }
             float g = map.groundAt(p[0], p[1]);
             if (k < 2 || h0 < 0.4f) {
-                c.barrel(p[0], g, p[1], 0.185f, 0.50f, h0, Carpentry.dye(STAVE, 0.85f + 0.3f * h0), Carpentry.dye(IRON, 1f));
+                c.barrel(p[0], g, p[1], 0.290f, 0.80f, h0, Carpentry.dye(STAVE, 0.85f + 0.3f * h0), Carpentry.dye(IRON, 1f));
             } else {
-                basket(c, p[0], g, p[1], 0.19f, h0, h0 < 0.75f);
+                basket(c, p[0], g, p[1], 0.30f, h0, h0 < 0.75f);
             }
         }
         // A coil of rope.
-        float[] r = j.at(2.0f, -side * 0.38f);
+        float[] r = j.at(2.0f, -side * 0.50f);
+        int since = c.corners();
         for (int k = 0; k < 3; k++) {
-            float y = j.deck + 0.03f + 0.045f * k, w = 0.15f - 0.018f * k;
+            float y = j.deck + 0.02f + 0.045f * k, w = 0.15f - 0.018f * k;
             for (int e = 0; e < 9; e++) {
                 double t0 = e * Math.PI * 2 / 9, t1 = (e + 1) * Math.PI * 2 / 9;
                 c.log(r[0] + (float) Math.cos(t0) * w, y, r[1] + (float) Math.sin(t0) * w, r[0] + (float) Math.cos(t1) * w, y, r[1] + (float) Math.sin(t1) * w, 0.024f, 0.024f, Carpentry.ROPE, 0.3f,
                         Carpentry.dye(HEMP, 1f), 0f, 0f, 0f);
             }
         }
+        c.grow(since, r[0], j.deck, r[1], 1.5f);
     }
 
     static void basket(Carpentry c, float x, float y, float z, float r, float own, boolean full) {
@@ -331,25 +333,25 @@ public final class Jetties {
     private void nets(Carpentry c, Jetty j) {
         float ax = -j.oz, az = j.ox, x = j.rack[0], z = j.rack[1], h0 = hash(x, z, 41);
         float[] wood = Carpentry.dye(POLE, 0.95f), net = Carpentry.dye(NET, 1f), cork = Carpentry.dye(0xB07A48, 1f);
-        float top = 1.42f, half = 1.15f;
+        float top = 2.30f, half = 1.45f;
         float[] ends = new float[2];
         for (int e = 0; e < 2; e++) {
             float s = e * 2 - 1, px = x + ax * half * s, pz = z + az * half * s, g = map.groundAt(px, pz);
             ends[e] = g + top;
-            c.log(px, g - 0.2f, pz, px, g + top - 0.03f, pz, 0.050f, 0.042f, Carpentry.LOG, 0.3f + 0.3f * e, wood, 0.6f, 0.01f, 0f);
+            c.log(px, g - 0.2f, pz, px, g + top - 0.03f, pz, 0.072f, 0.060f, Carpentry.LOG, 0.3f + 0.3f * e, wood, 0.6f, 0.01f, 0f);
             for (int q = -1; q <= 1; q += 2) {
-                c.log(px, g + top - 0.06f, pz, px + j.ox * 0.09f * q, g + top + 0.10f, pz + j.oz * 0.09f * q, 0.030f, 0.022f, Carpentry.LOG, 0.5f, wood, 0.6f, 0f, 0f);
+                c.log(px, g + top - 0.06f, pz, px + j.ox * 0.12f * q, g + top + 0.14f, pz + j.oz * 0.12f * q, 0.044f, 0.034f, Carpentry.LOG, 0.5f, wood, 0.6f, 0f, 0f);
             }
         }
-        c.log(x - ax * (half + 0.28f), ends[0] + 0.01f, z - az * (half + 0.28f), x + ax * (half + 0.28f), ends[1] + 0.01f, z + az * (half + 0.28f), 0.036f, 0.030f, Carpentry.LOG, h0, wood, 0.8f, 0.01f, 0f);
+        c.log(x - ax * (half + 0.28f), ends[0] + 0.01f, z - az * (half + 0.28f), x + ax * (half + 0.28f), ends[1] + 0.01f, z + az * (half + 0.28f), 0.052f, 0.044f, Carpentry.LOG, h0, wood, 0.8f, 0.01f, 0f);
         int n = 14;
         for (int side = -1; side <= 1; side += 2) {
-            float fall = side > 0 ? 1.10f : 0.72f;
+            float fall = side > 0 ? 1.80f : 1.20f;
             for (int k = 0; k < n; k++) {
-                for (int d = 0; d < 4; d++) {
+                for (int d = 0; d < 5; d++) {
                     int[] q = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
                     for (int v = 0; v < 6; v++) {
-                        float t = (k + q[v * 2]) / (float) n, u = (d + q[v * 2 + 1]) / 4f, s = -half * 0.93f + 2f * half * 0.93f * t;
+                        float t = (k + q[v * 2]) / (float) n, u = (d + q[v * 2 + 1]) / 5f, s = -half * 0.93f + 2f * half * 0.93f * t;
                         // It hangs in folds, lower between where it is gathered up.
                         float fold = 0.055f * (float) Math.sin(t * 19f + side) * u, low = fall * (1f + 0.13f * (float) Math.sin(t * 9f + h0 * 20f)), out = side * (0.045f + 0.16f * u) + fold;
                         float px = x + ax * s + j.ox * out, pz = z + az * s + j.oz * out, y = ends[0] + (ends[1] - ends[0]) * t + 0.03f - low * u;
@@ -359,7 +361,7 @@ public final class Jetties {
                 if (k % 2 == 0 && side > 0) {
                     float t = (k + 0.5f) / n, s = -half * 0.93f + 2f * half * 0.93f * t, low = fall * (1f + 0.13f * (float) Math.sin(t * 9f + h0 * 20f)), out = 0.215f + 0.055f * (float) Math.sin(t * 19f + 1f);
                     float px = x + ax * s + j.ox * out, pz = z + az * s + j.oz * out, y = ends[0] + (ends[1] - ends[0]) * t + 0.03f - low;
-                    c.log(px - ax * 0.035f, y, pz - az * 0.035f, px + ax * 0.035f, y, pz + az * 0.035f, 0.034f, 0.034f, Carpentry.STONE, 0.4f, cork, 0f, 0f, 0f);
+                    c.log(px - ax * 0.035f, y, pz - az * 0.035f, px + ax * 0.035f, y, pz + az * 0.035f, 0.050f, 0.050f, Carpentry.STONE, 0.4f, cork, 0f, 0f, 0f);
                 }
             }
         }

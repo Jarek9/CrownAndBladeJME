@@ -2612,14 +2612,14 @@ public final class WorldSprites {
         for (Woodland.Kiln k : woodland.kilns()) {
             float ground = map.elevationAt(k.x, k.z), seed = (k.x * 0.071f) % 1f;
             if (seen(k.x, k.z, 30f) && smoke != null) {
-                smoke.column(k.x, ground + 1.35f, k.z, 0.75f, seed, 11, 0.95f, 0.50f, 0.86f, 0f);
-                smoke.column(k.x + 0.9f, ground + 0.7f, k.z - 0.5f, 0.6f, (seed + 0.4f) % 1f, 3, 0.35f, 0.22f, 0.86f, 0f);
+                smoke.column(k.x, ground + 2.05f, k.z, 0.85f, seed, 12, 1.25f, 0.50f, 0.86f, 0f);
+                smoke.column(k.x + 1.4f, ground + 1.1f, k.z - 0.8f, 0.6f, (seed + 0.4f) % 1f, 3, 0.35f, 0.22f, 0.86f, 0f);
             }
-            if (!seen(k.x, k.z, 6f)) {
+            if (!seen(k.x, k.z, 9f)) {
                 continue;
             }
             if (glow != null && lamps > 0.05f) {
-                glow.pool(k.x, ground, k.z, 2.7f, 0.17f * lamps, realTime, seed);
+                glow.pool(k.x, ground, k.z, 4.0f, 0.17f * lamps, realTime, seed);
             }
             boolean on = !Haunts.troubled(bands, k.x, k.z, 11f);
             k.there = Math.max(0f, Math.min(1f, k.there + (halted ? 0f : on ? frameTime : -frameTime) * 0.8f));
@@ -2629,7 +2629,7 @@ public final class WorldSprites {
             // He rakes the earth over it where the fire is coming through, and sits down again.
             float round = (realTime + seed * 60f) % 44f;
             boolean rakes = round < 24f && Math.max(rain, snowFalls) < 0.7f;
-            float[] p = rakes ? k.at(2.02f, -0.35f) : k.at(0.6f, -2.15f);
+            float[] p = rakes ? k.by(1.95f, -0.35f) : k.by(0.6f, -2.15f);
             float in = Math.min(1f, Math.min(round < 24f ? round : round - 24f, round < 24f ? 24f - round : 44f - round) * 1.5f);
             int dir = Unit.direction(k.x - p[0], k.z - p[1]);
             batch.add(sprites.figure(Figure.Body.MAN, rakes ? Figure.Item.HOE : Figure.Item.NONE).frame(rakes ? Figure.Anim.WORK : Figure.Anim.SIT, dir, rakes ? realTime * 5.2f : realTime * 1.2f), p[0],
@@ -2666,7 +2666,7 @@ public final class WorldSprites {
             }
             if (j.mender > 0f) {
                 // On the land side of the nets, his face to them and the water.
-                float x = j.rack[0] - j.ox * 0.95f, z = j.rack[1] - j.oz * 0.95f;
+                float x = j.rack[0] - j.ox * 1.10f, z = j.rack[1] - j.oz * 1.10f;
                 batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.NONE).frame(Figure.Anim.MEND, Unit.direction(j.ox, j.oz), realTime * 3.4f + s.id), x, map.elevationAt(x, z), z, FIGURE_SCALE,
                         fade(tint(cloth, s.id + 9), j.mender), LIFT_FIGURE);
             }

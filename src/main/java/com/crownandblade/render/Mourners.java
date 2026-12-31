@@ -70,7 +70,7 @@ final class Mourners {
         }
     }
 
-    private static final float PACE = 0.95f, HELD = 0.62f, STANDS = 15f, WALK = 1.3f;
+    private static final float PACE = 0.95f, HELD = 1.05f, STANDS = 15f, WALK = 1.3f;
     private final Map<Settlement, Grief> all = new IdentityHashMap<>();
     /** The bell since the last call: {x, z}. */
     private final List<float[]> tolls = new ArrayList<>();
@@ -166,21 +166,21 @@ final class Mourners {
                 return null;
             }
         }
-        f.far = 2.0f;
+        f.far = 2.9f;
         int followers = Math.max(2, Math.min(6, s.population() / 3 + 1));
         for (int k = 0; k < 2 + followers; k++) {
             Person p = new Person(g.rng.nextInt(12));
-            p.behind = k == 0 ? 0f : k == 1 ? 2.0f : 3.3f + ((k - 2) / 2) * 1.15f;
+            p.behind = k == 0 ? 0f : k == 1 ? 2.9f : 4.3f + ((k - 2) / 2) * 1.35f;
             if (k < 2) {
                 // The bearers let it down from the two ends, and step back.
-                float e = k == 0 ? 0.95f : -0.95f;
-                p.px = grave[0] + y.vx * e - y.ux * 0.55f * Math.signum(across(y, grave));
-                p.pz = grave[1] + y.vz * e - y.uz * 0.55f * Math.signum(across(y, grave));
+                float e = k == 0 ? 1.45f : -1.45f;
+                p.px = grave[0] + y.vx * e - y.ux * 0.75f * Math.signum(across(y, grave));
+                p.pz = grave[1] + y.vz * e - y.uz * 0.75f * Math.signum(across(y, grave));
             } else {
                 double a = Math.PI * (0.25 + 0.5 * (k - 2) / Math.max(1, followers - 1)) * 2;
                 float side = -Math.signum(across(y, grave));
-                p.px = grave[0] + y.ux * side * (0.75f + 0.45f * ((k - 2) % 2)) + y.vx * (float) Math.cos(a) * 1.15f;
-                p.pz = grave[1] + y.uz * side * (0.75f + 0.45f * ((k - 2) % 2)) + y.vz * (float) Math.cos(a) * 1.15f;
+                p.px = grave[0] + y.ux * side * (1.10f + 0.50f * ((k - 2) % 2)) + y.vx * (float) Math.cos(a) * 1.35f;
+                p.pz = grave[1] + y.uz * side * (1.10f + 0.50f * ((k - 2) % 2)) + y.vz * (float) Math.cos(a) * 1.35f;
                 p.kneels = k % 3 == 2;
             }
             p.lx = grave[0];
@@ -230,7 +230,7 @@ final class Mourners {
             for (Person p : f.people) {
                 float[] to = at(f.way, f.far - p.behind);
                 int pair = f.people.indexOf(p) - 2;
-                float side = pair < 0 ? 0f : pair % 2 == 0 ? -0.42f : 0.42f;
+                float side = pair < 0 ? 0f : pair % 2 == 0 ? -0.52f : 0.52f;
                 move(p, to[0] - to[3] * side, to[1] + to[2] * side, seconds, 2.4f);
                 p.seen = Math.min(1f, p.seen + seconds * 0.8f);
             }

@@ -265,7 +265,7 @@ public final class Pastures {
         for (int k = 0; k < 140; k++) {
             double a = k * 2.39996 + s.id;
             float d = s.radius + 21f + 24f * (k / 140f), x = s.x + (float) Math.cos(a) * d, z = s.z + (float) Math.sin(a) * d;
-            if (x < 10 || z < 10 || x > BattleMap.VERTS - 11 || z > BattleMap.VERTS - 11 || map.coverAt(x, z) > 0.30f || map.landmarks().occupied(x, z, REACH) || near(kilns, x, z, 14f)) {
+            if (x < 10 || z < 10 || x > BattleMap.VERTS - 11 || z > BattleMap.VERTS - 11 || map.coverAt(x, z) > 0.30f || map.landmarks().occupied(x, z, REACH) || near(kilns, x, z, 16f)) {
                 continue;
             }
             boolean clear = true;

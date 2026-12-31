@@ -23,10 +23,14 @@ import java.util.Map;
  */
 public final class Churchyards {
 
-    private static final int WOOD = 0x8E785C, OLD_WOOD = 0x857C70, STONE = 0x9C978C, EARTH = 0x6A4E36, TURF = 0x718C46, HAZEL = 0x7E6548, CLAY = 0x9A5C3C;
+    private static final int WOOD = 0x8E785C, OLD_WOOD = 0x857C70, STONE = 0x9C978C, EARTH = 0x6A4E36, TURF = 0x68784F, HAZEL = 0x7E6548, CLAY = 0x9A5C3C;
     /** Half the length of a churchyard along its rows, and half its depth. */
-    static final float LONG = 3.45f, DEEP = 2.75f;
-    private static final int PLOTS = Settlement.PLOTS;
+    static final float LONG = 3.70f, DEEP = 3.00f;
+    /** How much larger its things are than they were first drawn: to the measure of the people. */
+    private static final float SIZE = 1.55f;
+    static final float GATE = 0.90f;
+    /** As many as there is room for; a village remembers more of its dead than that. */
+    private static final int PLOTS = 18;
 
     /** What there is to be seen of one. */
     static final class Yard {
@@ -65,8 +69,8 @@ public final class Churchyards {
         /** Which plot the n-th grave has, counting those from before; {x, z} of its middle. The far rows first, from the path outward. */
         float[] plot(int n) {
             int k = n % PLOTS, row = k / 6, file = k % 6;
-            float along = (file % 2 == 0 ? 1f : -1f) * (0.95f + (file / 2) * 0.98f);
-            return at(along, 1.55f - row * 1.18f);
+            float along = (file % 2 == 0 ? 1f : -1f) * (1.02f + (file / 2) * 1.08f);
+            return at(along, 1.72f - row * 1.72f);
         }
 
         /** How many plots are taken. */
@@ -177,6 +181,7 @@ public final class Churchyards {
         float g = map.groundAt(at[0], at[1]);
         // New earth is heaped, and settles.
         float high = 0.10f + 0.11f * (1f - green);
+        int since = c.corners();
         c.mound(at[0] - y.vx * 0.10f, g, at[1] - y.vz * 0.10f, y.vx, y.vz, 0.50f, 0.25f, high, own, Carpentry.dye(TURF, 0.85f + 0.25f * own), Carpentry.dye(EARTH, 0.9f), green);
         float hx = at[0] + y.vx * 0.47f, hz = at[1] + y.vz * 0.47f, hg = map.groundAt(hx, hz), lean = old ? (own * 7f % 1f - 0.5f) * 0.30f : (own * 7f % 1f - 0.5f) * 0.06f;
         float kind = own * 13f % 1f, wide = 0.9f + 0.25f * (own * 5f % 1f);
@@ -199,9 +204,10 @@ public final class Churchyards {
                 }
             }
         }
+        c.grow(since, at[0], g, at[1], SIZE);
         if (lamp(own)) {
             float[] l = lampAt(y, at);
-            c.log(l[0], l[1] - 0.02f, l[2], l[0], l[1] + 0.07f, l[2], 0.045f, 0.052f, Carpentry.STONE, own, Carpentry.dye(CLAY, 1f), 0f, 0f, 0f);
+            c.log(l[0], l[1] - 0.02f, l[2], l[0], l[1] + 0.12f, l[2], 0.070f, 0.082f, Carpentry.STONE, own, Carpentry.dye(CLAY, 1f), 0f, 0f, 0f);
         }
     }
 
@@ -212,7 +218,7 @@ public final class Churchyards {
 
     /** Where it stands: {x, y, z}. */
     private float[] lampAt(Yard y, float[] plot) {
-        float x = plot[0] + y.vx * 0.30f + y.ux * 0.13f, z = plot[1] + y.vz * 0.30f + y.uz * 0.13f;
+        float x = plot[0] + y.vx * 0.50f + y.ux * 0.24f, z = plot[1] + y.vz * 0.50f + y.uz * 0.24f;
         return new float[]{x, map.groundAt(x, z) + 0.03f, z};
     }
 
@@ -225,7 +231,7 @@ public final class Churchyards {
             float own = hash(y.x + n, y.z, 5);
             if (lamp(own)) {
                 float[] l = lampAt(y, y.plot(p));
-                out.add(new float[]{l[0], l[1] + 0.07f, l[2], own});
+                out.add(new float[]{l[0], l[1] + 0.12f, l[2], own});
             }
         }
         return out;
@@ -234,14 +240,17 @@ public final class Churchyards {
     /** The grave as it is being dug: a dark pit and the earth thrown up beside it. */
     private void open(Carpentry c, Yard y, float[] at, float dug) {
         float g = map.groundAt(at[0], at[1]);
+        int since = c.corners();
         float[] black = Carpentry.dye(0x2A2018, 1f), soil = Carpentry.dye(EARTH, 0.95f);
         c.plank(at[0], g + 0.022f, at[1], y.ux, y.uz, y.vx, y.vz, 0.24f, 0.52f, 0.004f, 0f, 0.3f, black, 0f);
         float side = 0.47f;
         c.mound(at[0] + y.ux * side, g, at[1] + y.uz * side, y.vx, y.vz, 0.46f, 0.20f, 0.08f + 0.20f * dug, 0.6f, soil, soil, 0f);
+        c.grow(since, at[0], g, at[1], SIZE);
     }
 
     private void cross(Carpentry c, Yard y) {
-        float[] at = y.at(0f, DEEP - 0.55f);
+        float[] at = y.at(0f, DEEP - 0.60f);
+        int since = c.corners();
         float g = map.groundAt(at[0], at[1]), own = hash(y.x, y.z, 9);
         for (int k = 0; k < 6; k++) {
             double a = k * Math.PI / 3 + own;
@@ -251,11 +260,12 @@ public final class Churchyards {
         float[] wood = Carpentry.dye(WOOD, 0.95f);
         c.slab(at[0], g, at[1], y.ux, y.uz, 0.075f, 2.05f, 0.060f, 0f, false, true, Carpentry.PLANK + own, wood, 0f, 0f);
         c.slab(at[0], g, at[1], y.ux, y.uz, 0.52f, 1.57f, 0.064f, 0f, false, false, Carpentry.PLANK + own * 0.6f, wood, 0f, 1.43f);
+        c.grow(since, at[0], g, at[1], SIZE);
     }
 
     /** Hazel woven between stakes, with a gap for the gate and a lintel over it. */
     private void fence(Carpentry c, Yard y) {
-        float[][] corners = {{-0.62f, -DEEP}, {-LONG, -DEEP}, {-LONG, DEEP}, {LONG, DEEP}, {LONG, -DEEP}, {0.62f, -DEEP}};
+        float[][] corners = {{-GATE, -DEEP}, {-LONG, -DEEP}, {-LONG, DEEP}, {LONG, DEEP}, {LONG, -DEEP}, {GATE, -DEEP}};
         for (int s = 0; s + 1 < corners.length; s++) {
             float ax = corners[s][0], az = corners[s][1], bx = corners[s + 1][0], bz = corners[s + 1][1], len = Math.abs(bx - ax) + Math.abs(bz - az);
             int bays = Math.max(2, Math.round(len / 0.62f));
@@ -263,7 +273,7 @@ public final class Churchyards {
                 float t = k / (float) bays;
                 float[] p = y.at(ax + (bx - ax) * t, az + (bz - az) * t);
                 float g = map.groundAt(p[0], p[1]), h0 = hash(p[0], p[1], 21);
-                c.log(p[0], g - 0.1f, p[1], p[0] + 0.04f * (h0 - 0.5f), g + 0.60f + 0.12f * h0, p[1] + 0.04f * (h0 - 0.5f), 0.034f, 0.026f, Carpentry.LOG, h0, Carpentry.dye(HAZEL, 0.85f + 0.3f * h0),
+                c.log(p[0], g - 0.1f, p[1], p[0] + 0.04f * (h0 - 0.5f), g + 0.92f + 0.16f * h0, p[1] + 0.04f * (h0 - 0.5f), 0.044f, 0.034f, Carpentry.LOG, h0, Carpentry.dye(HAZEL, 0.85f + 0.3f * h0),
                         0.4f, 0f, 0f);
                 if (k == bays) {
                     continue;
@@ -271,21 +281,26 @@ public final class Churchyards {
                 float u = (k + 1f) / bays;
                 float[] q = y.at(ax + (bx - ax) * u, az + (bz - az) * u);
                 float qg = map.groundAt(q[0], q[1]), nx = (q[1] - p[1]) / 0.62f * 0.034f, nz = -(q[0] - p[0]) / 0.62f * 0.034f;
-                for (int r = 0; r < 6; r++) {
+                for (int r = 0; r < 7; r++) {
                     // In front of one stake, behind the next, the other way about in the row above.
-                    float e = (k + r) % 2 == 0 ? 1f : -1f, h = 0.09f + 0.083f * r, h1 = hash(p[0] + r, p[1], 22);
-                    c.log(p[0] + nx * e, g + h + 0.02f * (h1 - 0.5f), p[1] + nz * e, q[0] - nx * e, qg + h + 0.02f * (h1 - 0.5f), q[1] - nz * e, 0.021f, 0.019f, Carpentry.LOG, h1,
+                    float e = (k + r) % 2 == 0 ? 1f : -1f, h = 0.10f + 0.118f * r, h1 = hash(p[0] + r, p[1], 22);
+                    c.log(p[0] + nx * e, g + h + 0.02f * (h1 - 0.5f), p[1] + nz * e, q[0] - nx * e, qg + h + 0.02f * (h1 - 0.5f), q[1] - nz * e, 0.029f, 0.026f, Carpentry.LOG, h1,
                             Carpentry.dye(HAZEL, 0.70f + 0.45f * h1), 0.2f, 0f, 0f);
                 }
             }
         }
         float[] wood = Carpentry.dye(WOOD, 0.9f);
-        float[] a = y.at(-0.62f, -DEEP), b = y.at(0.62f, -DEEP);
-        float ga = map.groundAt(a[0], a[1]), gb = map.groundAt(b[0], b[1]), top = Math.max(ga, gb) + 1.95f;
-        c.log(a[0], ga - 0.1f, a[1], a[0], top, a[1], 0.07f, 0.06f, Carpentry.LOG, 0.31f, wood, 1f, 0.006f, 0f);
-        c.log(b[0], gb - 0.1f, b[1], b[0], top, b[1], 0.07f, 0.06f, Carpentry.LOG, 0.57f, wood, 1f, 0.006f, 0f);
-        c.log(a[0] - y.ux * 0.22f, top - 0.06f, a[1] - y.uz * 0.22f, b[0] + y.ux * 0.22f, top - 0.06f, b[1] + y.uz * 0.22f, 0.06f, 0.055f, Carpentry.LOG, 0.77f, wood, 1f, 0.006f, 0f);
-        // A little roof of shingles on it.
+        float[] a = y.at(-GATE, -DEEP), b = y.at(GATE, -DEEP);
+        float ga = map.groundAt(a[0], a[1]), gb = map.groundAt(b[0], b[1]), top = Math.max(ga, gb) + 3.25f;
+        c.log(a[0], ga - 0.1f, a[1], a[0], top, a[1], 0.105f, 0.090f, Carpentry.LOG, 0.31f, wood, 1f, 0.006f, 0f);
+        c.log(b[0], gb - 0.1f, b[1], b[0], top, b[1], 0.105f, 0.090f, Carpentry.LOG, 0.57f, wood, 1f, 0.006f, 0f);
+        c.log(a[0] - y.ux * 0.22f, top - 0.06f, a[1] - y.uz * 0.22f, b[0] + y.ux * 0.22f, top - 0.06f, b[1] + y.uz * 0.22f, 0.085f, 0.080f, Carpentry.LOG, 0.77f, wood, 1f, 0.006f, 0f);
+        // Braces, and a little roof of shingles on it.
+        for (int e = -1; e <= 1; e += 2) {
+            float[] p = e < 0 ? a : b;
+            c.log(p[0], top - 0.62f, p[1], p[0] - y.ux * 0.42f * e, top - 0.10f, p[1] - y.uz * 0.42f * e, 0.050f, 0.050f, Carpentry.LOG, 0.4f, wood, 1f, 0f, 0f);
+        }
+        int since = c.corners();
         for (int e = -1; e <= 1; e += 2) {
             for (int k = 0; k < 6; k++) {
                 float t = -0.72f + 0.288f * k, h0 = hash(a[0] + k, a[1], 24 + e);
@@ -293,6 +308,7 @@ public final class Churchyards {
                 c.plank(mx, top + 0.10f, mz, y.vx, y.vz, y.ux, y.uz, 0.21f, 0.138f, 0.014f, -0.115f * e, h0, Carpentry.dye(0x7A6248, 0.8f + 0.3f * h0), 0f);
             }
         }
+        c.grow(since, (a[0] + b[0]) / 2, top, (a[1] + b[1]) / 2, 1.5f);
     }
 
     /** The bier between its bearers, or nothing. {@code (dx, dz)} is the way they go; high up when it is carried. */
@@ -313,6 +329,7 @@ public final class Churchyards {
             // Wound in linen.
             c.log(px - dx * 0.62f, py + 0.12f, pz - dz * 0.62f, px + dx * 0.30f, py + 0.15f, pz + dz * 0.30f, 0.075f, 0.135f, Carpentry.ROPE, 0.5f, linen, 0f, 0f, 0f);
             c.log(px + dx * 0.30f, py + 0.15f, pz + dz * 0.30f, px + dx * 0.66f, py + 0.15f, pz + dz * 0.66f, 0.135f, 0.085f, Carpentry.ROPE, 0.6f, linen, 0f, 0f, 0f);
+            c.grow(0, px, py, pz, 1.45f);
         }
         bier.setMesh(c.mesh());
         bier.updateModelBound();

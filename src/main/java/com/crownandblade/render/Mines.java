@@ -143,7 +143,7 @@ public final class Mines {
             taken.add(new float[]{p[0], p[1], Pastures.REACH});
         }
         for (float[] p : kilns) {
-            taken.add(new float[]{p[0], p[1], 4f});
+            taken.add(new float[]{p[0], p[1], 6.5f});
         }
         Carpentry c = new Carpentry();
         for (float[] d : settlements.deposits()) {

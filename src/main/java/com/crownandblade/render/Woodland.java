@@ -33,6 +33,8 @@ public final class Woodland {
     private static final int CELL = 32, GRID = (BattleMap.VERTS - 1) / CELL + 1, KEPT = 48;
     /** Zoom past which nothing of it is drawn. */
     private static final float FAR = 48f;
+    /** How much larger a kiln is built than it is drawn below: to the measure of the people. */
+    static final float SIZE = 1.55f;
     private static final int KILNS = 2;
 
     private static final class Square {
@@ -58,8 +60,14 @@ public final class Woodland {
         float[] at(float front, float aside) {
             return new float[]{x + dx * front - dz * aside, z + dz * front + dx * aside};
         }
+
+        /** The same, in the measure the kiln is built to. */
+        float[] by(float front, float aside) {
+            return at(front * SIZE, aside * SIZE);
+        }
     }
 
+    private final AssetManager assets;
     private final BattleMap map;
     private final Node node = new Node("woodland");
     private final Material solid;
@@ -70,6 +78,7 @@ public final class Woodland {
     private int ferns, caps, trunks;
 
     public Woodland(AssetManager assets, BattleMap map) {
+        this.assets = assets;
         this.map = map;
         solid = BridgeMesh.timber(assets, false);
         yard = BridgeMesh.unpicked("kilns", solid);
@@ -122,6 +131,14 @@ public final class Woodland {
                 draw(c, k);
             }
             yard.setMesh(c.mesh());
+            Shade dark = new Shade(map);
+            for (Kiln k : kilns) {
+                float[] hut = k.by(-0.4f, -3.1f), wood = k.by(0.4f, 2.75f);
+                dark.under(k.x, k.z, 2.35f, 1.9f, 0.44f);
+                dark.under(hut[0], hut[1], 1.7f, 1.5f, 0.36f);
+                dark.under(wood[0], wood[1], 1.25f, 1.1f, 0.36f);
+            }
+            node.attachChild(dark.done(assets));
             yard.updateModelBound();
         }
         clock++;
@@ -184,7 +201,7 @@ public final class Woodland {
             return false;
         }
         for (Kiln k : kilns()) {
-            if (Math.hypot(k.x - x, k.z - z) < 5) {
+            if (Math.hypot(k.x - x, k.z - z) < 7) {
                 return false;
             }
         }
@@ -345,12 +362,12 @@ public final class Woodland {
             boolean level = true;
             for (int q = 0; q < 16 && level; q++) {
                 double a = q * Math.PI / 4;
-                float d = q < 8 ? 1.8f : 3.6f, px = x + (float) Math.cos(a) * d, pz = z + (float) Math.sin(a) * d;
+                float d = q < 8 ? 2.8f : 5.4f, px = x + (float) Math.cos(a) * d, pz = z + (float) Math.sin(a) * d;
                 level = Unit.passable(map, px, pz, false) && map.riverDepthAt(px, pz) < 0.05f;
                 low = Math.min(low, map.groundAt(px, pz));
                 high = Math.max(high, map.groundAt(px, pz));
             }
-            if (!level || high - low > 1.5f) {
+            if (!level || high - low > 2.2f) {
                 continue;
             }
             int about = 0;
@@ -358,7 +375,7 @@ public final class Woodland {
             float cx = 0f, cz = 0f;
             for (Vegetation.Plant p : trees) {
                 float d = (float) Math.hypot(p.x - x, p.z - z);
-                bare &= d > 3.4f;
+                bare &= d > 4.9f;
                 if (d < 13f) {
                     about++;
                     cx += p.x - x;
@@ -385,7 +402,8 @@ public final class Woodland {
 
     private void draw(Carpentry c, Kiln k) {
         float g = map.groundAt(k.x, k.z), own = hash(k.x, k.z, 41);
-        float[] earth = Carpentry.dye(0x54422F, 1f), turf = Carpentry.dye(0x6E7E44, 0.95f), black = Carpentry.dye(0x1C1916, 1f);
+        int since = c.corners();
+        float[] earth = Carpentry.dye(0x54422F, 1f), turf = Carpentry.dye(0x656E4B, 0.95f), black = Carpentry.dye(0x1C1916, 1f);
         // The stack itself, under earth and sods, with a hem of stones.
         c.mound(k.x, g, k.z, 1f, 0f, 1.45f, 1.45f, 1.30f, own, turf, earth, 0.22f);
         for (int q = 0; q < 26; q++) {
@@ -423,6 +441,7 @@ public final class Woodland {
             c.mound(b[0], map.groundAt(b[0], b[1]) + 0.22f, b[1], 1f, 0f, 0.155f, 0.155f, 0.07f, own, black, black, 0f);
         }
         hut(c, k);
+        c.grow(since, k.x, g, k.z, SIZE);
     }
 
     private void cordwood(Carpentry c, Kiln k, float[] at) {
@@ -456,12 +475,17 @@ public final class Woodland {
         c.log(m[0] - ax * 1.15f + bx * 0.55f, g + 1.42f, m[1] - az * 1.15f + bz * 0.55f, m[0] + ax * 1.15f + bx * 0.55f, g + 1.42f, m[1] + az * 1.15f + bz * 0.55f, 0.050f, 0.045f, Carpentry.LOG, 0.6f, pole, 0.5f,
                 0.01f, 0f);
         for (int row = 0; row < 6; row++) {
-            float t = (row + 0.5f) / 6f, out = 0.66f - 1.62f * t, y = g + 1.47f - 1.40f * t;
+            float t = (row + 0.5f) / 6f, out = 0.66f - 1.62f * t, y = g + 1.47f - 0.78f * t;
             for (int q = 0; q < 4; q++) {
                 float h = hash(m[0] + q, m[1] + row, 61), o = (q - 1.5f) * 0.56f + 0.10f * (h - 0.5f);
                 // Slabs of bark, each course over the one below.
-                c.plank(m[0] + ax * o + bx * out, y + 0.02f * h, m[1] + az * o + bz * out, bx, bz, ax, az, 0.165f, 0.30f, 0.022f, 0.135f, h, Carpentry.dye(h < 0.25f ? 0x6E7A48 : 0x6A5842, 0.8f + 0.35f * h), 0f);
+                c.beam(m[0] + ax * o + bx * out, y + 0.02f * h, m[1] + az * o + bz * out, new float[]{bx * 0.165f, 0.080f, bz * 0.165f}, new float[]{ax * 0.30f, 0f, az * 0.30f}, new float[]{0f, 0.022f, 0f}, h,
+                        Carpentry.dye(h < 0.25f ? 0x666C4C : 0x6A5842, 0.8f + 0.35f * h));
             }
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            float px = m[0] + ax * 0.95f * e - bx * 0.80f, pz = m[1] + az * 0.95f * e - bz * 0.80f;
+            c.log(px, map.groundAt(px, pz) - 0.1f, pz, px, g + 0.76f, pz, 0.048f, 0.044f, Carpentry.LOG, 0.7f, pole, 0.5f, 0.01f, 0f);
         }
         // Straw to lie on.
         c.mound(m[0] - bx * 0.1f, g, m[1] - bz * 0.1f, ax, az, 0.78f, 0.42f, 0.12f, 0.5f, Carpentry.dye(0xB49A5C, 0.9f), Carpentry.dye(0xB49A5C, 0.9f), 1f, Carpentry.ROPE);

@@ -40,8 +40,13 @@ public final class Waysides {
     /** Which village each cell of road belongs to, by its number in the list, -1 for none; and how far off it is, in cells. */
     private final int[] owner = new int[SIZE * SIZE], far = new int[SIZE * SIZE];
     private final List<float[]> taken = new ArrayList<>();
+    /** The shadows being laid, and those that lie. */
+    private Shade shade;
+    private Geometry dark;
+    private final AssetManager assets;
 
     public Waysides(AssetManager assets, BattleMap map) {
+        this.assets = assets;
         this.map = map;
         solid = BridgeMesh.timber(assets, false);
         geom = BridgeMesh.unpicked("waysides", solid);
@@ -79,6 +84,7 @@ public final class Waysides {
         signs = arms = stones = gates = planks = 0;
         taken.clear();
         Carpentry c = new Carpentry();
+        shade = new Shade(map);
         if (map.tracks().hasRoads()) {
             List<Settlement> all = settlements.all();
             reckon(all);
@@ -91,6 +97,11 @@ public final class Waysides {
         }
         geom.setMesh(c.mesh());
         geom.updateModelBound();
+        if (dark != null) {
+            dark.removeFromParent();
+        }
+        dark = shade.done(assets);
+        node.attachChild(dark);
     }
 
     private static float hash(float a, float b, int k) {
@@ -272,10 +283,10 @@ public final class Waysides {
                     taken.add(new float[]{x, z});
                     signpost(c, x, z, to);
                     // A log to sit on, for those who are not sure.
-                    float bx = x + (float) Math.cos(best) * 1.1f, bz = z + (float) Math.sin(best) * 1.1f, g = map.groundAt(bx, bz), h0 = hash(bx, bz, 3);
+                    float bx = x + (float) Math.cos(best) * 1.7f, bz = z + (float) Math.sin(best) * 1.7f, g = map.groundAt(bx, bz), h0 = hash(bx, bz, 3);
                     if (h0 < 0.7f && free(bx, bz, 0f)) {
-                        float ox = (float) -Math.sin(best) * 0.75f, oz = (float) Math.cos(best) * 0.75f;
-                        c.log(bx - ox, map.groundAt(bx - ox, bz - oz) + 0.13f, bz - oz, bx + ox, map.groundAt(bx + ox, bz + oz) + 0.13f, bz + oz, 0.17f, 0.16f, Carpentry.LOG, h0, Carpentry.dye(0x857460, 1f), 0.9f,
+                        float ox = (float) -Math.sin(best) * 1.15f, oz = (float) Math.cos(best) * 1.15f;
+                        c.log(bx - ox, map.groundAt(bx - ox, bz - oz) + 0.22f, bz - oz, bx + ox, map.groundAt(bx + ox, bz + oz) + 0.22f, bz + oz, 0.28f, 0.26f, Carpentry.LOG, h0, Carpentry.dye(0x857460, 1f), 0.9f,
                                 0.02f, 0f);
                     }
                     break;
@@ -287,6 +298,7 @@ public final class Waysides {
     private void signpost(Carpentry c, float x, float z, List<double[]> to) {
         signs++;
         float g = map.groundAt(x, z), own = hash(x, z, 5);
+        int since = c.corners();
         float[] wood = Carpentry.dye(POST, 1f);
         c.log(x, g - 0.2f, z, x + 0.03f, g + 2.12f, z, 0.075f, 0.062f, Carpentry.LOG, own, wood, 1f, 0.006f, 0f);
         c.log(x + 0.03f, g + 2.12f, z, x + 0.03f, g + 2.24f, z, 0.075f, 0.012f, Carpentry.LOG, own, Carpentry.dye(POST, 1.2f), 1f, 0f, 0f);
@@ -310,6 +322,8 @@ public final class Waysides {
                 }
             }
         }
+        c.grow(since, x, g, z, 1.6f);
+        shade.under(x, z, 0.55f, 1.6f, 0.36f);
     }
 
     // ------------------------------------------------------------ boundaries
@@ -345,6 +359,7 @@ public final class Waysides {
         stones++;
         taken.add(new float[]{x, z});
         float g = map.groundAt(x, z), own = hash(x, z, 13);
+        int since = c.corners();
         c.slab(x, g - 0.12f, z, -dz, dx, 0.19f, 1.02f + 0.12f * own, 0.115f, 0.10f * (own - 0.5f), true, false, Carpentry.STONE + own, Carpentry.dye(STONE, 0.95f + 0.15f * own), 0f, 0f);
         float[] cut = Carpentry.dye(0x4A463E, 1f);
         c.slab(x, g + 0.42f, z, -dz, dx, 0.012f, 0.27f, 0.128f, 0f, false, true, Carpentry.STONE + own, cut, 0f, 0f);
@@ -354,6 +369,8 @@ public final class Waysides {
             float r = 0.27f + 0.08f * hash(x + k, z, 14), sx = x + (float) Math.cos(a) * r, sz = z + (float) Math.sin(a) * r;
             c.stone(sx, map.groundAt(sx, sz), sz, 0.10f + 0.05f * hash(x, z + k, 15), 0.10f, hash(sx, sz, 16), Carpentry.dye(STONE, 0.85f + 0.2f * own));
         }
+        c.grow(since, x, g, z, 1.7f);
+        shade.under(x, z, 0.65f, 1.0f, 0.38f);
     }
 
     // ----------------------------------------------------------------- gates
@@ -426,18 +443,18 @@ public final class Waysides {
             float[] was = null;
             for (int k = 0; k <= bays[side]; k++) {
                 float px = x + ax * s * (HALF + BAY * k), pz = z + az * s * (HALF + BAY * k), g = map.groundAt(px, pz), h0 = hash(px, pz, 21);
-                float high = k == 0 ? 1.45f : 0.92f + 0.10f * h0, r = k == 0 ? 0.095f : 0.058f;
+                float high = k == 0 ? 2.25f : 1.40f + 0.12f * h0, r = k == 0 ? 0.135f : 0.080f;
                 c.log(px, g - 0.2f, pz, px + 0.05f * (h0 - 0.5f), g + high, pz + 0.05f * (h0 - 0.5f), r, r * 0.9f, Carpentry.LOG, h0, Carpentry.dye(POST, 0.9f + 0.25f * h0), 1f, 0.006f, 0f);
                 if (k == 0) {
                     c.log(px, g + high, pz, px, g + high + 0.10f, pz, r * 1.25f, 0.02f, Carpentry.LOG, h0, Carpentry.dye(POST, 1.15f), 1f, 0f, 0f);
                 }
                 if (was != null) {
                     for (int q = 0; q < 3; q++) {
-                        float y = 0.26f + 0.27f * q, h1 = hash(px + q, pz, 22);
+                        float y = 0.36f + 0.42f * q, h1 = hash(px + q, pz, 22);
                         // One rail in a dozen has come down at one end.
                         float slip = h1 > 0.92f ? y - 0.05f : 0f, o = 0.06f;
                         c.log(was[0] - ax * s * 0.12f + dx * o, was[2] + y + 0.03f * (h1 - 0.5f), was[1] - az * s * 0.12f + dz * o, px + ax * s * 0.12f + dx * o, g + y - slip, pz + az * s * 0.12f + dz * o,
-                                0.040f, 0.032f, Carpentry.LOG, h1, Carpentry.dye(RAIL, 0.85f + 0.3f * h1), 0.8f, 0.016f, 0f);
+                                0.054f, 0.044f, Carpentry.LOG, h1, Carpentry.dye(RAIL, 0.85f + 0.3f * h1), 0.8f, 0.016f, 0f);
                     }
                 }
                 was = new float[]{px, pz, g};
@@ -448,14 +465,14 @@ public final class Waysides {
         float ox = dx * 0.94f + ax * s * 0.34f, oz = dz * 0.94f + az * s * 0.34f, len = 2.35f, sag = map.groundAt(hx + ox * len, hz + oz * len) - g - 0.04f;
         float[] wood = Carpentry.dye(RAIL, 1.05f);
         for (int q = 0; q < 4; q++) {
-            float y = 0.24f + 0.25f * q;
-            c.log(hx + ox * 0.10f, g + y, hz + oz * 0.10f, hx + ox * len, g + y + sag, hz + oz * len, 0.034f, 0.030f, Carpentry.LOG, 0.2f + 0.2f * q, wood, 1f, 0.006f, 0f);
+            float y = 0.34f + 0.38f * q;
+            c.log(hx + ox * 0.10f, g + y, hz + oz * 0.10f, hx + ox * len, g + y + sag, hz + oz * len, 0.046f, 0.040f, Carpentry.LOG, 0.2f + 0.2f * q, wood, 1f, 0.006f, 0f);
         }
         for (int e = 0; e < 2; e++) {
             float t = e == 0 ? 0.14f : len - 0.06f, b = g + sag * t / len;
-            c.log(hx + ox * t, b + 0.14f, hz + oz * t, hx + ox * t, b + 1.10f, hz + oz * t, 0.040f, 0.036f, Carpentry.LOG, 0.4f, wood, 1f, 0f, 0f);
+            c.log(hx + ox * t, b + 0.20f, hz + oz * t, hx + ox * t, b + 1.66f, hz + oz * t, 0.056f, 0.050f, Carpentry.LOG, 0.4f, wood, 1f, 0f, 0f);
         }
-        c.log(hx + ox * 0.16f, g + 0.24f, hz + oz * 0.16f, hx + ox * (len - 0.1f), g + 0.99f + sag, hz + oz * (len - 0.1f), 0.030f, 0.028f, Carpentry.LOG, 0.7f, wood, 1f, 0f, 0f);
+        c.log(hx + ox * 0.16f, g + 0.34f, hz + oz * 0.16f, hx + ox * (len - 0.1f), g + 1.48f + sag, hz + oz * (len - 0.1f), 0.042f, 0.040f, Carpentry.LOG, 0.7f, wood, 1f, 0f, 0f);
         return true;
     }
 

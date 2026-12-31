@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update204** (2026-12-31)
+Ostatnia aktualizacja: **update205** (2026-12-31)
 
 ---
 
@@ -455,6 +455,18 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Proporcje i cienie (update205)**
+
+- **Miara**: człowiek na mapie ma ok. 2,9 jednostki, tyle co okap chaty. Obiekty 3D z update198-201 były do niego za małe.
+- **Mielerz** jest 1,55 raza większy razem z drabiną, stosem drewna i szałasem. Szałas ma łagodniejszy dach widoczny z góry.
+- **Cmentarz**: większe groby, krzyże, nagrobki i kaganki; wyższy płot, a pod daszkiem bramy można przejść. Widać do 18 grobów zamiast 24.
+- **Kondukt**: większe mary niesione na wysokości rąk, dłuższy odstęp między niosącymi.
+- **Drogowskazy, kamienie graniczne, płoty z bramą i kłody do siedzenia** są 1,5-1,7 raza większe.
+- **Pomosty**: szersza kładka, wyższe pale, większe beczki, kosze i stojaki z sieciami.
+- **Mosty** zostają bez zmian: ich poręcz sięga człowiekowi do biodra.
+- **Miękkie cienie** pod mielerzami, drogowskazami i kamieniami. Darń ma spokojniejszą zieleń.
+- Bez ponownego przeliczania sprite'ów, nic nie jest zapisywane.
 
 **Kopalnie z bliska (update204)**
 
@@ -1307,7 +1319,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update201 | Lasy z bliska: paprocie, grzyby, omszałe pnie, dymiący mielerz ze smolarzem. |
 | update202 | Pastwiska z bliska: zagroda z owcami, kamienny szałas, pasterz z fujarką, poidło, sterty siana zależne od pory roku. |
 | update203 | Wiatraki z bliska: skrzydła kręcące się z wiatrem, budynek obracany dyszlem, młynarz z workami, ruchomy cień, dźwięk skrzydeł. |
-| **update204** | Kopalnie z bliska: skały i wejście w 3D, wózek na szynach, szyb z kołowrotem, dymarka z miechem; większe wiatraki i szałasy. |
+| update204 | Kopalnie z bliska: skały i wejście w 3D, wózek na szynach, szyb z kołowrotem, dymarka z miechem; większe wiatraki i szałasy. |
+| **update205** | Proporcje i cienie: większe mielerze, cmentarze, drogowskazy, płoty i pomosty, miękkie cienie pod nimi. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1419,7 +1432,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Proporcje i cienie**: porównanie obiektów 3D z update195-201 (mielerze, pomosty, drogowskazy, cmentarze, mosty) z wielkością ludzi, poprawki i miękkie cienie pod nimi.
+1. **Obejścia chat z bliska**: grządki z warzywami, drewutnie, kurniki i niskie płotki przy domach, zależne od pory roku.
 
 ---
 

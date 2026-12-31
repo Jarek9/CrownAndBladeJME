@@ -151,7 +151,7 @@ public final class Windmills {
             taken.add(new float[]{p[0], p[1], Pastures.REACH + 0.4f});
         }
         for (float[] p : kilns) {
-            taken.add(new float[]{p[0], p[1], 9f});
+            taken.add(new float[]{p[0], p[1], 10f});
         }
         Mesh house = null;
         for (Settlement s : settlements.all()) {
