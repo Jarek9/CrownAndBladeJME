@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update213** (2026-12-31)
+Ostatnia aktualizacja: **update214** (2026-12-31)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Palisada osady i szturm z bliska (update214)**
+
+- **Palisada** (`render/Bulwarks.java`): pale z ciosanymi czubami w wale ziemi, związane sznurem z dwiema żerdziami i podparte od środka. Przy niedokończonej leży zapas pali i wióry.
+- **Brama**: dwa słupy, podwójna belka, daszek z gontu, okute skrzydła otwierane do środka i zasuwa. Nad wejściem wisi tarcza lorda, a w wolnej osadzie rogi.
+- **Miejsce bramy** (`Walls.Ring.way`): na drodze, która wchodzi do osady, i nie przy ścianie domu.
+- **Drabiny** są podnoszone z ziemi i opierane o pale. Gdy pale pod nimi padną, drabina też opada.
+- **Taran** na kołach pod dachem ze skór: koła się toczą, pień z żelazną głową buja się na linach, widać nogi ludzi. Po trzech uderzeniach pale przewracają się do środka i zostają połamane.
 
 **Plac osady z bliska (update213)**
 
@@ -1397,7 +1405,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update210 | Mokradła z bliska: pałki wodne, turzyca, lilie, spróchniałe pnie, martwe drzewa, błędne ogniki nocą. |
 | update211 | Gródek z bliska: palisada, brama, dom załogi i kamienna wieża w 3D, budowa etapami, wartownik i ogień na wieży. |
 | update212 | Kapliczka, kamienny krąg i stos sygnałowy w 3D i w ludzkiej skali, stos rosnący po kłodzie, pielgrzymi omijający świece. |
-| **update213** | Studnia z ruchomym kołowrotem, pomnik i stragany w 3D i w ludzkiej skali, trzy rodzaje towaru. |
+| update213 | Studnia z ruchomym kołowrotem, pomnik i stragany w 3D i w ludzkiej skali, trzy rodzaje towaru. |
+| **update214** | Palisada, brama przy drodze, podnoszone drabiny, taran i przewracające się pale w 3D i w ludzkiej skali. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1509,7 +1518,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Palisada osady i szturm z bliska**: pale, brama, drabiny i taran w 3D zamiast sprite'ów i w ludzkiej skali.
+1. **Młyn wodny i łodzie z bliska**: młyn z obracającym się kołem, łodzie rybackie i barki w 3D zamiast sprite'ów i w ludzkiej skali.
 
 ---
 

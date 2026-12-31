@@ -29,7 +29,7 @@ final class Walls {
     static final int OPEN = 0, WHOLE = 1, BROKEN = 2;
 
     /** Height a man is lifted to at the top, in units. */
-    private static final float TOP = 2.35f;
+    private static final float TOP = 2.75f;
     /** How far out he starts up, and how far in he lands. */
     private static final float FOOT = 1.5f, LAND = 1.1f;
     /** How far off he makes for his ladder, and how long after he is back on his own line. */
@@ -44,7 +44,7 @@ final class Walls {
     private static final float RAM_PACE = 9f, SWING = 1.0f;
     private static final int BLOWS = 3;
     /** From its middle to the head of the log. */
-    private static final float RAM_REACH = 2.6f;
+    private static final float RAM_REACH = 3.35f;
 
     static final class Ladder {
         /** Its foot, and the way up it. */
@@ -52,8 +52,8 @@ final class Walls {
         int dir;
         /** 0..1. */
         float seen;
-        private double angle;
-        private boolean outside;
+        double angle;
+        boolean outside;
     }
 
     static final class Ram {
@@ -79,22 +79,48 @@ final class Walls {
         /** How far the gate is shut, 0..1; below 0 before it is first seen. */
         float closed = -1f;
 
-        private Ring(Settlement home) {
+        /** Where the ring begins, and its gate is. */
+        private final double base;
+
+        private Ring(Settlement home, BattleMap map) {
             this.home = home;
+            base = way(home, map);
+        }
+
+        /** Where the gate goes: on the road that comes in, if there is one, and with no house before it. */
+        private static double way(Settlement s, BattleMap map) {
+            double best = s.id * 2.3;
+            float most = -1f, r = s.radius + 3.5f;
+            for (int k = 0; k < 48; k++) {
+                double a = s.id * 2.3 + k * Math.PI / 24;
+                float ca = (float) Math.cos(a), sa = (float) Math.sin(a), x = s.x + ca * r, z = s.z + sa * r, clear = 4f;
+                if (map.isWater(Math.round(x), Math.round(z)) || !Unit.passable(map, x + ca * 2f, z + sa * 2f, false)) {
+                    continue;
+                }
+                for (Settlement.House h : s.houses) {
+                    clear = Math.min(clear, (float) Math.hypot(h.x - x + ca * 1.6f, h.z - z + sa * 1.6f) - 2.2f);
+                }
+                float score = clear + 3f * Math.min(1f, map.tracks().roadAt(x, z)) + 3f;
+                if (score > most) {
+                    most = score;
+                    best = a;
+                }
+            }
+            return best;
         }
 
         /** The angle of a place in the ring; there are {@link #state}.length of them. */
         double angle(int i) {
-            return home.id * 2.3 + Math.PI * 2 * i / total;
+            return base + Math.PI * 2 * i / total;
         }
 
         private int at(double angle) {
-            return Math.floorMod((int) Math.round((angle - home.id * 2.3) / (Math.PI * 2) * total), total);
+            return Math.floorMod((int) Math.round((angle - base) / (Math.PI * 2) * total), total);
         }
 
         /** The middle of the gate, which is where the ring begins. */
         double gate() {
-            return home.id * 2.3;
+            return base;
         }
 
         /** Whether the leaves of the gate are shut. */
@@ -147,7 +173,7 @@ final class Walls {
                 rings.remove(s);
                 continue;
             }
-            Ring w = rings.computeIfAbsent(s, Ring::new);
+            Ring w = rings.computeIfAbsent(s, k -> new Ring(k, map));
             w.look -= seconds;
             // Feet wear a way through in time, but not in the middle of a storm.
             if (w.built != s.palisade || w.look <= 0f && s.alarm <= 0f) {
@@ -171,7 +197,9 @@ final class Walls {
             }
             for (Iterator<Ladder> i = w.ladders.iterator(); i.hasNext(); ) {
                 Ladder l = i.next();
-                l.seen = w.quiet < 6f ? Math.min(1f, l.seen + seconds * 4f) : l.seen - seconds * 0.5f;
+                boolean leans = w.state[w.at(l.angle)] == WHOLE;
+                // With nothing left to lean on it goes down.
+                l.seen = !leans ? l.seen - seconds * 1.5f : w.quiet < 6f ? Math.min(1f, l.seen + seconds * 4f) : l.seen - seconds * 0.5f;
                 if (l.seen <= 0f) {
                     i.remove();
                 }

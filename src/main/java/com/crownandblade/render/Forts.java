@@ -398,7 +398,7 @@ public final class Forts {
     }
 
     /** A lord's shield hung flat, its face toward (nx, nz). */
-    private static void shield(Carpentry c, float x, float y, float z, float nx, float nz, float s, Faction owner) {
+    static void shield(Carpentry c, float x, float y, float z, float nx, float nz, float s, Faction owner) {
         float[] paint = Carpentry.dye(Encampments.rgb(owner), 1f), pale = Carpentry.dye(0xE0D8C0, 1f);
         float[][] edge = {{-0.8f, 1f}, {0.8f, 1f}, {0.84f, 0.1f}, {0.55f, -0.6f}, {0f, -1.15f}, {-0.55f, -0.6f}, {-0.84f, 0.1f}};
         for (int layer = 0; layer < 2; layer++) {

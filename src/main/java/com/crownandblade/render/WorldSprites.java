@@ -1434,7 +1434,17 @@ public final class WorldSprites {
 
     private void palisade(BattleMap map, Settlement s) {
         Walls.Ring w = walls.of(s);
+        if (bulwarks != null) {
+            bulwarks.show(s, w, halted ? 0f : frameTime * Math.min(2f, pace));
+        }
         if (w == null) {
+            return;
+        }
+        if (w.ram != null && (w.ram.rolled - w.ram.heard > 1.1f || w.ram.rolled < w.ram.heard)) {
+            w.ram.heard = w.ram.rolled;
+            hear(Sfx.Cue.ROLL, w.ram.x, w.ram.z, 1f);
+        }
+        if (bulwarks != null) {
             return;
         }
         for (int i = 0; i < w.state.length; i++) {
@@ -1460,10 +1470,6 @@ public final class WorldSprites {
         }
         if (w.ram != null) {
             Walls.Ram m = w.ram;
-            if (m.rolled - m.heard > 1.1f || m.rolled < m.heard) {
-                m.heard = m.rolled;
-                hear(Sfx.Cue.ROLL, m.x, m.z, 1f);
-            }
             batch.add(sprites.ram(m.dir, m.striking ? m.swing : -1f, m.rolled / 0.66f), m.x, map.elevationAt(m.x, m.z), m.z,
                     1.15f, 1f, 1f, 1f, Math.max(0f, m.seen), LIFT_FIGURE);
         }
@@ -2761,6 +2767,12 @@ public final class WorldSprites {
                 batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
             }
         }
+    }
+
+    private Bulwarks bulwarks;
+
+    public void setBulwarks(Bulwarks all) {
+        bulwarks = all;
     }
 
     private Squares squares;
