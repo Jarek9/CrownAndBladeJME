@@ -18,7 +18,7 @@ final class Carpentry {
     /** What a piece is; as the shader knows it. */
     static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5;
     /** What lies on the water. */
-    static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3;
+    static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
     private float[] pos = new float[4096], nor = new float[4096], tex = new float[6000], col = new float[6000];
     private int n;
@@ -155,6 +155,11 @@ final class Carpentry {
 
     /** A field stone, sunk a little in the ground. */
     void stone(float x, float y, float z, float wide, float high, float own, float[] rgb) {
+        stone(x, y, z, wide, high, own, rgb, 0f);
+    }
+
+    /** @param soaked 1 for one that stands in the water, dark and slimy about its foot */
+    void stone(float x, float y, float z, float wide, float high, float own, float[] rgb, float soaked) {
         int round = 7, up = 3;
         for (int j = 0; j < up; j++) {
             for (int e = 0; e < round; e++) {
@@ -166,7 +171,7 @@ final class Carpentry {
                     float cb = (float) Math.cos(b), sb = (float) Math.sin(b), ca = (float) Math.cos(a), sa = (float) Math.sin(a);
                     float nx = ca * cb, ny = sb * wide / high, nz = sa * cb, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                     corner(x + ca * cb * wide * lump, y - high * 0.25f + sb * high * lump, z + sa * cb * wide * 0.85f * lump, nx / l, ny / l, nz / l, 0f, 0f,
-                            STONE + own, sb * high, rgb, 0f);
+                            STONE + own, sb * high, rgb, soaked);
                 }
             }
         }

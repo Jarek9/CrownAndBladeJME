@@ -47,6 +47,34 @@ void main() {
     } else if (kind < 2.5) {
         // The shadow of the deck: soft at its edges, bars of light through the gaps close by.
         a = (1.0 - smoothstep(0.80, 1.18, abs(p.x))) * (1.0 - smoothstep(0.0, 1.0, p.y));
+    } else if (kind > 3.5 && kind < 4.5) {
+        // White water: torn streaks racing down, standing waves that stay where they are.
+        float o = grain.w, run = p.y - m_Time * 2.6;
+        float torn = cnoise(vec2(o * 3.1, run * 0.75)) * 0.55 + cnoise(vec2(o * 7.7 + 3.0, run * 1.9)) * 0.30 + cnoise(vec2(o * 15.0, run * 4.1)) * 0.15;
+        float stand = cnoise(vec2(o * 1.3 + 0.2 * sin(m_Time * 1.3), p.y * 1.55));
+        float f = look.a;
+        a = smoothstep(0.86 - 0.62 * f, 1.02 - 0.44 * f, torn * 0.72 + stand * 0.42) * (0.55 + 0.45 * f);
+        a *= 1.0 - smoothstep(0.80, 1.0, abs(p.x) + 0.18 * torn);
+        rgb = mix(vec3(0.30, 0.46, 0.52), rgb, smoothstep(0.38, 0.66, torn));
+        a /= max(f, 0.02);
+        a = min(a, 1.0 / max(f, 0.02));
+    } else if (kind > 4.5 && kind < 5.5) {
+        // Falling: a curtain in long threads, thin enough here and there to see the rock.
+        float o = grain.w, run = p.y * 0.8 - m_Time * 3.4;
+        float thread = cnoise(vec2(o * 6.5, run * 0.55)) * 0.6 + cnoise(vec2(o * 14.0 + 5.0, run * 1.4)) * 0.4;
+        a = (0.32 + 0.68 * smoothstep(0.36, 0.62, thread)) * (1.0 - smoothstep(0.86, 1.0, abs(p.x) + 0.12 * thread));
+        rgb = mix(vec3(0.22, 0.38, 0.45), rgb * 1.08, smoothstep(0.36, 0.68, thread));
+        a = min(a * 1.15 / max(look.a, 0.4), 1.0 / max(look.a, 0.02));
+    } else if (kind > 5.5 && kind < 6.5) {
+        // Boiling up at the foot, going out in rings that break.
+        float r = length(vec2(p.x, p.y * 0.5 + 0.35)), turn = own * 40.0;
+        float boil = cnoise(vec2(p.x * 3.2 + turn, p.y * 3.4 - m_Time * 1.5)) * 0.6 + cnoise(vec2(p.x * 7.0 - m_Time * 0.6, p.y * 7.5 - m_Time * 2.2)) * 0.4;
+        a = smoothstep(0.30, 0.58, boil + 0.35 * (1.0 - r)) * (1.0 - smoothstep(0.55, 1.05, r));
+    } else if (kind > 6.5) {
+        // Spray, hanging and thinning as it rises.
+        float r = length(p), up = m_Time * 0.55;
+        float puff = cnoise(vec2(p.x * 1.7 + own * 60.0, p.y * 1.7 - up)) * 0.65 + cnoise(vec2(p.x * 3.9 + own * 30.0, p.y * 3.9 - up * 1.7)) * 0.35;
+        a = smoothstep(0.30, 0.72, puff + 0.10) * (1.0 - smoothstep(0.25, 1.0, r)) * (0.75 - 0.35 * p.y);
     } else {
         // Weed caught on the pile, streaming.
         float sway = 0.32 * p.y * sin(m_Time * 1.6 + own * 40.0 - p.y * 4.0);
@@ -54,7 +82,8 @@ void main() {
         a = (1.0 - smoothstep(0.16, 0.34, strand)) * (1.0 - smoothstep(0.55, 1.0, p.y + 0.35 * cnoise(vec2(p.x * 7.0, own * 9.0)))) * (1.0 - smoothstep(0.7, 1.0, abs(p.x)));
     }
     // Under ice nothing stirs.
-    a *= look.a * (kind > 1.5 && kind < 2.5 ? 1.0 : 1.0 - smoothstep(0.35, 0.8, m_Snow));
+    // But a fall freezes last, and never quite.
+    a *= look.a * (kind > 1.5 && kind < 2.5 ? 1.0 : 1.0 - (kind > 3.5 ? 0.45 : 1.0) * smoothstep(0.35, 0.8, m_Snow));
     if (a < 0.01) {
         discard;
     }
@@ -134,6 +163,13 @@ void main() {
         rgb *= 0.72 + 0.56 * cfbm(worldPos.xz * 3.7 + worldPos.y * 2.9 + own * 30.0);
         rgb *= 1.0 - 0.35 * speck(abs(cnoise(worldPos.zy * 5.0 + own * 50.0) - 0.5), 0.035);
         mossy = 0.75;
+        if (worn > 0.25) {
+            // In the stream: wet as high as it splashes, green where it always is.
+            float line = over + (cnoise(worldPos.xz * 9.0 + own * 9.0) - 0.5) * 0.10;
+            rgb *= mix(0.45, 1.0, smoothstep(0.02, 0.22, line));
+            rgb = mix(rgb, vec3(0.060, 0.085, 0.035), 0.55 * (1.0 - smoothstep(0.0, 0.10, line)) * worn);
+            mossy = 0.30 + 0.45 * smoothstep(0.15, 0.30, over);
+        }
     }
     // Moss on what lies still and damp, thicker on top.
     float moss = smoothstep(0.52, 0.72, cnoise(worldPos.xz * 2.7 + own * 5.0) * 0.6 + cnoise(worldPos.xz * 9.0 + worldPos.y * 7.0) * 0.4 + 0.18 * n.y - 0.32 * (1.0 - mossy));

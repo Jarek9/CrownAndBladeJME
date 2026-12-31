@@ -105,15 +105,12 @@ public final class BridgeMesh {
         this.map = map;
         timber = material(assets, false);
         water = material(assets, true);
-        built = new Geometry("timber", new Carpentry().mesh());
-        built.setMaterial(timber);
-        rising = new Geometry("timber-rising", new Carpentry().mesh());
-        rising.setMaterial(timber);
+        built = unpicked("timber", timber);
+        rising = unpicked("timber-rising", timber);
         node.attachChild(rising);
-        shade = new Geometry("bridge-shadows", new Carpentry().mesh());
-        afloat = new Geometry("bridge-foam", new Carpentry().mesh());
+        shade = unpicked("bridge-shadows", water);
+        afloat = unpicked("bridge-foam", water);
         for (Geometry g : new Geometry[]{shade, afloat}) {
-            g.setMaterial(water);
             g.setQueueBucket(RenderQueue.Bucket.Transparent);
         }
         node.attachChild(built);
@@ -121,7 +118,25 @@ public final class BridgeMesh {
         node.attachChild(afloat);
     }
 
+    /** A geometry the mouse goes through: nothing here is clicked on, and the interface asks every triangle of a scene otherwise. */
+    static Geometry unpicked(String name, Material material) {
+        Geometry g = new Geometry(name, new Carpentry().mesh()) {
+            @Override
+            public int collideWith(com.jme3.collision.Collidable other, com.jme3.collision.CollisionResults results) {
+                return 0;
+            }
+        };
+        g.setMaterial(material);
+        return g;
+    }
+
     private Material material(AssetManager assets, boolean floating) {
+        Material m = timber(assets, floating);
+        all.add(m);
+        return m;
+    }
+
+    static Material timber(AssetManager assets, boolean floating) {
         Material m = new Material(assets, "MatDefs/Timber.j3md");
         m.setVector3("Sun", new Vector3f((float) View.SUN.x, (float) View.SUN.y, (float) View.SUN.z));
         if (floating) {
@@ -129,7 +144,6 @@ public final class BridgeMesh {
             m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
             m.getAdditionalRenderState().setDepthWrite(false);
         }
-        all.add(m);
         return m;
     }
 
@@ -157,24 +171,32 @@ public final class BridgeMesh {
     /** The same light, snow, cloud and mist as the sprites have. */
     public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet, float blaze) {
         for (Material m : all) {
-            m.setFloat("Time", time % 1000f);
-            m.setColor("Tint", tint);
-            m.setFloat("Clouds", clouds);
-            m.setFloat("Mist", mist);
-            m.setVector2("Air", air.air());
-            m.setFloat("Snow", snow);
-            m.setFloat("Wet", wet);
-            m.setFloat("Blaze", blaze);
+            light(m, time, tint, clouds, mist, air, snow, wet, blaze);
         }
+    }
+
+    static void light(Material m, float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet, float blaze) {
+        m.setFloat("Time", time % 1000f);
+        m.setColor("Tint", tint);
+        m.setFloat("Clouds", clouds);
+        m.setFloat("Mist", mist);
+        m.setVector2("Air", air.air());
+        m.setFloat("Snow", snow);
+        m.setFloat("Wet", wet);
+        m.setFloat("Blaze", blaze);
     }
 
     public void fires(Vector4f[] fires, int count) {
         for (Material m : all) {
-            if (count > 0) {
-                m.setParam("Fires", com.jme3.shader.VarType.Vector4Array, fires);
-            }
-            m.setInt("FireCount", count);
+            fires(m, fires, count);
         }
+    }
+
+    static void fires(Material m, Vector4f[] fires, int count) {
+        if (count > 0) {
+            m.setParam("Fires", com.jme3.shader.VarType.Vector4Array, fires);
+        }
+        m.setInt("FireCount", count);
     }
 
     // ---------------------------------------------------------- what stands
@@ -441,8 +463,9 @@ public final class BridgeMesh {
         bridge(c, null, site, site.length > 5 ? site[5] : map.deckHeight(site), 1f, 0);
         Material m = material(assets, false);
         m.setFloat("Burn", 0.02f);
-        Geometry g = new Geometry("burnt-bridge", c.mesh());
-        g.setMaterial(m);
+        Geometry g = unpicked("burnt-bridge", m);
+        g.setMesh(c.mesh());
+        g.updateModelBound();
         node.attachChild(g);
         pyres.add(new Pyre(site, g));
         stamp = -1;

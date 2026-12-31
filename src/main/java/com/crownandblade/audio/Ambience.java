@@ -35,6 +35,8 @@ public final class Ambience {
         HIVES,
         /** Lute, pipe and tabor at a harvest home. */
         FEAST,
+        /** White water, and a fall. */
+        RAPIDS,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -183,6 +185,14 @@ public final class Ambience {
         panTargets[Bed.HIVES.ordinal()] = pan;
     }
 
+    private float rapids;
+
+    /** How near white water is, 0..1, a fall nearer than a riffle, and which side it is on. */
+    public void setRapids(float value, float pan) {
+        rapids = clamp(value);
+        panTargets[Bed.RAPIDS.ordinal()] = pan;
+    }
+
     /** How near the players of a village feast are, 0..1, and which side they are on. */
     public void setFeast(float value, float pan) {
         feast = clamp(value);
@@ -234,6 +244,7 @@ public final class Ambience {
         targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
         targets[Bed.CAMP.ordinal()] = camp * 0.14f;
         targets[Bed.BLAZE.ordinal()] = blaze * (0.06f + 0.11f * closeness);
+        targets[Bed.RAPIDS.ordinal()] = rapids * (0.012f + 0.085f * closeness) * (season == GameClock.Season.WINTER ? 0.6f : 1f);
         targets[Bed.HIVES.ordinal()] = season == GameClock.Season.WINTER ? 0f : hives * closeness * 0.045f * (season == GameClock.Season.AUTUMN ? 0.4f : 1f);
         targets[Bed.FEAST.ordinal()] = feast * (0.05f + 0.17f * closeness) * (1f - 0.7f * battle);
         targets[Bed.CORN.ordinal()] = corn * closeness * 0.095f * (0.15f + 0.95f * windHere) * (rain ? 0.6f : 1f);
@@ -288,7 +299,7 @@ public final class Ambience {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
             for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP,
-                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE, Bed.HIVES, Bed.FEAST}) {
+                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE, Bed.HIVES, Bed.FEAST, Bed.RAPIDS}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -515,6 +526,8 @@ public final class Ambience {
                 return hives();
             case FEAST:
                 return feastTune();
+            case RAPIDS:
+                return whiteWater();
             case MARCH_MUD:
                 return marchMud();
             case MARCH_STONE:
@@ -1078,6 +1091,36 @@ public final class Ambience {
         Synth.mix(out, bubbles, 0, 1.0);
         Synth.lowPass(out, 4000);
         Synth.fadeEnds(out, 0.15);
+        Synth.normalize(out, 0.6f);
+        return out;
+    }
+
+    /**
+     * White water: a broad steady roar with a low thudding in it where it
+     * strikes the pool, never two moments alike, and splashes over the top.
+     */
+    private static float[] whiteWater() {
+        Random r = new Random(197);
+        double len = 11.0, w = 2 * Math.PI / len;
+        float[] out = Synth.buffer(len), low = Synth.buffer(len), high = Synth.buffer(len);
+        Synth.tone(out, 0, len, 1, 0.8, Synth.Wave.NOISE, 0.001, 200);
+        Synth.bandPass(out, 620, 0.30);
+        Synth.tone(low, 0, len, 1, 1.0, Synth.Wave.NOISE, 0.001, 200);
+        Synth.lowPass(low, 190);
+        Synth.tone(high, 0, len, 1, 0.5, Synth.Wave.NOISE, 0.001, 200);
+        Synth.bandPass(high, 2700, 0.5);
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double surge = 0.80 + 0.12 * Math.sin(w * 7 * t + 0.6) + 0.08 * Math.sin(w * 17 * t + 2.1);
+            double thud = 0.55 + 0.30 * Math.sin(w * 23 * t + 1.3) * Math.sin(w * 5 * t) + 0.15 * Math.sin(w * 41 * t);
+            out[i] = (float) (out[i] * surge + low[i] * 2.4 * thud + high[i] * 0.55 * surge);
+        }
+        for (int i = 0; i < 260; i++) {
+            double at = r.nextDouble() * (len - 0.12), f = 300 + r.nextDouble() * 700;
+            Synth.sweep(out, at, 0.03 + r.nextDouble() * 0.05, f, f * (1.3 + r.nextDouble() * 0.5), 0.03 + r.nextDouble() * 0.06, Synth.Wave.SINE);
+        }
+        Synth.lowPass(out, 5200);
+        Synth.fadeEnds(out, 0.2);
         Synth.normalize(out, 0.6f);
         return out;
     }

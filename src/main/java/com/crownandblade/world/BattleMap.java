@@ -865,6 +865,17 @@ public final class BattleMap implements java.io.Serializable {
         return rivers.get(i).name;
     }
 
+    /** The rivers from spring to mouth, each {xs, zs}; not to be written to. */
+    public List<float[][]> courses() {
+        List<float[][]> out = new java.util.ArrayList<>();
+        if (rivers != null) {
+            for (Rivers.River r : rivers) {
+                out.add(new float[][]{r.xs, r.zs});
+            }
+        }
+        return out;
+    }
+
     /** Where the fords of a river are, as {x, z} pairs. */
     public List<float[]> fords(int i) {
         return rivers.get(i).fords;

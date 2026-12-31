@@ -993,6 +993,8 @@ public class BattleState extends BaseAppState {
         bridgeMesh = new com.crownandblade.render.BridgeMesh(app.getAssetManager(), map);
         worldNode.attachChild(bridgeMesh.node());
         worldSprites.setTimberwork(bridgeMesh);
+        streams = new com.crownandblade.render.Streams(app.getAssetManager(), map);
+        worldNode.attachChild(streams.node());
         oldAir = new com.crownandblade.render.OldAir(app.getAssetManager(), map);
         worldNode.attachChild(oldAir.node());
         smallLife = new com.crownandblade.render.SmallLife(app.getAssetManager(), map);
@@ -3660,6 +3662,7 @@ public class BattleState extends BaseAppState {
 
     /** The bridges' mesh, rebuilt when the villagers have built one more. */
     private com.crownandblade.render.BridgeMesh bridgeMesh;
+    private com.crownandblade.render.Streams streams;
     private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
 
@@ -4149,6 +4152,18 @@ public class BattleState extends BaseAppState {
         bridgeMesh.update(getApplication().getAssetManager(), tpf, settlements, daylight.sun(overcast));
         bridgeMesh.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         bridgeMesh.fires(worldSprites.fires(), worldSprites.firesLit());
+        streams.update();
+        streams.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        streams.fires(worldSprites.fires(), worldSprites.firesLit());
+        float roar = 0f, roarPan = 0f;
+        for (float[] at : streams.loud()) {
+            float near = earshot(at[0], at[1]) * at[2];
+            if (near > roar) {
+                roar = near;
+                roarPan = panOf(at[0], at[1]);
+            }
+        }
+        ambience.setRapids(roar, roarPan);
         for (float[] f : bridgeMesh.drainFalls()) {
             // What is left of the deck goes into the river.
             Sfx.play(Sfx.Cue.COLLAPSE, ear.near(f[0], f[1]) * 0.8f, ear.pan(f[0], f[1]));
