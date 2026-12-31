@@ -22,6 +22,8 @@ final class Camps {
 
     /** What a thing in a camp is. */
     static final int PAVILION = 0, TENT = 1, SHELTER = 2, ARMS = 3, STORES = 4;
+    /** What Encampments builds of solid wood: spears on a rack, chests and sacks, a table, firewood. */
+    static final int RACK = 5, CHESTS = 6, TABLE = 7, WOOD = 8;
 
     /** Seconds one tent takes to go up or come down, and between one and the next. */
     private static final float RAISE = 1.7f, STRIKE = 0.9f, NEXT = 0.55f, NEXT_DOWN = 0.22f;
@@ -55,6 +57,8 @@ final class Camps {
         final List<Thing> things = new ArrayList<>();
         /** How poor a spot will do while looking for room: 0 .. 2. */
         private int rough;
+        /** How far from the fire the men sit. */
+        float ring;
         /** The band has marched. */
         boolean struck;
         /** Seconds since the last of it was packed. */
@@ -167,6 +171,7 @@ final class Camps {
         // Away from the viewer is -x -z.
         double back = Math.PI * 1.25;
         // Level open ground first; if that will not do, a slope or among trees.
+        c.ring = ring;
         for (int n = 0; n < 39 && tents > 0; n++) {
             int k = n % 13;
             c.rough = n / 13;
@@ -192,6 +197,17 @@ final class Camps {
                 break;
             }
         }
+        // The rest of the gear, wherever there is still room for it among the tents.
+        int[] gear = outlaws ? new int[]{CHESTS, WOOD} : men < 8 ? new int[]{WOOD, RACK} : men < 20 ? new int[]{RACK, CHESTS, WOOD, TABLE} : new int[]{RACK, CHESTS, WOOD, TABLE, RACK, CHESTS, RACK};
+        for (int g = 0; g < gear.length; g++) {
+            for (int n = 0; n < 20; n++) {
+                int side = (n + 1) / 2 * (n % 2 == 0 ? 1 : -1);
+                double a = back + (g % 2 == 0 ? 1 : -1) * (0.45 + 0.28 * g) + side * 0.24;
+                if (add(c, gear[g], a, ring + (gear[g] == TABLE ? 1.9f : 1.5f) + 1.5f * (n % 3), 1.1f, settlements, map)) {
+                    break;
+                }
+            }
+        }
         int k = 0;
         for (Thing t : c.things) {
             t.wait = 0.6f + NEXT * k++;
@@ -210,7 +226,12 @@ final class Camps {
             }
         }
         for (Thing t : c.things) {
-            if (Math.hypot(t.x - x, t.z - z) < (kind <= SHELTER && t.kind <= SHELTER ? 3.6 : 2.4)) {
+            if (Math.hypot(t.x - x, t.z - z) < (kind <= SHELTER && t.kind <= SHELTER ? 3.6 : kind == TABLE || t.kind == STORES && kind > STORES ? 3.2 : 2.4)) {
+                return false;
+            }
+            // Nothing in front of a tent's door, which is toward the fire.
+            double way = Math.atan2(t.z - c.z, t.x - c.x) - a;
+            if (kind > STORES && t.kind <= SHELTER && Math.abs(Math.IEEEremainder(way, Math.PI * 2)) < 1.7 / r && Math.hypot(t.x - c.x, t.z - c.z) > r) {
                 return false;
             }
         }

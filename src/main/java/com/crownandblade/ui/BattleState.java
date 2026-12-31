@@ -1014,6 +1014,9 @@ public class BattleState extends BaseAppState {
         rocks = new com.crownandblade.render.Rocks(app.getAssetManager(), map);
         worldNode.attachChild(rocks.node());
         worldSprites.setRocky(true);
+        encampments = new com.crownandblade.render.Encampments(app.getAssetManager(), map);
+        worldNode.attachChild(encampments.node());
+        worldSprites.setEncampments(encampments);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3697,6 +3700,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Mines mines;
     private com.crownandblade.render.Homesteads homesteads;
     private com.crownandblade.render.Rocks rocks;
+    private com.crownandblade.render.Encampments encampments;
     private com.crownandblade.render.Waysides waysides;
     private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
@@ -4206,6 +4210,8 @@ public class BattleState extends BaseAppState {
         mines.fires(worldSprites.fires(), worldSprites.firesLit());
         rocks.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         rocks.fires(worldSprites.fires(), worldSprites.firesLit());
+        encampments.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        encampments.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
         homesteads.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         homesteads.fires(worldSprites.fires(), worldSprites.firesLit());

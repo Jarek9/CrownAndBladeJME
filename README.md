@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update207** (2026-12-31)
+Ostatnia aktualizacja: **update208** (2026-12-31)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Obóz wojskowy z bliska (update208)**
+
+- **Zaostrzone paliki** (`render/Encampments.java`) otaczają obóz oddziału od 8 ludzi. Są wbijane odcinek po odcinku, z odgłosem młota, a przy wymarszu szybko wyciągane. Omijają wodę, domy, pola, drogi i głazy.
+- **Wejście** jest od strony widza, między dwoma proporcami w barwie lorda. Proporce obracają się z wiatrem i opadają, gdy nie wieje.
+- **Sprzęt** (`Camps.RACK`, `CHESTS`, `TABLE`, `WOOD`): stojak z włóczniami i tarczami w barwie lorda, skrzynie z beczkami i workami, stół z ławami, drewno z pieńkiem i siekierą. Im większy oddział, tym więcej rzeczy. Nic nie stoi przed wejściem do namiotu.
+- **Banici** mają tylko skrzynie i drewno, a palików mało i rzadko, bez proporców.
+- To tylko obraz: paliki nikogo nie zatrzymują i nie dają premii w obronie. Nic nie jest zapisywane. Bez ponownego przeliczania sprite'ów.
 
 **Skały z bliska (update207)**
 
@@ -1340,7 +1348,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update204 | Kopalnie z bliska: skały i wejście w 3D, wózek na szynach, szyb z kołowrotem, dymarka z miechem; większe wiatraki i szałasy. |
 | update205 | Proporcje i cienie: większe mielerze, cmentarze, drogowskazy, płoty i pomosty, miękkie cienie pod nimi. |
 | update206 | Obejścia chat: ogródki z warzywami zależne od pory roku, drewutnie, kurniki, beczki na deszczówkę, domownik przy pracy. |
-| **update207** | Skały z bliska: głazy w 3D, rumowiska pod stromymi zboczami, kopczyki kamieni na szczytach i przy drogach. |
+| update207 | Skały z bliska: głazy w 3D, rumowiska pod stromymi zboczami, kopczyki kamieni na szczytach i przy drogach. |
+| **update208** | Obóz z bliska: zaostrzone paliki, proporce przy wejściu, stojaki z włóczniami i tarczami, skrzynie, stół, drewno. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1452,7 +1461,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Obóz wojskowy z bliska**: zaostrzone paliki wokół obozu, stojaki na włócznie i tarcze, skrzynie i beczki z zapasami.
+1. **Wybrzeże z bliska**: drewno wyrzucone przez morze, wraki łodzi, skały w płytkiej wodzie z pianą wokół, wodorosty i muszle na piasku.
 
 ---
 

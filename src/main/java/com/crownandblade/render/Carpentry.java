@@ -134,6 +134,24 @@ final class Carpentry {
         }
     }
 
+    /** A painted or smooth face between four corners, each {x, y, z, u, v}. */
+    void board(float[][] q, float nx, float ny, float nz, float own, float[] rgb) {
+        for (int k : FAN) {
+            corner(q[k][0], q[k][1], q[k][2], nx, ny, nz, q[k][3], q[k][4], CAP + own, 9f, rgb, 0f);
+        }
+    }
+
+    /** Lays what was turned upright since there were so many corners on its side, its top toward (out, up) in x and y, and moves it so far that way. */
+    void tip(int since, float x, float y, float z, float out, float up, float by) {
+        for (int i = since; i < n; i++) {
+            float dx = pos[i * 3] - x, dy = pos[i * 3 + 1] - y, mx = nor[i * 3], my = nor[i * 3 + 1];
+            pos[i * 3] = x + dy * out - dx * up + out * by;
+            pos[i * 3 + 1] = y + dy * up + dx * out + up * by;
+            nor[i * 3] = my * out - mx * up;
+            nor[i * 3 + 1] = my * up + mx * out;
+        }
+    }
+
     /** Makes coals of everything built since there were so many corners. */
     void kindle(int since, float what, float bright) {
         for (int i = since; i < n; i++) {

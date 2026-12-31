@@ -1638,10 +1638,23 @@ public final class WorldSprites {
         return camps.drainWork();
     }
 
+    private Encampments encampments;
+
+    public void setEncampments(Encampments all) {
+        encampments = all;
+    }
+
     private void camps(BattleMap map, Settlements settlements, List<Warband> bands, float realTime) {
         camps.update(bands, settlements, map, halted ? 0f : frameTime * pace, snowLies, snowFalls);
         if (!halted) {
             revel.update(frameTime * Math.min(2f, pace), gameSeconds / 8f, Math.max(rain, snowFalls), map);
+        }
+        if (encampments != null) {
+            encampments.update(camps.all(), settlements, air, halted ? 0f : frameTime * pace);
+            for (float[] k : encampments.knocks) {
+                hear(Sfx.Cue.HAMMER, k[0], k[1], 0.7f);
+            }
+            encampments.knocks.clear();
         }
         for (Camps.Camp c : camps.all()) {
             if (!seen(c.x, c.z, 14f)) {
@@ -1658,7 +1671,7 @@ public final class WorldSprites {
                 }
             }
             for (Camps.Thing t : c.things) {
-                if (t.up <= 0f) {
+                if (t.up <= 0f || t.kind > Camps.STORES) {
                     continue;
                 }
                 float ty = map.elevationAt(t.x, t.z);
