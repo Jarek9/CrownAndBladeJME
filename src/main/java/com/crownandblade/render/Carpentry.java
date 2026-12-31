@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -175,6 +175,70 @@ final class Carpentry {
                 }
             }
         }
+    }
+
+    /** A long low heap, bare earth or grown over: {@code (ux, uz)} is the way it lies. */
+    void mound(float x, float y, float z, float ux, float uz, float len, float wide, float high, float own, float[] turf, float[] soil, float green) {
+        float[] rgb = {soil[0] + (turf[0] - soil[0]) * green, soil[1] + (turf[1] - soil[1]) * green, soil[2] + (turf[2] - soil[2]) * green};
+        int round = 12, up = 3;
+        for (int j = 0; j < up; j++) {
+            for (int e = 0; e < round; e++) {
+                for (int c : FAN) {
+                    int jj = c == 0 || c == 1 ? j : j + 1, ee = c == 1 || c == 2 ? e + 1 : e;
+                    double a = (ee % round) * Math.PI * 2 / round, b = jj * Math.PI / 2 / up;
+                    float lump = 1f + (0.10f - 0.06f * green) * (float) Math.sin((ee % round) * 2.9 + jj * 2.1 + own * 50);
+                    float cb = (float) Math.cos(b) * lump, sb = (float) Math.sin(b), p = (float) Math.cos(a) * cb, q = (float) Math.sin(a) * cb;
+                    float nx = p / len, ny = sb / high, nz = q / wide, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    corner(x + ux * p * len - uz * q * wide, y - 0.03f + sb * high, z + uz * p * len + ux * q * wide, (ux * nx - uz * nz) / l, ny / l, (uz * nx + ux * nz) / l, p, q,
+                            SOIL + own, sb * high, rgb, green);
+                }
+            }
+        }
+    }
+
+    /**
+     * A flat piece standing up: a headstone, or one timber of a cross.
+     *
+     * @param lean    how far its top hangs back for each unit of height
+     * @param rounded whether the top is a half circle
+     * @param upright whether the grain runs up it, or across
+     * @param from    how high over the ground it begins
+     */
+    void slab(float x, float y, float z, float ax, float az, float wide, float high, float thick, float lean, boolean rounded, boolean upright, float what,
+              float[] rgb, float worn, float from) {
+        int arc = rounded ? 7 : 2;
+        float[][] edge = new float[arc + 2][];
+        edge[0] = new float[]{-wide, from};
+        for (int k = 0; k < arc; k++) {
+            double t = Math.PI * (1 - k / (arc - 1.0));
+            edge[k + 1] = rounded ? new float[]{(float) Math.cos(t) * wide, high - wide * 0.8f + (float) Math.sin(t) * wide * 0.8f} : new float[]{k == 0 ? -wide : wide, high};
+        }
+        edge[arc + 1] = new float[]{wide, from};
+        // Its back is the way it leans.
+        float bx = -az, bz = ax, mid = (from + high) / 2f;
+        for (int face = -1; face <= 1; face += 2) {
+            for (int k = 1; k + 1 < edge.length; k++) {
+                float[][] t = {edge[0], edge[k], edge[k + 1]};
+                for (float[] p : t) {
+                    upright(x, y, z, ax, az, bx, bz, p, thick * face, lean, bx * face, 0f, bz * face, wide, mid, upright, what, rgb, worn);
+                }
+            }
+        }
+        for (int k = 0; k + 1 < edge.length; k++) {
+            float ex = edge[k + 1][0] - edge[k][0], ey = edge[k + 1][1] - edge[k][1], l = Math.max(1e-4f, (float) Math.hypot(ex, ey));
+            float nx = -ey / l, ny = ex / l;
+            float[][] t = {edge[k], edge[k + 1], edge[k + 1], edge[k], edge[k + 1], edge[k]};
+            float[] side = {-1, -1, 1, -1, 1, 1};
+            for (int c = 0; c < 6; c++) {
+                upright(x, y, z, ax, az, bx, bz, t[c], thick * side[c], lean, ax * nx, ny, az * nx, wide, mid, upright, what, rgb, worn);
+            }
+        }
+    }
+
+    private void upright(float x, float y, float z, float ax, float az, float bx, float bz, float[] p, float back, float lean, float nx, float ny, float nz,
+                         float wide, float mid, boolean grainUp, float what, float[] rgb, float worn) {
+        float o = back + lean * p[1];
+        corner(x + ax * p[0] + bx * o, y + p[1], z + az * p[0] + bz * o, nx, ny, nz, grainUp ? p[1] - mid : p[0], grainUp ? p[0] / wide * 0.7f : (p[1] - mid) / 0.09f * 0.7f, what, p[1], rgb, worn);
     }
 
     /** Never without a corner: the mouse is picked against everything in the scene, and an empty mesh makes that throw. */

@@ -432,6 +432,27 @@ public final class Settlement implements java.io.Serializable {
     }
     public int boats;
 
+    /** The churchyard: {x, z, the way its rows run}, the gate on the village's side; null for none. */
+    public float[] yardAt;
+    boolean yardTried, yardCleared;
+    /** The days on which the village has buried somebody, the last of them last; null in old saves and before the first. */
+    public List<Double> burials;
+
+    /** Graves a churchyard has room for; after that the oldest are used again. */
+    public static final int PLOTS = 24;
+
+    /** One of the village's own has died. */
+    void bury(double day) {
+        if (burials == null) {
+            burials = new ArrayList<>();
+        }
+        burials.add(day);
+        // How many there have been is counted from the end: what no longer shows is forgotten in whole rounds.
+        if (burials.size() > PLOTS * 3) {
+            burials.subList(0, PLOTS).clear();
+        }
+    }
+
     /** Villagers who died since the last collection, for the corpse list. */
     public final List<Villager> fallen = new ArrayList<>();
 

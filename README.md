@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update197** (2026-12-31)
+Ostatnia aktualizacja: **update198** (2026-12-31)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Cmentarze z bliska (update198)**
+
+- **Cmentarz** przy każdej osadzie (`Settlements.layYard`, `render/Churchyards.java`): pleciony płot, brama z daszkiem od strony wsi, wysoki krzyż i groby: drewniane krzyże, nagrobki z kamienia, stare i pochylone.
+- **Grobów przybywa** po śmierci mieszkańców (`Settlement.burials`, zapisywane). Świeży grób to goła ziemia, która zarasta trawą przez 30 dni. Miejsc jest 24, potem najstarsze są używane ponownie.
+- **Pogrzeb** (`render/Mourners.java`), ok. 50 sekund: dwóch niesie mary, za nimi idą żałobnicy, bije dzwon, zmarłego składają do grobu i wszyscy wracają. Kilku zmarłych naraz ma jeden pogrzeb. Odbywa się tylko wtedy, gdy cmentarz widać i nie ma alarmu.
+- **Odwiedzający** przychodzą i klękają przy grobach. Po zmroku płoną lampki, jesienią prawie na każdym grobie, który ją ma.
+- To tylko obraz: na ludność i gospodarkę nie ma wpływu. Pomiar: ok. 6 pochówków na osadę w 200 dni.
+- Bez ponownego przeliczania sprite'ów.
 
 **Rzeki z bliska (update197)**
 
@@ -1225,7 +1234,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update194 | Osady zawsze na płaskowyżach. Dawne miejsca z bliska: pielgrzymi i świece, kruki i nietoperze, mgła i światła w kręgu. Jednorazowe przeliczenie sprite'ów. |
 | update195 | Mosty i groble z bliska: słoje, kora i lina, woda przy palach, widoczna budowa mostu, zwęglone pale po pożarze. |
 | update196 | Budowa z bliska: młyny i groble rosną etapami, cieśle przy robocie, stosy drewna, kozły i wióry. |
-| **update197** | Rzeki z bliska: bystrza, wodospady z mgiełką i szumem, kamienie w nurcie, powalone drzewa. |
+| update197 | Rzeki z bliska: bystrza, wodospady z mgiełką i szumem, kamienie w nurcie, powalone drzewa. |
+| **update198** | Cmentarze przy osadach: groby po zmarłych mieszkańcach, pogrzeby z dzwonem, lampki i odwiedzający. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1337,7 +1347,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Cmentarze z bliska**: cmentarz przy osadzie, w którym przybywa grobów po śmierci mieszkańców, krótki pogrzeb i odwiedzający ze świecami.
+1. **Przystań z bliska**: drewniane pomosty przy osadach rybackich, sieci na żerdziach, beczki i kosze, mewy na palach.
 
 ---
 

@@ -1140,9 +1140,11 @@ public final class Conflict implements java.io.Serializable {
                         v.prey.hunted = false;
                     }
                     corpses.add(v);
+                    s.bury(day);
                 }
             }
             for (Settlement.Villager v : s.fallen) {
+                s.bury(day);
                 // Starved, not slain - but a soul all the same.
                 events.add(new Event(EventKind.DEATH, v.x, v.z, v.faction(), null));
             }

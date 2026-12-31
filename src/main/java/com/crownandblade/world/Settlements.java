@@ -1249,6 +1249,10 @@ public final class Settlements implements java.io.Serializable {
                 s.orchardCleared = true;
                 vegetation.clearAround(s.orchardAt[0], s.orchardAt[1], s.orchardAt[2]);
             }
+            if (s.yardAt != null && !s.yardCleared && vegetation != null) {
+                s.yardCleared = true;
+                vegetation.clearAround(s.yardAt[0], s.yardAt[1], YARD_REACH);
+            }
             s.gratitudeDays = Math.max(0f, s.gratitudeDays - 1f);
             s.repulsedDays = Math.max(0f, s.repulsedDays - 1f);
             if (s.madeToday) {
@@ -2471,6 +2475,62 @@ public final class Settlements implements java.io.Serializable {
             }
             if (s.orchardAt != null) {
                 map.reserve(s.orchardAt[0], s.orchardAt[1], s.orchardAt[2]);
+            }
+        }
+        for (Settlement s : settlements) {
+            if (!s.yardTried) {
+                layYard(s);
+            }
+            if (s.yardAt != null) {
+                map.reserve(s.yardAt[0], s.yardAt[1], YARD_REACH);
+            }
+        }
+    }
+
+    /** From the middle of a churchyard to its corners. */
+    private static final float YARD_REACH = 4.8f;
+
+    /**
+     * Finds the churchyard's place: level ground just outside the village,
+     * clear of houses, fields, roads and the orchard. It is only there to be
+     * seen, and nothing in the village depends on it.
+     */
+    private void layYard(Settlement s) {
+        s.yardTried = true;
+        for (int k = 0; k < 90; k++) {
+            double a = s.id * 1.7 + k * 2.39996;
+            float d = s.radius + 9f + (k / 15) * 3f, cx = s.x + (float) Math.cos(a) * d, cz = s.z + (float) Math.sin(a) * d;
+            boolean clear = !map.landmarks().occupied(cx, cz, YARD_REACH) && !map.reservedAt(cx, cz);
+            for (Settlement o : settlements) {
+                clear &= o.yardAt == null || Math.hypot(o.yardAt[0] - cx, o.yardAt[1] - cz) > 2 * YARD_REACH;
+                clear &= o.orchardAt == null || Math.hypot(o.orchardAt[0] - cx, o.orchardAt[1] - cz) > o.orchardAt[2] + YARD_REACH;
+                clear &= o.mill == null || Math.hypot(o.mill[0] - cx, o.mill[1] - cz) > 8f;
+                for (Settlement.Field f : o.fields) {
+                    clear &= Math.hypot(f.x - cx, f.z - cz) > Math.max(f.halfWidth, f.halfDepth) + YARD_REACH - 0.4f;
+                }
+                for (Settlement.House h : o.houses) {
+                    clear &= Math.hypot(h.x - cx, h.z - cz) > YARD_REACH + 2.6f;
+                }
+            }
+            for (float[] d0 : deposits()) {
+                clear &= Math.hypot(d0[0] - cx, d0[1] - cz) > 9f;
+            }
+            if (!clear) {
+                continue;
+            }
+            float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
+            for (int i = 0; i < 25 && clear; i++) {
+                float x = cx + (i % 5 - 2) * 2.1f, z = cz + (i / 5 - 2) * 2.1f;
+                clear = x > 4f && z > 4f && x < BattleMap.VERTS - 5 && z < BattleMap.VERTS - 5 && Unit.passable(map, x, z, false)
+                        && map.marshAt(x, z) < 0.1f && map.tracks().roadAt(x, z) < 0.05f && !map.isCrossing(x, z);
+                if (clear) {
+                    low = Math.min(low, map.elevationAt(x, z));
+                    high = Math.max(high, map.elevationAt(x, z));
+                }
+            }
+            if (clear && high - low < 1.5f) {
+                s.yardAt = new float[]{cx, cz, (float) -Math.sin(a), (float) Math.cos(a)};
+                return;
             }
         }
     }

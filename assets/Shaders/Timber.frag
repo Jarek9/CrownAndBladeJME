@@ -158,6 +158,13 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 5.5) {
+        // Earth: clods while it is fresh, then blades of grass, thicker as it greens.
+        float clod = cnoise(worldPos.xz * 11.0 + worldPos.y * 5.0) * 0.6 + cnoise(worldPos.xz * 27.0 + own * 9.0) * 0.4;
+        float blade = cnoise(vec2(dot(worldPos.xz, vec2(0.7071, -0.7071)) * 34.0, worldPos.y * 9.0 - dot(worldPos.xz, vec2(0.7071)) * 9.0));
+        rgb *= mix(0.55 + 0.85 * clod, 0.62 + 0.72 * blade, worn);
+        float tuft = smoothstep(0.62 - 0.35 * worn, 0.75 - 0.35 * worn, cnoise(worldPos.xz * 6.0 + own * 20.0));
+        rgb = mix(rgb, vec3(0.150, 0.235, 0.060) * (0.6 + 0.8 * blade), tuft * worn * 0.6);
     } else {
         // Field stone.
         rgb *= 0.72 + 0.56 * cfbm(worldPos.xz * 3.7 + worldPos.y * 2.9 + own * 30.0);

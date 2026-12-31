@@ -993,6 +993,9 @@ public class BattleState extends BaseAppState {
         bridgeMesh = new com.crownandblade.render.BridgeMesh(app.getAssetManager(), map);
         worldNode.attachChild(bridgeMesh.node());
         worldSprites.setTimberwork(bridgeMesh);
+        churchyards = new com.crownandblade.render.Churchyards(app.getAssetManager(), map);
+        worldNode.attachChild(churchyards.node());
+        worldSprites.setChurchyards(churchyards);
         streams = new com.crownandblade.render.Streams(app.getAssetManager(), map);
         worldNode.attachChild(streams.node());
         oldAir = new com.crownandblade.render.OldAir(app.getAssetManager(), map);
@@ -3663,6 +3666,7 @@ public class BattleState extends BaseAppState {
     /** The bridges' mesh, rebuilt when the villagers have built one more. */
     private com.crownandblade.render.BridgeMesh bridgeMesh;
     private com.crownandblade.render.Streams streams;
+    private com.crownandblade.render.Churchyards churchyards;
     private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
 
@@ -4155,6 +4159,13 @@ public class BattleState extends BaseAppState {
         streams.update();
         streams.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         streams.fires(worldSprites.fires(), worldSprites.firesLit());
+        churchyards.update(settlements.all(), clock.days());
+        churchyards.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        churchyards.fires(worldSprites.fires(), worldSprites.firesLit());
+        for (float[] at : worldSprites.drainTolls()) {
+            // One slow stroke at a time, and softer than the alarm.
+            Sfx.play(Sfx.Cue.BELL, ear.near(at[0], at[1]) * 0.35f, ear.pan(at[0], at[1]));
+        }
         float roar = 0f, roarPan = 0f;
         for (float[] at : streams.loud()) {
             float near = earshot(at[0], at[1]) * at[2];

@@ -1031,6 +1031,7 @@ public final class WorldSprites {
             }
         }
         crews(map);
+        graves(map, settlements.all(), realTime);
         float passed = daysPassed;
         daysPassed = 0f;
         for (Settlement s : settlements.all()) {
@@ -2073,6 +2074,95 @@ public final class WorldSprites {
             batch.add(sprites.figure(Figure.Body.MAN, k == 0 ? Figure.Item.HAMMER : Figure.Item.AXE).frame(Figure.Anim.WORK, dir, time), x, map.elevationAt(x, z), z, FIGURE_SCALE,
                     fade(tint(villagerCloth(s.owner), s.id + 5 + k), w.crew), LIFT_FIGURE);
         }
+    }
+
+    private Churchyards churchyards;
+    private final Mourners mourners = new Mourners();
+
+    public void setChurchyards(Churchyards yards) {
+        churchyards = yards;
+    }
+
+    /** Strokes of the bell at a funeral since the last call: {x, z}. */
+    public List<float[]> drainTolls() {
+        return mourners.drainTolls();
+    }
+
+    /** For tests: at the funeral of a village which part it is at, -1 for none; mourners; visitors at the graves. */
+    public int[] mourning(Settlement s) {
+        Churchyards.Yard y = churchyards.of(s);
+        Mourners.Grief g = y == null ? null : mourners.update(y, null, 0f, true, 0f, 1f, 1f);
+        return g == null ? new int[]{-2, 0, 0} : new int[]{g.funeral == null ? -1 : g.funeral.part, g.funeral == null ? 0 : g.funeral.people.size(), g.visitors.size()};
+    }
+
+    /** What people wear to a funeral. */
+    private static final ColorRGBA BLACK = new ColorRGBA(0.20f, 0.19f, 0.21f, 1f);
+
+    private void graves(BattleMap map, List<Settlement> villages, float realTime) {
+        if (churchyards == null) {
+            return;
+        }
+        boolean autumn = season == com.crownandblade.core.GameClock.Season.AUTUMN;
+        float seconds = halted ? 0f : frameTime * Math.min(2f, pace);
+        Mourners.Funeral shown = null;
+        for (Settlement s : villages) {
+            Churchyards.Yard y = churchyards.of(s);
+            if (y == null) {
+                continue;
+            }
+            boolean near = seen(y.x, y.z, 14f);
+            Mourners.Grief g = mourners.update(y, map, seconds, near, night, Math.max(rain, snowFalls), autumn ? 2f : 1f);
+            if (!near) {
+                continue;
+            }
+            if (g.funeral != null) {
+                shown = g.funeral.carried ? g.funeral : shown;
+                for (Mourners.Person p : g.funeral.people) {
+                    boolean kneels = p.kneels && g.funeral.part == 1 && !p.walking;
+                    mourner(map, p, BLACK, kneels ? Math.min(p.at / Haunts.DOWN, 1f) * 9.99f + (p.at > Haunts.DOWN ? 0.01f + (p.at - Haunts.DOWN) * 3.2f % 14f : 0f) : -1f, realTime);
+                }
+            }
+            for (Mourners.Person p : g.visitors) {
+                float up = 2 * Haunts.DOWN + p.stays - p.at;
+                mourner(map, p, villagerCloth(s.owner), p.walking || p.at <= 0f || p.back ? -1f : p.at < Haunts.DOWN ? p.at / Haunts.DOWN * 9.99f
+                        : up < Haunts.DOWN ? Math.max(0f, up) / Haunts.DOWN * 9.99f : 10f + (p.at - Haunts.DOWN) * 3.2f % 14f, realTime);
+            }
+            if (night > 0.15f && flames != null && rain < 0.5f) {
+                // A light or two on the graves; in autumn on nearly all that have a lamp.
+                int lit = 0;
+                for (float[] l : churchyards.lamps(y)) {
+                    if (l[3] * 17f % 1f > (autumn ? 0.85f : 0.30f) || !seen(l[0], l[2], 1f)) {
+                        continue;
+                    }
+                    lit++;
+                    float k = Math.min(1f, (night - 0.15f) * 4f);
+                    flames.tongue(l[0], l[1], l[2], 0.10f, 0.17f * k * (1f + 0.12f * (float) Math.sin(realTime * 7f + l[3] * 40f)), l[3], 0.45f, 0.35f);
+                }
+                if (lit > 0 && glow != null) {
+                    glow.pool(y.x, map.elevationAt(y.x, y.z), y.z, 2.2f + 0.14f * lit, Math.min(0.42f, 0.10f + 0.03f * lit) * Math.min(1f, night * 1.5f), realTime, (y.x * 0.07f) % 1f);
+                }
+            }
+        }
+        if (shown != null) {
+            churchyards.bier(shown.bx, map.elevationAt(shown.bx, shown.bz), shown.bz, shown.dx, shown.dz, shown.up, true);
+        } else if (bierShown) {
+            churchyards.bier(0f, 0f, 0f, 1f, 0f, 0f, false);
+        }
+        bierShown = shown != null;
+    }
+
+    private boolean bierShown;
+
+    /** @param kneels the picture of kneeling he is at, below nought for none */
+    private void mourner(BattleMap map, Mourners.Person p, ColorRGBA cloth, float kneels, float realTime) {
+        if (p.seen <= 0f) {
+            return;
+        }
+        p.turned = p.course.turn(p.turned, p.facing, p.x, p.z, p.walking, frameTime);
+        Figure.Anim anim = p.walking ? Figure.Anim.WALK : kneels >= 0f ? Figure.Anim.KNEEL : Figure.Anim.IDLE;
+        float time = p.walking ? p.walked * Unit.FRAMES_PER_UNIT : kneels >= 0f ? kneels : realTime * 1.4f + p.look;
+        batch.add(sprites.figure(FOLK[p.look & 3], Figure.Item.NONE).frame(anim, Unit.finely(p.turned, p.facing), time), p.x, map.elevationAt(p.x, p.z), p.z, FIGURE_SCALE,
+                fade(tint(cloth, p.look), Math.min(1f, p.seen)), LIFT_FIGURE);
     }
 
     private final Crews crews = new Crews();
