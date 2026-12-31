@@ -94,6 +94,9 @@ public final class Rocks {
         Carpentry[] rock = new Carpentry[CUT * CUT];
         Shade[] dark = new Shade[CUT * CUT];
         for (float[] b : map.boulders()) {
+            if (Forts.ground(map, b[0], b[1], b[3])) {
+                continue;
+            }
             int k = square(b[0], b[1]);
             if (rock[k] == null) {
                 rock[k] = new Carpentry();

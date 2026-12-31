@@ -90,6 +90,15 @@ final class Carpentry {
      * across, {@code b} half of it along the grain, {@code t} half through it.
      */
     void beam(float x, float y, float z, float[] a, float[] b, float[] t, float own, float[] rgb) {
+        beam(x, y, z, a, b, t, own, rgb, PLANK, END);
+    }
+
+    /** A dressed stone, lying as a beam would. */
+    void block(float x, float y, float z, float[] a, float[] b, float[] t, float own, float[] rgb) {
+        beam(x, y, z, a, b, t, own, rgb, STONE, STONE);
+    }
+
+    private void beam(float x, float y, float z, float[] a, float[] b, float[] t, float own, float[] rgb, int side, int end) {
         float[][] axes = {a, b, t};
         float long1 = size(b);
         for (int k = 0; k < 3; k++) {
@@ -101,7 +110,7 @@ final class Carpentry {
                     // Along the grain, and across it: on the edges a narrow strip, at the ends cut through.
                     float u = k == 0 ? e * long1 : k == 1 ? e * 0.5f : f * long1, v = k == 0 ? f * 0.3f : k == 1 ? f * 0.5f : e;
                     corner(x + n[0] * s + p[0] * e + q[0] * f, y + n[1] * s + p[1] * e + q[1] * f, z + n[2] * s + p[2] * e + q[2] * f,
-                            n[0] / l * s, n[1] / l * s, n[2] / l * s, u, v, (k == 1 ? END : PLANK) + own, 9f, rgb, 0f);
+                            n[0] / l * s, n[1] / l * s, n[2] / l * s, u, v, (k == 1 ? end : side) + own, 9f, rgb, side == STONE ? 0.1f : 0f);
                 }
             }
         }

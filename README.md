@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update210** (2026-12-31)
+Ostatnia aktualizacja: **update211** (2026-12-31)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Gródek z bliska (update211)**
+
+- **Gródek** (`render/Forts.java`) jest teraz bryłą 3D w ludzkiej skali: palisada z ostrzonych pali, brama z pomostem i tarczą lorda, ganek za palisadą z drabiną, długi dom załogi i kamienna wieża z blankami.
+- **Budowa rośnie razem z postępem prac** w 16 krokach. Do 25% stoi jeszcze stara ruina, a obok leżą belki i kamienie. Potem wieża rośnie w rusztowaniu, a palisada zamyka się od wieży ku bramie.
+- **Brama** ma dwa skrzydła, które zamykają się, gdy wróg podejdzie na 34 jednostki, a w gródku jest załoga.
+- **Wartownik** chodzi po wieży od narożnika do narożnika, a nocą płonie tam kosz z ogniem. Pusty gródek nie ma ani wartownika, ani ognia.
+- **Obóz w gródku**: namioty stają na zewnątrz, z dala od bramy, i bez zaostrzonych palików. Głazy nie leżą już w obrębie ruin.
+- Zasady gródka się nie zmieniły. Zamknięta brama nikogo nie zatrzymuje, nic nowego nie jest zapisywane. Bez ponownego przeliczania sprite'ów.
 
 **Mokradła z bliska (update210)**
 
@@ -1369,7 +1378,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update207 | Skały z bliska: głazy w 3D, rumowiska pod stromymi zboczami, kopczyki kamieni na szczytach i przy drogach. |
 | update208 | Obóz z bliska: zaostrzone paliki, proporce przy wejściu, stojaki z włóczniami i tarczami, skrzynie, stół, drewno. |
 | update209 | Wybrzeże z bliska: skały w morzu z falującą pianą i mewami, wodorosty, muszle, wyrzucone pnie, wraki łodzi. |
-| **update210** | Mokradła z bliska: pałki wodne, turzyca, lilie, spróchniałe pnie, martwe drzewa, błędne ogniki nocą. |
+| update210 | Mokradła z bliska: pałki wodne, turzyca, lilie, spróchniałe pnie, martwe drzewa, błędne ogniki nocą. |
+| **update211** | Gródek z bliska: palisada, brama, dom załogi i kamienna wieża w 3D, budowa etapami, wartownik i ogień na wieży. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1481,7 +1491,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Gródek z bliska**: gródek w 3D zamiast sprite'a, z kamienną wieżą, palisadą, drewnianą galerią i bramą; w ludzkiej skali, budowany etapami, z wartownikiem na wieży.
+1. **Kapliczka, kamienny krąg i stos sygnałowy z bliska**: te trzy miejsca w 3D zamiast sprite'ów i w ludzkiej skali.
 
 ---
 

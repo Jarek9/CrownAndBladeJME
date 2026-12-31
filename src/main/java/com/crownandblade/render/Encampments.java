@@ -179,7 +179,7 @@ public final class Encampments {
             w.gear.put(t, g);
             w.node.attachChild(g);
         }
-        if (c.band.strength() < WORTH) {
+        if (c.band.strength() < WORTH || Forts.within(map, c.x, c.z)) {
             return w;
         }
         boolean outlaws = c.faction == Faction.BANDIT;
@@ -271,7 +271,7 @@ public final class Encampments {
         c.log(tx, ty, tz, tx + dx * lean * k, ty + 0.86f * k, tz + dz * lean * k, r * 1.01f, 0.006f, Carpentry.PLANK, own, Carpentry.dye(FRESH, 0.92f + 0.15f * own), 0f, 0f, 0f);
     }
 
-    private static int rgb(Faction f) {
+    static int rgb(Faction f) {
         // Paint and dye a shade paler than the colour on the map, as the tents have it.
         ColorRGBA c = f.colour();
         return Math.round(Math.min(1f, 0.14f + 0.92f * c.r) * 255f) << 16 | Math.round(Math.min(1f, 0.14f + 0.92f * c.g) * 255f) << 8 | Math.round(Math.min(1f, 0.14f + 0.92f * c.b) * 255f);
@@ -308,7 +308,8 @@ public final class Encampments {
         return c.mesh();
     }
 
-    private static Mesh gear(int kind, int look, Faction f) {
+    /** One of the things that Camps puts out, about its own foot, its front toward +x. */
+    static Mesh gear(int kind, int look, Faction f) {
         Carpentry c = new Carpentry();
         switch (kind) {
             case Camps.RACK:

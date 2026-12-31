@@ -1002,6 +1002,13 @@ public final class WorldSprites {
                     Sprites.SCENERY, LIFT_HOUSE * 0.5f);
         }
         fordPosts(map);
+        if (forts != null) {
+            forts.update(bands, halted ? 0f : frameTime * Math.min(2f, pace));
+            for (float[] g : forts.gates) {
+                hear(Sfx.Cue.DOOR, g[0], g[1], 1f);
+            }
+            forts.gates.clear();
+        }
         for (com.crownandblade.world.Landmarks.Site l : map.landmarks().all()) {
             // A burning beacon's smoke stands well above it.
             if (!seen(l.x, l.z, l.lit > 0f ? 30f : 12f)) {
@@ -1017,18 +1024,28 @@ public final class WorldSprites {
                 if (flaps) {
                     hear(Sfx.Cue.FLAP, l.x, l.z, 1f);
                 }
-                batch.add(sprites.banner((int) air.flap() + (int) l.x), l.x + 0.5f,
-                        map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
-                        l.owner.colour(), LIFT_HOUSE + 0.5f);
+                Forts.Fort f = forts != null && l.fortified() ? forts.of(l) : null;
+                if (f != null) {
+                    batch.add(sprites.banner((int) air.flap() + (int) l.x), f.tx + 1.2f, f.walk(), f.tz - 1.2f, 1.25f, l.owner.colour(), 0.6f);
+                } else {
+                    batch.add(sprites.banner((int) air.flap() + (int) l.x), l.x + 0.5f,
+                            map.elevationAt(l.x, l.z) + (l.fortified() ? 3.3f : 1.8f), l.z - 0.5f, 0.9f,
+                            l.owner.colour(), LIFT_HOUSE + 0.5f);
+                }
             }
             if (l.kind == com.crownandblade.world.Landmarks.Kind.MARKET) {
                 stallFolk(bazaar.market(l, l.x, l.z), 1 + Math.min(3, (int) (l.work / 2f)), villagerCloth(l.owner), map, realTime);
             }
-            batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
-                    LIFT_HOUSE);
+            boolean solid = forts != null && Forts.cleared(l);
+            if (!solid) {
+                batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
+                        LIFT_HOUSE);
+            } else {
+                garrison(map, l, realTime);
+            }
             if (l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE) {
                 pilgrims(map, haunts.shrine(l, map, bands, halted ? 0f : frameTime * Math.min(2f, pace), night, Math.max(rain, snowFalls)), realTime);
-            } else if (l.kind == com.crownandblade.world.Landmarks.Kind.RUIN) {
+            } else if (l.kind == com.crownandblade.world.Landmarks.Kind.RUIN && !solid) {
                 ravens(map, haunts.ruin(l, bands, halted ? 0f : frameTime * Math.min(1.5f, pace), night));
             }
         }
@@ -2707,6 +2724,33 @@ public final class WorldSprites {
             } else {
                 int f = night > 0.5f ? Animals.FOWL_PREENS : v.pose == 2 ? Animals.FOWL_CALLS : v.pose == 1 ? Animals.FOWL_PREENS : Animals.FOWL_STANDS;
                 batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
+            }
+        }
+    }
+
+    private Forts forts;
+
+    public void setForts(Forts all) {
+        forts = all;
+    }
+
+    /** The lookout on the tower of a fort that is held, and the fire up there by night. */
+    private void garrison(BattleMap map, com.crownandblade.world.Landmarks.Site l, float realTime) {
+        Forts.Fort f = forts.of(l);
+        if (f == null || !l.fortified() || !f.kept) {
+            return;
+        }
+        float[] p = Forts.lookout(f);
+        Figure.Anim anim = f.walks ? Figure.Anim.WALK : Figure.Anim.IDLE;
+        batch.add(sprites.figure(Figure.Body.MAN, Figure.Item.SPEAR).frame(anim, Unit.direction(p[3], p[4]), f.walks ? f.round * Unit.FRAMES_PER_UNIT : realTime * 3f), p[0], p[1], p[2], FIGURE_SCALE, villagerCloth(l.owner), 0.2f);
+        if (lamps > 0.1f && Math.max(rain, snowFalls) < 0.8f) {
+            float x = f.tx - 0.9f, y = f.walk() + 1.3f, z = f.tz - 0.9f;
+            if (flames != null) {
+                fire(x, y, z, 4, 0.5f, 0.5f + 0.9f * lamps, 0.18f, lamps, 0.3f, (int) (l.x * 7));
+                flames.embers(x, y + 0.6f, z, 6, 0.2f, 2.2f, (l.x * 0.05f) % 1f, realTime);
+            }
+            if (glow != null) {
+                glow.pool(l.x, map.elevationAt(l.x, l.z), l.z, 7f, 0.22f * lamps, realTime, (l.x * 0.03f) % 1f);
             }
         }
     }

@@ -219,6 +219,10 @@ final class Camps {
         if (x < 4f || z < 4f || x > BattleMap.VERTS - 5 || z > BattleMap.VERTS - 5 || map.coverAt(x, z) > 0.35f + 0.25f * c.rough) {
             return false;
         }
+        // Inside a fort they sleep under its roofs, and nothing is set up against its walls.
+        if (Forts.touching(map, x, z)) {
+            return false;
+        }
         for (int k = 0; k < 8; k++) {
             float px = x + (float) Math.cos(k * Math.PI / 4) * room, pz = z + (float) Math.sin(k * Math.PI / 4) * room;
             if (map.isWater(Math.round(px), Math.round(pz)) || Math.abs(map.groundAt(px, pz) - map.groundAt(x, z)) > 1.1f + 0.7f * c.rough) {
