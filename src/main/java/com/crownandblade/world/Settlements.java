@@ -822,6 +822,16 @@ public final class Settlements implements java.io.Serializable {
     private transient int pass;
 
     private void place(int count) {
+        for (Shelves.Shelf shelf : map.shelves()) {
+            if (settlements.size() < count) {
+                found(new Settlement(settlements.size(), shelf.x, shelf.z, map, rng));
+            }
+        }
+        if (!settlements.isEmpty()) {
+            return;
+        }
+        // No level place in the whole region - all islets, or a map from
+        // before shelves were laid: the best of what there is.
         // Fewer than this after the strict pass and the region is too thin to play.
         int least = Math.max(3, (count * 2 + 2) / 3);
         for (pass = 0; pass < MIN_SCORE.length; pass++) {
@@ -861,11 +871,15 @@ public final class Settlements implements java.io.Serializable {
             if (s.houses.size() < MIN_HOUSES[pass] || s.fields.size() < fieldsNeeded) {
                 continue;
             }
-            findShore(s);
-            s.reedBeds = fenNear(s) > 0.12f;
-            s.populate(rng);
-            settlements.add(s);
+            found(s);
         }
+    }
+
+    private void found(Settlement s) {
+        findShore(s);
+        s.reedBeds = fenNear(s) > 0.12f;
+        s.populate(rng);
+        settlements.add(s);
     }
 
     /**

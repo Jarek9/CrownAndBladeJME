@@ -172,6 +172,7 @@ public class BattleState extends BaseAppState {
     private static final ColorRGBA ATTACK_MARK = new ColorRGBA(0.95f, 0.15f, 0.10f, 1f);
     private com.crownandblade.render.Leaves leaves;
     private com.crownandblade.render.SmallLife smallLife;
+    private com.crownandblade.render.OldAir oldAir;
     private float dryAir = 1f;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
@@ -989,6 +990,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(healthBars.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
         worldNode.attachChild(leaves.geometry());
+        oldAir = new com.crownandblade.render.OldAir(app.getAssetManager(), map);
+        worldNode.attachChild(oldAir.node());
         smallLife = new com.crownandblade.render.SmallLife(app.getAssetManager(), map);
         worldNode.attachChild(smallLife.node());
 
@@ -4143,6 +4146,8 @@ public class BattleState extends BaseAppState {
         // They go to shelter one after another as the rain begins, and come out again after it.
         dryAir = Math.max(0f, Math.min(1f, dryAir + (weather.isFalling() ? -tpf / 3f : tpf / 6f)));
         float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
+        oldAir.update(realTime, daylight.night(), hazeNow, dryAir, clock.season() != GameClock.Season.WINTER, Math.min(1f, wind.strength()), blaze,
+                regionState.bands, focus.x, focus.z, zoom);
         smallLife.setSlides(worldSprites.drainSlides());
         smallLife.update(realTime, clock.season(), fair, Math.min(1f, wind.strength()), snowCover(), settlements.all(), focus.x, focus.z, zoom);
         float hum = 0f, humPan = 0f;

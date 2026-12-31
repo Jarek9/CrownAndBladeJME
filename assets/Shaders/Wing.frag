@@ -5,7 +5,7 @@
 varying vec2 corner;
 // Whole part: 0 a butterfly's wings on one side, 1 its body, 2 the four wings
 // of a dragonfly, 3 its body, 4 a shadow, 5 a bee, 6 a water strider, 7 the
-// ring it leaves, 8 a piece of a slide; the rest is the creature's own number.
+// ring it leaves, 8 a piece of a slide, 9 one wing of a bat; the rest is the creature's own number.
 varying float seed;
 // How far a wing is turned to the light; how old a ring is.
 varying float age;
@@ -77,6 +77,16 @@ void main() {
         vec2 q = abs(p);
         float leg = abs(q.y - 0.16 - 0.72 * pow(q.x, 1.5));
         a = max((1.0 - smoothstep(0.05, 0.11, leg)) * step(q.x, 0.95), 1.0 - smoothstep(0.10, 0.16, length(vec2(q.x, max(0.0, q.y - 0.42)))));
+    } else if (kind > 8.5) {
+        // From the body, x = 0, to the tip: arched before, scalloped between the fingers behind.
+        float q = p.x * 0.5 + 0.5;
+        float front = 0.30 + 0.75 * q * (1.0 - q) * 1.6 - 0.55 * q * q;
+        float hind = -0.62 + 0.42 * q + 0.24 * abs(sin(q * 9.42));
+        float wing = min(front - p.y, p.y - hind);
+        float body = 1.0 - length(vec2(q * 6.5, (p.y - 0.08) * 1.25));
+        a = max(smoothstep(0.0, 0.10, wing) * smoothstep(1.0, 0.94, q), smoothstep(0.0, 0.15, body));
+        // The fingers show through the skin.
+        rgb *= body > 0.0 ? 0.70 : 0.85 + 0.55 * age - 0.35 * smoothstep(0.90, 1.0, abs(cos(q * 9.42)));
     } else if (kind > 7.5) {
         // Snow trodden and slid to ice: grey-blue, streaked the way they slide, a gleam down the middle.
         float along = own + p.y * 0.5 / age;

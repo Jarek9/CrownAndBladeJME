@@ -52,17 +52,19 @@ final class Lakes {
      * Fills the deep hollows. Lake water goes into {@code depth} (the same
      * array as river water), and the bed is levelled in {@code height}.
      */
-    static List<Lake> fill(float[] height, float[] depth, int verts, float waterLine, float relief, long seed) {
+    static List<Lake> fill(float[] height, float[] depth, int verts, float waterLine, float relief, long seed,
+                           List<Shelves.Shelf> dry) {
         int n = verts * verts;
         float[] filled = new float[n];
         boolean[] done = new boolean[n];
         PriorityQueue<long[]> queue = new PriorityQueue<>((a, b) -> Float.compare(
                 Float.intBitsToFloat((int) a[0]), Float.intBitsToFloat((int) b[0])));
-        // Water escapes over the map's edge, into the sea, and down a river.
+        // Water escapes over the map's edge, into the sea, and down a river -
+        // and off the level ground of a village, which is never a lake's bed.
         for (int i = 0; i < n; i++) {
             int x = i % verts, z = i / verts;
             boolean edge = x == 0 || z == 0 || x == verts - 1 || z == verts - 1;
-            if (edge || height[i] < waterLine || depth[i] > 0.3f) {
+            if (edge || height[i] < waterLine || depth[i] > 0.3f || Shelves.on(dry, x, z)) {
                 filled[i] = height[i];
                 done[i] = true;
                 queue.add(new long[]{Float.floatToIntBits(height[i]), i});

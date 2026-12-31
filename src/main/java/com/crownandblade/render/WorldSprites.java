@@ -1013,6 +1013,11 @@ public final class WorldSprites {
             }
             batch.add(landmarkFrame(l), l.x, map.elevationAt(l.x, l.z), l.z, size, Sprites.SCENERY,
                     LIFT_HOUSE);
+            if (l.kind == com.crownandblade.world.Landmarks.Kind.SHRINE) {
+                pilgrims(map, haunts.shrine(l, map, bands, halted ? 0f : frameTime * Math.min(2f, pace), night, Math.max(rain, snowFalls)), realTime);
+            } else if (l.kind == com.crownandblade.world.Landmarks.Kind.RUIN) {
+                ravens(map, haunts.ruin(l, bands, halted ? 0f : frameTime * Math.min(1.5f, pace), night));
+            }
         }
         float passed = daysPassed;
         daysPassed = 0f;
@@ -2140,6 +2145,84 @@ public final class WorldSprites {
                     1.45f * p.size, 1f, 1f, 1f, 1f, LIFT_FIGURE);
         }
     }
+
+    private final Haunts haunts = new Haunts();
+
+    /** For tests: what is to be seen at an old place; see Haunts. */
+    public int[] haunting(com.crownandblade.world.Landmarks.Site site) {
+        return haunts.seen(site);
+    }
+
+    /** Undyed wool and what the road has made of it. */
+    private static final ColorRGBA HABIT = new ColorRGBA(0.58f, 0.50f, 0.40f, 1f);
+
+    private void pilgrims(BattleMap map, Haunts.Shrine s, float realTime) {
+        float ground = map.elevationAt(s.stoneX, s.stoneZ);
+        int standing = 0;
+        for (int k = 0; k < Structures.CANDLES; k++) {
+            standing = s.candles[k] > 0f ? k + 1 : standing;
+        }
+        batch.add(sprites.votive(standing), s.stoneX, ground, s.stoneZ, 1.3f, Sprites.SCENERY, LIFT_HOUSE + 0.3f);
+        for (int k = 0; k < standing && flames != null; k++) {
+            if (s.candles[k] <= 0f) {
+                continue;
+            }
+            // The last of the wax gutters.
+            float[] w = Structures.wick(k);
+            float left = Math.min(1f, s.candles[k] / 6f), high = (0.21f + 0.03f * (float) Math.sin(realTime * 7f + k * 2.3f)) * (0.45f + 0.55f * left);
+            flames.tongue(s.stoneX + w[0] * 1.3f, ground + w[1] * 1.3f, s.stoneZ + w[2] * 1.3f, 0.11f, high, (k * 0.37f + 0.1f) % 1f, 0.5f, LIFT_HOUSE + 0.6f);
+        }
+        int burning = s.burning();
+        if (glow != null && lamps > 0.05f && burning > 0) {
+            glow.pool(s.stoneX, ground, s.stoneZ, 2.0f + 0.22f * burning, (0.16f + 0.035f * burning) * lamps, realTime, (s.stoneX * 0.07f) % 1f);
+        }
+        for (Haunts.Pilgrim p : s.pilgrims) {
+            if (p.seen <= 0f) {
+                continue;
+            }
+            p.turned = p.course.turn(p.turned, p.facing, p.x, p.z, p.walking, frameTime);
+            Figure.Body body = p.staff ? (p.look & 1) == 0 ? Figure.Body.MAN : Figure.Body.WOMAN : FOLK[p.look & 3];
+            if (!p.staff && p.doing == Haunts.Doing.LIGHTS) {
+                // Only these two have the reaching out of a hand.
+                body = (p.look & 1) == 0 ? Figure.Body.MAN : Figure.Body.WOMAN;
+            }
+            Figure.Anim anim = Figure.Anim.IDLE;
+            float time = realTime * 1.6f + p.look;
+            if (p.walking) {
+                anim = Figure.Anim.WALK;
+                time = p.walked * Unit.FRAMES_PER_UNIT;
+            } else if (p.doing == Haunts.Doing.KNEELS) {
+                anim = Figure.Anim.KNEEL;
+                float up = 2 * Haunts.DOWN + p.prays - p.at;
+                time = p.at < Haunts.DOWN ? p.at / Haunts.DOWN * 9.99f : up < Haunts.DOWN ? Math.max(0f, up) / Haunts.DOWN * 9.99f
+                        : 10f + (p.at - Haunts.DOWN) * 3.2f % 14f;
+            } else if (p.doing == Haunts.Doing.LIGHTS) {
+                anim = Figure.Anim.OFFER;
+                time = p.at * 2.4f;
+            }
+            batch.add(sprites.figure(body, p.staff ? Figure.Item.CROOK : Figure.Item.NONE).frame(anim, Unit.finely(p.turned, p.facing), time),
+                    p.x, map.elevationAt(p.x, p.z), p.z, FIGURE_SCALE, fade(tint(HABIT, p.look), Math.min(1f, p.seen)), LIFT_FIGURE);
+        }
+    }
+
+    private void ravens(BattleMap map, Haunts.Ruin r) {
+        float ground = map.elevationAt(r.site.x, r.site.z), flyY = (float) Animals.BIRD_FLY_Y * RAVEN;
+        for (Haunts.Raven v : r.ravens) {
+            int dir = Unit.direction(v.hx, v.hz);
+            float x = r.site.x + v.x, y = ground + v.y, z = r.site.z + v.z;
+            if (v.flies()) {
+                boolean glide = Math.sin(v.beat * 0.9f + v.ledge) > 0.45 && r.up > 0.5f;
+                batch.add(sprites.bird(true, true, dir, glide ? 0f : v.beat * 11f), x, y - flyY, z, RAVEN, ColorRGBA.White, LIFT_HOUSE + 0.8f);
+            } else {
+                batch.add(sprites.bird(true, false, dir, v.pose), x, y - 0.06f, z, RAVEN, ColorRGBA.White, LIFT_HOUSE + 0.8f);
+            }
+        }
+        for (float[] c : haunts.drainCalls()) {
+            hear(Sfx.Cue.RAVEN, c[0], c[1], c[2]);
+        }
+    }
+
+    private static final float RAVEN = 1.35f;
 
     private final Revel revel = new Revel();
 

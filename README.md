@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update193** (2026-12-31)
+Ostatnia aktualizacja: **update194** (2026-12-31)
 
 ---
 
@@ -455,6 +455,19 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Osady na płaskowyżach i dawne miejsca z bliska (update194)**
+
+- **Płaskowyże** (`world/Shelves.java`): przy tworzeniu regionu gra najpierw wybiera miejsca na osady, z dala od rzek i morza, a potem wyrównuje pod nimi teren. Płaski jest rynek, domy i pola (promień ok. 30). Dalej, przez 36 jednostek, grunt łagodnie przechodzi w okoliczną rzeźbę, a zbocza obok są złagodzone, żeby nie zasłaniały dachów.
+  - Pod osadą nie powstaje jezioro ani bagno, a na płaskowyżu rośnie dużo mniej drzew.
+  - Brzegi rzek i krawędzie regionu zostają bez zmian.
+  - Bitwa zapisana przed update194 zachowuje dawny teren.
+- **Pomiar** na 176 regionach (1183 osady), różnica wysokości w promieniu 14 od środka: mediana 6,0 → 0,2, najwięcej 29,1 → 0,4. Domów zasłoniętych przez teren: 3,3% → 0. W ok. 2% osad skraj pól nadal schodzi po stoku.
+- **Kapliczka** (`render/Haunts.java`): pielgrzymi przychodzą od strony drogi, klękają (`Figure.Anim.KNEEL`), modlą się i odchodzą. Część niesie kostur, reszta zapala świecę na kamieniu obok (`Structures.votive`). Świece się wypalają, ulewa je gasi, a nocą zawsze płoną co najmniej dwie.
+- **Ruiny**: 4–6 kruków siedzi na murach, przelatuje między nimi i kracze. Gdy podejdzie wojsko, zrywają się i krążą. O zmierzchu, poza zimą, z bramy wylatują nietoperze (`render/OldAir.java`).
+- **Kamienny krąg**: nocą i w mgliste poranki leży w nim mgła, a w głębi nocy krążą blade światła. Gasną, gdy ktoś zbrojny podejdzie.
+- To tylko obraz: pielgrzymi nie liczą się do ludności i nic z tego nie jest zapisywane.
+- **Sprite'y są przeliczane raz** przy pierwszym uruchomieniu.
 
 **Dożynki z bliska (update193)**
 
@@ -1178,7 +1191,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update190 | Otwierane drzwi, domownicy na progu, okiennice zamykane na noc i przed burzą, pranie na sznurach. Jednorazowe przeliczenie sprite'ów. |
 | update191 | Motyle nad kwiatami, ważki i nartniki nad wodą, ule z pszczołami przy sadach, płatki z kwitnących drzew. |
 | update192 | Sople na okapach, śnieżki, bałwan i ślizgawka. Jednorazowe przeliczenie sprite'ów. |
-| **update193** | Dożynki: grajkowie z melodią, tańce w parach i w łańcuchu, stoły, wieniec i lampiony. Jednorazowe przeliczenie sprite'ów. |
+| update193 | Dożynki: grajkowie z melodią, tańce w parach i w łańcuchu, stoły, wieniec i lampiony. Jednorazowe przeliczenie sprite'ów. |
+| **update194** | Osady zawsze na płaskowyżach. Dawne miejsca z bliska: pielgrzymi i świece, kruki i nietoperze, mgła i światła w kręgu. Jednorazowe przeliczenie sprite'ów. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1290,7 +1304,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Dawne miejsca z bliska**: pielgrzymi i świece przy kapliczce, kruki i nietoperze w ruinach, mgła i światła w kamiennym kręgu.
+1. **Mosty i groble z bliska**: belki, deski i pale ze słojami i śladami zużycia zamiast jednobarwnych brył, mech i wodorosty na palach, woda opływająca filary, śnieg na pokładzie.
 
 ---
 

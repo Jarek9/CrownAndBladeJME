@@ -337,6 +337,9 @@ public final class Vegetation implements java.io.Serializable {
             return 0f;
         }
         canopy *= free;
+        // The woods stand back from a village: its level ground is grazed and
+        // cut over, a tree here and there, and no crown hides a roof.
+        canopy *= 0.12f + 0.88f * Shelves.open(map.shelves(), x, z);
         // A fen carries reeds and sedge; trees drown in it and bushes thin out.
         float bog = map.marshAt(x, z);
         if (species == Species.REED) {

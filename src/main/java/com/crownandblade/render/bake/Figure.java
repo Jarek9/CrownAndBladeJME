@@ -111,7 +111,9 @@ public final class Figure {
         /** At a feast, eight ticks to two beats: dancing in a pair, hands joined; clapping; a mug raised and drunk from, once through. */
         SWING(16, 8), CLAP(8, 4), TOAST(24, 24),
         /** Those who play to it: on a lute, a tabor and a pipe. */
-        STRUM(16, 8), DRUMMING(16, 8), TOOTLE(16, 8);
+        STRUM(16, 8), DRUMMING(16, 8), TOOTLE(16, 8),
+        /** Down on both knees, his staff laid by, in the first ten frames - backwards, up again - and fourteen of praying. */
+        KNEEL(24, 24);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -724,6 +726,33 @@ public final class Figure {
     }
 
     /** One knee under him, a push off the ground, and up. */
+    private static Pose kneel(Item item, double frame) {
+        Pose from = idle(item, 0), p = new Pose();
+        double t = Math.min(1, (frame + 1) / 10), pray = Math.max(0, frame - 10) / 14;
+        // One knee first, then the other; the hands come together last.
+        double one = ease(t / 0.55), both = ease((t - 0.40) / 0.45), join = ease((t - 0.50) / 0.50), u = ease(t);
+        double bow = Math.max(0, Math.sin(2 * Math.PI * (pray - 0.18))), breath = Math.sin(4 * Math.PI * pray);
+        p.pelvis = from.pelvis.lerp(V.of(0, 0.47, -0.10), u).add(V.of(0, 0, 0.05 * Math.sin(Math.PI * t)));
+        p.lean = from.lean * (1 - u) + 0.05 * u + 0.16 * Math.sin(Math.PI * t) + 0.24 * bow;
+        p.headPitch = 0.20 * join + 0.16 * bow;
+        p.footR = from.footR.lerp(V.of(-0.11, 0.07, -0.44), one).add(V.of(0, 0.05 * Math.sin(Math.PI * one), 0));
+        p.footL = from.footL.lerp(V.of(0.13, 0.06, 0.20), one * (1 - both)).lerp(V.of(0.11, 0.07, -0.44), both)
+                .add(V.of(0, 0.05 * Math.sin(Math.PI * both), 0));
+        V chest = V.of(0, 0.86 - 0.05 * bow + 0.004 * breath, 0.27 + 0.05 * bow);
+        V restL = V.of(0.19, 0.60, 0.20), restR = V.of(-0.19, 0.60, 0.20);
+        p.handL = from.handL.lerp(restL, u).lerp(chest.add(V.of(0.032, 0, 0)), join);
+        p.handR = from.handR.lerp(restR, u).lerp(chest.add(V.of(-0.032, 0, 0)), join);
+        if (item != Item.NONE && from.itemBase != null) {
+            // The staff goes down on the grass at his right hand.
+            double down = ease(t / 0.60);
+            p.itemBase = from.itemBase.lerp(V.of(-0.46, 0.05, -0.75), down);
+            p.itemDir = from.itemDir.lerp(V.of(0.06, 0, 1), down).norm();
+            p.itemUp = from.itemUp == null ? null : from.itemUp.lerp(V.of(0, 1, 0), down).norm();
+            p.handR = p.handR.lerp(p.itemBase.add(p.itemDir, 0.85), (1 - down) * 0.9);
+        }
+        return p;
+    }
+
     private static Pose rise(Item item, double t) {
         Pose from = sit(item, 0), to = idle(item, 0), p = new Pose();
         double u = ease(t), knee = Math.sin(Math.PI * Math.min(1, t * 1.25));
@@ -1210,6 +1239,8 @@ public final class Figure {
                 return fiddle(item, (t * anim.frames + 1) / (anim.frames + 1.0));
             case COLD:
                 return cold(item, t * anim.frames);
+            case KNEEL:
+                return kneel(item, t * anim.frames);
             case IDLE:
             default:
                 return idle(item, t);

@@ -369,6 +369,11 @@ public final class Sprites {
         return sheets.get("beacon")[stage];
     }
 
+    /** The stone before a shrine with so many candles on it. */
+    public Frame votive(int candles) {
+        return sheets.get("votive")[candles];
+    }
+
     public Frame landmark(com.crownandblade.world.Landmarks.Kind kind) {
         switch (kind) {
             case RUIN:
@@ -640,7 +645,7 @@ public final class Sprites {
     private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
             "styled", "hall", "shell", "raised", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
             "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart",
-            "moored", "hauled", "fitting"));
+            "moored", "hauled", "fitting", "votive"));
 
     /**
      * The instance colour of whatever gathers snow: a red below zero, which
@@ -1005,6 +1010,7 @@ public final class Sprites {
     private static final Figure.Anim[] STILL_ANIMS = {Figure.Anim.EASE, Figure.Anim.FIDDLE, Figure.Anim.COLD};
     private static final Figure.Anim[] FEAST_ANIMS = {Figure.Anim.RING, Figure.Anim.SWING, Figure.Anim.CLAP, Figure.Anim.TOAST};
     private static final Figure.Anim[] PLAYERS = {Figure.Anim.STRUM, Figure.Anim.DRUMMING, Figure.Anim.TOOTLE};
+    private static final Figure.Anim[] KNEEL_ONLY = {Figure.Anim.KNEEL};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
     private void planFigures(List<Job> jobs) {
@@ -1088,7 +1094,10 @@ public final class Sprites {
         planFigure(jobs, Figure.Body.WOMAN, Figure.Item.PAILS, WATER_ANIMS);
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
             planFigure(jobs, body, Figure.Item.NONE, FEAST_ANIMS);
+            planFigure(jobs, body, Figure.Item.NONE, KNEEL_ONLY);
         }
+        planFigure(jobs, Figure.Body.MAN, Figure.Item.CROOK, KNEEL_ONLY);
+        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.CROOK, KNEEL_ONLY);
         planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, PLAYERS);
         planFigure(jobs, Figure.Body.NEIGHBOUR, Figure.Item.NONE, PLAYERS);
         // Standing about, for all who are seen to stand about.
@@ -1219,6 +1228,10 @@ public final class Sprites {
         for (int th = 0; th < Structures.FEAST_THINGS; th++) {
             final int what = th;
             jobs.add(new Job("feast", th, 1.9, 2.8, SCALE, r -> Structures.feast(r, what)));
+        }
+        for (int n = 0; n <= Structures.CANDLES; n++) {
+            final int many = n;
+            jobs.add(new Job("votive", n, 0.7, 0.6, SCALE, r -> Structures.votive(r, many)));
         }
         for (int look = 0; look < Structures.SNOW_LOOKS; look++) {
             for (int st = 0; st < Structures.SNOWMAN; st++) {

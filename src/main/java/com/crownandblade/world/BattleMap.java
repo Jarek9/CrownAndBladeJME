@@ -72,10 +72,15 @@ public final class BattleMap implements java.io.Serializable {
         rivers = Rivers.carve(height, moisture, ford, riverDepth, riverSurface, VERTS, waterLine, world.waterFloor(),
                 world.hillsFloor(), detailSeed);
         crossing = ford;
+        // Level ground for the villages, before the water finds its places:
+        // nothing may well up under them.
+        shelves = Shelves.lay(height, riverDepth, ford, VERTS, waterLine, world.hillsFloor(), RELIEF,
+                Region.villageCount(col + row), detailSeed);
         // Fens first, from the sea and the rivers: lakes in the hills are
         // clear tarns, not the heart of a bog.
         marsh = Marshes.grow(height, moisture, riverDepth, ford, VERTS, waterLine, RELIEF, detailSeed);
-        lakes = Lakes.fill(height, riverDepth, VERTS, waterLine, RELIEF, detailSeed);
+        Shelves.drain(marsh, VERTS, shelves);
+        lakes = Lakes.fill(height, riverDepth, VERTS, waterLine, RELIEF, detailSeed, shelves);
         moor = Moors.grow(height, moisture, marsh, VERTS, world.hillsFloor(), world.mountainFloor(), RELIEF, detailSeed);
         for (int i = 0; i < terrain.length; i++) {
             // A ford stands dry but reads as the sand shoal it is; a river's
@@ -84,6 +89,14 @@ public final class BattleMap implements java.io.Serializable {
                     : riverDepth[i] > RIVER_WATER ? WorldMap.Terrain.DEEP
                     : world.classify(height[i], moisture[i]);
         }
+    }
+
+    /** Where the villages stand; null in old saves. */
+    private List<Shelves.Shelf> shelves;
+
+    /** The level places made for villages, best first; empty when there are none. */
+    List<Shelves.Shelf> shelves() {
+        return shelves == null ? java.util.Collections.emptyList() : shelves;
     }
 
     /** The region's lakes; null in old saves. */

@@ -3318,6 +3318,68 @@ public final class Structures {
         }
     }
 
+    /** Where a point of a thing built to face {@code orientation} lies in the world, from its middle: {x, y, z}. */
+    public static float[] spot(int orientation, double x, double y, double z) {
+        double a = yaw(orientation);
+        V fwd = V.of(Math.sin(a), 0, Math.cos(a)), p = V.UP.cross(fwd).norm().mul(x).add(V.UP, y).add(fwd, z);
+        return new float[]{(float) p.x, (float) p.y, (float) p.z};
+    }
+
+    /** Where a raven may sit on the ruin, in its own measure: the tops of the walls, less those the keep stands before. */
+    public static java.util.List<float[]> ledges() {
+        java.util.List<float[]> out = new java.util.ArrayList<>();
+        double[][] tops = {{-1.1, 3.45, -1.6}, {0.1, 3.45, -1.6}, {1.2, 3.45, -1.6}, {1.6, 2.65, -0.6}, {1.6, 2.65, 0.7}, {-0.8, 1.45, 1.6}, {0.7, 1.45, 1.6}};
+        for (double[] t : tops) {
+            out.add(spot(1, t[0], t[1], t[2]));
+        }
+        for (int i = 0; i < 16; i++) {
+            double gap = hash(i * 13 + 7), h = 0.6 + hash(i * 5 + 1) * 1.5, a = 2 * Math.PI * (i + 0.5) / 16 + 0.1;
+            if (gap < 0.4 || h < 0.8) {
+                continue;
+            }
+            float[] at = spot(1, Math.cos(a) * 5.2, h + 0.08, Math.sin(a) * 5.2);
+            boolean hidden = false;
+            for (double q = 0.5; q < 7; q += 0.25) {
+                double x = at[0] + 0.5486 * q, y = at[1] + 0.6309 * q, z = at[2] + 0.5486 * q;
+                hidden |= Math.abs(x) < 2.1 && Math.abs(z) < 2.1 && y < 3.6;
+            }
+            if (!hidden) {
+                out.add(at);
+            }
+        }
+        return out;
+    }
+
+    /** Candles that can stand on the stone before a shrine; the most of them, and how high each wick is over the ground. */
+    public static final int CANDLES = 7;
+    private static final double[][] WAX = {{-0.02, 0.21, 0.04}, {0.19, 0.15, -0.05}, {-0.21, 0.17, -0.03}, {0.10, 0.11, 0.13},
+        {-0.12, 0.12, 0.14}, {0.30, 0.10, 0.06}, {-0.32, 0.09, 0.09}};
+
+    /** The wick of a candle: {x, y, z} in the world from the middle of the stone. */
+    public static float[] wick(int candle) {
+        double[] c = WAX[candle];
+        return spot(1, c[0], 0.115 + c[1], c[2]);
+    }
+
+    /** A flat stone with votive candles on it and the wax of those before them. */
+    public static void votive(Raster r, int candles) {
+        Structures s = new Structures(r, yaw(1));
+        r.ink = 0.55;
+        s.menhir(V.of(-0.50, 0.055, 0), V.of(1, 0, 0), V.of(0, 0, 1), V.UP, 1.0, 0.27, 0.06, 41);
+        Mat wax = Mat.of(0xEFE4C6), old = Mat.of(0xD8CBA6);
+        for (int i = 0; i < 9; i++) {
+            double x = -0.36 + 0.72 * hash(i, 5, 291), z = -0.13 + 0.28 * hash(i, 6, 291);
+            r.ellipsoid(s.w(x, 0.118, z), s.wd(0.045 + 0.03 * hash(i, 7, 291), 0, 0), s.wd(0, 0.010, 0), s.wd(0, 0, 0.035), old);
+        }
+        for (int i = 0; i < candles; i++) {
+            double[] c = WAX[i];
+            r.capsule(s.w(c[0], 0.115, c[2]), s.w(c[0], 0.105 + c[1], c[2]), 0.027, 0.023, wax);
+            // It has run down one side.
+            r.capsule(s.w(c[0] + 0.022, 0.12, c[2] + 0.012), s.w(c[0] + 0.020, 0.115 + c[1] * 0.7, c[2] + 0.010), 0.011, 0.006, wax.shade(1.05));
+            r.capsule(s.w(c[0], 0.105 + c[1], c[2]), s.w(c[0], 0.140 + c[1], c[2]), 0.006, Mat.of(0x2A2018));
+        }
+    }
+
     /** A wayside shrine: a stone plinth, a little gabled roof over a carved figure, a candle. */
     public static void shrine(Raster r) {
         Structures s = new Structures(r, yaw(1));
