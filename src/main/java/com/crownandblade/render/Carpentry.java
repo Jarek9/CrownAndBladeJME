@@ -159,6 +159,19 @@ final class Carpentry {
         }
     }
 
+    /** The leaf of a water lily, lying flat, cut in to its middle on one side; {@code turn} is where. */
+    void pad(float x, float y, float z, float r, float turn, float own, float[] rgb) {
+        int round = 9;
+        double from = turn + 0.28, step = (Math.PI * 2 - 0.56) / round;
+        for (int k = 0; k < round; k++) {
+            double a = from + step * k, b = a + step;
+            float ca = (float) Math.cos(a), sa = (float) Math.sin(a), cb = (float) Math.cos(b), sb = (float) Math.sin(b), rise = 0.05f * r;
+            corner(x, y, z, 0f, 1f, 0f, 0f, 0f, CAP + own, 9f, rgb, 0f);
+            corner(x + ca * r, y + rise, z + sa * r, -ca * 0.12f, 0.99f, -sa * 0.12f, ca * 0.8f, sa * 0.8f, CAP + own, 9f, rgb, 0f);
+            corner(x + cb * r, y + rise, z + sb * r, -cb * 0.12f, 0.99f, -sb * 0.12f, cb * 0.8f, sb * 0.8f, CAP + own, 9f, rgb, 0f);
+        }
+    }
+
     /** Makes coals of everything built since there were so many corners. */
     void kindle(int since, float what, float bright) {
         for (int i = since; i < n; i++) {

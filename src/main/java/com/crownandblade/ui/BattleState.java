@@ -1020,6 +1020,9 @@ public class BattleState extends BaseAppState {
         shores = new com.crownandblade.render.Shores(app.getAssetManager(), map);
         worldNode.attachChild(shores.node());
         worldSprites.setShores(shores);
+        fens = new com.crownandblade.render.Fens(app.getAssetManager(), map);
+        worldNode.attachChild(fens.node());
+        worldSprites.setFens(fens);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3704,6 +3707,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Homesteads homesteads;
     private com.crownandblade.render.Rocks rocks;
     private com.crownandblade.render.Shores shores;
+    private com.crownandblade.render.Fens fens;
     private com.crownandblade.render.Encampments encampments;
     private com.crownandblade.render.Waysides waysides;
     private ColorRGBA bridgeTint = ColorRGBA.White;
@@ -4189,6 +4193,9 @@ public class BattleState extends BaseAppState {
         float warm = clock.season() == GameClock.Season.SUMMER ? 1f : clock.season() == GameClock.Season.SPRING ? 0.3f : 0f;
         fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
                 focus.x, focus.z, zoom, blaze);
+        // The lights over the fens want a still, dark night, and no frost.
+        float eerie = clock.season() == GameClock.Season.WINTER ? 0f : Math.max(0f, Math.min(1f, daylight.night() * 2f - 1f)) * Math.max(0f, 1f - 1.1f * wind.strength()) * (weather.isFalling() ? 0f : 1f);
+        worldSprites.wander(regionState.bands, realTime, eerie, blaze, focus.x, focus.z, zoom * 2.4f + 10f);
         // They go to shelter one after another as the rain begins, and come out again after it.
         dryAir = Math.max(0f, Math.min(1f, dryAir + (weather.isFalling() ? -tpf / 3f : tpf / 6f)));
         float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
@@ -4219,6 +4226,9 @@ public class BattleState extends BaseAppState {
         shores.update(settlements);
         shores.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         shores.fires(worldSprites.fires(), worldSprites.firesLit());
+        fens.update(settlements, clock.season(), clock.seasonProgress());
+        fens.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        fens.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
         homesteads.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         homesteads.fires(worldSprites.fires(), worldSprites.firesLit());

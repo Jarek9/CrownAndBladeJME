@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update209** (2026-12-31)
+Ostatnia aktualizacja: **update210** (2026-12-31)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Mokradła z bliska (update210)**
+
+- **Pałki wodne** (`render/Fens.java`) rosną na brzegach torfowych oczek, a **kępy turzycy** na suchszym. Brązowe kolby pojawiają się latem, zimą rośliny są suche.
+- **Lilie wodne** z białymi i żółtymi kwiatami leżą na oczkach od późnej wiosny do jesieni.
+- **Spróchniałe pnie** w wodzie, z mchem i hubami, oraz **martwe drzewa** bez kory i czubka.
+- **Błędne ogniki**: w cichą, ciemną noc bez deszczu i mrozu nad oczkami krążą niebieskozielone płomyki. Gasną, gdy podejdzie oddział, i zapalają się nad innym oczkiem. Najwyżej 9 na region.
+- Oczka są dokładnie tam, gdzie maluje je tekstura terenu (`TerrainTexture.hollow`). Rośliny zmieniają się dwa razy na porę roku, po jednym kwadracie mapy na klatkę.
+- To tylko obraz: nic nie blokuje ruchu ani nie kryje oddziałów, nic nie jest zapisywane. Bez ponownego przeliczania sprite'ów.
 
 **Wybrzeże z bliska (update209)**
 
@@ -1359,7 +1368,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update206 | Obejścia chat: ogródki z warzywami zależne od pory roku, drewutnie, kurniki, beczki na deszczówkę, domownik przy pracy. |
 | update207 | Skały z bliska: głazy w 3D, rumowiska pod stromymi zboczami, kopczyki kamieni na szczytach i przy drogach. |
 | update208 | Obóz z bliska: zaostrzone paliki, proporce przy wejściu, stojaki z włóczniami i tarczami, skrzynie, stół, drewno. |
-| **update209** | Wybrzeże z bliska: skały w morzu z falującą pianą i mewami, wodorosty, muszle, wyrzucone pnie, wraki łodzi. |
+| update209 | Wybrzeże z bliska: skały w morzu z falującą pianą i mewami, wodorosty, muszle, wyrzucone pnie, wraki łodzi. |
+| **update210** | Mokradła z bliska: pałki wodne, turzyca, lilie, spróchniałe pnie, martwe drzewa, błędne ogniki nocą. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1471,7 +1481,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Mokradła z bliska**: pałki wodne i kępy turzycy przy oczkach, spróchniałe pnie w wodzie, lilie wodne i błędne ogniki nocą.
+1. **Gródek z bliska**: gródek w 3D zamiast sprite'a, z kamienną wieżą, palisadą, drewnianą galerią i bramą; w ludzkiej skali, budowany etapami, z wartownikiem na wieży.
 
 ---
 

@@ -412,7 +412,7 @@ public final class TerrainTexture {
                 c[0] = mix(c[0], 0.25f + 0.07f * tussock, k * 0.85f);
                 c[1] = mix(c[1], 0.27f + 0.06f * tussock, k * 0.85f);
                 c[2] = mix(c[2], 0.14f + 0.03f * tussock, k * 0.85f);
-                float hollow = fbm(x * 0.24f + 71f, z * 0.24f - 29f, 3);
+                float hollow = hollow(x, z);
                 float deep = smooth(0.5f, 0.85f, bog);
                 float rim = smooth(0.60f, 0.63f, hollow) * deep;
                 float pool = smooth(0.63f, 0.66f, hollow) * deep;
@@ -581,6 +581,11 @@ public final class TerrainTexture {
         fz = fz * fz * (3 - 2 * fz);
         float a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
         return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fz;
+    }
+
+    /** How low a fen lies at a place: above 0.65 there is water in it. */
+    static float hollow(float x, float z) {
+        return fbm(x * 0.24f + 71f, z * 0.24f - 29f, 3);
     }
 
     private static float fbm(float x, float z, int octaves) {

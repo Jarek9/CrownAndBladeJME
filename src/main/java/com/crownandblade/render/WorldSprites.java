@@ -2711,6 +2711,19 @@ public final class WorldSprites {
         }
     }
 
+    private Fens fens;
+
+    public void setFens(Fens all) {
+        fens = all;
+    }
+
+    /** The lights over the fens, seen from so near. */
+    public void wander(List<Warband> bands, float time, float many, float blaze, float x, float z, float reach) {
+        if (fens != null) {
+            fens.wander(bands, time, lively(), many, blaze, x, z, reach);
+        }
+    }
+
     private Shores shores;
 
     public void setShores(Shores all) {
