@@ -1011,6 +1011,9 @@ public class BattleState extends BaseAppState {
         homesteads = new com.crownandblade.render.Homesteads(app.getAssetManager(), map);
         worldNode.attachChild(homesteads.node());
         worldSprites.setHomesteads(homesteads);
+        rocks = new com.crownandblade.render.Rocks(app.getAssetManager(), map);
+        worldNode.attachChild(rocks.node());
+        worldSprites.setRocky(true);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3693,6 +3696,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Windmills windmills;
     private com.crownandblade.render.Mines mines;
     private com.crownandblade.render.Homesteads homesteads;
+    private com.crownandblade.render.Rocks rocks;
     private com.crownandblade.render.Waysides waysides;
     private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
@@ -4200,10 +4204,13 @@ public class BattleState extends BaseAppState {
         mines.update(worldSprites.lively(), daylight.night(), weather.isFalling() ? weather.intensity() : 0f);
         mines.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         mines.fires(worldSprites.fires(), worldSprites.firesLit());
+        rocks.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        rocks.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
         homesteads.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         homesteads.fires(worldSprites.fires(), worldSprites.firesLit());
         waysides.update(settlements);
+        rocks.update(settlements, waysides.places());
         waysides.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         waysides.fires(worldSprites.fires(), worldSprites.firesLit());
         jetties.update(settlements.all());

@@ -24,9 +24,17 @@ final class Shade {
 
     /** Under something so wide and so high. */
     void under(float x, float z, float r, float high, float dark) {
+        under(x, z, r, high, dark, 20, 6);
+    }
+
+    /** The same out of fewer pieces, for things there are many of. */
+    void lightly(float x, float z, float r, float high, float dark) {
+        under(x, z, r, high, dark, 10, 3);
+    }
+
+    private void under(float x, float z, float r, float high, float dark, int round, int rings) {
         float fx = (float) (-View.SUN.x / View.SUN.y) * high * 0.5f, fz = (float) (-View.SUN.z / View.SUN.y) * high * 0.5f, l = (float) Math.hypot(fx, fz);
         float ux = l < 1e-4f ? 1f : fx / l, uz = l < 1e-4f ? 0f : fz / l;
-        int round = 20, rings = 6;
         float[][][] p = new float[rings + 1][round + 1][];
         for (int j = 0; j <= rings; j++) {
             for (int e = 0; e <= round; e++) {

@@ -994,7 +994,7 @@ public final class WorldSprites {
                 batch.add(sprites.mine(), d[0], map.elevationAt(d[0], d[1]), d[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
             }
         }
-        for (float[] b : map.boulders()) {
+        for (float[] b : rocky ? java.util.Collections.<float[]>emptyList() : map.boulders()) {
             if (!seen(b[0], b[1], 3f)) {
                 continue;
             }
@@ -3013,6 +3013,13 @@ public final class WorldSprites {
         boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
         return h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
                 hall || of.style == null ? 0 : of.style.ordinal(), hall ? h.trade.ordinal() : h.variant, Unit.direction(of.x - h.x, of.z - h.z));
+    }
+
+    /** Whether the boulders are laid out as solid rock elsewhere. */
+    private boolean rocky;
+
+    public void setRocky(boolean on) {
+        rocky = on;
     }
 
     private Homesteads homesteads;
