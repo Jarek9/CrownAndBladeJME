@@ -16,7 +16,7 @@ import java.util.Arrays;
 final class Carpentry {
 
     /** What a piece is; as the shader knows it. */
-    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8;
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5, SOIL = 6, NET = 7, SCALES = 8, FROND = 9, CAP = 10;
     /** What lies on the water. */
     static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3, RAPID = 4, FALL = 5, CHURN = 6, SPRAY = 7;
 
@@ -172,6 +172,22 @@ final class Carpentry {
                     float nx = ca * cb, ny = sb * wide / high, nz = sa * cb, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                     corner(x + ca * cb * wide * lump, y - high * 0.25f + sb * high * lump, z + sa * cb * wide * 0.85f * lump, nx / l, ny / l, nz / l, 0f, 0f,
                             STONE + own, sb * high, rgb, soaked);
+                }
+            }
+        }
+    }
+
+    /** The cap of a mushroom, or any small round lid; {@code spots} 1 for white flecks on it. */
+    void cap(float x, float y, float z, float r, float high, float own, float[] rgb, float spots) {
+        int round = 8;
+        float[] at = {1f, 0.72f, 0f}, up = {0f, 0.62f, 1f};
+        for (int j = 0; j < 2; j++) {
+            for (int e = 0; e < round; e++) {
+                for (int c : FAN) {
+                    int jj = c == 0 || c == 1 ? j : j + 1, ee = c == 1 || c == 2 ? e + 1 : e;
+                    double a = ee * Math.PI * 2 / round;
+                    float ca = (float) Math.cos(a), sa = (float) Math.sin(a), n = 0.25f + 0.75f * up[jj], f = (float) Math.sqrt(Math.max(0f, 1f - n * n));
+                    corner(x + ca * r * at[jj], y + high * up[jj], z + sa * r * at[jj], ca * f, n, sa * f, ca * at[jj], sa * at[jj], CAP + own, 9f, rgb, spots);
                 }
             }
         }

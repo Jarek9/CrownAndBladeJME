@@ -315,7 +315,7 @@ public final class Jetties {
         }
     }
 
-    private static void basket(Carpentry c, float x, float y, float z, float r, float own, boolean full) {
+    static void basket(Carpentry c, float x, float y, float z, float r, float own, boolean full) {
         c.log(x, y, z, x, y + r * 1.25f, z, r * 0.78f, r, Carpentry.ROPE, own, Carpentry.dye(WICKER, 0.9f + 0.2f * own), 0f, 0f, 0f);
         c.log(x, y + r * 1.18f, z, x, y + r * 1.32f, z, r * 1.07f, r * 1.07f, Carpentry.ROPE, own * 0.5f, Carpentry.dye(WICKER, 0.75f), 0f, 0f, 0f);
         float[] inside = Carpentry.dye(0x3A2E20, 1f);

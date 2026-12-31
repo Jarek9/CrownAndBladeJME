@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update200** (2026-12-31)
+Ostatnia aktualizacja: **update201** (2026-12-31)
 
 ---
 
@@ -455,6 +455,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Lasy z bliska (update201)**
+
+- **Runo** (`render/Woodland.java`): paprocie wokół drzew, gęściej w głębi lasu. Wiosną są jasne, latem zielone, jesienią rdzawe, a zimą zostają nieliczne, położone.
+- **Grzyby** rosną jesienią, latem jest ich niewiele: brązowe i muchomory.
+- **Omszałe pnie** leżą w lesie z wyrwanymi korzeniami i hubami.
+- **Mielerz** stoi na skraju lasu, najwyżej dwa na region: kopiec pod ziemią i darnią, otwory, drabina, stos drewna, szałas z kory, hałda węgla i kosze. Dymi dzień i noc, a po zmroku lekko świeci.
+- **Smolarz** na zmianę poprawia kopiec i siedzi przy szałasie. Znika, gdy w pobliżu jest wojsko.
+- **Koszt**: las jest obsadzany kwadratami 32×32, po jednym na klatkę, gdy pojawi się w widoku (średnio 0,3 ms). Z wysoka runo nie jest rysowane.
+- To tylko obraz: mielerz nic nie produkuje. Nic nie jest zapisywane, więc po wczytaniu bitwy mielerz może stać w innym miejscu, jeśli las się zmienił.
+- Bez ponownego przeliczania sprite'ów.
 
 **Drogi z bliska (update200)**
 
@@ -1258,7 +1269,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update197 | Rzeki z bliska: bystrza, wodospady z mgiełką i szumem, kamienie w nurcie, powalone drzewa. |
 | update198 | Cmentarze przy osadach: groby po zmarłych mieszkańcach, pogrzeby z dzwonem, lampki i odwiedzający. |
 | update199 | Przystań z bliska: pomosty, beczki, kosze z rybami, sieci na żerdziach, wędkarz, mewy na palach. |
-| **update200** | Drogi z bliska: drogowskazy na rozstajach, kamienie graniczne, płoty i bramy przy wjazdach, deski na mokrych odcinkach. |
+| update200 | Drogi z bliska: drogowskazy na rozstajach, kamienie graniczne, płoty i bramy przy wjazdach, deski na mokrych odcinkach. |
+| **update201** | Lasy z bliska: paprocie, grzyby, omszałe pnie, dymiący mielerz ze smolarzem. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1370,7 +1382,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Lasy z bliska**: runo z paprociami i grzybami, omszałe zwalone pnie, mielerz z dymem i smolarzem na skraju lasu.
+1. **Pastwiska z bliska**: szałas pasterski i zagroda z żerdzi dla owiec, poidło, sterty siana na zimę.
 
 ---
 

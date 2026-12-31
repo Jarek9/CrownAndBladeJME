@@ -158,6 +158,23 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 9.5) {
+        // A cap, smooth and a little shiny, darker at the rim; a fly agaric has its flecks.
+        float r = length(vec2(u, v));
+        rgb *= (1.12 - 0.40 * r * r) * (0.88 + 0.24 * cnoise(vec2(u, v) * 5.0 + own * 40.0));
+        vec2 q = vec2(u, v) * 3.1 + own * 17.0, cell = floor(q);
+        float fleck = speck(length(fract(q) - 0.3 - 0.4 * vec2(chash(cell), chash(cell + 5.0))), 0.24) * step(0.25, chash(cell + 9.0));
+        rgb = mix(rgb, vec3(0.80, 0.76, 0.68), fleck * worn);
+    } else if (kind > 8.5) {
+        // A frond: leaflets either side of the stalk, shorter toward the tip, cut out of the strip.
+        float side = abs(v), wide = 0.98 * pow(max(0.0, 1.0 - u), 0.62) * smoothstep(-0.02, 0.14, u);
+        float leaf = fract(u * 10.5 - side * 0.85);
+        float stalk = step(side, 0.09);
+        if (stalk < 0.5 && (side > wide * (0.72 + 0.28 * sin(leaf * 3.1416)) || leaf > 0.80)) {
+            discard;
+        }
+        rgb *= (0.62 + 0.55 * u) * (0.80 + 0.40 * sin(leaf * 3.1416)) * (0.85 + 0.3 * cnoise(worldPos.xz * 9.0));
+        rgb = mix(rgb, rgb * 0.55, stalk);
     } else if (kind > 7.5) {
         // Fish: silver below, dark along the back.
         rgb *= (0.70 + 0.45 * cnoise(vec2(u * 40.0, v * 40.0))) * mix(1.15, 0.45, smoothstep(0.55, 0.95, n.y));
