@@ -240,8 +240,20 @@ final class Carpentry {
             edge[k + 1] = rounded ? new float[]{(float) Math.cos(t) * wide, high - wide * 0.8f + (float) Math.sin(t) * wide * 0.8f} : new float[]{k == 0 ? -wide : wide, high};
         }
         edge[arc + 1] = new float[]{wide, from};
+        plate(x, y, z, ax, az, edge, wide, (from + high) / 2f, thick, lean, upright, what, rgb, worn);
+    }
+
+    /** A board on edge that comes to a point at the far end of {@code (ax, az)}, for a signpost. */
+    void pointer(float x, float y, float z, float ax, float az, float len, float high, float thick, float own, float[] rgb) {
+        float[][] edge = {{-0.10f, 0f}, {-0.10f, high}, {len - high * 0.7f, high}, {len, high / 2f}, {len - high * 0.7f, 0f}};
+        plate(x, y, z, ax, az, edge, len, high / 2f, thick, 0f, false, PLANK + own, rgb, 0f);
+    }
+
+    /** A flat piece of any outline, given as {across, up} going round it from the bottom left. */
+    private void plate(float x, float y, float z, float ax, float az, float[][] edge, float wide, float mid, float thick, float lean, boolean upright, float what,
+                       float[] rgb, float worn) {
         // Its back is the way it leans.
-        float bx = -az, bz = ax, mid = (from + high) / 2f;
+        float bx = -az, bz = ax;
         for (int face = -1; face <= 1; face += 2) {
             for (int k = 1; k + 1 < edge.length; k++) {
                 float[][] t = {edge[0], edge[k], edge[k + 1]};

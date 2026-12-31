@@ -34,7 +34,7 @@ public final class Tracks implements java.io.Serializable {
      */
     private float[] road;
     private float regrowCarry;
-    private transient int version;
+    private transient int version, laid;
     /** How soaked the ground is, 0..1: mud takes the spring out of a path. */
     private transient float wet;
 
@@ -147,6 +147,7 @@ public final class Tracks implements java.io.Serializable {
             }
         }
         version++;
+        laid++;
     }
 
     /** How much road there is under a point, 0 none .. ROAD_CROWN on the crown. */
@@ -159,6 +160,11 @@ public final class Tracks implements java.io.Serializable {
             return 0f;
         }
         return road[cz * SIZE + cx];
+    }
+
+    /** Changes when a road is laid, and not otherwise. */
+    public int roadStamp() {
+        return laid;
     }
 
     public boolean hasRoads() {

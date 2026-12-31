@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update199** (2026-12-31)
+Ostatnia aktualizacja: **update200** (2026-12-31)
 
 ---
 
@@ -455,6 +455,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Drogi z bliska (update200)**
+
+- **Drogowskazy** (`render/Waysides.java`) stoją na rozstajach i mają po jednym ramieniu na każdą osadę, do której prowadzi droga. Kierunki są prawdziwe: gra przechodzi drogę od rozstaju do pierwszej osady.
+- **Kamienie graniczne** stoją tam, gdzie po drodze kończy się ziemia jednej osady, a zaczyna drugiej.
+- **Wjazdy do osad**: płot z żerdzi po obu stronach drogi i otwarta brama, jeśli jest na to miejsce między polami.
+- **Podmokłe odcinki** mają ułożone deski.
+- Wszystko jest odczytywane z ułożonych dróg, więc działa też po wczytaniu bitwy i uwzględnia nowe drogi przez mosty i groble.
+- **Ile tego jest** (80 regionów): średnio 1,8 drogowskazu, 4–5 kamieni granicznych i 4 bramy.
+- To tylko obraz: płoty nie zatrzymują nikogo.
+- Bez ponownego przeliczania sprite'ów.
 
 **Przystań z bliska (update199)**
 
@@ -1246,7 +1257,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update196 | Budowa z bliska: młyny i groble rosną etapami, cieśle przy robocie, stosy drewna, kozły i wióry. |
 | update197 | Rzeki z bliska: bystrza, wodospady z mgiełką i szumem, kamienie w nurcie, powalone drzewa. |
 | update198 | Cmentarze przy osadach: groby po zmarłych mieszkańcach, pogrzeby z dzwonem, lampki i odwiedzający. |
-| **update199** | Przystań z bliska: pomosty, beczki, kosze z rybami, sieci na żerdziach, wędkarz, mewy na palach. |
+| update199 | Przystań z bliska: pomosty, beczki, kosze z rybami, sieci na żerdziach, wędkarz, mewy na palach. |
+| **update200** | Drogi z bliska: drogowskazy na rozstajach, kamienie graniczne, płoty i bramy przy wjazdach, deski na mokrych odcinkach. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1358,7 +1370,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Drogi z bliska**: drogowskazy na rozstajach, kamienie graniczne, kładki nad rowami, płoty przy wjazdach do osad.
+1. **Lasy z bliska**: runo z paprociami i grzybami, omszałe zwalone pnie, mielerz z dymem i smolarzem na skraju lasu.
 
 ---
 

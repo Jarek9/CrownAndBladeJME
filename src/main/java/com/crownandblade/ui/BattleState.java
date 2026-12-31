@@ -996,6 +996,8 @@ public class BattleState extends BaseAppState {
         churchyards = new com.crownandblade.render.Churchyards(app.getAssetManager(), map);
         worldNode.attachChild(churchyards.node());
         worldSprites.setChurchyards(churchyards);
+        waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
+        worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
         worldNode.attachChild(jetties.node());
         worldSprites.setJetties(jetties);
@@ -3671,6 +3673,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Streams streams;
     private com.crownandblade.render.Churchyards churchyards;
     private com.crownandblade.render.Jetties jetties;
+    private com.crownandblade.render.Waysides waysides;
     private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
 
@@ -4163,6 +4166,9 @@ public class BattleState extends BaseAppState {
         streams.update();
         streams.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         streams.fires(worldSprites.fires(), worldSprites.firesLit());
+        waysides.update(settlements);
+        waysides.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        waysides.fires(worldSprites.fires(), worldSprites.firesLit());
         jetties.update(settlements.all());
         jetties.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         jetties.fires(worldSprites.fires(), worldSprites.firesLit());
