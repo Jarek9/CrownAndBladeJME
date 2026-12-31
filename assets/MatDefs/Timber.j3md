@@ -1,0 +1,41 @@
+MaterialDef CnbTimber {
+
+    MaterialParameters {
+        // The season's cast on everything, as on the sprites.
+        Color Tint : 1.0 1.0 1.0 1.0
+        Float Time
+        Float Clouds
+        Float Mist
+        Vector2 Air
+        // Snow lying and rain soaked in, 0..1.
+        Float Snow : 0.0
+        Float Wet : 0.0
+        // How far fire has eaten it, 0..1, and how much brighter fire is drawn.
+        Float Burn : 0.0
+        Float Blaze : 1.0
+        // Toward the sun as the sprites are painted.
+        Vector3 Sun
+        // Fires near by: xyz, and reach in eighths plus strength as the fraction.
+        Vector4Array Fires
+        Int FireCount : 0
+        // What lies on the water: foam, weed, the shadow of the deck.
+        Boolean Afloat
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Timber.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Timber.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        Defines {
+            AFLOAT : Afloat
+        }
+
+        RenderState {
+            FaceCull Off
+        }
+    }
+}

@@ -1,0 +1,194 @@
+#import "Common/ShaderLib/GLSLCompat.glsllib"
+#import "Shaders/Clouds.glsllib"
+
+// Wood as a carpenter would know it: sawn planks with their grain, knots and
+// nails, logs in their bark, end grain in rings, piles green and black at the
+// water. All of it is worked out per pixel, so it stays sharp at any zoom.
+
+uniform vec4 m_Tint;
+uniform float m_Time;
+uniform float m_Clouds;
+uniform float m_Mist;
+uniform vec2 m_Air;
+uniform float m_Snow;
+uniform float m_Wet;
+uniform float m_Burn;
+uniform float m_Blaze;
+uniform vec3 m_Sun;
+uniform vec4 m_Fires[8];
+uniform int m_FireCount;
+
+varying vec3 worldPos;
+varying vec3 normal;
+varying vec4 grain;
+varying vec4 look;
+
+#ifdef AFLOAT
+void main() {
+    float kind = floor(grain.z + 0.01), own = fract(grain.z + 0.01);
+    vec2 p = grain.xy;
+    float a = 0.0;
+    vec3 rgb = look.rgb;
+    if (kind < 0.5) {
+        // Heaped up before the pile, parted round it; p.y runs downstream.
+        float r = length(p), round = atan(p.x, -p.y);
+        float torn = cnoise(vec2(round * 2.6 + own * 40.0, r * 5.0 - m_Time * 1.7));
+        float ring = smoothstep(0.34, 0.46, r) * (1.0 - smoothstep(0.52, 0.95, r + 0.30 * torn));
+        a = ring * (0.45 + 0.55 * smoothstep(0.3, -0.7, p.y)) * smoothstep(0.18, 0.50, torn + 0.15);
+    } else if (kind < 1.5) {
+        // Two arms spreading behind it, and the churned water between them.
+        float down = p.y, wide = 0.20 + 0.72 * pow(max(down, 0.0), 0.75);
+        float rush = m_Time * 1.9;
+        float wob = (cnoise(vec2(down * 5.0 - rush, own * 30.0)) - 0.5) * 0.16;
+        float arm = 1.0 - smoothstep(0.03, 0.15 + 0.10 * down, abs(abs(p.x + wob) - wide));
+        float flecks = smoothstep(0.42, 0.78, cnoise(vec2(p.x * 5.5 + own * 20.0, down * 9.0 - rush * 1.8)));
+        float churn = (1.0 - smoothstep(0.3, 1.0, abs(p.x) / wide)) * flecks * 0.55;
+        a = max(arm * (0.35 + 0.65 * flecks), churn) * smoothstep(0.0, 0.05, down) * pow(max(0.0, 1.0 - down), 1.25);
+    } else if (kind < 2.5) {
+        // The shadow of the deck: soft at its edges, bars of light through the gaps close by.
+        a = (1.0 - smoothstep(0.80, 1.18, abs(p.x))) * (1.0 - smoothstep(0.0, 1.0, p.y));
+    } else {
+        // Weed caught on the pile, streaming.
+        float sway = 0.32 * p.y * sin(m_Time * 1.6 + own * 40.0 - p.y * 4.0);
+        float strand = abs(fract((p.x - sway) * 1.6 + own) - 0.5);
+        a = (1.0 - smoothstep(0.16, 0.34, strand)) * (1.0 - smoothstep(0.55, 1.0, p.y + 0.35 * cnoise(vec2(p.x * 7.0, own * 9.0)))) * (1.0 - smoothstep(0.7, 1.0, abs(p.x)));
+    }
+    // Under ice nothing stirs.
+    a *= look.a * (kind > 1.5 && kind < 2.5 ? 1.0 : 1.0 - smoothstep(0.35, 0.8, m_Snow));
+    if (a < 0.01) {
+        discard;
+    }
+    gl_FragColor = vec4(rgb * m_Tint.rgb, a);
+}
+#else
+float speck(float at, float wide) {
+    return 1.0 - smoothstep(wide * 0.6, wide, at);
+}
+
+void main() {
+    float kind = floor(grain.z + 0.001), own = fract(grain.z + 0.001);
+    float u = grain.x, v = grain.y, over = grain.w;
+    vec3 n = normalize(normal);
+    vec3 rgb = look.rgb;
+    float worn = look.a;
+    // From far off the fine lines would only glitter.
+    float fine = 1.0 - smoothstep(0.03, 0.10, length(fwidth(worldPos)));
+    float seam = 1.0, mossy = 0.0;
+    vec2 g = vec2(u * 1.7 + own * 91.0, v * 5.0 + own * 37.0);
+    if (kind < 0.5) {
+        // Sawn: long lines bent round a knot here and there.
+        vec2 cell = vec2(floor(u * 1.1 + own * 17.0), own * 53.0);
+        vec2 knot = vec2((cell.x + 0.25 + 0.5 * chash(cell) - own * 17.0) / 1.1, -0.6 + 1.2 * chash(cell + 3.7));
+        float there = step(0.62, chash(cell + 9.1));
+        vec2 off = vec2((u - knot.x) * 5.5, (v - knot.y) * 1.9);
+        float near = there * exp(-dot(off, off) * 1.6);
+        float lines = v * 6.5 + cnoise(vec2(g.x * 0.9, v * 1.6 + own * 19.0)) * 3.2 + near * 3.0;
+        float band = 0.5 + 0.5 * sin(lines * 3.1416);
+        rgb *= 1.0 + ((band - 0.5) * 0.34 + (cnoise(vec2(g.x * 9.0, v * 26.0 + own * 11.0)) - 0.5) * 0.22) * fine;
+        rgb = mix(rgb, rgb * vec3(0.42, 0.34, 0.28), there * speck(length(off), 0.62) * (0.7 + 0.3 * band));
+        // Split at the ends, dark in the gaps between.
+        float split = speck(abs(v - 0.35 + own * 0.7 + 0.1 * sin(u * 7.0)), 0.07) * smoothstep(0.72, 1.15, abs(u) + 0.25 * own);
+        rgb *= 1.0 - 0.60 * split * fine;
+        seam = 1.0 - 0.55 * smoothstep(0.80, 1.0, abs(v));
+        // Two nails over each beam, weeping rust.
+        vec2 nail = vec2(abs(abs(u) - 0.95), abs(abs(v) - 0.42) * 0.14);
+        float head = speck(length(nail), 0.030);
+        rgb = mix(rgb, vec3(0.055, 0.045, 0.042), head * step(0.1, worn));
+        rgb = mix(rgb, vec3(0.16, 0.065, 0.025), 0.35 * speck(length(nail * vec2(0.45, 1.0)), 0.055) * (1.0 - head) * step(0.1, worn));
+        // Feet down the middle and wheels either side have rubbed it pale and hollow.
+        float tread = worn * (0.55 * exp(-u * u * 5.0) + exp(-pow((abs(u) - 0.55) * 6.5, 2.0))) * (0.65 + 0.5 * cnoise(worldPos.xz * 3.1));
+        rgb = mix(rgb, rgb * 1.15 + vec3(0.050, 0.042, 0.032), min(1.0, tread) * 0.75);
+        mossy = (1.0 - min(1.0, tread * 2.0)) * smoothstep(0.75, 1.25, abs(u)) * 0.55;
+    } else if (kind < 1.5) {
+        // In the bark: furrowed along, with bare patches rubbed or fallen off it.
+        float furrow = cnoise(vec2(u * 2.6 + own * 70.0, v * 34.0 + 2.0 * cnoise(g)));
+        float plate = cnoise(vec2(u * 7.0 + own * 31.0, v * 15.0));
+        float bare = smoothstep(0.50, 0.62, cnoise(vec2(u * 1.3 + own * 47.0, v * 3.0)) + worn * 0.45 * n.y * exp(-u * u * 1.1));
+        vec3 bark = rgb * (0.40 + 0.75 * furrow) * (0.8 + 0.4 * plate);
+        vec3 wood = rgb * vec3(1.45, 1.32, 1.12) * (0.86 + 0.28 * cnoise(vec2(u * 1.8 + own * 9.0, v * 60.0)));
+        rgb = mix(mix(rgb, bark, fine), wood, bare);
+        mossy = (1.0 - bare) * (0.40 + 0.60 * smoothstep(0.55, 1.15, abs(u))) * (1.0 - worn * 0.5);
+    } else if (kind < 2.5) {
+        // A pile: smooth, checked by the sun, and what the river does to it.
+        float check = speck(abs(cnoise(vec2(u * 1.2 + own * 60.0, v * 22.0)) - 0.5), 0.06);
+        rgb *= (0.84 + 0.32 * cnoise(vec2(u * 2.0 + own * 13.0, v * 40.0))) * (1.0 - 0.5 * check * fine);
+        float ragged = over + (cnoise(vec2(v * 9.0, own * 77.0)) - 0.5) * 0.30;
+        rgb *= mix(0.42, 1.0, smoothstep(0.10, 0.75, ragged));
+        rgb = mix(rgb, vec3(0.075, 0.115, 0.042) * (0.7 + 0.7 * cnoise(vec2(u * 16.0, v * 30.0))), 0.85 * (1.0 - smoothstep(0.12, 0.42, ragged)));
+        // The highest of last spring's water, as a pale line.
+        rgb += vec3(0.05, 0.048, 0.04) * speck(abs(ragged - 0.86), 0.05);
+        mossy = 0.35 * smoothstep(0.9, 0.4, over);
+    } else if (kind < 3.5) {
+        // Sawn across: rings, a dark rim of bark, cracks running to the heart.
+        float r = length(vec2(u, v));
+        float rings = 0.5 + 0.5 * sin((r + 0.05 * cnoise(vec2(u, v) * 3.0 + own * 20.0)) * 34.0);
+        float turn = atan(v, u);
+        float crack = speck(abs(sin(turn * 1.5 + own * 6.0)) * r, 0.05) * smoothstep(0.1, 0.3, r);
+        rgb *= vec3(1.40, 1.28, 1.06) * (0.80 + 0.26 * rings * fine) * (1.0 - 0.6 * crack);
+        rgb = mix(rgb, look.rgb * 0.38, smoothstep(0.84, 0.93, r));
+    } else if (kind < 4.5) {
+        // Rope: strands laid slantwise.
+        rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else {
+        // Field stone.
+        rgb *= 0.72 + 0.56 * cfbm(worldPos.xz * 3.7 + worldPos.y * 2.9 + own * 30.0);
+        rgb *= 1.0 - 0.35 * speck(abs(cnoise(worldPos.zy * 5.0 + own * 50.0) - 0.5), 0.035);
+        mossy = 0.75;
+    }
+    // Moss on what lies still and damp, thicker on top.
+    float moss = smoothstep(0.52, 0.72, cnoise(worldPos.xz * 2.7 + own * 5.0) * 0.6 + cnoise(worldPos.xz * 9.0 + worldPos.y * 7.0) * 0.4 + 0.18 * n.y - 0.32 * (1.0 - mossy));
+    rgb = mix(rgb, vec3(0.105, 0.150, 0.052) * (0.65 + 0.7 * cnoise(worldPos.xz * 23.0 + worldPos.y * 19.0)), moss * min(1.0, mossy * 1.6) * 0.80);
+    rgb *= seam;
+    rgb *= 1.0 - 0.34 * m_Wet;
+
+    // Fire: planks go first and the piles are left, burnt down to the water.
+    float ember = 0.0;
+    if (m_Burn > 0.0) {
+        vec3 q = worldPos * 1.7;
+        float ate = cnoise(q.xz + q.y * 0.7) * 0.65 + cnoise(q.xz * 3.7 + q.y * 2.9) * 0.35;
+        bool pile = kind > 1.5 && kind < 2.5;
+        if (kind < 4.5) {
+            float left = pile ? 0.55 + 0.55 * ate - over + (1.0 - m_Burn) * 3.2 : ate + 1.05 - m_Burn * 2.1;
+            if (left < 0.0) {
+                discard;
+            }
+            float coal = pile ? smoothstep(-0.2, 0.7, over + m_Burn - 0.7) * smoothstep(0.1, 0.5, m_Burn) : 1.0 - smoothstep(0.10, 0.75, left);
+            rgb = mix(rgb, vec3(0.020, 0.017, 0.015) * (0.7 + 0.9 * cnoise(q.xz * 9.0 + q.y * 9.0)), coal * 0.94);
+            ember = (1.0 - smoothstep(0.0, 0.10, left)) * step(m_Burn, 0.98) * (0.65 + 0.35 * sin(m_Time * 5.0 + q.x * 9.0));
+        }
+    }
+
+    float sun = max(0.0, dot(n, m_Sun));
+    // Open sky above, the ground and the water throwing a little back.
+    float light = 0.40 + 0.10 * n.y + 0.60 * sun;
+    if (kind > 0.5 && kind < 1.5) {
+        // Between one log and the next no light gets down.
+        light *= mix(0.42, 1.06, smoothstep(-0.15, 0.80, n.y));
+    }
+    vec3 lit = rgb * light;
+    if (m_Wet > 0.02) {
+        // Wet wood shines toward the light.
+        float gleam = pow(max(0.0, dot(n, normalize(m_Sun + vec3(0.5487, 0.6310, 0.5487)))), 22.0);
+        lit += vec3(0.16, 0.18, 0.20) * gleam * m_Wet;
+    }
+    if (m_Snow > 0.0) {
+        float path = kind < 0.5 ? worn * exp(-u * u * 1.5) : 0.0;
+        float lies = m_Snow * 1.05 + (cnoise(worldPos.xz * 1.9) - 0.5) * 0.45 + (n.y - 1.0) * 1.3 - path * 0.55 * (0.6 + 0.8 * cnoise(worldPos.xz * 5.0));
+        lies -= kind < 0.5 ? 0.30 * smoothstep(0.86, 1.0, abs(v)) : 0.0;
+        lit = mix(lit, vec3(0.78, 0.85, 0.96) * (0.72 + 0.28 * sun), smoothstep(0.30, 0.52, lies) * (1.0 - step(0.01, m_Burn) * 0.8));
+    }
+    lit *= m_Tint.rgb;
+    lit *= cloudShade(worldPos, m_Air, m_Clouds);
+    for (int i = 0; i < 8; i++) {
+        if (i >= m_FireCount) {
+            break;
+        }
+        vec3 d = m_Fires[i].xyz - worldPos;
+        float len = length(d), k = max(0.0, 1.0 - len / max(floor(m_Fires[i].w) * 0.125, 0.01));
+        lit += rgb * vec3(1.0, 0.42, 0.11) * k * k * fract(m_Fires[i].w) * (0.25 + 0.75 * max(0.0, dot(n, d / max(len, 0.3)))) * 5.0 * m_Blaze;
+    }
+    lit += vec3(2.0, 0.55, 0.08) * ember * m_Blaze;
+    lit = mist(lit, worldPos, m_Air, m_Mist);
+    gl_FragColor = vec4(grade(lit), 1.0);
+}
+#endif

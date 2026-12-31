@@ -946,6 +946,17 @@ public final class WorldSprites {
         }
     }
 
+    private static final com.jme3.math.Vector4f[] NO_FIRES = new com.jme3.math.Vector4f[0];
+
+    /** The fires that light what stands about them, for what is not a sprite; see Glow. */
+    public com.jme3.math.Vector4f[] fires() {
+        return glow == null ? NO_FIRES : glow.lights();
+    }
+
+    public int firesLit() {
+        return glow == null ? 0 : glow.lit();
+    }
+
     /** Bridges burning or smouldering: {x, z, seconds since lit}; kept by the battle screen. */
     public final List<float[]> burning = new java.util.ArrayList<>();
 

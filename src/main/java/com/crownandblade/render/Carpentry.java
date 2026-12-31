@@ -1,0 +1,189 @@
+package com.crownandblade.render;
+
+import com.jme3.scene.Mesh;
+import com.jme3.scene.VertexBuffer;
+import com.jme3.util.BufferUtils;
+import java.util.Arrays;
+
+/**
+ * Builds things of timber for the Timber shader: planks, logs, ropes and the
+ * stones they rest on, one after another into one mesh.
+ *
+ * Every corner carries where on the piece it lies - along the grain from its
+ * middle, and across it - what the piece is, with a number of its own as the
+ * fraction, and how high it stands over the ground or the water under it.
+ */
+final class Carpentry {
+
+    /** What a piece is; as the shader knows it. */
+    static final int PLANK = 0, LOG = 1, PILE = 2, END = 3, ROPE = 4, STONE = 5;
+    /** What lies on the water. */
+    static final int COLLAR = 0, WAKE = 1, SHADOW = 2, WEED = 3;
+
+    private float[] pos = new float[4096], nor = new float[4096], tex = new float[6000], col = new float[6000];
+    private int n;
+
+    int corners() {
+        return n;
+    }
+
+    void corner(float x, float y, float z, float nx, float ny, float nz, float u, float v, float what, float over, float[] rgb, float worn) {
+        if ((n + 1) * 4 > tex.length) {
+            tex = Arrays.copyOf(tex, tex.length * 2);
+            col = Arrays.copyOf(col, col.length * 2);
+        }
+        if ((n + 1) * 3 > pos.length) {
+            pos = Arrays.copyOf(pos, pos.length * 2);
+            nor = Arrays.copyOf(nor, nor.length * 2);
+        }
+        int i = n * 3, k = n * 4;
+        pos[i] = x;
+        pos[i + 1] = y;
+        pos[i + 2] = z;
+        nor[i] = nx;
+        nor[i + 1] = ny;
+        nor[i + 2] = nz;
+        tex[k] = u;
+        tex[k + 1] = v;
+        tex[k + 2] = what;
+        tex[k + 3] = over;
+        col[k] = rgb[0];
+        col[k + 1] = rgb[1];
+        col[k + 2] = rgb[2];
+        col[k + 3] = worn;
+        n++;
+    }
+
+    /** A colour as it is seen, made ready for the shader, a shade lighter or darker. */
+    static float[] dye(int rgb, float shade) {
+        return new float[]{Smoke.linear((rgb >> 16 & 255) / 255f * shade), Smoke.linear((rgb >> 8 & 255) / 255f * shade),
+            Smoke.linear((rgb & 255) / 255f * shade)};
+    }
+
+    /**
+     * A sawn board. {@code a} is the way across it, {@code b} the way of its
+     * grain, both unit and level but for {@code rise}, by which it climbs
+     * across from one side to the other.
+     */
+    void plank(float x, float y, float z, float ax, float az, float bx, float bz, float wide, float len, float thick, float rise,
+               float own, float[] rgb, float worn) {
+        float[][] c = new float[8][];
+        for (int i = 0; i < 8; i++) {
+            float p = (i & 1) == 0 ? -1 : 1, q = (i & 2) == 0 ? -1 : 1, h = (i & 4) == 0 ? -1 : 1;
+            c[i] = new float[]{x + ax * p * wide + bx * q * len, y + h * thick + p * rise, z + az * p * wide + bz * q * len, p, q * len};
+        }
+        float up = (float) Math.sqrt(Math.max(0.05f, 1f - rise / wide * rise / wide)), lean = -rise / wide;
+        face(c[4], c[5], c[7], c[6], ax * lean, up, az * lean, 0, own, rgb, worn);
+        face(c[0], c[4], c[6], c[2], -ax, 0f, -az, 1, own, rgb, 0f);
+        face(c[1], c[5], c[7], c[3], ax, 0f, az, 1, own, rgb, 0f);
+        face(c[0], c[1], c[5], c[4], -bx, 0f, -bz, 2, own, rgb, 0f);
+        face(c[2], c[3], c[7], c[6], bx, 0f, bz, 2, own, rgb, 0f);
+    }
+
+    private static final int[] FAN = {0, 1, 2, 0, 2, 3};
+
+    private void face(float[] a, float[] b, float[] c, float[] d, float nx, float ny, float nz, int side, float own, float[] rgb, float worn) {
+        float[][] q = {a, b, c, d};
+        for (int k : FAN) {
+            float[] p = q[k];
+            // On the long side the grain runs on; at the end it is cut, and shows as a slice from beside the heart.
+            float v = side == 0 ? p[3] : side == 1 ? (k == 1 || k == 2 ? 0.3f : -0.3f) : (k >= 2 ? 0.43f : 0.25f);
+            corner(p[0], p[1], p[2], nx, ny, nz, side == 2 ? p[3] * 0.55f : p[4], v, (side == 2 ? END : PLANK) + own, 9f, rgb, worn);
+        }
+    }
+
+    /** A round piece from one point to another, thicker at the one end than the other, a little crooked, both ends cut. */
+    void log(float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int kind, float own, float[] rgb, float worn,
+             float crooked, float water) {
+        float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.max(1e-4f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+        dx /= len;
+        dy /= len;
+        dz /= len;
+        // Two ways across it.
+        float px, py, pz;
+        if (Math.abs(dy) < 0.9f) {
+            float h = (float) Math.hypot(dx, dz);
+            px = -dz / h;
+            py = 0f;
+            pz = dx / h;
+        } else {
+            float h = (float) Math.hypot(dx, dy);
+            px = dy / h;
+            py = -dx / h;
+            pz = 0f;
+        }
+        float qx = dy * pz - dz * py, qy = dz * px - dx * pz, qz = dx * py - dy * px;
+        int sides = Math.max(r0, r1) < 0.05f ? 5 : 8, rings = crooked > 0f ? 3 : 1;
+        float[][] mid = new float[rings + 1][];
+        for (int k = 0; k <= rings; k++) {
+            float t = k / (float) rings, s = crooked * (float) Math.sin(t * 5.1f + own * 40f), w = crooked * (float) Math.cos(t * 4.3f + own * 70f) * 0.5f;
+            mid[k] = new float[]{x0 + dx * len * t + px * s + qx * w, y0 + dy * len * t + py * s + qy * w, z0 + dz * len * t + pz * s + qz * w,
+                r0 + (r1 - r0) * t, (t - 0.5f) * len};
+        }
+        for (int k = 0; k < rings; k++) {
+            for (int e = 0; e < sides; e++) {
+                for (int c : FAN) {
+                    float[] m = mid[c == 0 || c == 3 ? k : k + 1];
+                    int turn = c >= 2 ? e + 1 : e;
+                    double a = turn * Math.PI * 2 / sides;
+                    float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                    float nx = px * ca + qx * sa, ny = py * ca + qy * sa, nz = pz * ca + qz * sa, y = m[1] + ny * m[3];
+                    corner(m[0] + nx * m[3], y, m[2] + nz * m[3], nx, ny, nz, m[4], turn / (float) sides, kind + own, y - water, rgb, worn);
+                }
+            }
+        }
+        if (kind == ROPE) {
+            return;
+        }
+        for (int end = 0; end < 2; end++) {
+            float[] m = mid[end * rings];
+            float s = end == 0 ? -1f : 1f;
+            if (m[3] < 0.03f) {
+                continue;
+            }
+            for (int e = 0; e < sides; e++) {
+                for (int c = 0; c < 3; c++) {
+                    double a = (e + (c == 2 ? 1 : 0)) * Math.PI * 2 / sides;
+                    float ca = c == 0 ? 0f : (float) Math.cos(a), sa = c == 0 ? 0f : (float) Math.sin(a);
+                    // A pile's head goes with the pile when it burns.
+                    corner(m[0] + (px * ca + qx * sa) * m[3], m[1] + (py * ca + qy * sa) * m[3], m[2] + (pz * ca + qz * sa) * m[3],
+                            dx * s, dy * s, dz * s, kind == PILE ? m[4] : ca, sa, (kind == PILE ? PILE : END) + own, m[1] - water, rgb, 0f);
+                }
+            }
+        }
+    }
+
+    /** A field stone, sunk a little in the ground. */
+    void stone(float x, float y, float z, float wide, float high, float own, float[] rgb) {
+        int round = 7, up = 3;
+        for (int j = 0; j < up; j++) {
+            for (int e = 0; e < round; e++) {
+                for (int c : FAN) {
+                    int jj = c == 0 || c == 1 ? j : j + 1, ee = c == 1 || c == 2 ? e + 1 : e;
+                    double a = (ee % round) * Math.PI * 2 / round, b = jj * Math.PI / 2 / up;
+                    // No two corners as far from the middle.
+                    float lump = 1f + 0.20f * (float) Math.sin((ee % round) * 2.3 + jj * 1.7 + own * 50);
+                    float cb = (float) Math.cos(b), sb = (float) Math.sin(b), ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                    float nx = ca * cb, ny = sb * wide / high, nz = sa * cb, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    corner(x + ca * cb * wide * lump, y - high * 0.25f + sb * high * lump, z + sa * cb * wide * 0.85f * lump, nx / l, ny / l, nz / l, 0f, 0f,
+                            STONE + own, sb * high, rgb, 0f);
+                }
+            }
+        }
+    }
+
+    /** Never without a corner: the mouse is picked against everything in the scene, and an empty mesh makes that throw. */
+    Mesh mesh() {
+        while (n < 3) {
+            corner(0f, -50f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 9f, new float[3], 0f);
+        }
+        Mesh m = new Mesh();
+        m.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(Arrays.copyOf(pos, n * 3)));
+        m.setBuffer(VertexBuffer.Type.Normal, 3, BufferUtils.createFloatBuffer(Arrays.copyOf(nor, n * 3)));
+        m.setBuffer(VertexBuffer.Type.TexCoord, 4, BufferUtils.createFloatBuffer(Arrays.copyOf(tex, n * 4)));
+        m.setBuffer(VertexBuffer.Type.Color, 4, BufferUtils.createFloatBuffer(Arrays.copyOf(col, n * 4)));
+        m.updateCounts();
+        m.updateBound();
+        return m;
+    }
+}

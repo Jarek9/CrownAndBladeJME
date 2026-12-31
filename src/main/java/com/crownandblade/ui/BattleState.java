@@ -990,6 +990,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(healthBars.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
         worldNode.attachChild(leaves.geometry());
+        bridgeMesh = new com.crownandblade.render.BridgeMesh(app.getAssetManager(), map);
+        worldNode.attachChild(bridgeMesh.node());
         oldAir = new com.crownandblade.render.OldAir(app.getAssetManager(), map);
         worldNode.attachChild(oldAir.node());
         smallLife = new com.crownandblade.render.SmallLife(app.getAssetManager(), map);
@@ -1250,8 +1252,8 @@ public class BattleState extends BaseAppState {
         terrain.getMaterial().setColor("Color", tint);
         surround.getMaterial().setColor("Color", tint);
         if (sprites != null) {
-            sprites.setTint(new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f,
-                    0.5f + tint.b * 0.5f, 1f));
+            bridgeTint = new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f, 0.5f + tint.b * 0.5f, 1f);
+            sprites.setTint(bridgeTint);
         }
     }
 
@@ -1936,6 +1938,7 @@ public class BattleState extends BaseAppState {
             log.post(I18n.get("msg.bridgeburnt", I18n.get(who.key())), site[0], site[1]);
             Sfx.play(Sfx.Cue.FIRE, earshot(site[0], site[1]));
             worldSprites.burning.add(new float[]{site[0], site[1], 0f});
+            bridgeMesh.burn(getApplication().getAssetManager(), site);
         }
         for (com.crownandblade.world.Patrol.News n : regionState.drainPatrolNews()) {
             if (n.band.faction == Faction.PLAYER) {
@@ -3655,7 +3658,8 @@ public class BattleState extends BaseAppState {
     }
 
     /** The bridges' mesh, rebuilt when the villagers have built one more. */
-    private Geometry bridgeGeom;
+    private com.crownandblade.render.BridgeMesh bridgeMesh;
+    private ColorRGBA bridgeTint = ColorRGBA.White;
     private int builtBridges = -1;
 
     private float concealTimer;
@@ -3825,11 +3829,6 @@ public class BattleState extends BaseAppState {
         }
         builtBridges = n;
         minimap.redraw(map);
-        if (bridgeGeom != null) {
-            bridgeGeom.removeFromParent();
-        }
-        bridgeGeom = com.crownandblade.render.BridgeMesh.build(getApplication().getAssetManager(), map);
-        worldNode.attachChild(bridgeGeom);
     }
 
     /** Forest fires and sickness, as they start and end. */
@@ -4146,6 +4145,19 @@ public class BattleState extends BaseAppState {
         // They go to shelter one after another as the rain begins, and come out again after it.
         dryAir = Math.max(0f, Math.min(1f, dryAir + (weather.isFalling() ? -tpf / 3f : tpf / 6f)));
         float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
+        bridgeMesh.update(getApplication().getAssetManager(), tpf, settlements, daylight.sun(overcast));
+        bridgeMesh.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        bridgeMesh.fires(worldSprites.fires(), worldSprites.firesLit());
+        for (float[] f : bridgeMesh.drainFalls()) {
+            // What is left of the deck goes into the river.
+            Sfx.play(Sfx.Cue.COLLAPSE, ear.near(f[0], f[1]) * 0.8f, ear.pan(f[0], f[1]));
+            for (float t = -f[2] * 0.7f; t <= f[2] * 0.7f; t += 1.1f) {
+                float px = f[0] + f[3] * t, pz = f[1] + f[4] * t;
+                ripples.splash(px, pz, 0.9f);
+                debris.burst(com.crownandblade.render.Debris.Kind.SPLINTER, px, pz, 0.9f, 7);
+                dust.puff(px, pz, 2);
+            }
+        }
         oldAir.update(realTime, daylight.night(), hazeNow, dryAir, clock.season() != GameClock.Season.WINTER, Math.min(1f, wind.strength()), blaze,
                 regionState.bands, focus.x, focus.z, zoom);
         smallLife.setSlides(worldSprites.drainSlides());

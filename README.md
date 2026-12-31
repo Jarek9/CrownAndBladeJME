@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update194** (2026-12-31)
+Ostatnia aktualizacja: **update195** (2026-12-31)
 
 ---
 
@@ -172,7 +172,7 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - Teren jest wypiekany do tekstury z shaderem: mokro, deszcz, ślady.
 - Dym, iskry, poświata i pył.
 - Animowane figury: 16 klatek na 8 kierunków.
-- Mosty są modelem 3D (`BridgeMesh`).
+- Mosty są modelem 3D (`BridgeMesh`, od update195 z shaderem drewna).
 - Drogi widać na terenie (z kałużami po deszczu) i na minimapie.
 - Wrzos w teksturze terenu: purpurowo-brązowe kępy z kwitnącymi płatami. Na minimapie mają osobny kolor. Głazy to sprite'y z porostami (update54).
 - Duszki 3D ruin, kamiennego kręgu i kapliczki w atlasie (`Structures.ruin/stones/shrine`, update53).
@@ -455,6 +455,17 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Mosty i groble z bliska (update195)**
+
+- **Drewno** (`Shaders/Timber.*`, `render/Carpentry.java`): słoje, sęki, pęknięcia, gwoździe z rdzawymi zaciekami, kora i słoje na przekrojach są liczone dla każdego piksela, więc nie rozmywają się przy zbliżeniu.
+- **Most** (`render/BridgeMesh.java`): pary pali z oczepem i zastrzałami, trzy belki, nierówne deski (środek i koleiny wytarte), poręcze z żerdzi wiązanych liną, zjazdy na brzeg i kamienie przy przyczółkach.
+- **Woda**: przed palami piętrzy się piana, za nimi ciągną się smugi i wodorosty. Pale są przy wodzie czarne i zielone. Pomost rzuca cień, który przesuwa się ze słońcem.
+- **Budowę widać**: im więcej drewna wieś odłożyła na most, tym więcej go stoi: pale, belki, potem deski. Reszta drewna leży na brzegu.
+- **Spalony most** pali się 24 sekundy, w połowie pomost wpada do rzeki, a zostają zwęglone pale. Stoją do odbudowy albo do wyjścia z bitwy (nie są zapisywane).
+- **Grobla**: okrągłe bale w korze z mchem na końcach, żerdzie przybite palikami i faszyna po bokach.
+- Śnieg, deszcz, cienie chmur, mgła i światło ognia działają na drewno tak jak na resztę obrazu.
+- Bez ponownego przeliczania sprite'ów.
 
 **Osady na płaskowyżach i dawne miejsca z bliska (update194)**
 
@@ -1192,7 +1203,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update191 | Motyle nad kwiatami, ważki i nartniki nad wodą, ule z pszczołami przy sadach, płatki z kwitnących drzew. |
 | update192 | Sople na okapach, śnieżki, bałwan i ślizgawka. Jednorazowe przeliczenie sprite'ów. |
 | update193 | Dożynki: grajkowie z melodią, tańce w parach i w łańcuchu, stoły, wieniec i lampiony. Jednorazowe przeliczenie sprite'ów. |
-| **update194** | Osady zawsze na płaskowyżach. Dawne miejsca z bliska: pielgrzymi i świece, kruki i nietoperze, mgła i światła w kręgu. Jednorazowe przeliczenie sprite'ów. |
+| update194 | Osady zawsze na płaskowyżach. Dawne miejsca z bliska: pielgrzymi i świece, kruki i nietoperze, mgła i światła w kręgu. Jednorazowe przeliczenie sprite'ów. |
+| **update195** | Mosty i groble z bliska: słoje, kora i lina, woda przy palach, widoczna budowa mostu, zwęglone pale po pożarze. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1304,7 +1316,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Mosty i groble z bliska**: belki, deski i pale ze słojami i śladami zużycia zamiast jednobarwnych brył, mech i wodorosty na palach, woda opływająca filary, śnieg na pokładzie.
+1. **Budowa z bliska**: groble i młyny rosnące etapami jak mosty, cieśle przy robocie na budowie, stosy drewna i wióry.
 
 ---
 
