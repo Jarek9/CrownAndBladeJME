@@ -31,6 +31,8 @@ public final class Ambience {
         PINES, HEIGHTS, BREAKERS, MEADOW, BATTLE_ROLL,
         /** Ripe corn rubbing in the wind; rain on roofs, and on water; houses on fire. */
         CORN, RAIN_ROOF, RAIN_WATER, BLAZE,
+        /** Bees about their hives. */
+        HIVES,
         MARCH_MUD, MARCH_STONE, MARCH_SNOW, MARCH_WATER }
 
     private final AudioNode[] beds = new AudioNode[Bed.values().length];
@@ -173,7 +175,13 @@ public final class Ambience {
         panTargets[Bed.BLAZE.ordinal()] = pan;
     }
 
-    private float corn, blaze;
+    /** How near bees at their hives are, 0..1, and which side they are on. */
+    public void setHives(float value, float pan) {
+        hives = clamp(value);
+        panTargets[Bed.HIVES.ordinal()] = pan;
+    }
+
+    private float corn, blaze, hives;
 
     /** What the column is walking on, for the sound of its feet. */
     public enum Ground { GRASS, MUD, STONE, SNOW, WATER }
@@ -218,6 +226,7 @@ public final class Ambience {
         targets[Bed.BATTLE.ordinal()] = battle * (0.10f + 0.10f * closeness);
         targets[Bed.CAMP.ordinal()] = camp * 0.14f;
         targets[Bed.BLAZE.ordinal()] = blaze * (0.06f + 0.11f * closeness);
+        targets[Bed.HIVES.ordinal()] = season == GameClock.Season.WINTER ? 0f : hives * closeness * 0.045f * (season == GameClock.Season.AUTUMN ? 0.4f : 1f);
         targets[Bed.CORN.ordinal()] = corn * closeness * 0.095f * (0.15f + 0.95f * windHere) * (rain ? 0.6f : 1f);
         // What the rain falls on, close to: a patter on thatch and shingles, a ringing on water.
         targets[Bed.RAIN_ROOF.ordinal()] = rain ? storm * village * closeness * 0.075f : 0f;
@@ -270,7 +279,7 @@ public final class Ambience {
             // High over the land only the wind is heard.
             float below = 1f - altitude;
             for (Bed b : new Bed[] {Bed.SURF, Bed.RIVER, Bed.LEAVES, Bed.FROGS, Bed.VILLAGE, Bed.MARKET, Bed.CICADAS, Bed.CRICKETS, Bed.CAMP,
-                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE}) {
+                    Bed.PINES, Bed.HEIGHTS, Bed.BREAKERS, Bed.MEADOW, Bed.CORN, Bed.RAIN_ROOF, Bed.RAIN_WATER, Bed.BLAZE, Bed.HIVES}) {
                 targets[b.ordinal()] *= below * below;
             }
         }
@@ -493,6 +502,8 @@ public final class Ambience {
                 return rainOnWater();
             case BLAZE:
                 return blaze();
+            case HIVES:
+                return hives();
             case MARCH_MUD:
                 return marchMud();
             case MARCH_STONE:
@@ -698,6 +709,39 @@ public final class Ambience {
         Synth.lowPass(out, 6500);
         Synth.fadeEnds(out, 0.25);
         Synth.normalize(out, 0.55f);
+        return out;
+    }
+
+    /** Bees at the hive: a low hum of many, and one or another that comes by the ear and is gone. */
+    private static float[] hives() {
+        Random r = new Random(373);
+        double len = 12.0, w = 2 * Math.PI / len;
+        float[] out = Synth.buffer(len);
+        int n = out.length;
+        for (int k = 0; k < 14; k++) {
+            // Each a whole number of beats to the loop, wavering about its own note.
+            double beats = Math.round((205 + 60 * r.nextDouble()) * len), a = r.nextDouble() * 6.28, slow = 1 + r.nextInt(4), deep = 5 + 8 * r.nextDouble();
+            boolean passes = k >= 9;
+            double when = r.nextDouble(), loud = passes ? 0.55 : 0.16;
+            for (int i = 0; i < n; i++) {
+                double t = i / (double) Synth.RATE, u = t / len;
+                double near = 1;
+                if (passes) {
+                    double d = Math.abs(u - when);
+                    d = Math.min(d, 1 - d) * len;
+                    near = Math.exp(-d * d * 3.2);
+                    if (near < 0.004) {
+                        continue;
+                    }
+                }
+                double ph = w * beats * t + deep * Math.sin(w * slow * t + a);
+                out[i] += (float) (loud * near * (Math.sin(ph) + 0.55 * Math.sin(2 * ph + 0.6) + 0.30 * Math.sin(3 * ph + 1.1) + 0.16 * Math.sin(5 * ph)));
+            }
+        }
+        Synth.bandPass(out, 520, 0.45);
+        Synth.lowPass(out, 1900);
+        Synth.fadeEnds(out, 0.15);
+        Synth.normalize(out, 0.45f);
         return out;
     }
 

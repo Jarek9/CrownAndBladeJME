@@ -1,0 +1,24 @@
+MaterialDef CnbPicture {
+
+    MaterialParameters {
+        Texture2D ColorMap
+        Boolean Shade
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Smoke.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Picture.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        Defines {
+            SHADE : Shade
+        }
+
+        RenderState {
+            FaceCull Off
+        }
+    }
+}

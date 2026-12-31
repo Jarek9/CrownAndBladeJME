@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update190** (2026-12-30)
+Ostatnia aktualizacja: **update191** (2026-12-30)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Drobne życie łąk i lasu (update191)**
+
+- **Motyle** (`render/SmallLife.java`, `Wing.frag`): sześć odmian, od bielinka po pawika. Latają od kwiatu do kwiatu, siadają i powoli składają skrzydła. Są tam, gdzie shader terenu maluje kwiaty, bo gra liczy ten sam szum (`noise`, `bloom`).
+- **Ważki** nad rzekami, jeziorami i bagnami: krótki zryw i zawis. **Nartniki** na jeziorach i bagiennych oczkach, z kręgami na wodzie.
+- **Ule** (`render/bake/Skeps.java`): trzy słomiane kosze pod daszkiem na skraju sadu, zimą ze śniegiem. Pszczoły kłębią się przy wlotach i latają na kwiaty, a wiosną na drzewa w sadzie. Z bliska słychać brzęczenie (`Ambience.Bed.HIVES`).
+- **Płatki** z kwitnących drzew owocowych sypią się wiosną, mocniej w podmuchu (`Leaves`).
+- Pojawiają się w dzień i przy suchej pogodzie: najliczniej latem, zimą wcale. Przed deszczem znikają stopniowo. Widać je z bliska, powyżej zoomu 70 nie są rysowane.
+- To tylko wygląd: położenie wynika z czasu, nic nie jest zapisywane. **Sprite'y nie są przeliczane**, obraz uli powstaje przy wczytywaniu regionu.
 
 **Domy w ruchu (update190)**
 
@@ -1146,7 +1155,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update187 | Dźwięki: pożar, walące się dachy i ściany, zgliszcza, ciosanie belek, deszcz na dachach i wodzie, szum zboża, żelazo na pobojowisku. |
 | update188 | Zwierzęta otrząsają się, grzebią kopytem, drapią się, przeciągają i skubią bok, widać pracę szczęki. Jednorazowe przeliczenie sprite'ów. |
 | update189 | Stojący ludzie przestępują z nogi na nogę, rozglądają się, poprawiają broń, przeciągają się i grzeją dłonie na mrozie. Jednorazowe przeliczenie sprite'ów. |
-| **update190** | Otwierane drzwi, domownicy na progu, okiennice zamykane na noc i przed burzą, pranie na sznurach. Jednorazowe przeliczenie sprite'ów. |
+| update190 | Otwierane drzwi, domownicy na progu, okiennice zamykane na noc i przed burzą, pranie na sznurach. Jednorazowe przeliczenie sprite'ów. |
+| **update191** | Motyle nad kwiatami, ważki i nartniki nad wodą, ule z pszczołami przy sadach, płatki z kwitnących drzew. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1258,7 +1268,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Drobne życie łąk i lasu**: motyle nad kwiatami, ważki i nartniki nad wodą, pszczoły przy ulach, płatki z kwitnących drzew.
+1. **Zima z bliska**: sople na okapach, bałwan na placu, dzieci na śnieżki i ślizgawce. Jednorazowe przeliczenie sprite'ów.
 
 ---
 

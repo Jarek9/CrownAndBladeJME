@@ -1,0 +1,20 @@
+MaterialDef CnbWing {
+
+    MaterialParameters {
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Smoke.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Wing.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend Alpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}

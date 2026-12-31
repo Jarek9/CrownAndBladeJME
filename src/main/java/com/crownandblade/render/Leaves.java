@@ -17,7 +17,8 @@ import java.util.Random;
 
 /**
  * Autumn: leaves let go of the broadleaf trees, tumble down on the wind and
- * lie a while on the ground before they fade into it.
+ * lie a while on the ground before they fade into it. In spring it is the
+ * petals of the orchards.
  *
  * Scenery on real time like the birds, drawn only around the view. Each leaf
  * is a small quad spinning as it falls, so it flickers between its face and
@@ -28,8 +29,11 @@ public final class Leaves {
     private static final int MAX = 500;
     private static final float[][] COLOURS = {
         {0.86f, 0.52f, 0.12f}, {0.78f, 0.30f, 0.10f}, {0.92f, 0.74f, 0.20f},
-        {0.62f, 0.22f, 0.08f}, {0.70f, 0.56f, 0.18f}
+        {0.62f, 0.22f, 0.08f}, {0.70f, 0.56f, 0.18f},
+        // Petals: white and pink.
+        {0.98f, 0.95f, 0.94f}, {0.97f, 0.84f, 0.87f}
     };
+    private static final int LEAF_COLOURS = 5;
 
     private final float[] x = new float[MAX], y = new float[MAX], z = new float[MAX];
     private final float[] ground = new float[MAX], spin = new float[MAX], sway = new float[MAX];
@@ -67,10 +71,33 @@ public final class Leaves {
         return geom;
     }
 
+    /** @param villages for the blossom of their orchards */
     public void update(float tpf, Vegetation vegetation, GameClock.Season season, Wind air,
-                       float focusX, float focusZ, float reach) {
+                       List<com.crownandblade.world.Settlement> villages, float focusX, float focusZ, float reach) {
         tpf = Math.min(tpf, 0.1f);
         time += tpf;
+        if (season == GameClock.Season.SPRING && villages != null) {
+            for (com.crownandblade.world.Settlement s : villages) {
+                if (s.orchard == null || s.orchard.isEmpty() || Math.abs(s.orchard.get(0)[0] - focusX) > reach + 8f
+                        || Math.abs(s.orchard.get(0)[1] - focusZ) > reach + 8f) {
+                    continue;
+                }
+                // A few at any time, a flurry in a gust.
+                float[] first = s.orchard.get(0);
+                carry += tpf * (1.5f + 16f * air.at(first[0], first[1]));
+                while (carry >= 1f && count < MAX) {
+                    carry -= 1f;
+                    float[] t = s.orchard.get(rng.nextInt(s.orchard.size()));
+                    spawn(t[0] + 0.3f, t[1] + 0.3f);
+                    int i = count - 1;
+                    y[i] = ground[i] + 0.9f + rng.nextFloat() * 1.1f;
+                    size[i] = 0.045f + rng.nextFloat() * 0.025f;
+                    colour[i] = (byte) (LEAF_COLOURS + rng.nextInt(2));
+                    rest[i] = 6f + rng.nextFloat() * 8f;
+                }
+            }
+            carry = Math.min(carry, 1f);
+        }
         if (season == GameClock.Season.AUTUMN && vegetation != null) {
             carry += tpf * 30f;
             List<Vegetation.Plant> plants = vegetation.plants();
@@ -94,7 +121,7 @@ public final class Leaves {
         for (int i = count - 1; i >= 0; i--) {
             if (y[i] > ground[i]) {
                 // Falling: slow, swinging from side to side, carried by the wind.
-                y[i] -= tpf * 0.9f;
+                y[i] -= tpf * (colour[i] < LEAF_COLOURS ? 0.9f : 0.55f);
                 float s = (float) Math.sin(time * 2.2f + sway[i]);
                 float drift = 0.4f + air.at(x[i], z[i]) * 5f;
                 x[i] += (s * 0.8f + drift * air.dirX()) * tpf;
@@ -124,7 +151,7 @@ public final class Leaves {
         sway[i] = rng.nextFloat() * 6.28f;
         rest[i] = 3f + rng.nextFloat() * 4f;
         size[i] = 0.11f + rng.nextFloat() * 0.07f;
-        colour[i] = (byte) rng.nextInt(COLOURS.length);
+        colour[i] = (byte) rng.nextInt(LEAF_COLOURS);
     }
 
     private void copy(int from, int to) {

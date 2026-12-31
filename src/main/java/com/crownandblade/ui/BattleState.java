@@ -171,6 +171,8 @@ public class BattleState extends BaseAppState {
     private final java.util.Random fxRng = new java.util.Random();
     private static final ColorRGBA ATTACK_MARK = new ColorRGBA(0.95f, 0.15f, 0.10f, 1f);
     private com.crownandblade.render.Leaves leaves;
+    private com.crownandblade.render.SmallLife smallLife;
+    private float dryAir = 1f;
     /** Strength of the cloud shadows now shown, eased toward the weather's. */
     private float clouds = 0.22f;
     private com.crownandblade.render.Wind wind = new com.crownandblade.render.Wind(System.nanoTime());
@@ -987,6 +989,8 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(healthBars.geometry());
         leaves = new com.crownandblade.render.Leaves(app.getAssetManager(), map);
         worldNode.attachChild(leaves.geometry());
+        smallLife = new com.crownandblade.render.SmallLife(app.getAssetManager(), map);
+        worldNode.attachChild(smallLife.node());
 
         app.getViewPort().setBackgroundColor(new ColorRGBA(0.09f, 0.17f, 0.31f, 1f));
         // The finishing pass: smoothed edges, the model-on-a-table softening
@@ -1612,7 +1616,7 @@ public class BattleState extends BaseAppState {
                         way[0], way[1], 1.5f, 0.35f + 0.65f * Math.max(daylight.night(), daylight.dawn()));
             }
         }
-        leaves.update(tpf, vegetation, clock.season(), wind,
+        leaves.update(tpf, vegetation, clock.season(), wind, settlements.all(),
                 focus.x, focus.z, zoom * 1.2f);
         for (com.crownandblade.render.Birds.Rise r : birds.drainRises()) {
             float near = earshot(r.x, r.z);
@@ -4130,6 +4134,20 @@ public class BattleState extends BaseAppState {
         float warm = clock.season() == GameClock.Season.SUMMER ? 1f : clock.season() == GameClock.Season.SPRING ? 0.3f : 0f;
         fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
                 focus.x, focus.z, zoom, blaze);
+        // They go to shelter one after another as the rain begins, and come out again after it.
+        dryAir = Math.max(0f, Math.min(1f, dryAir + (weather.isFalling() ? -tpf / 3f : tpf / 6f)));
+        float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
+        smallLife.update(realTime, clock.season(), fair, Math.min(1f, wind.strength()), snowCover(), settlements.all(), focus.x, focus.z, zoom);
+        float hum = 0f, humPan = 0f;
+        for (Settlement s : settlements.all()) {
+            float[] at = smallLife.hives(s);
+            float near = at == null || s.population() == 0 ? 0f : earshot(at[0], at[1]);
+            if (near > hum) {
+                hum = near;
+                humPan = panOf(at[0], at[1]);
+            }
+        }
+        ambience.setHives(hum * fair, humPan);
         afterRain(tpf);
         creakGap -= tpf;
         strokeGap -= tpf;
