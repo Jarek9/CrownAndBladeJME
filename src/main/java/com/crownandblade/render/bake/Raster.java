@@ -18,7 +18,7 @@ import java.util.List;
  * here is intersected with those rays analytically - no tessellation, so a
  * head is perfectly round at any size.
  */
-public final class Raster {
+public class Raster {
 
     /** Samples per pixel along each axis. */
     private static final int SS = 3;

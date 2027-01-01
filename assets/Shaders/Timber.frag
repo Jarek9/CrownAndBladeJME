@@ -17,6 +17,9 @@ uniform float m_Blaze;
 uniform vec3 m_Sun;
 uniform vec4 m_Fires[8];
 uniform int m_FireCount;
+#ifdef LIVERY
+uniform vec3 m_Livery;
+#endif
 
 varying vec3 worldPos;
 varying vec3 normal;
@@ -174,7 +177,7 @@ void main() {
     float worn = look.a;
     // From far off the fine lines would only glitter.
     float fine = 1.0 - smoothstep(0.03, 0.10, length(fwidth(worldPos)));
-    float seam = 1.0, mossy = 0.0, live = 0.0;
+    float seam = 1.0, mossy = 0.0, live = 0.0, shine = 0.0;
     vec2 g = vec2(u * 1.7 + own * 91.0, v * 5.0 + own * 37.0);
     if (kind < 0.5) {
         // Sawn: long lines bent round a knot here and there.
@@ -230,6 +233,65 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 28.5) {
+        // What people and their horses wear, and their hair: see render.Sculptor. u goes round a piece and v along it, in their own units.
+        float k = 1.0;
+        if (kind > 42.5) {
+            // Hammered plate.
+            k = 1.0 + 0.05 * sin(u * 47.0) * sin(v * 41.0) - 0.20 * step(0.985, sin(u * 23.0 + v * 57.0));
+        } else if (kind > 41.5) {
+            k = 1.0 + 0.14 * sin(u * 150.0 + 1.8 * sin(v * 7.0)) + 0.05 * sin(v * 31.0);
+        } else if (kind > 40.5) {
+            // Leather, scuffed and creased.
+            k = 1.0 + 0.11 * sin(u * 61.0 + 2.0 * sin(v * 47.0)) + 0.09 * sin(v * 83.0 + u * 29.0);
+        } else if (kind > 39.5) {
+            float row = floor(v / 0.040), a = u / 0.044 + 0.5 * mod(row, 2.0), x = (fract(a) - 0.5) * 2.0, rim = v / 0.040 - row - 0.55 * (1.0 - x * x);
+            k = rim < 0.0 ? 1.12 - 0.12 * abs(x) : rim < 0.16 ? 0.68 : 0.94;
+        } else if (kind > 38.5) {
+            float tuft = v / 0.060 + 0.35 * sin(u * 60.0);
+            k = 0.84 + 0.34 * fract(tuft) + 0.13 * sin(u * 120.0 + 3.0 * floor(tuft));
+        } else if (kind > 37.5) {
+            // A grey horse: paler rounds set like cobbles.
+            float row = floor(v / 0.066), d = 2.0 * length(vec2(fract(u / 0.074 + 0.5 * mod(row, 2.0)) - 0.5, v / 0.066 - row - 0.5));
+            k = 1.05 - 0.20 * smoothstep(0.5, 1.0, d) + 0.05 * sin(u * 150.0 + 2.6 * sin(v * 24.0));
+        } else if (kind > 36.5) {
+            // A short coat, brushed one way.
+            k = 1.0 + 0.06 * sin(u * 150.0 + 2.6 * sin(v * 24.0)) + 0.05 * sin(u * 41.0 - v * 19.0 + sin(v * 37.0));
+        } else if (kind > 35.5) {
+            k = 1.0 + 0.17 * sin(u * 88.0 + 2.4 * sin(v * 51.0)) * sin(v * 93.0 + 2.1 * sin(u * 47.0));
+        } else if (kind > 34.5) {
+            // Straw and withies, over one and under the next.
+            vec2 c = vec2(u / 0.050, v / 0.030), q = fract(c);
+            bool above = mod(floor(c.x) + floor(c.y), 2.0) < 0.5;
+            float over2 = abs((above ? q.y : q.x) - 0.5) * 2.0;
+            k = (above ? 1.16 : 0.90) - 0.42 * over2 * over2;
+        } else if (kind > 33.5) {
+            // Hair, in locks.
+            k = 1.0 + 0.24 * sin(u * 130.0 + 2.2 * sin(v * 22.0)) + 0.10 * sin(v * 60.0 + u * 25.0);
+        } else if (kind > 31.5) {
+            // Cloth, in soft folds; a lord's is halved down the middle.
+            k = 1.0 + 0.10 * sin(u * 34.0 + 1.6 * sin(v * 9.0)) + 0.05 * sin(u * 71.0 - v * 13.0) + 0.05 * (sin(u * 420.0) + sin(v * 420.0)) * (1.0 - smoothstep(0.008, 0.02, length(fwidth(worldPos))));
+            k *= kind > 32.5 ? (u > 0.0 ? 1.10 : 0.62) : 1.0;
+        } else if (kind > 30.5) {
+            // Padded, stitched up and down.
+            float a = abs(fract(u / 0.062) - 0.5) * 2.0;
+            k = a > 0.80 ? 0.66 : 1.10 - 0.20 * a;
+        } else if (kind > 29.5) {
+            // Rings, each row over the gaps of the one below.
+            float row = floor(v / 0.034);
+            vec2 q = vec2(fract(u / 0.044 + 0.5 * mod(row, 2.0)) - 0.5, v / 0.034 - row - 0.5) * 2.0;
+            float d = length(q);
+            k = d > 1.02 ? 0.50 : d > 0.52 ? 1.34 - 0.26 * q.y : 0.60;
+        }
+        rgb *= mix(1.0, k, kind > 32.5 && kind < 33.5 ? 1.0 : 1.0 - smoothstep(0.03, 0.075, length(fwidth(worldPos))));
+        if (worn > 0.9) {
+            live = 0.35;
+        }
+#ifdef LIVERY
+        rgb = worn < -0.5 ? rgb * m_Livery : rgb;
+#endif
+        worn = 0.0;
+        shine = over;
     } else if (kind > 15.5) {
         // Daub: laid on by hand, hair cracks in it, splashed brown along the foot; and where a fire has been, black from a height on.
         vec2 q = vec2(u, over);
@@ -360,6 +422,11 @@ void main() {
         light *= mix(0.42, 1.06, smoothstep(-0.15, 0.80, n.y));
     }
     vec3 lit = rgb * light;
+    if (shine > 0.01) {
+        // Steel and gold take the light of the sky, and throw back the sun.
+        float bright = pow(max(0.0, dot(n, normalize(m_Sun + vec3(0.5487, 0.6310, 0.5487)))), 24.0);
+        lit = lit * (0.72 + 0.50 * smoothstep(-0.2, 0.9, n.y)) + vec3(0.62, 0.62, 0.58) * bright * shine;
+    }
     if (m_Wet > 0.02) {
         // Wet wood shines toward the light.
         float gleam = pow(max(0.0, dot(n, normalize(m_Sun + vec3(0.5487, 0.6310, 0.5487)))), 22.0);

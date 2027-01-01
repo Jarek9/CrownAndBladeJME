@@ -10,6 +10,10 @@ package com.crownandblade.render;
  */
 public final class Frame {
 
+    /** The sheet it is from and its place there; see Sprites. Null until it is registered. */
+    String sheet;
+    int index;
+
     public final int page;
     public final float u0, v0, u1, v1;
     /** Quad extents of the body, its contour included. */

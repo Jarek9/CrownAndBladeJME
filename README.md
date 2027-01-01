@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update227** (2027-01-01)
+Ostatnia aktualizacja: **update228** (2027-01-01)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Konie, muły i wodzowie z bliska (update228)**
+
+- `render/Sculptor.java` podstawia się za `Raster` i zamiast malować kule, kończyny, skrzynki i trójkąty składa z nich bryłę. Dzięki temu wszystko, co umieją malarze (`bake/Figure`, `bake/Animals`), może stać w świecie w 3D, w tych samych pozach i strojach.
+- Tak rysowane są: konie gniade i siwe z rzędem, muły juczne i w zaprzęgu oraz wodzowie, konno i pieszo, we wszystkich ruchach (`Beasts.horse`, `rider`, `lord`).
+- Faktury z `Mat.Grain` (kolczuga, przeszywanica, sukno, włosy, skóra, blacha) liczy teraz `Timber.frag`, więc są ostre przy każdym zbliżeniu. Kolor strony to parametr `Livery`.
+- Sprite'y owiec, świń, jeleni, wilków, psów, koni, mułów, jeźdźców i wozów nie są już malowane. Atlas jest o ok. 1/5 mniejszy (17 stron zamiast 21 przy mniejszej ostrości).
+- **Sprite'y generują się raz od nowa** przy pierwszym uruchomieniu.
+- Zaznaczanie zwierząt i wodza na koniu: `Picker.boxDepth`.
 
 **Jelenie, wilki i psy z bliska (update227)**
 
@@ -1526,7 +1535,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update224 | Las w 3D: osiem rodzajów drzew w czterech porach roku, 1,6 raza wyższych; plik `CLAUDE.md`. |
 | update225 | Krzewy i trzciny w 3D; cała roślinność jest teraz bryłami. |
 | update226 | Owce i świnie w 3D: pierwsze animowane bryły. |
-| **update227** | Jelenie, wilki i psy w 3D. |
+| update227 | Jelenie, wilki i psy w 3D. |
+| **update228** | Konie, muły i wodzowie w 3D; mniejszy atlas sprite'ów. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1638,7 +1648,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Konie i muły z bliska**: konie bojowe i juczne, muły przy wozach. Potem ludzie.
+1. **Żołnierze z bliska** przez `Sculptor`, potem wieśniacy i dzieci. Najpierw pomiar przy dużej bitwie.
 
 ---
 

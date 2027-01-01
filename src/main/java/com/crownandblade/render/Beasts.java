@@ -1,8 +1,12 @@
 package com.crownandblade.render;
 
+import com.crownandblade.render.bake.Animals;
 import com.crownandblade.render.bake.Animals.Anim;
+import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.V;
+import com.crownandblade.render.bake.View;
 import com.crownandblade.world.BattleMap;
+import com.crownandblade.world.Faction;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
@@ -22,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sheep, pigs, deer, wolves and dogs as solid beasts.
+ * Sheep, pigs, deer, wolves, dogs, mules and horses as solid beasts, and the lords who ride.
  *
  * Every moment of every movement is a mesh of its own, made when it is first
  * wanted and shared by all who go through it after. So a beast is one thing
@@ -32,7 +36,9 @@ import java.util.Map;
 public final class Beasts {
 
     /** What there is: sheep, a brown one, a ram, a lamb; a pig, and one with black patches; a hind, a stag, a fawn; a wolf; dogs, by their coats. */
-    static final int SHEEP = 0, BROWN = 1, RAM = 2, LAMB = 3, PIG = 4, SPOTTED = 5, HIND = 6, STAG = 7, FAWN = 8, WOLF = 9, DOG = 10;
+    static final int SHEEP = 0, BROWN = 1, RAM = 2, LAMB = 3, PIG = 4, SPOTTED = 5, HIND = 6, STAG = 7, FAWN = 8, WOLF = 9, DOG = 10,
+        /** A mule with its packs and one in harness; a saddled horse, by its coat, and one with its lord on it; a lord on his feet. */
+        MULE = 20, DRAUGHT = 21, HORSE = 22, RIDER = 24, LORD = 26;
     /** In place of a movement: a stag roaring; and the pictures to it. */
     private static final int ROAR = 15, ROAR_FRAMES = 16;
     /** Black, brown, sandy and grey. */
@@ -40,11 +46,12 @@ public final class Beasts {
     private static final int NEAR = 0, MID = 1;
 
     private final BattleMap map;
+    private final AssetManager assets;
     private final Node node = new Node("beasts");
     private final Material hide, dark;
-    /** Corners kept at most: some 80 MB. Those longest unseen go first. */
-    private static final int KEPT = 1_500_000;
-    private final Map<Integer, Mesh> meshes = new LinkedHashMap<>(256, 0.75f, true);
+    /** Corners kept at most: some 100 MB. Those longest unseen go first. */
+    private static final int KEPT = 2_600_000;
+    private final Map<Long, Mesh> meshes = new LinkedHashMap<>(256, 0.75f, true);
     private int corners;
     /** Fine ones made since the last picture, and how many may be: a whole pack setting off at once would hold it up. */
     private int made;
@@ -55,6 +62,7 @@ public final class Beasts {
 
     public Beasts(AssetManager assets, BattleMap map) {
         this.map = map;
+        this.assets = assets;
         hide = BridgeMesh.timber(assets, false);
         hide.setBoolean("Turning", true);
         dark = BridgeMesh.timber(assets, true);
@@ -76,12 +84,28 @@ public final class Beasts {
     }
 
     public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float wet, float blaze) {
+        this.time = time;
+        this.tint = tint;
+        this.clouds = clouds;
+        this.mist = mist;
+        this.air = air;
+        this.wet = wet;
+        this.blaze = blaze;
         BridgeMesh.light(hide, time, tint, clouds, mist, air, 0f, wet * 0.5f, blaze);
         BridgeMesh.light(dark, time, tint, clouds, mist, air, 0f, 0f, blaze);
     }
 
     public void fires(Vector4f[] fires, int count) {
         BridgeMesh.fires(hide, fires, count);
+        near = fires;
+        nearBy = count;
+        for (int k = 0; k < 2; k++) {
+            for (Material m : liveries[k]) {
+                if (m != null) {
+                    lit(m, k == 1);
+                }
+            }
+        }
     }
 
     /** @param dots how many dots of the screen a unit takes */
@@ -102,15 +126,15 @@ public final class Beasts {
      * @param gone   how far it has sunk away, 0..1
      */
     void show(int kind, Anim anim, float ticks, float x, float z, float turned, int facing, float size, float gone) {
-        show(mesh(kind, anim, ticks, level), x, z, turned, facing, size, gone);
+        show(mesh(kind, anim, ticks, level), hide, x, map.elevationAt(x, z), z, turned, facing, size, gone, 0f, 1f);
     }
 
     /** A stag in the rut. @param t how far through its roar, 0..1 */
     void roar(float t, float x, float z, float turned, int facing, float size) {
         int f = Math.max(0, Math.min(ROAR_FRAMES - 1, (int) (t * ROAR_FRAMES)));
-        Integer key = key(STAG, ROAR, f, level);
+        Long key = key(STAG, ROAR, f, level);
         Mesh m = meshes.get(key);
-        show(m != null ? m : kept(key, deer(f, level)), x, z, turned, facing, size, 0f);
+        show(m != null ? m : kept(key, deer(f, level)), hide, x, map.elevationAt(x, z), z, turned, facing, size, 0f, 0f, 1f);
     }
 
     private static Clay deer(int f, int level) {
@@ -120,7 +144,101 @@ public final class Beasts {
         return c;
     }
 
-    private void show(Mesh m, float x, float z, float turned, int facing, float size, float gone) {
+    /** A horse or a mule; what it wears is in its lord's colours. */
+    void horse(int kind, Anim anim, float ticks, float x, float y, float z, float turned, int facing, float size, Faction whose, float roll, float gone) {
+        show(mesh(kind, anim, ticks, level), livery(whose, false), x, y, z, turned, facing, size, gone, roll, roll == 0f ? 1f : 0f);
+    }
+
+    /** A lord in the saddle. */
+    void rider(int coat, Animals.Ride ride, float ticks, float x, float y, float z, float turned, int facing, float size, Faction whose, boolean struck) {
+        int f = Math.floorMod((int) Math.floor(ticks * ride.frames / ride.cycle), ride.frames);
+        show(painted(RIDER + coat, ride.ordinal(), f), livery(whose, struck), x, y, z, turned, facing, size, 0f, 0f, 1f);
+    }
+
+    /** A lord on his feet, as the picture shows him. */
+    void lord(Frame shown, float x, float y, float z, float turned, int facing, float size, Faction whose, boolean struck, float roll, float gone) {
+        int stride = Figure.Anim.MAX_FRAMES, anim = shown.index / (View.FINE * stride), f = shown.index % stride;
+        show(painted(LORD, anim, f), livery(whose, struck), x, y, z, turned, facing, size, gone, roll,
+                // One who has fallen lies along the slope.
+                Figure.Anim.values()[anim].falls() ? 0.92f : 0.62f);
+    }
+
+    /** Whether it is the picture of a lord that can be shown so. */
+    static boolean lordly(Frame f) {
+        return f.sheet != null && f.sheet.equals("fig:CAPTAIN:SWORD");
+    }
+
+    /** The same stuff in each side's colours, and again for the blink of one just struck. */
+    private final Material[][] liveries = new Material[2][Faction.values().length];
+
+    private Material livery(Faction whose, boolean struck) {
+        Material[] of = liveries[struck ? 1 : 0];
+        int k = whose == null ? Faction.NEUTRAL.ordinal() : whose.ordinal();
+        if (of[k] == null) {
+            of[k] = BridgeMesh.timber(assets, false);
+            of[k].setBoolean("Turning", true);
+            ColorRGBA c = (whose == null ? Faction.NEUTRAL : whose).colour();
+            float grey = (c.r + c.g + c.b) / 3f;
+            of[k].setVector3("Livery", new Vector3f(Smoke.linear(c.r + (grey - c.r) * 0.24f) * 1.65f + 0.010f, Smoke.linear(c.g + (grey - c.g) * 0.24f) * 1.65f + 0.010f, Smoke.linear(c.b + (grey - c.b) * 0.24f) * 1.65f + 0.010f));
+            lit(of[k], struck);
+        }
+        return of[k];
+    }
+
+    private float time, clouds, mist, wet, blaze = 1f;
+    private ColorRGBA tint = ColorRGBA.White;
+    private Wind air;
+    private Vector4f[] near = new Vector4f[0];
+    private int nearBy;
+
+    private void lit(Material m, boolean struck) {
+        if (air != null) {
+            BridgeMesh.light(m, time, struck ? new ColorRGBA(tint.r * 1.9f + 0.25f, tint.g * 1.9f + 0.25f, tint.b * 1.9f + 0.25f, 1f) : tint, clouds, mist, air, 0f, wet * 0.5f, blaze);
+        }
+        BridgeMesh.fires(m, near, nearBy);
+    }
+
+    private final Sculptor sculptor = new Sculptor();
+
+    /** What a painter draws, made solid. */
+    private Mesh painted(int kind, int anim, int f) {
+        return painted(kind, anim, f, level);
+    }
+
+    private Mesh painted(int kind, int anim, int f, int level) {
+        Long key = key(kind, anim, f, level);
+        Mesh m = meshes.get(key);
+        if (m != null) {
+            return m;
+        }
+        if (level == NEAR && ++made > AT_ONCE) {
+            for (int back = 1; back <= 3 && f - back >= 0; back++) {
+                m = meshes.get(key(kind, anim, f - back, level));
+                if (m != null) {
+                    return m;
+                }
+            }
+            return painted(kind, anim, f, MID);
+        }
+        return kept(key, sculpted(sculptor, kind, anim, f, level));
+    }
+
+    static Clay sculpted(Sculptor r, int kind, int anim, int f, int level) {
+        r.begin(level);
+        if (kind == LORD) {
+            Figure.draw(r, Figure.Body.CAPTAIN, Figure.Item.SWORD, Figure.Anim.values()[anim], f, 0, Figure.Item.SWORD.ordinal() + Figure.Body.CAPTAIN.ordinal() * 3);
+        } else if (kind >= RIDER) {
+            Animals.rider(r, Animals.Ride.values()[anim], f, 0, kind - RIDER);
+        } else if (kind >= HORSE) {
+            Animals.horse(r, Anim.values()[anim], f, 0, kind - HORSE);
+        } else {
+            Animals.mule(r, Anim.values()[anim], f, 0, kind == DRAUGHT);
+        }
+        return r.done();
+    }
+
+    /** @param wide how broad its shadow is for its size; 0 for none */
+    private void show(Mesh m, Material stuff, float x, float y, float z, float turned, int facing, float size, float gone, float roll, float wide) {
         Geometry g, s;
         if (used == pool.size()) {
             g = BridgeMesh.unpicked("beast", hide);
@@ -136,24 +254,30 @@ public final class Beasts {
             s = shades.get(used);
         }
         used++;
+        if (g.getMaterial() != stuff) {
+            g.setMaterial(stuff);
+        }
         if (g.getMesh() != m) {
             g.setMesh(m);
             g.updateModelBound();
         }
         double a = (turned < 0f ? facing & 7 : turned) * Math.PI / 4;
         float fx = (float) (0.70710678 * (Math.cos(a) + Math.sin(a))), fz = (float) (0.70710678 * (Math.cos(a) - Math.sin(a)));
-        float y = map.elevationAt(x, z);
         // It stands with the slope, fore and aft.
-        float d = 0.5f * size, rise = (map.elevationAt(x + fx * d, z + fz * d) - map.elevationAt(x - fx * d, z - fz * d)) / (2f * d);
+        float d = 0.5f * size, rise = roll != 0f || wide < 0.9f ? 0f : (map.elevationAt(x + fx * d, z + fz * d) - map.elevationAt(x - fx * d, z - fz * d)) / (2f * d);
         g.setLocalRotation(new Quaternion().fromAngleAxis((float) Math.atan2(fx, fz), Vector3f.UNIT_Y).mult(new Quaternion().fromAngleAxis(-(float) Math.atan(rise) * 0.85f, Vector3f.UNIT_X)));
+        if (roll != 0f) {
+            // Over with the boat, about the line of sight.
+            g.setLocalRotation(new Quaternion().fromAngleAxis(roll, new Vector3f(0.7071f, 0f, 0.7071f)).mult(g.getLocalRotation()));
+        }
         g.setLocalTranslation(x, y - gone * 0.7f * size, z);
         g.setLocalScale(size);
         g.setCullHint(Spatial.CullHint.Inherit);
         float ex = (map.elevationAt(x + 0.5f, z) - map.elevationAt(x - 0.5f, z)), ez = (map.elevationAt(x, z + 0.5f) - map.elevationAt(x, z - 0.5f));
         s.setLocalRotation(new Quaternion().fromAngles((float) Math.atan(-ez), 0f, (float) Math.atan(ex)));
         s.setLocalTranslation(x, y, z);
-        s.setLocalScale(size);
-        s.setCullHint(gone > 0.3f ? Spatial.CullHint.Always : Spatial.CullHint.Inherit);
+        s.setLocalScale(size * wide);
+        s.setCullHint(gone > 0.3f || wide <= 0f ? Spatial.CullHint.Always : Spatial.CullHint.Inherit);
     }
 
     void end() {
@@ -171,7 +295,8 @@ public final class Beasts {
     }
 
     private Mesh mesh(int kind, Anim anim, float ticks, int level) {
-        int n = frames(anim, level), f;
+        // The painters count in whole pictures.
+        int n = kind >= MULE ? anim.frames : frames(anim, level), f;
         if (anim == Anim.DEATH || anim == Anim.DOWN) {
             f = Math.max(0, Math.min(n - 1, (int) (ticks * n / anim.cycle)));
         } else if (anim == Anim.GRAZE || anim == Anim.HABIT) {
@@ -181,7 +306,10 @@ public final class Beasts {
         } else {
             f = Math.floorMod((int) Math.floor(ticks * n / anim.cycle), n);
         }
-        Integer key = key(kind, anim.ordinal(), f, level);
+        if (kind >= MULE) {
+            return painted(kind, anim.ordinal(), f, level);
+        }
+        Long key = key(kind, anim.ordinal(), f, level);
         Mesh m = meshes.get(key);
         if (m != null) {
             return m;
@@ -199,11 +327,11 @@ public final class Beasts {
         return kept(key, make(kind, anim, f * (double) anim.frames / n, level));
     }
 
-    private static int key(int kind, int anim, int f, int level) {
-        return ((kind * 16 + anim) * 64 + f) * 4 + level;
+    private static long key(int kind, int anim, int f, int level) {
+        return ((kind * 128L + anim) * 64 + f) * 4 + level;
     }
 
-    private Mesh kept(Integer key, Clay made) {
+    private Mesh kept(Long key, Clay made) {
         Mesh m = made.mesh();
         meshes.put(key, m);
         corners += m.getVertexCount();
@@ -234,11 +362,11 @@ public final class Beasts {
     /** The sun's way over its height. */
     private static final class View0 {
         static double x() {
-            return com.crownandblade.render.bake.View.SUN.x / com.crownandblade.render.bake.View.SUN.y;
+            return View.SUN.x / View.SUN.y;
         }
 
         static double z() {
-            return com.crownandblade.render.bake.View.SUN.z / com.crownandblade.render.bake.View.SUN.y;
+            return View.SUN.z / View.SUN.y;
         }
     }
 

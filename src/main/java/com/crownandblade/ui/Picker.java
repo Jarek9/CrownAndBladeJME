@@ -141,8 +141,8 @@ public final class Picker {
 
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * WorldSprites.ANIMAL_SCALE;
-            float depth = frameDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
-                    sprites.frameOf(s), size);
+            float depth = boxDepth(cam, cursor, s.x, map.elevationAt(s.x, s.z), s.z,
+                    0.55f * size, (s.stag() ? 1.75f : s.deer ? 1.45f : 0.95f) * size);
             if (depth < bestDepth) {
                 bestDepth = depth;
                 best = new Pick();
@@ -206,8 +206,9 @@ public final class Picker {
                 continue;
             }
             Warband.Captain c = band.captain;
-            float depth = frameDepth(cam, cursor, c.x, map.elevationAt(c.x, c.z), c.z,
-                    sprites.frameOf(c), WorldSprites.FIGURE_SCALE);
+            float depth = c.mounted()
+                    ? boxDepth(cam, cursor, c.x, map.elevationAt(c.x, c.z), c.z, 0.75f * WorldSprites.FIGURE_SCALE, 2.25f * WorldSprites.FIGURE_SCALE)
+                    : frameDepth(cam, cursor, c.x, map.elevationAt(c.x, c.z), c.z, sprites.frameOf(c), WorldSprites.FIGURE_SCALE);
             // A captain wins ties with his own men: he is the one the player
             // is ever trying to click on.
             if (depth < bestDepth + 1f) {
@@ -247,6 +248,15 @@ public final class Picker {
      * its box on screen is the frame's body extent scaled by the pixels one
      * world unit covers along the screen axes.
      */
+    /** The same for a solid thing, {@code half} as wide to either side and {@code high} on the screen. */
+    private static float boxDepth(Camera cam, Vector2f cursor, float x, float y, float z, float half, float high) {
+        Vector3f a = cam.getScreenCoordinates(new Vector3f(x, y, z));
+        Vector3f r = cam.getScreenCoordinates(new Vector3f(x + 0.70710678f, y, z - 0.70710678f));
+        float ppu = Math.abs(r.x - a.x);
+        boolean in = Math.abs(cursor.x - a.x) <= half * ppu + PAD && cursor.y >= a.y - 0.15f * half * ppu - PAD && cursor.y <= a.y + high * ppu + PAD;
+        return in ? a.z : Float.MAX_VALUE;
+    }
+
     private static float frameDepth(Camera cam, Vector2f cursor, float x, float y, float z,
             Frame f, float size) {
         if (f == null) {

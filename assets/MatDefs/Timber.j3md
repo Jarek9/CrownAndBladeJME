@@ -18,6 +18,8 @@ MaterialDef CnbTimber {
         // Fires near by: xyz, and reach in eighths plus strength as the fraction.
         Vector4Array Fires
         Int FireCount : 0
+        // The colour of whoever's cloth it is, for what carries a wear of less than nought.
+        Vector3 Livery
         // What lies on the water: foam, weed, the shadow of the deck.
         Boolean Afloat
         // Made about its own middle and turned: the body and the sails of a windmill.
@@ -49,6 +51,7 @@ MaterialDef CnbTimber {
             AFLOAT : Afloat
             TURNING : Turning
             SWAY : Sway
+            LIVERY : Livery
             VANES : Vanes
         }
 
