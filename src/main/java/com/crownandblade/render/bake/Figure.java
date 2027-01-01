@@ -530,6 +530,147 @@ public final class Figure {
         r.ellipsoid(w(c), wd(a1), wd(a2), wd(a3), m);
     }
 
+    // --------------------------------------------------------------- the cloth
+
+    /**
+     * A garment: rings of cloth about the body, one above the other, each
+     * with its middle, how far it reaches to the side and to the front, and
+     * how deep it is folded. Between them it runs smoothly.
+     */
+    private final class Drape {
+        private final java.util.List<V[]> at = new java.util.ArrayList<>();
+        private final java.util.List<double[]> how = new java.util.ArrayList<>();
+        private final int pleats;
+        private final double phase;
+
+        Drape(int pleats, double phase) {
+            this.pleats = pleats;
+            this.phase = phase;
+        }
+
+        Drape ring(V mid, V side, V front, double wide, double deep, double fold) {
+            at.add(new V[]{mid, side, front});
+            how.add(new double[]{wide, deep, fold});
+            return this;
+        }
+
+        private double smooth(double a, double b, double c, double d, double t) {
+            // Through b and c, but never past them by much: cloth does not balloon.
+            double m0 = (c - a) * 0.5, m1 = (d - b) * 0.5, t2 = t * t, t3 = t2 * t;
+            return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c + (t3 - t2) * m1;
+        }
+
+        /** -1 down in a fold .. 1 on top of it: broad on top, narrow below. */
+        private double fold(double a) {
+            double w = a + 0.13 * Math.sin(3 * a + phase) + 0.07 * Math.sin(2 * a - 2 * phase);
+            return 2 * Math.pow(Math.abs(Math.cos(pleats * 0.5 * w + phase)), 0.75) - 1;
+        }
+
+        private V[] frame(double t, double[] out) {
+            int n = at.size(), i = Math.max(0, Math.min(n - 2, (int) t)), h = Math.max(0, i - 1), k = Math.min(n - 1, i + 2);
+            double f = Math.max(0, Math.min(1, t - i));
+            for (int q = 0; q < 3; q++) {
+                out[q] = Math.max(0, smooth(how.get(h)[q], how.get(i)[q], how.get(i + 1)[q], how.get(k)[q], f));
+            }
+            V a = at.get(h)[0], b = at.get(i)[0], c = at.get(i + 1)[0], d = at.get(k)[0];
+            return new V[]{V.of(smooth(a.x, b.x, c.x, d.x, f), smooth(a.y, b.y, c.y, d.y, f), smooth(a.z, b.z, c.z, d.z, f)),
+                at.get(i)[1].lerp(at.get(i + 1)[1], f), at.get(i)[2].lerp(at.get(i + 1)[2], f)};
+        }
+
+        /** A spot on it: how many rings down, which way round from the front, and how far off it. */
+        V on(double t, double a, double off) {
+            double[] h = new double[3];
+            V[] q = frame(t, h);
+            double k = 1 + h[2] * fold(a);
+            return q[0].add(q[1], Math.sin(a) * (h[0] * k + off)).add(q[2], Math.cos(a) * (h[1] * k + off));
+        }
+
+        void sew(Mat m) {
+            sew(0, at.size() - 1, -Math.PI, Math.PI, 0, m);
+        }
+
+        /** A part of it, from ring to ring and from one way round to another, lying so far out. */
+        void sew(double t0, double t1, double a0, double a1, double off, Mat m) {
+            int plain = r.plainness(), each = plain == 0 ? 3 : plain == 1 ? 2 : 1, rows = Math.max(1, (int) Math.ceil((t1 - t0) * each - 1e-6));
+            double part = (a1 - a0) / (2 * Math.PI);
+            // Cut more coarsely two cloths might come through one another.
+            off *= plain == 0 ? 1 : plain == 1 ? 2.2 : 3;
+            int round = Math.max(plain > 1 ? 2 : 4, (int) Math.round(part * (plain == 0 ? Math.max(20, pleats * 5) : plain == 1 ? Math.max(12, pleats * 2) : plain == 2 ? 9 : 5)));
+            V[][] net = new V[rows + 1][round + 1];
+            V[] mid = new V[rows + 1];
+            double[][] u = new double[rows + 1][round + 1], lit = new double[rows + 1][round + 1];
+            double[] v = new double[rows + 1], h = new double[3];
+            for (int j = 0; j <= rows; j++) {
+                double t = t0 + (t1 - t0) * j / rows;
+                V[] q = frame(t, h);
+                mid[j] = w(q[0]);
+                v[j] = j == 0 ? 0 : v[j - 1] + mid[j].sub(mid[j - 1]).len();
+                for (int e = 0; e <= round; e++) {
+                    double a = a0 + (a1 - a0) * e / round, f = plain > 1 || pleats == 0 ? 0 : fold(a), k = 1 + h[2] * f;
+                    net[j][e] = w(q[0].add(q[1], Math.sin(a) * (h[0] * k + off)).add(q[2], Math.cos(a) * (h[1] * k + off)));
+                    double from = Math.abs(a0 + a1) < 1e-6 ? a : a - (a0 + a1) * 0.5;
+                    u[j][e] = from * (h[0] + h[1]) * 0.5 * s;
+                    lit[j][e] = 1 + (f < 0 ? 0.56 : 0.14) * f * Math.min(1, h[2] * 9);
+                }
+                if (a1 - a0 > 2 * Math.PI - 1e-6) {
+                    net[j][round] = net[j][0];
+                }
+            }
+            r.sheet(net, mid, u, v, lit, m);
+        }
+    }
+
+    /**
+     * A sleeve, a leg of a pair of trousers, or a bare arm: in one piece over
+     * the joint, creased on the inside of it.
+     *
+     * @param thick how thick at the top, half way to the joint, at it, half way on, and at the end
+     * @param creased how much it creases, 0 for what is no cloth
+     */
+    private void limb(V top, V joint, V end, double[] thick, double creased, Mat m) {
+        V down = joint.sub(top).norm(), on = end.sub(joint).norm(), in = on.sub(down);
+        double bent = Math.min(1, in.len());
+        in = bent < 0.02 ? (Math.abs(down.y) < 0.9 ? V.UP : V.of(0, 0, 1)) : in.norm();
+        int plain = r.plainness();
+        // Along it: the way from the top to the end, more of it about the joint.
+        double[] at = plain == 0 ? new double[]{0, 0.22, 0.45, 0.68, 0.82, 0.91, 1, 1.09, 1.18, 1.32, 1.55, 1.78, 2} : plain == 1 ? new double[]{0, 0.5, 0.85, 1, 1.15, 1.5, 2} : new double[]{0, 1, 2};
+        int round = plain == 0 ? 14 : plain == 1 ? 9 : plain == 2 ? 6 : 4;
+        V[][] net = new V[at.length][round + 1];
+        V[] mid = new V[at.length];
+        double[][] u = new double[at.length][round + 1], lit = new double[at.length][round + 1];
+        double[] v = new double[at.length];
+        for (int j = 0; j < at.length; j++) {
+            double t = at[j], near = Math.max(0, 1 - Math.abs(t - 1) / 0.32);
+            V c = t <= 1 ? top.lerp(joint, t) : joint.lerp(end, t - 1);
+            // The bone turns a corner, the cloth goes round it.
+            c = c.add(in, 0.016 * bent * near);
+            V way = down.lerp(on, Math.max(0, Math.min(1, (t - 0.72) / 0.56)));
+            way = way.len() < 0.05 ? down : way.norm();
+            V fore = in.add(way, -in.dot(way));
+            fore = fore.len() < 0.05 ? (Math.abs(way.x) < 0.9 ? V.of(1, 0, 0).cross(way).norm() : V.UP) : fore.norm();
+            V aside = way.cross(fore);
+            double q = t * 2;
+            int i = Math.min(3, (int) q);
+            double f = q - i, rad = thick[i] + (thick[i + 1] - thick[i]) * f * f * (3 - 2 * f);
+            mid[j] = w(c);
+            v[j] = j == 0 ? 0 : v[j - 1] + mid[j].sub(mid[j - 1]).len();
+            for (int e = 0; e <= round; e++) {
+                double a = e % round * 2 * Math.PI / round, ca = Math.cos(a), sa = Math.sin(a), k = 1, l = 1;
+                if (creased > 0 && plain < 2) {
+                    // Rings of crease in the crook, and long slanting ones up and down from it.
+                    double crook = near * (0.35 + 0.65 * bent) * (0.5 + 0.5 * ca), ring = Math.cos(j * Math.PI), slant = Math.sin(2 * a + t * 5.2) * (1 - near) * 0.5;
+                    k += creased * (0.085 * crook * ring + 0.050 * slant);
+                    l += creased * (0.26 * Math.min(0, crook * ring) + 0.16 * Math.min(0, slant));
+                }
+                net[j][e] = w(c.add(fore, ca * rad * k).add(aside, sa * rad * k));
+                u[j][e] = (e / (double) round - 0.5) * 2 * Math.PI * rad * s;
+                lit[j][e] = l;
+            }
+            net[j][round] = net[j][0];
+        }
+        r.sheet(net, mid, u, v, lit, m);
+    }
+
     private void tri(V a, V b, V c, Mat m) {
         r.triangle(w(a), w(b), w(c), m);
     }
@@ -2802,8 +2943,13 @@ public final class Figure {
             V knee = sideIx == 0 ? kneeL : kneeR;
             V ankle = sideIx == 0 ? ankleL : ankleR;
             if (!woman) {
-                cap(hip, knee, 0.075, 0.062, legs);
-                cap(knee, ankle, 0.060, 0.046, shins);
+                if (armoured) {
+                    cap(knee, ankle, 0.060, 0.046, shins);
+                    limb(hip, knee, knee.lerp(ankle, 0.34), new double[]{0.084, 0.077, 0.060, 0.056, 0.052}, 0.6, legs);
+                } else {
+                    limb(hip, knee, ankle, new double[]{0.086, 0.079, 0.063, 0.057, 0.045}, 0.8, legs);
+                }
+                ball(hip, 0.080, legs);
                 V down = ankle.sub(knee).norm(), ahead = V.of(0, 0, 1).add(down, -down.z).norm();
                 if (body == Body.CAPTAIN) {
                     // Plate from the knee down, ridged in front, and a winged cap over the knee.
@@ -2819,9 +2965,10 @@ public final class Figure {
                     ball(ankle.add(down, -0.03).add(ahead, 0.044), 0.014, IRON);
                 } else {
                     // Strips of cloth wound up the shin.
+                    double over = r.plainness() == 0 ? 0 : 0.006;
                     for (int k = 0; k < 4; k++) {
                         V at = knee.lerp(ankle, 0.40 + 0.16 * k);
-                        cap(at, at.add(down, 0.012), 0.0565 - 0.0020 * k, 0.0560 - 0.0020 * k, SCARF.shade(k % 2 == 0 ? 0.84 : 0.72));
+                        cap(at, at.add(down, 0.012), 0.0675 - 0.0043 * k + over, 0.0665 - 0.0043 * k + over, SCARF.shade(k % 2 == 0 ? 0.84 : 0.72));
                     }
                 }
             } else if (p.kneesUp) {
@@ -2839,6 +2986,7 @@ public final class Figure {
         }
 
         // Hips and skirt or dress.
+        Drape skirt = null;
         if (woman) {
             V hem = V.of((p.footL.x + p.footR.x) * 0.4, 0.11, (p.footL.z + p.footR.z) * 0.5 + 0.02);
             // A fitted bodice, the waist drawn in by the belt, and a skirt
@@ -2850,19 +2998,26 @@ public final class Figure {
                     ? Math.max(0, Math.min(1, (pelvis.y - 0.30) / (pelvis.y - hem.y))) : 1.0;
             V bell = pelvis.lerp(hem, t);
             bell = V.of(bell.x, Math.max(bell.y, 0.30), bell.z);
-            r.capsule(w(pelvis), w(bell), 0.145 * s, 0.21 * s, TUNIC);
-            ell(V.of(hem.x, 0.165, hem.z), V.of(0.232, 0, 0), V.of(0, 0.075, 0), V.of(0, 0, 0.232), TUNIC);
-            ell(V.of(hem.x, 0.115, hem.z), V.of(0.24, 0, 0), V.of(0, 0.026, 0), V.of(0, 0, 0.24), TUNIC_DARK);
-            if (!p.kneesUp) {
-                // It falls in folds from the belt, and a linen shift shows under it.
-                for (int k = 0; k < 14; k++) {
-                    double a = k * Math.PI / 7 + 0.22, cx = Math.cos(a), cz = Math.sin(a);
-                    if (cz > 0.72) {
-                        continue;
-                    }
-                    cap(pelvis.add(V.of(0.122 * cx, -0.02, 0.122 * cz)), hem.add(V.of(0.226 * cx, 0.045, 0.226 * cz)), 0.018, 0.031, TUNIC.shade(k % 2 == 0 ? 1.10 : 0.84));
-                }
-                ell(V.of(hem.x, 0.086, hem.z), V.of(0.212, 0, 0), V.of(0, 0.022, 0), V.of(0, 0, 0.212), SCARF);
+            if (p.kneesUp) {
+                r.capsule(w(pelvis), w(bell), 0.145 * s, 0.21 * s, TUNIC);
+                ell(V.of(hem.x, 0.165, hem.z), V.of(0.232, 0, 0), V.of(0, 0.075, 0), V.of(0, 0, 0.232), TUNIC);
+                ell(V.of(hem.x, 0.115, hem.z), V.of(0.24, 0, 0), V.of(0, 0.026, 0), V.of(0, 0, 0.24), TUNIC_DARK);
+            } else {
+                // Gathered at the belt and falling in folds from there, the
+                // stride pushing it out before and behind; a linen shift shows
+                // under it. Her apron lies on it and folds as it does.
+                double stride = Math.min(0.07, Math.abs(p.footL.z - p.footR.z) * 0.16), low = hem.y, high = Math.max(low + 0.12, pelvis.y);
+                V e1 = V.of(1, 0, 0), e3 = V.of(0, 0, 1);
+                skirt = new Drape(11, variant * 0.7 + 0.4);
+                skirt.ring(pelvis.add(up, 0.055), side, front, 0.140, 0.108, 0.02)
+                        .ring(pelvis.add(V.of(0, -0.05, 0)), side.lerp(e1, 0.5), front.lerp(e3, 0.5), 0.168, 0.146, 0.055)
+                        .ring(pelvis.lerp(V.of(hem.x, low, hem.z), 0.45), e1, e3, 0.196, 0.190 + stride * 0.5, 0.095)
+                        .ring(V.of(hem.x, low + (high - low) * 0.16, hem.z), e1, e3, 0.226, 0.226 + stride, 0.125)
+                        .ring(V.of(hem.x, low - 0.006, hem.z), e1, e3, 0.240, 0.240 + stride, 0.135)
+                        .ring(V.of(hem.x, low + 0.012, hem.z), e1, e3, 0.205, 0.205 + stride, 0.10);
+                skirt.sew(TUNIC);
+                skirt.sew(3.62, 4.0, -Math.PI, Math.PI, 0.004, TUNIC_DARK);
+                ell(V.of(hem.x, 0.086, hem.z), V.of(0.212, 0, 0), V.of(0, 0.022, 0), V.of(0, 0, 0.212 + stride), SCARF);
             }
             if (p.kneesUp) {
                 // Seated, the apron lies along her lap instead of ending in
@@ -2870,54 +3025,75 @@ public final class Figure {
                 V lap = kneeL.lerp(kneeR, 0.5).add(V.of(0, 0.07, 0));
                 cap(pelvis.add(V.of(0, 0.04, 0.10)), lap, 0.085, 0.10, APRON);
             } else {
-                V top = pelvis.add(V.of(0, 0.02, 0.10)), low = hem.add(V.of(0, 0.08, 0.16));
-                cap(top, low, 0.085, 0.12, APRON);
+                skirt.sew(0.1, 3.45, -0.78, 0.78, 0.011, APRON);
                 // Two bands worked along its edge, and a pocket.
-                for (int k = -3; k <= 3; k++) {
-                    double a = k * 0.30;
+                for (int k = -4; k <= 4; k++) {
                     for (int row = 0; row < 2; row++) {
-                        V at = low.add(V.of(0.121 * Math.sin(a), 0.010 + 0.036 * row, 0.121 * Math.cos(a)));
-                        ball(at, 0.0105, row == 0 ? TUNIC_DARK : k % 2 == 0 ? FLOAT : TUNIC_DARK);
+                        ball(skirt.on(3.38 - 0.16 * row, k * 0.175, 0.013), 0.0095, row == 0 ? TUNIC_DARK : k % 2 == 0 ? FLOAT : TUNIC_DARK);
                     }
                 }
-                V pocket = top.lerp(low, 0.42).add(V.of(0.036, 0, 0.088));
-                ell(pocket, V.of(0.036, 0, 0), V.of(0, 0.040, 0.004), V.of(0, 0, 0.016), APRON.shade(0.86));
-                cap(pocket.add(V.of(-0.034, 0.036, 0.008)), pocket.add(V.of(0.034, 0.036, 0.006)), 0.006, 0.006, LEATHER);
+                V pocket = skirt.on(1.35, 0.26, 0.016);
+                ell(pocket, V.of(0.036, 0, 0), V.of(0, 0.040, 0.004), V.of(0, 0, 0.012), APRON.shade(0.86));
+                cap(pocket.add(V.of(-0.034, 0.036, 0.006)), pocket.add(V.of(0.034, 0.036, 0.004)), 0.006, 0.006, LEATHER);
             }
         } else {
             ell(pelvis.add(V.of(0, 0.0, 0)), V.of(0.155, 0, 0), V.of(0, 0.11, 0), V.of(0, 0, 0.115),
                     armoured ? MAIL : TUNIC_DARK);
-            V skirtTop = pelvis.add(up.mul(0.06));
             V skirtLow = pelvis.add(V.of(0, -0.20, 0.0));
+            // The thighs push the cloth along with them, as far as it hangs.
+            boolean hangs = Math.max(kneeL.y, kneeR.y) < pelvis.y - 0.22;
+            double swing = hangs ? (kneeL.z + kneeR.z) * 0.5 - pelvis.z : 0, stride = hangs ? Math.min(0.06, Math.abs(kneeL.z - kneeR.z) * 0.16) : 0;
+            V low = skirtLow.add(V.of(0, 0, Math.max(-0.05, Math.min(0.07, swing * 0.4)))), hip = pelvis.add(V.of(0, -0.07, 0));
             if (armoured) {
                 // The skirt of the mail shirt shows a hand below the coat.
-                cap(pelvis.add(V.of(0, -0.16, 0)), pelvis.add(V.of(0, -0.265, 0)), 0.168, 0.176, MAIL);
+                new Drape(0, 0).ring(pelvis.add(up, 0.07), side, front, 0.160, 0.118, 0).ring(hip, side, front, 0.172, 0.150, 0)
+                        .ring(low.add(V.of(0, -0.068, 0)), side, front, 0.184, 0.172 + stride, 0).ring(low.add(V.of(0, -0.040, 0)), side, front, 0.150, 0.140 + stride, 0).sew(MAIL);
             }
-            r.grainFrom = wd(side);
-            cap(skirtTop, skirtLow, 0.165, 0.185, armoured ? TABARD : TUNIC);
-            r.grainFrom = null;
+            Drape coat = new Drape(armoured ? 7 : 9, variant * 0.9 + 0.2);
+            double more = armoured ? 0.010 : 0;
+            coat.ring(pelvis.add(up, 0.065), side, front, 0.156 + more, 0.114 + more, 0.012)
+                    .ring(hip, side, front, 0.176 + more, 0.154 + more, 0.06)
+                    .ring(low.add(V.of(0, 0.055, 0)), side, front, 0.188 + more, 0.176 + more + stride * 0.7, 0.115)
+                    .ring(low.add(V.of(0, -0.018, 0)), side, front, 0.198 + more, 0.188 + more + stride, 0.14)
+                    .ring(low.add(V.of(0, 0.004, 0)), side, front, 0.165, 0.155 + stride, 0.10);
+            coat.sew(armoured ? TABARD : TUNIC);
             // A band at the hem: of gold thread for a lord, and a dark one for the rest.
-            ell(skirtLow, side.mul(0.190), up.mul(0.022), front.mul(0.190), body == Body.CAPTAIN ? GOLD : TUNIC_DARK);
+            coat.sew(2.62, 3.0, -Math.PI, Math.PI, 0.004, body == Body.CAPTAIN ? GOLD : TUNIC_DARK);
             if (armoured) {
                 // Slit in front for riding.
-                cap(skirtLow.add(front, 0.186).add(up, -0.012), skirtLow.add(front, 0.182).add(up, 0.13), 0.006, 0.004, IRON_DARK);
+                cap(coat.on(2.95, 0, 0.003), coat.on(1.3, 0, 0.003), 0.006, 0.004, IRON_DARK);
             }
         }
 
         // Torso.
         Mat body1 = armoured ? TABARD : TUNIC;
-        V belly = pelvis.add(up.mul(0.20));
-        ell(belly, side.mul(0.165), up.mul(0.17), front.mul(0.12), body1);
         V ribs = pelvis.add(up.mul(0.36));
-        ell(ribs, side.mul(0.19), up.mul(0.13), front.mul(0.125), armoured ? MAIL : body1);
+        double slim = woman ? 0.93 : 1;
+        // In one piece from the belt to the neck, a little of it pulled up over the belt.
+        Drape shirt = new Drape(armoured ? 0 : 7, variant * 1.3);
+        shirt.ring(pelvis.add(up, 0.545), side, front, 0.046, 0.046, 0)
+                .ring(pelvis.add(up, 0.505), side, front, 0.100 * slim, 0.064, 0)
+                .ring(pelvis.add(up, 0.450), side, front, 0.172 * slim, 0.094, 0.012)
+                .ring(ribs, side, front, 0.186 * slim, 0.118, 0.014)
+                .ring(pelvis.add(up, 0.235), side, front, 0.170 * slim, 0.120, 0.028)
+                .ring(pelvis.add(up, 0.115), side, front, 0.166 * slim, 0.126, 0.050)
+                .ring(pelvis.add(up, 0.050), side, front, 0.148 * slim, 0.112, 0.020);
+        shirt.sew(armoured ? MAIL : body1);
         if (armoured) {
-            // Tabard over mail, front and back.
-            V coat = pelvis.add(up.mul(0.30)).add(front, 0.035);
-            ell(coat, side.mul(0.15), up.mul(0.22), front.mul(0.10), TABARD);
+            // Tabard over mail, front and back, open at the sides.
+            Drape tabard = new Drape(7, variant * 0.9 + 0.2);
+            tabard.ring(pelvis.add(up, 0.500), side, front, 0.112, 0.080, 0)
+                    .ring(pelvis.add(up, 0.445), side, front, 0.184, 0.108, 0.008)
+                    .ring(ribs, side, front, 0.198, 0.130, 0.014)
+                    .ring(pelvis.add(up, 0.230), side, front, 0.184, 0.133, 0.030)
+                    .ring(pelvis.add(up, 0.110), side, front, 0.178, 0.137, 0.050)
+                    .ring(pelvis.add(up, 0.050), side, front, 0.160, 0.122, 0.020);
+            tabard.sew(0, 5, -1.02, 1.02, 0, TABARD);
+            tabard.sew(0, 5, Math.PI - 1.02, Math.PI + 1.02, 0, TABARD);
             // Its badge: a pale cross on the breast.
             if (body != Body.CAPTAIN) {
-                box(pelvis.add(up, 0.345).add(front, 0.128), side.mul(0.014), up.mul(0.060), front.mul(0.006), PALE);
-                box(pelvis.add(up, 0.360).add(front, 0.128), side.mul(0.046), up.mul(0.014), front.mul(0.006), PALE);
+                box(pelvis.add(up, 0.345).add(front, 0.141), side.mul(0.014), up.mul(0.060), front.mul(0.006), PALE);
+                box(pelvis.add(up, 0.360).add(front, 0.141), side.mul(0.046), up.mul(0.014), front.mul(0.006), PALE);
             } else {
                 // A collar of gold links, and a pendant.
                 for (int k = -4; k <= 4; k++) {
@@ -2965,7 +3141,11 @@ public final class Figure {
             cap(top.add(along, 0.24), pelvis.add(up, 0.05).add(side, 0.165).add(front, -0.03), 0.009, 0.009, BELT);
         }
         if (woman) {
-            ell(pelvis.add(up.mul(0.30)).add(front, 0.04), side.mul(0.13), up.mul(0.12), front.mul(0.09), APRON);
+            // The bib of the apron, and the two bands that hold it up.
+            shirt.sew(2.7, 5.8, -0.62, 0.62, 0.010, APRON);
+            for (int e = -1; e <= 1; e += 2) {
+                cap(shirt.on(2.75, 0.52 * e, 0.010), shirt.on(1.25, 0.62 * e, 0.008), 0.010, 0.010, APRON);
+            }
         }
 
         if (body == Body.CAPTAIN) {
@@ -3106,11 +3286,9 @@ public final class Figure {
         V elbowR = solve(shoulderR, handR, upper, fore, V.of(-0.5, -0.4, -1));
         Mat sleeve = armoured ? MAIL : body1;
         Mat forearm = armoured ? MAIL : (woman ? body1 : SKIN);
-        cap(shoulderL, elbowL, 0.058, 0.048, sleeve);
-        cap(elbowL, handL, 0.045, 0.036, forearm);
+        arm(shoulderL, elbowL, handL, side, sleeve, forearm);
         hand(handL, elbowL, gripOf(item, p, handL), 1, armoured ? GLOVE : SKIN);
-        cap(shoulderR, elbowR, 0.058, 0.048, sleeve);
-        cap(elbowR, handR, 0.045, 0.036, forearm);
+        arm(shoulderR, elbowR, handR, side.mul(-1), sleeve, forearm);
         hand(handR, elbowR, gripOf(item, p, handR), -1, armoured ? GLOVE : SKIN);
         for (int e = -1; e <= 1; e += 2) {
             V shoulder = e > 0 ? shoulderL : shoulderR, elbow = e > 0 ? elbowL : elbowR, hand = e > 0 ? handL : handR;
@@ -3229,6 +3407,17 @@ public final class Figure {
         V d = item == Item.BOW ? (p.itemUp == null ? V.UP : p.itemUp) : p.itemDir;
         V to = hand.sub(p.itemBase);
         return to.sub(d.mul(to.dot(d))).len() < 0.075 ? d.norm() : null;
+    }
+
+    /** From inside the shoulder to the wrist, in a whole sleeve or one rolled up over the elbow. */
+    private void arm(V shoulder, V elbow, V hand, V out, Mat sleeve, Mat fore) {
+        ball(shoulder.add(out, -0.006), 0.064, sleeve);
+        if (fore == sleeve) {
+            limb(shoulder, elbow, hand, new double[]{0.064, 0.060, 0.051, 0.050, 0.041}, sleeve == MAIL ? 0.5 : 1.2, sleeve);
+            return;
+        }
+        limb(elbow.lerp(shoulder, 0.25), elbow, hand, new double[]{0.042, 0.043, 0.043, 0.043, 0.030}, 0, fore);
+        limb(shoulder, shoulder.lerp(elbow, 0.62), elbow.lerp(hand, 0.03), new double[]{0.064, 0.063, 0.058, 0.055, 0.053}, 1.2, sleeve);
     }
 
     /** A hand: closed round what it holds, or hanging half open. {@code e} is 1 for the left. */

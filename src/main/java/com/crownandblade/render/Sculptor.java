@@ -24,7 +24,7 @@ final class Sculptor extends Raster {
     private final double[] tone = new double[3];
     /** World units to one of the painter's; the finest thing worth keeping, and how finely the round is cut. */
     private double least, fine;
-    private int pieces;
+    private int pieces, plain;
 
     Sculptor() {
         super(1, 1, 1, 0, 0);
@@ -34,6 +34,7 @@ final class Sculptor extends Raster {
     Sculptor begin(int level) {
         clay.clear();
         pieces = 0;
+        plain = level;
         least = level == 0 ? 0 : level == 1 ? 0.0165 : level == 2 ? 0.040 : 0.060;
         fine = level == 0 ? 0.78 : level == 1 ? 0.50 : level == 2 ? 0.34 : 0.10;
         grainFrom = null;
@@ -69,7 +70,7 @@ final class Sculptor extends Raster {
             tone[2] = m.b;
         }
         if (m.team) {
-            float k = (float) Math.pow(tone[0], 1.2);
+            float k = (float) (Math.pow(tone[0], 1.2) * shaded);
             return clay.raw(own(p), own(n), k, k, k, -1f, u / grainSize, v / grainSize, kind, (float) m.spec);
         }
         // The painter's light is gentler than the one out here: paler, and a little less of a colour.
@@ -77,8 +78,37 @@ final class Sculptor extends Raster {
         for (int i = 0; i < 3; i++) {
             tone[i] = Math.pow(Math.max(0, tone[i] + (grey - tone[i]) * 0.32), 0.80) * (m.spec > 0.3 ? 0.80 : 1);
         }
-        return clay.raw(own(p), own(n), linear(tone[0]), linear(tone[1]), linear(tone[2]), m.emissive ? 1f : 0f, u / grainSize, v / grainSize, kind, (float) m.spec);
+        return clay.raw(own(p), own(n), linear(tone[0]) * (float) shaded, linear(tone[1]) * (float) shaded, linear(tone[2]) * (float) shaded, m.emissive ? 1f : 0f, u / grainSize, v / grainSize, kind, (float) m.spec);
     }
+
+    @Override
+    public int plainness() {
+        return plain;
+    }
+
+    @Override
+    public void sheet(V[][] net, V[] mid, double[][] u, double[] v, double[][] lit, Mat m) {
+        int rings = net.length, round = net[0].length - 1, from = clay.corners();
+        float kind = kind(m);
+        boolean closed = net[0][0].sub(net[0][round]).len() < 1e-6;
+        for (int j = 0; j < rings; j++) {
+            for (int e = 0; e <= round; e++) {
+                int l = e > 0 ? e - 1 : closed ? round - 1 : 0, q = e < round ? e + 1 : closed ? 1 : round;
+                V p = net[j][e], across = net[j][q].sub(net[j][l]), along = net[Math.min(rings - 1, j + 1)][e].sub(net[Math.max(0, j - 1)][e]), n = across.cross(along), out = p.sub(mid[j]);
+                n = n.len() < 1e-10 ? (out.len() < 1e-6 ? V.UP : out.norm()) : n.norm();
+                if (n.dot(out) < 0) {
+                    n = n.mul(-1);
+                }
+                shaded = lit[j][e];
+                put(p, n, m, u[j][e], v[j], kind);
+            }
+        }
+        shaded = 1;
+        clay.quads(from, round, rings - 1);
+    }
+
+    /** How much of the light reaches what is being put down. */
+    private double shaded = 1;
 
     private static float linear(double c) {
         return Smoke.linear((float) Math.min(1, c));

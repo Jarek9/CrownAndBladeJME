@@ -295,6 +295,22 @@ public class Raster {
 
     // --------------------------------------------------------- primitives
 
+    /** How plain it may be: 0 for what is seen from close by, up to 3 for what is a few dots high. */
+    public int plainness() {
+        return 0;
+    }
+
+    /**
+     * Cloth, or anything else of one piece: a net of points, ring after ring.
+     *
+     * @param mid  the middle of each ring, which the cloth looks away from
+     * @param u    how far round each point is, and {@code v} how far down each ring, for the weave
+     * @param lit  how much light reaches each point: less down in a fold
+     */
+    public void sheet(V[][] net, V[] mid, double[][] u, double[] v, double[][] lit, Mat m) {
+        // Only what is made solid has use for it; see Sculptor.
+    }
+
     public void sphere(V c, double r, Mat m) {
         sweep(c, c, r, r, 0, m);
     }
