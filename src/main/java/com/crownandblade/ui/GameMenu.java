@@ -2,6 +2,7 @@ package com.crownandblade.ui;
 
 import com.crownandblade.audio.Sfx;
 import com.crownandblade.core.I18n;
+import com.crownandblade.core.Quality;
 import com.jme3.asset.AssetManager;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
@@ -27,7 +28,7 @@ public final class GameMenu {
     private final float width, height;
 
     public GameMenu(Node parent, AssetManager assets, float width, float height, float fontSize,
-                    Runnable resume, Runnable save, Runnable exit) {
+                    Runnable resume, Runnable save, Runnable graphics, Runnable exit) {
         this.parent = parent;
         this.width = width;
         this.height = height;
@@ -46,6 +47,12 @@ public final class GameMenu {
         title.setInsets(UiStyle.insets(0f, 0f, 12f, 0f));
         add(StatIcons.Icon.NEXT, I18n.get("menu.resume") + "  [Esc]", fontSize, resume);
         add(StatIcons.Icon.SCROLL, I18n.get("menu.save") + "  [F5]", fontSize, save);
+        int at = buttons.size();
+        add(StatIcons.Icon.STAR, Quality.label(), fontSize, () -> {
+            Quality.next();
+            graphics.run();
+            buttons.get(at).setText(Quality.label());
+        });
         add(StatIcons.Icon.DOOR, I18n.get("menu.exit"), fontSize, exit);
         status = panel.addChild(new Label(" "));
         Type.set(status, fontSize * 0.75f);

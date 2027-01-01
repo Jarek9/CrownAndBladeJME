@@ -49,6 +49,8 @@ Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, 
 - Technika jest wymuszona tylko do `postFrame`, a kolejka `Translucent` rysuje się później. Dlatego `Reflections` rysuje ją sam w `postQueue`.
 - `#import` w shaderach przyjmuje tylko pliki `.glsllib`.
 
+**Jakość.** `core/Quality` (niska, średnia, wysoka) ustala rozmiar mapy cieni i obrazu odbić oraz mnożnik szczegółów. `BattleState.passes()` tworzy `Sunlight` i `Reflections` od nowa po zmianie, więc oba mogą być `null`. Do poziomów szczegółu używaj `BattleState.dots()`.
+
 **Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, `Wildwood` ma jeszcze próg 3,5.
 Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wersję.
 

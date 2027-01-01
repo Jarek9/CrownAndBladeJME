@@ -79,6 +79,7 @@ public class BattleState extends BaseAppState {
     private static final String IN_MUTE = "cnb-battle-mute";
     private static final String IN_FONT = "cnb-battle-font";
     private static final String IN_FX = "cnb-battle-fx";
+    private static final String IN_COUNTER = "cnb-battle-counter";
     /** The finishing pass, kept on or off for the whole session. */
     private static boolean lookEffects = true;
     private com.jme3.post.FilterPostProcessor post;
@@ -441,6 +442,9 @@ public class BattleState extends BaseAppState {
                     break;
                 case IN_MUTE:
                     Sfx.setMuted(!Sfx.isMuted());
+                    break;
+                case IN_COUNTER:
+                    com.crownandblade.core.Quality.count(!com.crownandblade.core.Quality.counted());
                     break;
                 case IN_FX:
                     // F7: the finishing pass on or off - for slow machines,
@@ -1086,8 +1090,7 @@ public class BattleState extends BaseAppState {
         diorama.setFlames(flames);
         post.addFilter(diorama);
         app.getViewPort().addProcessor(post);
-        sunlight = new com.crownandblade.render.Sunlight(app.getRenderManager(), worldNode, ground);
-        reflections = new com.crownandblade.render.Reflections(app.getRenderManager(), worldNode, ground, map);
+passes();
 
         // Open on the player's own camp: the first thing to see is what he
         // commands, not the middle of an empty map.
@@ -1203,8 +1206,10 @@ public class BattleState extends BaseAppState {
 
         help = new KeysHelp(ui, app.getAssetManager(), width, height, fontSize);
         troubles = new VillageMarkers(ui, app.getAssetManager(), height);
+        counter = new HudText(ui, fontSize * 0.75f, 6f);
+        counter.setPosition(width * 0.5f, height - topBar.height() - margin * 0.3f);
         menu = new GameMenu(ui, app.getAssetManager(), width, height, fontSize,
-                this::closeMenu, this::saveBattle, () -> {
+                this::closeMenu, this::saveBattle, this::passes, () -> {
                     closeMenu();
                     leave();
                 });
@@ -1544,6 +1549,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_MUTE, new KeyTrigger(KeyInput.KEY_M));
         im.addMapping(IN_FONT, new KeyTrigger(KeyInput.KEY_F));
         im.addMapping(IN_FX, new KeyTrigger(KeyInput.KEY_F7));
+        im.addMapping(IN_COUNTER, new KeyTrigger(KeyInput.KEY_F8));
         im.addMapping(IN_ORDER, new MouseButtonTrigger(MouseInput.BUTTON_RIGHT));
         im.addMapping(IN_CAMP, new KeyTrigger(KeyInput.KEY_C));
         im.addMapping(IN_RECRUIT, new KeyTrigger(KeyInput.KEY_R));
@@ -1573,7 +1579,7 @@ public class BattleState extends BaseAppState {
         im.addMapping(IN_NO, new KeyTrigger(KeyInput.KEY_N));
 
         im.addListener(actions, IN_BACK, IN_PAUSE, IN_FASTER, IN_SLOWER,
-                IN_MINIMAP, IN_MUTE, IN_FONT, IN_FX, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
+                IN_MINIMAP, IN_MUTE, IN_FONT, IN_FX, IN_COUNTER, IN_ORDER, IN_CAMP, IN_RECRUIT, IN_FOOD,
                 IN_ARMS, IN_PASSIVE, IN_NEUTRAL, IN_AGGRESSIVE, IN_FIND, IN_CONFIRM, IN_TRADE,
                 IN_PROMOTE, IN_MERGE, IN_NEXT, IN_NEWS, IN_HOLD, IN_RESCUE, IN_PATROL, IN_RETREAT, IN_BURN, IN_PIGEON, IN_YES, IN_NO, IN_MENU, IN_SAVE, IN_SHIFT, IN_HELP);
         im.addListener(analog, IN_FORWARD, IN_BACKWARD, IN_LEFT, IN_RIGHT,
@@ -3977,12 +3983,7 @@ public class BattleState extends BaseAppState {
         ambience.stop();
         Sfx.setEcho(null);
         Sfx.setForest(0f);
-        if (sunlight != null) {
-            sunlight.stop();
-            reflections.stop();
-            sunlight = null;
-            reflections = null;
-        }
+        stopPasses();
         if (post != null) {
             app.getViewPort().removeProcessor(post);
             post = null;
@@ -4214,6 +4215,52 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Sunlight sunlight;
     private com.crownandblade.render.Reflections reflections;
 
+    /** What looks at the world once more before the picture is drawn, as fine as the settings have it. */
+    private void passes() {
+        stopPasses();
+        com.crownandblade.core.Quality q = com.crownandblade.core.Quality.now();
+        com.jme3.renderer.RenderManager rm = getApplication().getRenderManager();
+        if (q.shadows > 0) {
+            sunlight = new com.crownandblade.render.Sunlight(rm, worldNode, ground, q.shadows);
+        }
+        if (q.mirror > 0) {
+            reflections = new com.crownandblade.render.Reflections(rm, worldNode, ground, map, q.mirror);
+        }
+    }
+
+    private void stopPasses() {
+        if (sunlight != null) {
+            sunlight.stop();
+            sunlight = null;
+        }
+        if (reflections != null) {
+            reflections.stop();
+            reflections = null;
+        }
+    }
+
+    /** Dots of the screen to a unit of the world, less where less detail is asked for. */
+    private float dots() {
+        return getApplication().getCamera().getHeight() / (2f * zoom) * com.crownandblade.core.Quality.now().detail;
+    }
+
+    private HudText counter;
+    private float counted, slowest;
+    private int frames;
+
+    /** Frames in the last second, and how long the slowest of them took. */
+    private void countFrames(float tpf) {
+        counter.setVisible(com.crownandblade.core.Quality.counted());
+        counted += tpf;
+        slowest = Math.max(slowest, tpf);
+        frames++;
+        if (counted >= 1f) {
+            counter.setText(Math.round(frames / counted) + " FPS   max " + Math.round(slowest * 1000f) + " ms");
+            counted = slowest = 0f;
+            frames = 0;
+        }
+    }
+
     private final com.crownandblade.render.Daylight daylight = new com.crownandblade.render.Daylight();
 
     /** Moves the light on and hands it to everything that shines, casts a shadow or sleeps. */
@@ -4235,8 +4282,13 @@ public class BattleState extends BaseAppState {
         float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
         bridgeMesh.update(getApplication().getAssetManager(), tpf, settlements, daylight.sun(overcast));
         Camera eye = getApplication().getCamera();
-        sunlight.update(daylight.sun(overcast), focus.x, focusGround, focus.z, zoom * eye.getWidth() / eye.getHeight(), zoom, lookEffects);
-        reflections.update(eye, focus.x, focusGround, focus.z, zoom * eye.getWidth() / eye.getHeight(), zoom, lookEffects);
+        if (sunlight != null) {
+            sunlight.update(daylight.sun(overcast), focus.x, focusGround, focus.z, zoom * eye.getWidth() / eye.getHeight(), zoom, lookEffects);
+        }
+        if (reflections != null) {
+            reflections.update(eye, focus.x, focusGround, focus.z, zoom * eye.getWidth() / eye.getHeight(), zoom, lookEffects);
+        }
+        countFrames(getApplication().getTimer().getTimePerFrame());
         bridgeMesh.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         bridgeMesh.fires(worldSprites.fires(), worldSprites.firesLit());
         streams.update();
@@ -4284,19 +4336,19 @@ public class BattleState extends BaseAppState {
         wagons.fires(worldSprites.fires(), worldSprites.firesLit());
         hearths.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         hearths.fires(worldSprites.fires(), worldSprites.firesLit());
-        tilth.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        tilth.view(dots());
         tilth.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         tilth.fires(worldSprites.fires(), worldSprites.firesLit());
         tilth.parted(parting);
-        beasts.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        beasts.view(dots());
         beasts.light(realTime, bridgeTint, clouds, mist, wind, wetness, blaze);
         beasts.fires(worldSprites.fires(), worldSprites.firesLit());
-        sprites.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        sprites.view(dots());
         sprites.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         sprites.fires(worldSprites.fires(), worldSprites.firesLit());
-        wildwood.update(focus.x, focus.z, zoom, getApplication().getCamera().getHeight() / (2f * zoom));
+        wildwood.update(focus.x, focus.z, zoom, dots());
         wildwood.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
-        cottages.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        cottages.view(dots());
         cottages.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());

@@ -34,6 +34,7 @@ public final class KeysHelp {
         {"M", "help.sound"},
         {"F", "help.theme"},
         {"F7", "help.fx"},
+        {"F8", "help.counter"},
         {"F1", "help.panel"},
         {"F2 / ?", "help.help"},
         {"F5", "help.save"},

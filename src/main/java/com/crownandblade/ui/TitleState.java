@@ -7,6 +7,7 @@ import com.crownandblade.core.Campaign;
 import com.jme3.audio.AudioNode;
 import com.crownandblade.core.Config;
 import com.crownandblade.core.I18n;
+import com.crownandblade.core.Quality;
 import com.crownandblade.core.ScreenManager;
 import com.jme3.app.Application;
 import com.jme3.app.SimpleApplication;
@@ -104,6 +105,7 @@ public class TitleState extends BaseAppState {
         addButton(c, StatIcons.Icon.LOYALTY, I18n.get("btn.newgame"), src -> onNewGame());
         addButton(c, StatIcons.Icon.SCROLL, I18n.get("btn.loadgame"), src -> showLoadMenu());
         addButton(c, StatIcons.Icon.HORN, I18n.get("btn.sound"), src -> showSoundMenu());
+        addButton(c, StatIcons.Icon.STAR, I18n.get("btn.graphics"), src -> showGraphicsMenu());
         addButton(c, StatIcons.Icon.DOOR, I18n.get("btn.closegame"), src -> getApplication().stop());
         addButton(c, StatIcons.Icon.BOOK, I18n.get("btn.licenses"), src -> showLicenses());
         place(c);
@@ -126,6 +128,22 @@ public class TitleState extends BaseAppState {
             Soundtrack.setVolume(step(Soundtrack.volume()));
             Config.save();
             showSoundMenu();
+        });
+        addButton(c, StatIcons.Icon.BACK, I18n.get("btn.back"), src -> showMainMenu());
+        place(c);
+        setStatus("");
+    }
+
+    /** How fine the picture is, and whether frames are counted. */
+    private void showGraphicsMenu() {
+        Container c = newPanel();
+        addButton(c, StatIcons.Icon.STAR, Quality.label(), src -> {
+            Quality.next();
+            showGraphicsMenu();
+        });
+        addButton(c, StatIcons.Icon.AGE, I18n.get(Quality.counted() ? "gfx.counter.on" : "gfx.counter.off"), src -> {
+            Quality.count(!Quality.counted());
+            showGraphicsMenu();
         });
         addButton(c, StatIcons.Icon.BACK, I18n.get("btn.back"), src -> showMainMenu());
         place(c);
