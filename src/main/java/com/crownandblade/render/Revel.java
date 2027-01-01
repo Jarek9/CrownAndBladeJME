@@ -74,6 +74,9 @@ final class Revel {
     private static final float CHAIN = 2.75f, SPACE = 1.62f, APART = 0.80f;
     private static final float WALK = 1.7f;
 
+    /** What stands in the yards, or null. */
+    Homesteads homesteads;
+
     private final Map<Settlement, Party> all = new IdentityHashMap<>();
 
     /** A village has lit its fire. */
@@ -122,7 +125,7 @@ final class Revel {
 
     private static final int[] TURNS = {270, 315, 180, 0, 300, 330, 30, 150, 60, 120, 90, 345, 285, 195, 165, 15};
 
-    private static void setOut(Party p, BattleMap map) {
+    private void setOut(Party p, BattleMap map) {
         Settlement s = p.village;
         Random r = new Random((long) (s.x * 7919) * 31 + (long) (s.z * 6151) + s.feastYear);
         List<float[]> taken = new ArrayList<>();
@@ -155,7 +158,7 @@ final class Revel {
         }
         int tables = s.population() >= 9 ? 2 : 1;
         for (int i = 0; i < tables; i++) {
-            float[] at = find(p, map, taken, 5.6f, 1.0f, 3.0f);
+            float[] at = find(p, map, taken, 5.5f, 0.9f, 3.4f, 1.6f, false);
             if (at == null) {
                 break;
             }
@@ -166,7 +169,7 @@ final class Revel {
             int put = 0, most = 2 + (s.population() >= 14 ? 1 : 0);
             for (int k = 0; k < 10 && put < most; k++) {
                 double a = home + ((k & 1) == 0 ? 1 : -1) * (0.55 + 0.52 * (k >> 1));
-                float[] by = {at[0] + (float) Math.cos(a) * 1.85f, at[1] + (float) Math.sin(a) * 1.85f};
+                float[] by = {at[0] + (float) Math.cos(a) * 2.15f, at[1] + (float) Math.sin(a) * 2.15f};
                 boolean free = open(s, map, by, 0.1f) && Math.hypot(by[0] - p.x, by[1] - p.z) > CHAIN + 0.9;
                 for (float[] f : p.floors) {
                     free &= Math.hypot(f[0] - by[0], f[1] - by[1]) > APART + 0.95;
@@ -190,7 +193,7 @@ final class Revel {
         if (at != null) {
             p.things.add(new float[]{at[0], at[1], com.crownandblade.render.bake.Structures.FEAST_CROWN});
         }
-        at = find(p, map, taken, 6.6f, 0.9f, 2.6f);
+        at = find(p, map, taken, 6.2f, 0.3f, 2.6f, 2.15f, true);
         if (at != null) {
             p.things.add(new float[]{at[0], at[1], com.crownandblade.render.bake.Structures.FEAST_GARLAND});
         }
@@ -233,16 +236,29 @@ final class Revel {
         return new float[]{p.x + (float) Math.cos(a) * r, p.z + (float) Math.sin(a) * r};
     }
 
-    private static boolean open(Settlement s, BattleMap map, float[] at, float room) {
-        return Yard.open(s, map, true, at[0], at[1], room);
+    private boolean open(Settlement s, BattleMap map, float[] at, float room) {
+        return Yard.open(s, map, true, at[0], at[1], room) && (homesteads == null || !homesteads.stands(s, at[0], at[1], room));
     }
 
-    /** A place so far from the fire, off the dancing floors and what else is taken; marked as taken. */
-    private static float[] find(Party p, BattleMap map, List<float[]> taken, float r, float room, float apart) {
-        for (int out = 0; out < 3; out++) {
+    private float[] find(Party p, BattleMap map, List<float[]> taken, float r, float room, float apart) {
+        return find(p, map, taken, r, room, apart, 0f, false);
+    }
+
+    /**
+     * A place so far from the fire, off the dancing floors and what else is taken; marked as taken.
+     *
+     * @param half   how far it reaches to either side of its middle
+     * @param across along the picture, as the garland, and not round the fire
+     */
+    private float[] find(Party p, BattleMap map, List<float[]> taken, float r, float room, float apart, float half, boolean across) {
+        for (int out = 0; out < (half > 0f ? 5 : 3); out++) {
             for (int a : TURNS) {
                 float[] at = at(p, a, r + 0.7f * out);
                 boolean free = open(p.village, map, at, room);
+                for (int e = -1; e <= 1 && free && half > 0f; e += 2) {
+                    float ax = across ? 0.70710678f : (p.z - at[1]) / (r + 0.7f * out), az = across ? -0.70710678f : (at[0] - p.x) / (r + 0.7f * out);
+                    free = open(p.village, map, new float[]{at[0] + ax * half * e, at[1] + az * half * e}, across ? 0.1f : 0.5f);
+                }
                 for (float[] t : taken) {
                     free &= Math.hypot(t[0] - at[0], t[1] - at[1]) > Math.max(apart, t[2]);
                 }

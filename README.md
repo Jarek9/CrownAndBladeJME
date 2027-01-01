@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update216** (2027-01-01)
+Ostatnia aktualizacja: **update217** (2027-01-01)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Ogniska i biesiada z bliska (update217)**
+
+- **Ognisko obozowe** (`render/Hearths.java`): krąg kamieni, popiół, polana z żarzącymi się końcami, trójnóg z łańcuchem i kociołek z potrawką. Po zwinięciu obozu żar gaśnie, a popiół znika po 45 sekundach.
+- **Stos dożynkowy**: kłody ułożone na krzyż i oparte o nie drągi, chrust u dołu, żar w środku. Opada, gdy się dopala, i zostawia popiół z niedopałkami. Płomienie są wyższe niż człowiek.
+- **Stoły biesiadne**: blat na kozłach, ławy, obrus z czerwonym brzegiem, chleby, ser, pieczeń z jabłkami, dzbany, miski, kufle i beczka.
+- **Wieniec dożynkowy** na słupie jest pleciony z kłosów, ze wstążkami i snopkami. **Girlanda** ma liście, proporczyki i trzy lampiony, które świecą po zmroku.
+- **Rozstawianie biesiady** (`render/Revel.java`) omija szopy, płoty i ogródki przy chatach.
 
 **Namioty i wozy z bliska (update216)**
 
@@ -1425,7 +1433,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update213 | Studnia z ruchomym kołowrotem, pomnik i stragany w 3D i w ludzkiej skali, trzy rodzaje towaru. |
 | update214 | Palisada, brama przy drodze, podnoszone drabiny, taran i przewracające się pale w 3D i w ludzkiej skali. |
 | update215 | Młyn wodny z kołem w korycie, łodzie rybackie i żołnierskie, szeroka łódź lorda i przystań w 3D i w ludzkiej skali. |
-| **update216** | Namioty, szałasy banitów, kozły z bronią i wozy z ładunkiem w 3D i w ludzkiej skali, płynne rozbijanie obozu. |
+| update216 | Namioty, szałasy banitów, kozły z bronią i wozy z ładunkiem w 3D i w ludzkiej skali, płynne rozbijanie obozu. |
+| **update217** | Ognisko z kociołkiem, stos dożynkowy, stoły, wieniec i girlanda w 3D i w ludzkiej skali, biesiada omija szopy i płoty. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1537,7 +1546,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Ogniska i biesiada z bliska**: ognisko obozowe z kociołkiem, stos dożynkowy i stoły biesiadne w 3D zamiast sprite'ów i w ludzkiej skali.
+1. **Chaty z bliska**: chaty wieśniaków w 3D zamiast sprite'ów, ze strzechą, oknami i drzwiami w ludzkiej skali.
 
 ---
 

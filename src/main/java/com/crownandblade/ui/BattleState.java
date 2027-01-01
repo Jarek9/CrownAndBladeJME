@@ -1047,6 +1047,9 @@ public class BattleState extends BaseAppState {
         wagons = new com.crownandblade.render.Wagons(app.getAssetManager(), map, WorldSprites.cartSize(), (float) com.crownandblade.render.bake.Structures.CART_WHEEL);
         worldNode.attachChild(wagons.node());
         worldSprites.setWagons(wagons);
+        hearths = new com.crownandblade.render.Hearths(app.getAssetManager(), map);
+        worldNode.attachChild(hearths.node());
+        worldSprites.setHearths(hearths);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3738,6 +3741,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Bulwarks bulwarks;
     private com.crownandblade.render.Fleet fleet;
     private com.crownandblade.render.Tents tents;
+    private com.crownandblade.render.Hearths hearths;
     private com.crownandblade.render.Wagons wagons;
     private com.crownandblade.render.Watermills watermills;
     private com.crownandblade.render.Encampments encampments;
@@ -4277,6 +4281,8 @@ public class BattleState extends BaseAppState {
         tents.fires(worldSprites.fires(), worldSprites.firesLit());
         wagons.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         wagons.fires(worldSprites.fires(), worldSprites.firesLit());
+        hearths.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        hearths.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
         homesteads.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         homesteads.fires(worldSprites.fires(), worldSprites.firesLit());

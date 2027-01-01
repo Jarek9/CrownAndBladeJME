@@ -1029,6 +1029,9 @@ public final class WorldSprites {
         if (wagons != null) {
             wagons.begin();
         }
+        if (hearths != null) {
+            hearths.begin(halted ? 0f : frameTime * Math.min(3f, pace));
+        }
         if (squares != null) {
             squares.update();
         }
@@ -1150,7 +1153,14 @@ public final class WorldSprites {
                 // The harvest bonfire, bigger than any camp fire.
                 float fx = s.x + Settlement.FEAST_OFFSET, fz = s.z + Settlement.FEAST_OFFSET;
                 float gy = map.elevationAt(fx, fz);
-                if (flames != null) {
+                if (hearths != null) {
+                    hearths.bonfire(s, blazes);
+                }
+                if (flames != null && hearths != null) {
+                    fire(fx, gy + 0.15f, fz, 6, 0.95f, 0.6f + 3.0f * blazes, 0.75f, blazes * 0.9f, 0.9f, (int) (fx * 7));
+                    flames.embers(fx, gy + 1.8f, fz, 16, 0.6f, 3.6f, (fx * 0.05f) % 1f, realTime);
+                    flames.hotAir(fx, gy + 2.6f, fz, 1.8f, 0.8f);
+                } else if (flames != null) {
                     fire(fx, gy, fz, 5, 1.0f, 0.5f + 1.8f * blazes, 0.55f, blazes, 0.3f, (int) (fx * 7));
                     flames.embers(fx, gy + 1.2f, fz, 14, 0.5f, 3.0f, (fx * 0.05f) % 1f, realTime);
                     flames.hotAir(fx, gy + 1.8f, fz, 1.5f, 0.8f);
@@ -1161,7 +1171,7 @@ public final class WorldSprites {
                     glow.pool(fx, gy, fz, 7.5f, 0.55f * blazes, realTime, (fx * 0.05f) % 1f);
                 }
                 if (smoke != null) {
-                    smoke.column(fx, gy + 2f, fz, 1f, (fx * 0.05f) % 1f, 6, 0.6f, 0.4f, 0.75f, 0.7f);
+                    smoke.column(fx, gy + (hearths != null ? 3f : 2f), fz, 1f, (fx * 0.05f) % 1f, 6, 0.6f, 0.4f, 0.75f, 0.7f);
                 }
             }
             ColorRGBA cloth = villagerCloth(s.owner);
@@ -1724,6 +1734,9 @@ public final class WorldSprites {
         if (!halted) {
             revel.update(frameTime * Math.min(2f, pace), gameSeconds / 8f, Math.max(rain, snowFalls), map);
         }
+        if (hearths != null) {
+            hearths.camps(camps.all());
+        }
         if (tents != null) {
             tents.update(camps.all(), air, halted ? 0f : frameTime * Math.min(2f, pace));
         }
@@ -1740,10 +1753,14 @@ public final class WorldSprites {
             }
             float gy = map.elevationAt(c.x, c.z);
             ColorRGBA colour = c.faction.colour();
-            if (!c.struck) {
+            if (!c.struck && hearths != null) {
+                // Of solid wood and iron; see Hearths.
+            } else if (!c.struck) {
                 batch.add(sprites.camp(1), c.x, gy, c.z, 1f, ColorRGBA.White, 0.15f);
             } else if (c.ashes() > 0f) {
-                batch.add(sprites.camp(2), c.x, gy, c.z, 1f, fade(ColorRGBA.White, c.ashes()), 0.1f);
+                if (hearths == null) {
+                    batch.add(sprites.camp(2), c.x, gy, c.z, 1f, fade(ColorRGBA.White, c.ashes()), 0.1f);
+                }
                 if (smoke != null && c.gone < 20f) {
                     smoke.column(c.x, gy + 0.2f, c.z, 1f, (c.x * 0.05f) % 1f, 3, 0.25f, 0.30f * (1f - c.gone / 20f), 0.85f, 0f);
                 }
@@ -2828,6 +2845,12 @@ public final class WorldSprites {
         watermills = all;
     }
 
+    private Hearths hearths;
+
+    public void setHearths(Hearths all) {
+        hearths = all;
+    }
+
     private Tents tents;
     private Wagons wagons;
 
@@ -2943,7 +2966,11 @@ public final class WorldSprites {
         for (float[] t : p.things) {
             int what = (int) t[2];
             float ground = map.elevationAt(t[0], t[1]);
-            batch.add(sprites.feast(what), t[0], ground, t[1], 1.25f, fade(ColorRGBA.White, p.laid), LIFT_SMALL * 0.6f);
+            if (hearths != null) {
+                hearths.thing(p.village, t, p.laid, lamps > 0.05f);
+            } else {
+                batch.add(sprites.feast(what), t[0], ground, t[1], 1.25f, fade(ColorRGBA.White, p.laid), LIFT_SMALL * 0.6f);
+            }
             if (glow != null && lamps > 0.05f && what == Structures.FEAST_GARLAND) {
                 glow.pool(t[0], ground, t[1], 3.2f, 0.30f * lamps * p.laid, realTime, (t[0] * 0.07f) % 1f);
             }
@@ -3259,6 +3286,7 @@ public final class WorldSprites {
     public void setHomesteads(Homesteads all) {
         homesteads = all;
         household.homesteads = all;
+        revel.homesteads = all;
     }
 
     /** Lets the gardens and sheds follow the houses and the seasons. */
