@@ -37,12 +37,19 @@ public final class VegetationMesh {
                         GameClock.Season season) {
         FrameBatch batch = chunks[chunk];
         batch.clear();
+        if (wood != null) {
+            wood.clear(chunk);
+        }
         for (Vegetation.Plant p : vegetation.plants()) {
             if (Vegetation.chunkOf(p.x, p.z) != chunk) {
                 continue;
             }
             float scale = vegetation.scaleOf(p, day);
             if (scale < 0.03f) {
+                continue;
+            }
+            if (wood != null && p.species.woody()) {
+                wood.plant(chunk, p, scale, stateOf(p, season));
                 continue;
             }
             Frame f = frame(p, season);
@@ -69,6 +76,9 @@ public final class VegetationMesh {
         for (int k = 0; k < count; k++) {
             slot[which[k]] = k;
             chunks[which[k]].clear();
+            if (wood != null) {
+                wood.clear(which[k]);
+            }
         }
         for (Vegetation.Plant p : vegetation.plants()) {
             int c = Vegetation.chunkOf(p.x, p.z);
@@ -77,6 +87,10 @@ public final class VegetationMesh {
             }
             float scale = vegetation.scaleOf(p, day);
             if (scale < 0.03f) {
+                continue;
+            }
+            if (wood != null && p.species.woody()) {
+                wood.plant(c, p, scale, stateOf(p, season));
                 continue;
             }
             Frame f = frame(p, season);
@@ -90,6 +104,12 @@ public final class VegetationMesh {
     }
 
     private final float[] tone = new float[3];
+    private Wildwood wood;
+
+    /** Trees are left to it then; only what is lower is drawn here. */
+    public void setWood(Wildwood all) {
+        wood = all;
+    }
 
     /**
      * The light and tone of one plant: brighter the more vigorous it is,
@@ -124,9 +144,9 @@ public final class VegetationMesh {
     public static float heightOf(Vegetation.Species species) {
         switch (species) {
             case CONIFER:
-                return CONIFER_HEIGHT;
+                return CONIFER_HEIGHT * Wildwood.GROWN;
             case BROADLEAF:
-                return BROADLEAF_HEIGHT;
+                return BROADLEAF_HEIGHT * Wildwood.GROWN;
             case SHRUB:
             default:
                 return SHRUB_HEIGHT;

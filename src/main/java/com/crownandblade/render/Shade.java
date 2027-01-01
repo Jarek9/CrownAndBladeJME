@@ -32,6 +32,15 @@ final class Shade {
         under(x, z, r, high, dark, 10, 3);
     }
 
+    /** The same once more, out of as few as will do: for every tree of a wood. */
+    void spot(float x, float z, float r, float high, float dark) {
+        under(x, z, r, high, dark, 9, 1);
+    }
+
+    com.jme3.scene.Mesh mesh() {
+        return c.mesh();
+    }
+
     private void under(float x, float z, float r, float high, float dark, int round, int rings) {
         float fx = (float) (-View.SUN.x / View.SUN.y) * high * 0.5f, fz = (float) (-View.SUN.z / View.SUN.y) * high * 0.5f, l = (float) Math.hypot(fx, fz);
         float ux = l < 1e-4f ? 1f : fx / l, uz = l < 1e-4f ? 0f : fz / l;

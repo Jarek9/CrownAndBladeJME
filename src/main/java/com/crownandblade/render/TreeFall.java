@@ -30,6 +30,8 @@ public final class TreeFall {
 
     private static final class Falling {
         Frame frame;
+        com.jme3.scene.Geometry solid;
+        float turn;
         float x, z, size, height, lift, side, age;
         final float[] tone = new float[3];
         boolean down;
@@ -41,6 +43,14 @@ public final class TreeFall {
     private final List<Falling> trees = new ArrayList<>();
     private final List<float[]> cracks = new ArrayList<>(), crashes = new ArrayList<>();
     private boolean drawnEmpty = true;
+    private Wildwood wood;
+    private final Node solids = new Node("falling-wood");
+
+    /** Trees go over as the solid things they are then. */
+    public void setWood(Wildwood all, Node parent) {
+        wood = all;
+        parent.attachChild(solids);
+    }
 
     public TreeFall(Sprites sprites, AssetManager assets, Node parent, BattleMap map) {
         this.sprites = sprites;
@@ -69,6 +79,11 @@ public final class TreeFall {
         t.side = Math.abs(right - left) > 0.6f ? (right < left ? 1f : -1f)
                 : ((int) (p.x * 7f + p.z * 13f) & 1) == 0 ? 1f : -1f;
         VegetationMesh.shade(map, p, t.tone);
+        if (wood != null) {
+            t.solid = wood.single(p, size, VegetationMesh.stateOf(p, season));
+            t.turn = Wildwood.turned(p);
+            solids.attachChild(t.solid);
+        }
         trees.add(t);
         cracks.add(new float[]{p.x, p.z, size});
     }
@@ -83,6 +98,9 @@ public final class TreeFall {
             }
             if (t.age > TO_GROUND + LIE + FADE) {
                 trees.remove(i);
+                if (t.solid != null) {
+                    t.solid.removeFromParent();
+                }
             }
         }
         if (trees.isEmpty() && drawnEmpty) {
@@ -92,6 +110,15 @@ public final class TreeFall {
         for (Falling t : trees) {
             float a = angle(t.age);
             float alpha = 1f - Math.max(0f, t.age - TO_GROUND - LIE) / FADE;
+            if (t.solid != null) {
+                // Over about a line across the way it falls; gone at last into the grass.
+                com.jme3.math.Vector3f across = new com.jme3.math.Vector3f(RZ * t.side, 0f, -RX * t.side);
+                t.solid.setLocalRotation(new com.jme3.math.Quaternion().fromAngleNormalAxis(a, across)
+                        .mult(new com.jme3.math.Quaternion().fromAngleAxis(t.turn, com.jme3.math.Vector3f.UNIT_Y)));
+                float over1 = (float) Math.sin(Math.min(Math.PI / 2, a));
+                t.solid.setLocalTranslation(t.x, map.elevationAt(t.x, t.z) + 0.25f * t.size * over1 - (1f - alpha) * 2.6f * t.size, t.z);
+                continue;
+            }
             // Lying down it stretches below its foot on the screen as well as
             // above: brought toward the viewer, so the turf does not eat it.
             float over = (float) Math.sin(Math.min(Math.PI / 2, a));

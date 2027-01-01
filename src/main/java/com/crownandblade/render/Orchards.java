@@ -280,7 +280,7 @@ public final class Orchards {
     }
 
     /** One leaf: a strip the shader cuts to its shape, lit as the side of the clump it grows on. */
-    private static void leaf(Carpentry c, float x, float y, float z, float nx, float ny, float nz, float len, float turn, float[] rgb, float own) {
+    static void leaf(Carpentry c, float x, float y, float z, float nx, float ny, float nz, float len, float turn, float[] rgb, float own) {
         // Out of the clump and hanging a little; across it whichever way it happens to lie.
         float dx = nx * 0.55f + 0.75f * cos(turn), dy = ny * 0.35f - 0.22f, dz = nz * 0.55f + 0.75f * sin(turn), l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         dx /= l;

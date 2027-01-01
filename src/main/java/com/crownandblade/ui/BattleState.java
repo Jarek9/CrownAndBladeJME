@@ -922,6 +922,11 @@ public class BattleState extends BaseAppState {
         map.setWoods(vegetation);
         wildfire = new com.crownandblade.world.Wildfire(vegetation, settlements, campaign.regionSeed(region));
         forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
+        tilth = new com.crownandblade.render.Tilth(app.getAssetManager(), map);
+        worldNode.attachChild(tilth.node());
+        wildwood = new com.crownandblade.render.Wildwood(app.getAssetManager(), map, tilth);
+        worldNode.attachChild(wildwood.node());
+        forest.setWood(wildwood);
         rebuildAllPlants();
         builtSeason = clock.season();
 
@@ -964,6 +969,7 @@ public class BattleState extends BaseAppState {
         }
         arrows = new ProjectileMesh(sprites, app.getAssetManager(), worldNode, map);
         treeFall = new com.crownandblade.render.TreeFall(sprites, app.getAssetManager(), worldNode, map);
+        treeFall.setWood(wildwood, worldNode);
         ripples = new com.crownandblade.render.Ripples(app.getAssetManager(), map);
         worldNode.attachChild(ripples.geometry());
         storm = new com.crownandblade.render.Storm();
@@ -1056,8 +1062,6 @@ public class BattleState extends BaseAppState {
         cottages = new com.crownandblade.render.Cottages(app.getAssetManager(), map);
         worldNode.attachChild(cottages.node());
         worldSprites.setCottages(cottages);
-        tilth = new com.crownandblade.render.Tilth(app.getAssetManager(), map);
-        worldNode.attachChild(tilth.node());
         worldSprites.setTilth(tilth);
         com.crownandblade.render.Orchards orchards = new com.crownandblade.render.Orchards(app.getAssetManager(), map, tilth);
         worldNode.attachChild(orchards.node());
@@ -3756,6 +3760,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Hearths hearths;
     private com.crownandblade.render.Cottages cottages;
     private com.crownandblade.render.Tilth tilth;
+    private com.crownandblade.render.Wildwood wildwood;
     private com.crownandblade.render.Wagons wagons;
     private com.crownandblade.render.Watermills watermills;
     private com.crownandblade.render.Encampments encampments;
@@ -4301,6 +4306,8 @@ public class BattleState extends BaseAppState {
         tilth.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         tilth.fires(worldSprites.fires(), worldSprites.firesLit());
         tilth.parted(parting);
+        wildwood.update(focus.x, focus.z, zoom, getApplication().getCamera().getHeight() / (2f * zoom));
+        wildwood.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.view(getApplication().getCamera().getHeight() / (2f * zoom));
         cottages.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.fires(worldSprites.fires(), worldSprites.firesLit());

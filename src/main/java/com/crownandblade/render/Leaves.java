@@ -143,10 +143,10 @@ public final class Leaves {
 
     private void spawn(float tx, float tz) {
         int i = count++;
-        x[i] = tx + (rng.nextFloat() - 0.5f) * 2.5f;
-        z[i] = tz + (rng.nextFloat() - 0.5f) * 2.5f;
+        x[i] = tx + (rng.nextFloat() - 0.5f) * 3.6f;
+        z[i] = tz + (rng.nextFloat() - 0.5f) * 3.6f;
         ground[i] = Math.max(map.elevationAt(x[i], z[i]), 0f) + 0.04f;
-        y[i] = ground[i] + 2.5f + rng.nextFloat() * 2.5f;
+        y[i] = ground[i] + 2.8f + rng.nextFloat() * 2.8f;
         spin[i] = rng.nextFloat() * 6.28f;
         sway[i] = rng.nextFloat() * 6.28f;
         rest[i] = 3f + rng.nextFloat() * 4f;

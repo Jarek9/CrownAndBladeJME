@@ -1,0 +1,63 @@
+# Crown and Blade: zasady pracy dla Claude
+
+Gra strategiczna w duchu Powermonger. Java 21, jMonkeyEngine 3.8.1, Lemur, Gradle.
+Pełny opis stanu gry, historia zmian i plan są w `README.md`. Czytaj z niego tylko potrzebne sekcje, jest długi.
+
+## Zasady współpracy
+
+- Rozmowa po polsku, zwięźle. Kod, nazwy i komentarze po angielsku, ASCII.
+- **Nie wykonuj `git commit` ani `git push`.** Operacje Git robi Jarek. Nie zmieniaj jego indeksu.
+- Nie twórz obrazów podglądu dla Jarka. Zrzuty do własnej kontroli są w porządku.
+- Kierunek: grafika, animacja i dźwięk, szczegółowość w stronę Age of Empires 2. Nowe mechaniki tylko na prośbę.
+- Bez zewnętrznych assetów: grafika i dźwięk powstają w kodzie.
+- O kolejności prac decydujesz samodzielnie. Zanim zapowiesz następną iterację, sprawdź, czy tego jeszcze nie ma.
+- Zmiana przychodzi jako `crown-and-blade-updateN.patch` oraz `.zip`. Napisz wprost, czy paczka usuwa pliki.
+- Raport: co się zmieniło, własne błędy, testy z liczbami, ograniczenia, czego nie sprawdzono, następna iteracja.
+- Każda iteracja aktualizuje w `README.md`: datę i numer, opis, wiersz w tabeli etapów, następny krok.
+
+## Układ kodu (`src/main/java/com/crownandblade`)
+
+- `world/`: symulacja i stan zapisu. Nie zależy od czasu rzeczywistego.
+- `render/`: rysowanie. `render/bake/`: malowanie sprite'ów na procesorze.
+- `ui/`: ekrany. `BattleState` to region: tworzy warstwy i co klatkę podaje im światło i kamerę.
+- `audio/`: synteza dźwięku. `core/`: kampania, zegar, ustawienia, tłumaczenia.
+- Teksty: `assets/Interface/Lang/messages*.properties`, 10 języków, ASCII, bez apostrofów. Nowy klucz dodaj do wszystkich.
+
+## Grafika
+
+**Skala.** Człowiek ma ok. 2,95 jednostki wysokości (`FIGURE_SCALE` 1,7). Nowe rzeczy mierz do niego.
+Zoom to połowa wysokości kadru w jednostkach: od 14 do 420, domyślnie 45. Kamera jest ortogonalna, patrzy z kierunku (1; 1,15; 1).
+
+**Sprite'y.** Cache zależy od klas `Sprites`, `Figure`, `Animals`, `Structures`, `Trees`, `Crops`, `BlockCodec`, `Raster`, `Mat`, `View`, `V`.
+Każda zmiana w nich wymusza ponowne generowanie sprite'ów, które trwa wiele minut. Nie ruszaj ich bez potrzeby i uprzedź o tym.
+Postacie i zwierzęta są sprite'ami. Budynki, pola, sady i drzewa są już bryłami.
+
+**Bryły.** `Carpentry` składa siatki dla shadera `Timber` (`assets/Shaders/Timber.*`):
+- `beam`, `block`, `log`, `turned`, `crag`, `leaf`, `corner`; rodzaj powierzchni to stała (`PLANK`, `PILE`, `CAP`, `LEAF`...), jego część ułamkowa to cecha własna elementu.
+- Materiał: `BridgeMesh.timber(...)`, geometria: `BridgeMesh.unpicked(...)`. Co klatkę wołaj `light(...)`, a przy ogniu także `fires(...)`.
+- Geometria przesuwana lub obracana przez węzeł wymaga `setBoolean("Turning", true)`.
+
+**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa), `TerrainMesh` (teren w 64 kaflach).
+
+**Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, drzewa mają jeszcze próg 3,5.
+Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wersję.
+
+## Pułapki, które już kosztowały czas
+
+- Kolory podane do `Carpentry.dye` wychodzą na ekranie ciemniejsze i mocniej nasycone. Używaj jasnych, zgaszonych.
+- `LOG` ciemnieje, gdy stoi pionowo. Na słupy i tyczki używaj `PILE`.
+- `CAP` ciemnieje z odległością od środka: podawaj `u`, `v` w zakresie ok. -0,5..0,5, nie współrzędne świata.
+- W materiale z `Sway` wartość `over` powyżej 15 oznacza roślinę, która się gnie (20 + wysokość). Dla `PILE` podaj tam `water` ok. -8, nie -99.
+- `Parting.MOST` musi się zgadzać z rozmiarem `m_Press` w `Sprite.vert` i `Timber.vert`, a `Glow.LIGHTS` z `m_Fires`.
+- `Geometry.updateModelBound()` na kaflu terenu policzyłoby granice całej mapy, bo kafle mają wspólne wierzchołki.
+- Po zmianie wysokości obiektu sprawdź też: płomienie, dym, światło okien, chorągwie, pszczoły, liście i `Picker`.
+- Po zmianie obrysu budynku sprawdź odstępy w `Homesteads`. Raz zniknęły przez to wszystkie beczki na deszczówkę.
+- Miejsca pracy ludzi (`Settlement.BENCH`, pozycje pomocników w `WorldSprites`) muszą pasować do brył.
+- Osady powstają zawsze na płaskim terenie.
+
+## Sprawdzanie
+
+- W repozytorium: `gradlew siegeEndTest`, `gradlew rivalChoiceTest`.
+- Pozostałe narzędzia (zapis i odczyt, pełna symulacja bez ekranu, zrzuty z gry, licznik trójkątów) są poza repozytorium, w środowisku Claude.
+- Po zmianie grafiki obejrzyj: dzień, noc, zimę, pożar, ruinę oraz widok z bliska, domyślny i z oddali.
+- FPS nie jest mierzony w środowisku Claude, bo nie ma tam karty graficznej. Podawaj liczbę trójkątów i czas aktualizacji.

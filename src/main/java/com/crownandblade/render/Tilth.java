@@ -57,6 +57,7 @@ public final class Tilth {
     private final Map<Integer, Carpentry> patches = new HashMap<>();
     private final Map<Integer, Mesh> meshes = new HashMap<>();
     private final Map<Settlement.Field, Plot> all = new IdentityHashMap<>();
+    private final Carpentry bench = new Carpentry();
     private int level = MID;
     private int made;
     /** Work left for this frame: a field from afar counts one, a field of broader plants three. */
@@ -232,7 +233,7 @@ public final class Tilth {
                 }
             }
         }
-        Carpentry c = new Carpentry();
+        Carpentry c = bench.empty();
         for (int r = 0; r < rows; r++) {
             for (int k = 0; k < cols; k++) {
                 int what = p.what[r * cols + k];
@@ -302,7 +303,7 @@ public final class Tilth {
     }
 
     /** A strip of a plant from one point to another, broad as told at either end, dark below and lit above. */
-    private static void strip(Carpentry c, float x0, float y0, float z0, float x1, float y1, float z1, float a, float w0, float w1, float[] low, float[] high, float own) {
+    static void strip(Carpentry c, float x0, float y0, float z0, float x1, float y1, float z1, float a, float w0, float w1, float[] low, float[] high, float own) {
         float px = cos(a), pz = sin(a), nx = -pz * 0.45f, nz = px * 0.45f, ny = 0.80f;
         float[][] q = {{x0 - px * w0, y0, z0 - pz * w0, -1f}, {x0 + px * w0, y0, z0 + pz * w0, 1f}, {x1 + px * w1, y1, z1 + pz * w1, 1f}, {x1 - px * w1, y1, z1 - pz * w1, -1f}};
         for (int i : w1 > 0f ? FAN : TIP) {

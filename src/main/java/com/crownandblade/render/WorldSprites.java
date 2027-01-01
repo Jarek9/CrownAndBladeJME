@@ -3495,8 +3495,8 @@ public final class WorldSprites {
                     // after the one below it.
                     float here = smooth01(up * 2.2f - k * 0.6f);
                     if (here > 0.02f) {
-                        fire(tx, ground + 0.3f + k * 1.25f, tz, 2, (0.9f + 0.35f * k) * (0.5f + 0.5f * here),
-                                (1.8f + 0.4f * k) * here, 0.35f, 0.85f, LIFT_HOUSE, seed + k * 5);
+                        fire(tx, ground + 0.3f + k * 1.9f, tz, 2, (1.2f + 0.5f * k) * (0.5f + 0.5f * here),
+                                (2.6f + 0.5f * k) * here, 0.55f, 0.85f, LIFT_HOUSE, seed + k * 5);
                     }
                 } else {
                     batch.add(sprites.fire((int) (realTime * 12f) + seed + k * 5), tx, ground + 0.5f + k * 1.25f,
@@ -3504,8 +3504,8 @@ public final class WorldSprites {
                 }
             }
             if (flames != null) {
-                flames.embers(p.x, ground + 2.6f, p.z, 5, 0.8f, 3.2f * up, (p.x * 0.07f) % 1f, realTime);
-                flames.hotAir(p.x, ground + 3.2f, p.z, 1.9f, 0.8f * up);
+                flames.embers(p.x, ground + 4.2f, p.z, 5, 0.8f, 3.2f * up, (p.x * 0.07f) % 1f, realTime);
+                flames.hotAir(p.x, ground + 5.0f, p.z, 2.4f, 0.8f * up);
             }
             if (glow != null) {
                 glow.pool(p.x, ground, p.z, 6.5f, 0.38f * up, realTime, (p.x * 0.07f) % 1f);
@@ -3513,7 +3513,7 @@ public final class WorldSprites {
             // Counted among those in view: by its place in the list, a tree
             // late to catch would never have smoked.
             if (smoke != null && smoking++ < 60) {
-                smoke.column(p.x, ground + 4f, p.z, 1.4f, (p.x * 0.07f) % 1f, 5, 1.2f, 0.55f * up, 0.25f, 0.8f * up);
+                smoke.column(p.x, ground + 6f, p.z, 1.7f, (p.x * 0.07f) % 1f, 5, 1.2f, 0.55f * up, 0.25f, 0.8f * up);
             }
         }
     }

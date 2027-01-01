@@ -549,6 +549,15 @@ final class Carpentry {
     void lay(Carpentry o, float angle, float sx, float sy, float sz, float[] at, float bends) {
         float ca = (float) Math.cos(angle), sa = (float) Math.sin(angle);
         float[] rgb = new float[3];
+        int room = (n + o.n + 1) * 4;
+        if (room > tex.length) {
+            tex = Arrays.copyOf(tex, room * 2);
+            col = Arrays.copyOf(col, room * 2);
+        }
+        if (room / 4 * 3 > pos.length) {
+            pos = Arrays.copyOf(pos, room * 2);
+            nor = Arrays.copyOf(nor, room * 2);
+        }
         for (int i = 0; i < o.n; i++) {
             int p = i * 3, t = i * 4;
             float lx = o.pos[p] * sx, lz = o.pos[p + 2] * sz, x = ca * lx - sa * lz, z = sa * lx + ca * lz, nx = o.nor[p], nz = o.nor[p + 2], over = o.tex[t + 3];
@@ -574,15 +583,27 @@ final class Carpentry {
         }
     }
 
+    private static java.nio.FloatBuffer buffer(float[] of, int length) {
+        java.nio.FloatBuffer out = BufferUtils.createFloatBuffer(length);
+        out.put(of, 0, length).flip();
+        return out;
+    }
+
+    /** Clears the bench for the next piece of work, keeping the room there is on it. */
+    Carpentry empty() {
+        n = 0;
+        return this;
+    }
+
     Mesh mesh() {
         while (n < 3) {
             corner(0f, -50f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 9f, new float[3], 0f);
         }
         Mesh m = new Mesh();
-        m.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(Arrays.copyOf(pos, n * 3)));
-        m.setBuffer(VertexBuffer.Type.Normal, 3, BufferUtils.createFloatBuffer(Arrays.copyOf(nor, n * 3)));
-        m.setBuffer(VertexBuffer.Type.TexCoord, 4, BufferUtils.createFloatBuffer(Arrays.copyOf(tex, n * 4)));
-        m.setBuffer(VertexBuffer.Type.Color, 4, BufferUtils.createFloatBuffer(Arrays.copyOf(col, n * 4)));
+        m.setBuffer(VertexBuffer.Type.Position, 3, buffer(pos, n * 3));
+        m.setBuffer(VertexBuffer.Type.Normal, 3, buffer(nor, n * 3));
+        m.setBuffer(VertexBuffer.Type.TexCoord, 4, buffer(tex, n * 4));
+        m.setBuffer(VertexBuffer.Type.Color, 4, buffer(col, n * 4));
         m.updateCounts();
         m.updateBound();
         return m;

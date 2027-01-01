@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update223** (2027-01-01)
+Ostatnia aktualizacja: **update224** (2027-01-01)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Las z bliska (update224)**
+
+- Drzewa leśne są geometrią 3D (`render/Wildwood.java`): dąb, czereśnia, brzoza i buk, trzy świerki i sosna. Są 1,6 raza wyższe niż dawne obrazki, do ok. 6-7 jednostek.
+- Każde w czterech porach roku, usychające i martwe. Krzewy i trzciny są nadal sprite'ami (`VegetationMesh`).
+- Cztery poziomy szczegółu: z bliska osobne drzewa ze wspólnych siatek (ok. 2-8 tys. trójkątów), dalej cały sektor lasu w jednej siatce (ok. 1000, 250 i 100 na drzewo). Przebudowa ma limit na klatkę.
+- Powalone drzewa przewracają się jako bryły, a płomienie, dym i spadające liście sięgają nowych koron.
+- `Carpentry` składa siatki bez zbędnego kopiowania, co przyspieszyło też pola.
+- Nowy plik `CLAUDE.md` w katalogu głównym: zasady pracy, skala, układ kodu i znane pułapki.
 
 **Sady z bliska (update223)**
 
@@ -1487,7 +1496,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update220 | Warsztaty w 3D: spichlerz, dom rybacki, dom łowiecki, tartak i kuźnia; poprawione szyby. |
 | update221 | Prostsze bryły budynków na oddalenie, teren w kaflach: o 33-48% mniej trójkątów w kadrze. |
 | update222 | Pola w 3D: łany zboża i lnu, rzepa, kapusta, ścierniska i mendle; falują na wietrze i rozstępują się przed ludźmi. |
-| **update223** | Sady w 3D: kwitnące jabłonie, owoce znikające podczas zbiorów, drabina i kosze. |
+| update223 | Sady w 3D: kwitnące jabłonie, owoce znikające podczas zbiorów, drabina i kosze. |
+| **update224** | Las w 3D: osiem rodzajów drzew w czterech porach roku, 1,6 raza wyższych; plik `CLAUDE.md`. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1599,7 +1609,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Las z bliska**: drzewa liściaste w 3D, w skali ludzi i domów, z prostszymi wersjami na oddalenie; potem iglaste.
+1. **Krzewy i trzciny z bliska**: ostatnie rośliny, które są jeszcze sprite'ami.
 
 ---
 
