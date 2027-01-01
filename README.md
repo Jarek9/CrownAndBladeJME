@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update235** (2027-01-01)
+Ostatnia aktualizacja: **update236** (2027-01-01)
 
 ---
 
@@ -455,6 +455,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Konie i muły z jednej skóry (update236)**
+
+Ciało konia i muła nie jest już złożeniem osobnych kul i walców. Mięśnie i kości są takie jak dotąd, ale leży na nich jedna gładka skóra, która przechodzi płynnie z łopatki na szyję i z zadu na udo. Grzywa i ogon są ciągłym włosem w pasmach z postrzępionym końcem, a rzemienie uprzęży leżą na skórze.
 
 **Ubrania z jednego kawałka (update235)**
 
@@ -1599,7 +1603,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update232 | Odbicia w wodzie, nocą także smugi światła od ognia. |
 | update233 | Wybór jakości grafiki, licznik klatek (F8), lżejsze cienie i odbicia. |
 | update234 | Koniec zacięć przy przybliżaniu; czysty obraz pod menu. |
-| **update235** | Ubrania ludzi jako ciągła tkanina z fałdami. |
+| update235 | Ubrania ludzi jako ciągła tkanina z fałdami. |
+| **update236** | Konie i muły z jednej gładkiej skóry, grzywa i ogon w pasmach. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1711,7 +1716,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Konie z bliska**: ciała koni i mułów z jednej bryły, z mięśniami, grzywą i ogonem w pasmach.
+1. **Pozostałe zwierzęta**: jelenie, wilki, psy, owce i świnie z tą samą gładką skórą co konie.
 
 ---
 

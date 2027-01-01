@@ -53,6 +53,8 @@ Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, 
 
 **Ubrania.** W `bake/Figure` szyj je klasą `Drape` (pierścienie wokół ciała, fałdy) albo metodą `limb` (rękaw, nogawka). Obie dają siatkę do `Raster.sheet`, a rzecz leżącą na tkaninie ustawia `Drape.on(...)`.
 
+**Skóra zwierząt.** `bake/Skin` dostaje kości i mięśnie jak `Raster` (`capsule`, `sphere`, `ellipsoid`), a `lay(...)` naciąga na nie jedną powierzchnię wzdłuż linii przez środek ciała, głowy czy nogi. Rzeczy na skórze kładź przez `strap(...)` i `onto(...)`. Punkty podawaj już w układzie świata (`p.w`, `p.g`).
+
 **Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, `Wildwood` ma jeszcze próg 3,5.
 Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wersję.
 
