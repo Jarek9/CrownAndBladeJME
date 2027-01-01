@@ -144,7 +144,26 @@ public final class BridgeMesh {
             m.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
             m.getAdditionalRenderState().setDepthWrite(false);
         }
+        ALL.add(m);
         return m;
+    }
+
+    /** Every material of this kind, for what goes to all of them; those nobody uses any more drop out by themselves. */
+    private static final java.util.Set<Material> ALL = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** What the sun sees, from where and how to read it; see Sunlight. Null for no shadows. */
+    static void sunlit(com.jme3.texture.Texture2D depth, com.jme3.math.Matrix4f from, Vector4f how) {
+        for (Material m : ALL) {
+            if (depth == null) {
+                if (m.getParam("ShadeMap") != null) {
+                    m.clearParam("ShadeMap");
+                }
+                continue;
+            }
+            m.setTexture("ShadeMap", depth);
+            m.setMatrix4("ShadeView", from);
+            m.setVector4("ShadeHow", how);
+        }
     }
 
     public Node node() {

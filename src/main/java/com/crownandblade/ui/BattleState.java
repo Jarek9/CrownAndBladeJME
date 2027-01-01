@@ -1086,6 +1086,7 @@ public class BattleState extends BaseAppState {
         diorama.setFlames(flames);
         post.addFilter(diorama);
         app.getViewPort().addProcessor(post);
+        sunlight = new com.crownandblade.render.Sunlight(app.getRenderManager(), worldNode, ground);
 
         // Open on the player's own camp: the first thing to see is what he
         // commands, not the middle of an empty map.
@@ -3975,6 +3976,10 @@ public class BattleState extends BaseAppState {
         ambience.stop();
         Sfx.setEcho(null);
         Sfx.setForest(0f);
+        if (sunlight != null) {
+            sunlight.stop();
+            sunlight = null;
+        }
         if (post != null) {
             app.getViewPort().removeProcessor(post);
             post = null;
@@ -4203,6 +4208,7 @@ public class BattleState extends BaseAppState {
     }
 
     private float hazeNow;
+    private com.crownandblade.render.Sunlight sunlight;
 
     private final com.crownandblade.render.Daylight daylight = new com.crownandblade.render.Daylight();
 
@@ -4224,6 +4230,8 @@ public class BattleState extends BaseAppState {
         dryAir = Math.max(0f, Math.min(1f, dryAir + (weather.isFalling() ? -tpf / 3f : tpf / 6f)));
         float fair = Math.max(0f, 1f - daylight.night() * 3f) * dryAir;
         bridgeMesh.update(getApplication().getAssetManager(), tpf, settlements, daylight.sun(overcast));
+        Camera eye = getApplication().getCamera();
+        sunlight.update(daylight.sun(overcast), focus.x, focusGround, focus.z, zoom * eye.getWidth() / eye.getHeight(), zoom, lookEffects);
         bridgeMesh.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         bridgeMesh.fires(worldSprites.fires(), worldSprites.firesLit());
         streams.update();

@@ -24,6 +24,10 @@ MaterialDef CnbTimber {
         Float Fade
         // The bright line round whoever is pointed out: the same thing a little larger, behind it.
         Boolean Hull
+        // What the sun sees, how the world lies to it, and how dark, how fine and how careful; see render.Sunlight.
+        Texture2D ShadeMap
+        Matrix4 ShadeView
+        Vector4 ShadeHow
         // What lies on the water: foam, weed, the shadow of the deck.
         Boolean Afloat
         // Made about its own middle and turned: the body and the sails of a windmill.
@@ -58,11 +62,38 @@ MaterialDef CnbTimber {
             LIVERY : Livery
             FADE : Fade
             HULL : Hull
+            SHADED : ShadeMap
             VANES : Vanes
         }
 
         RenderState {
             FaceCull Off
+        }
+    }
+
+    // Seen from the sun: only how far off it is.
+    Technique Cast {
+        VertexShader GLSL150 GLSL100 : Shaders/Timber.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Cast.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+            WorldMatrix
+        }
+
+        Defines {
+            GHOST : Afloat
+            TURNING : Turning
+            SWAY : Sway
+            FADE : Fade
+            NOTHING : Hull
+        }
+
+        RenderState {
+            FaceCull Off
+            DepthTest On
+            DepthWrite On
+            Blend Off
         }
     }
 }

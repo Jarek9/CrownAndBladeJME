@@ -28,6 +28,9 @@ varying vec3 worldPos;
 varying vec3 normal;
 varying vec4 grain;
 varying vec4 look;
+varying vec3 standing;
+
+#import "Shaders/Shaded.glsllib"
 
 #ifdef VANES
 uniform vec4 m_Mill;
@@ -37,6 +40,9 @@ uniform vec2 m_Throw;
 // The shadow of a windmill on the ground: from each spot of it a line is drawn
 // toward the sun, and what it goes through of the mill is worked out.
 void main() {
+#ifdef SHADED
+    discard;
+#endif
     vec3 o = (worldPos - m_Mill.xyz) / m_Vanes.w, s = vec3(-m_Throw.x, 1.0, -m_Throw.y);
     float ca = cos(m_Mill.w), sa = sin(m_Mill.w);
     o = vec3(o.x * ca - o.z * sa, o.y, o.x * sa + o.z * ca);
@@ -111,6 +117,10 @@ void main() {
     } else if (kind < 2.5) {
         // The shadow of the deck: soft at its edges, bars of light through the gaps close by.
         a = (1.0 - smoothstep(0.80, 1.18, abs(p.x))) * (1.0 - smoothstep(0.0, 1.0, p.y));
+#ifdef SHADED
+        // The sun throws real ones: what is left is the dark right under a thing.
+        a *= 0.22;
+#endif
     } else if (kind > 3.5 && kind < 4.5) {
         // White water: torn streaks racing down, standing waves that stay where they are.
         float o = grain.w, run = p.y - m_Time * 2.6;
@@ -428,6 +438,10 @@ void main() {
     }
 
     float sun = max(0.0, dot(n, m_Sun));
+#ifdef SHADED
+    float shade = shaded(standing, n) * m_ShadeHow.x;
+    sun *= 1.0 - shade;
+#endif
     // Open sky above, the ground and the water throwing a little back.
     float light = 0.40 + 0.10 * n.y + 0.60 * sun;
     if (kind > 0.5 && kind < 1.5) {
@@ -435,6 +449,11 @@ void main() {
         light *= mix(0.42, 1.06, smoothstep(-0.15, 0.80, n.y));
     }
     vec3 lit = rgb * light;
+#ifdef SHADED
+    // In the shade the light is the sky's: less of it, and bluer.
+    lit *= mix(vec3(1.0), vec3(0.78, 0.83, 0.93), shade);
+    shine *= 1.0 - shade;
+#endif
     if (shine > 0.01) {
         // Steel and gold take the light of the sky, and throw back the sun.
         float bright = pow(max(0.0, dot(n, normalize(m_Sun + vec3(0.5487, 0.6310, 0.5487)))), 24.0);

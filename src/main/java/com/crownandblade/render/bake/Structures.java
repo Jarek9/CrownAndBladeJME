@@ -250,20 +250,6 @@ public final class Structures {
 
     // -------------------------------------------------------------- houses
 
-    /**
-     * @param variant 0..3: colour and detail choices
-     * @param ruined  burnt shell instead of a standing house
-     */
-    public static void house(Raster r, Kind kind, int variant, int orientation, boolean ruined) {
-        Structures s = new Structures(r, yaw(orientation));
-        r.ink = 0.55;
-        if (ruined) {
-            s.ruin(kind, variant);
-            return;
-        }
-        s.stand(kind, variant);
-    }
-
     private void stand(Kind kind, int variant) {
         switch (kind) {
             case LONGHOUSE:
@@ -282,32 +268,6 @@ public final class Structures {
     /** What there is of a roof: all of it; burnt to the rafters; or the rafters of a new one, bare yet. */
     private static final int WHOLE = 0, BURNT = 1, RAISED = 2;
     private int bare = WHOLE;
-
-    /**
-     * A house between standing and fallen: the same as {@link #house},
-     * {@link #styled} or {@link #hall} draw it, without a roof on it.
-     *
-     * @param kind   null for a trade house, whose trade is then the variant
-     * @param raised going up, of new timber, with a scaffold; else burning down
-     */
-    public static void open(Raster r, Kind kind, int style, int variant, int orientation, boolean raised) {
-        Structures s = new Structures(r, yaw(orientation));
-        r.ink = 0.55;
-        s.bare = raised ? RAISED : BURNT;
-        r.scorch = raised ? 0 : 1.35;
-        if (kind == null) {
-            s.trade(variant);
-        } else if (style > 0 && kind != Kind.BARN) {
-            s.stand(kind, style, variant);
-        } else {
-            s.stand(kind, variant);
-        }
-        r.scorch = 0;
-        if (raised) {
-            double hx = kind == null || kind == Kind.BARN ? 2.2 : kind == Kind.LONGHOUSE ? 2.45 : 1.55;
-            s.site(hx, kind == null || kind == Kind.BARN ? 1.7 : 1.15);
-        }
-    }
 
     /** The rafters of a roof with nothing on them; hipped when {@code ridge} is shorter than the eaves. */
     private void rafters(double hx, double hz, double eave, double height, double ridge) {
@@ -363,46 +323,6 @@ public final class Structures {
                 r.capsule(w(x, eave + height * q + 0.04, e * hz * (1 - q)), w(x + 0.06 * (hash(i, 4, 73) - 0.5), eave + height * q - len, e * (hz * (1 - q) + 0.09)), 0.034, 0.010, i % 5 == 0 ? Mat.of(0x7A6236) : rag);
             }
         }
-    }
-
-    /** What stands about where a house is going up: a scaffold before it, squared timber, a trestle, shavings. */
-    private void site(double hx, double hz) {
-        Mat pole = Mat.of(0xA88450).as(Mat.Grain.TIMBER), fresh = Mat.of(0xCCA870).as(Mat.Grain.TIMBER);
-        double z = hz + 0.75, side = hx + 0.55;
-        for (int i = 0; i < 3; i++) {
-            double x = -hx * 0.95 + i * hx * 0.95;
-            r.capsule(w(x, 0, z), w(x + 0.03, 2.65 + 0.25 * hash(i, 1, 81), z), 0.045, 0.036, pole);
-            r.capsule(w(x, 1.42, z + 0.05), w(x, 1.46, hz + 0.02), 0.030, pole);
-            for (int k = 0; k < 3; k++) {
-                r.capsule(w(x - 0.05, 1.37 + k * 0.04, z + 0.045), w(x + 0.05, 1.40 + k * 0.04, z + 0.045), 0.014, ROPE);
-            }
-        }
-        r.capsule(w(-hx * 1.05, 1.38, z - 0.02), w(hx * 0.98, 1.40, z - 0.02), 0.034, pole);
-        for (int k = 0; k < 3; k++) {
-            box(-hx * 0.02, 1.475, hz + 0.22 + k * 0.18, hx * 0.94, 0.018, 0.080, fresh.shade(0.86 + 0.12 * k));
-        }
-        r.capsule(w(-hx * 0.92, 0.05, z), w(0, 1.36, z + 0.03), 0.026, pole);
-        // Squared beams, laid crosswise to dry.
-        for (int k = 0; k < 6; k++) {
-            box(side + 0.12 + 0.17 * (k % 3), 0.09 + 0.17 * (k / 3), -0.1 + 0.08 * (k & 1), 0.070, 0.070, 1.05, fresh.shade(0.80 + 0.30 * hash(k, 3, 83)));
-        }
-        for (int k = 0; k < 14; k++) {
-            double a = hash(k, 5, 85) * 6.28, q = 0.25 + 0.55 * hash(k, 7, 85);
-            V at = w(side - 0.45 + q * Math.cos(a), 0.02, hz + 0.45 + q * 0.7 * Math.sin(a));
-            r.capsule(at, at.add(wd(0.07 * Math.sin(a), 0.015, 0.07 * Math.cos(a))), 0.016, 0.010, Mat.of(0xE0C898));
-        }
-    }
-
-    /** Ways of building in the order of Settlement.Style, the first drawn by {@link #house}. */
-    public static final int STYLES = 4;
-    /** Forms of a cottage or longhouse in each of the other styles. */
-    public static final int STYLE_VARIANTS = 2;
-
-    /** A cottage or longhouse built as they build in the hills (1), the fens (2) or the woods (3). */
-    public static void styled(Raster r, Kind kind, int style, int variant, int orientation) {
-        Structures s = new Structures(r, yaw(orientation));
-        r.ink = 0.55;
-        s.stand(kind, style, variant);
     }
 
     private void stand(Kind kind, int style, int variant) {
@@ -795,15 +715,6 @@ public final class Structures {
         } else {
             s.stand(kind, variant);
         }
-    }
-
-    /** Whether anything of a stage can be seen on a house turned that way. */
-    public static boolean fittingSeen(int orientation, int fitting) {
-        if (fitting == ICE) {
-            return true;
-        }
-        double front = View.facing(orientation).dot(View.TOWARD);
-        return front > (fitting < AJAR ? -0.1 : 0.1);
     }
 
     private static final Mat ICICLE = Mat.of(0xD2E4F0).shine(0.9), ICICLE_DEEP = Mat.of(0xA9C6DA).shine(0.9);
@@ -1535,26 +1446,6 @@ public final class Structures {
 
     // --------------------------------------------------------------- ruins
 
-    /** A house of one of the other ways of building, burnt out. */
-    public static void styledRuin(Raster r, Kind kind, int style, int variant, int orientation) {
-        Structures s = new Structures(r, yaw(orientation));
-        r.ink = 0.55;
-        double hx = kind == Kind.LONGHOUSE ? 2.4 : 1.55, hz = 1.15;
-        int salt = style * 40 + variant * 7 + kind.ordinal();
-        switch (style) {
-            case 1:
-                s.stoneRuin(hx, hz, variant, salt);
-                break;
-            case 2:
-                s.reedRuin(hx, hz, variant, salt);
-                break;
-            case 3:
-            default:
-                s.logRuin(hx, hz, variant, salt);
-                break;
-        }
-    }
-
     /** A surface the fire has licked: black from a height on, thinning below it, streaked upwards. */
     private static Mat sooty(Mat m, double from, double much, int salt) {
         return Mat.paint((x, y, z, nx, ny, nz, out) -> {
@@ -1745,208 +1636,6 @@ public final class Structures {
         rubble(hx, hz, barn ? 14 : 22, 0.10, salt, barn ? charred(0.7, salt + 70) : sooty(daub(limes[variant & 3]), 0.2, 0.5, salt + 9));
         if (!barn) {
             household(hx, hz, salt);
-        }
-    }
-
-    /** Fieldstone does not burn: the walls stand roofless, black over every opening, the chimney whole. */
-    private void stoneRuin(double hx, double hz, int variant, int salt) {
-        int rgb = variant == 0 ? 0x9A958A : 0x8A8C90;
-        Mat st = sooty(stone(rgb, 0.34), 1.15, 0.80, salt), dressed = sooty(stone(0xB4AEA0, 0.26), 1.2, 0.7, salt + 1);
-        box(0, 0.06, 0, hx + 0.05, 0.06, hz + 0.05, st);
-        box(0, 0.125, 0, hx - 0.1, 0.006, hz - 0.1, RUBBLE_ASH);
-        double door = hx + 0.1;
-        remains(-hx, hz, hx, hz, 0, 0.35, 1.75, 0.13, salt, door, 0.36, st);
-        remains(-hx, -hz, hx, -hz, 0, 0.55, 1.75, 0.13, salt + 5, -9, 0, st);
-        double sideX = variant == 0 ? 1 : -1;
-        remains(-sideX * hx, -hz, -sideX * hx, hz, 0, 0.30, 1.70, 0.13, salt + 9, -9, 0, st);
-        // The gable next to the chimney has kept its point, all but the last courses.
-        int n = 18;
-        for (int k = 0; k < n; k++) {
-            double z = -hz + (k + 0.5) * 2 * hz / n, up = 1.70 + 1.25 * (1 - Math.abs(z) / hz) - 0.34 * noise(k * 0.7, salt, 3) - (Math.abs(z) < 0.2 ? 0.18 : 0);
-            box(sideX * hx, up / 2, z, 0.13, up / 2, hz / n + 0.002, st);
-        }
-        quad(V.of(sideX * (hx + 0.135), 1.0, -0.16), V.of(sideX * (hx + 0.135), 1.0, 0.16), V.of(sideX * (hx + 0.135), 1.46, 0.16), V.of(sideX * (hx + 0.135), 1.46, -0.16), DARK);
-        for (int i = 0; i < 4; i++) {
-            double x = (i & 1) == 0 ? -hx : hx, z = (i & 2) == 0 ? -hz : hz, up = x * sideX > 0 ? 1.72 : 1.0 + 0.6 * hash(i, salt, 81);
-            box(x, up / 2, z, 0.145, up / 2, 0.145, dressed);
-        }
-        // Jambs and the lintel, which has cracked and dropped at one end.
-        box(0.1 - 0.42, 0.68, hz, 0.07, 0.68, 0.15, dressed);
-        box(0.1 + 0.42, 0.60, hz, 0.07, 0.60, 0.15, dressed);
-        r.box(w(0.1, 1.34, hz), wd(0.50, -0.09, 0), wd(0.012, 0.075, 0), wd(0, 0, 0.15), dressed);
-        double cx = variant == 0 ? 0.75 : -0.75;
-        box(cx, 1.70, -0.25, 0.24, 1.70, 0.24, sooty(stone(rgb, 0.34), 1.9, 0.75, salt + 2));
-        box(cx, 3.42, -0.25, 0.29, 0.05, 0.29, dressed);
-        flue(cx, 3.47, -0.25, 0.16);
-        // The hearth in its foot, open now to the sky.
-        box(cx, 0.42, 0.0, 0.17, 0.24, 0.02, DARK);
-        ashes(hx - 0.15, hz - 0.15, salt);
-        fallen(hx - 0.15, hz - 0.1, 1.2, hx > 2 ? 7 : 5, salt);
-        // Slates: slid off in a drift along the wall, and scattered.
-        for (int i = 0; i < 70; i++) {
-            double x = (hash(i, salt, 91) - 0.5) * 2 * hx, out = hash(i, salt, 93), z = i % 3 == 0 ? (hash(i, salt, 95) - 0.5) * 1.6 * hz : hz + 0.16 + 0.42 * out * out;
-            double y = i % 3 == 0 ? 0.32 + 0.16 * hash(i, salt, 97) : 0.05 + 0.20 * (1 - out) * hash(i, salt, 97), yaw = hash(i, salt, 99) * 3.1, tip = (hash(i, salt, 101) - 0.5) * 0.12;
-            if (Math.abs(x - 0.1) < 0.4 && i % 3 != 0) {
-                continue;
-            }
-            r.box(w(x, y, z), wd(0.10 * Math.cos(yaw), tip, 0.10 * Math.sin(yaw)), wd(0, 0.010, 0), wd(-0.075 * Math.sin(yaw), tip * 0.7, 0.075 * Math.cos(yaw)),
-                    Mat.of(variant == 0 ? 0x66727E : 0x74707A).shade(0.62 + 0.55 * hash(i, salt, 103)));
-        }
-        rubble(hx, hz, 20, 0.15, salt, Mat.of(rgb));
-    }
-
-    /** Nothing lasts of reed: the stilts, half a floor, and what fell through it. */
-    private void reedRuin(double hx, double hz, int variant, int salt) {
-        double lift = 0.5;
-        ashes(hx * 0.95, hz * 0.95, salt);
-        for (int i = 0; i < 6; i++) {
-            double px = -hx + 0.1 + (i % 3) * (hx - 0.1), pz = i < 3 ? -hz + 0.1 : hz - 0.1;
-            boolean tall = hash(i, salt, 111) < 0.55;
-            stick(px, 0, pz, px + 0.08 * (hash(i, salt, 113) - 0.5), tall ? 1.15 + 0.75 * hash(i, salt, 115) : 0.42 + 0.3 * hash(i, salt, 115), pz, 0.095, charred(0.8, salt + i));
-        }
-        // Boards of the floor: whole at one end, gone in the middle, hanging at the edge of the hole.
-        double whole = variant == 0 ? -1 : 1;
-        int n = (int) (hx * 2 / 0.19);
-        for (int i = 0; i < n; i++) {
-            double x = -hx + (i + 0.5) * 2 * hx / n, t = (x * whole / hx + 1) / 2, left = t * 1.35 + 0.35 * (hash(i, salt, 121) - 0.5);
-            if (left < 0.42) {
-                continue;
-            }
-            double reach = Math.min(1, left), droop = left < 0.85 ? 0.30 * (0.85 - left) : 0;
-            r.box(w(x, lift - droop * 0.5, -hz * (1 - reach) * (i % 2 == 0 ? 1 : -1)), wd(0.082, 0, 0), wd(0, 0.028, 0), wd(0, droop * (i % 2 == 0 ? 1 : -1), (hz + 0.12) * reach),
-                    sooty(Mat.of(0x7E6240).shade(0.8 + 0.4 * hash(i, salt, 123)), left < 0.8 ? 0.1 : 0.75, 0.9, salt + i));
-        }
-        box(whole * hx * 0.5, lift - 0.08, -hz + 0.1, hx * 0.5, 0.045, 0.05, charred(0.6, salt + 21));
-        box(whole * hx * 0.5, lift - 0.08, hz - 0.1, hx * 0.5, 0.045, 0.05, charred(0.6, salt + 22));
-        // A panel of wattle still standing over the whole end.
-        for (int k = 0; k < 15; k++) {
-            double z = -hz * 0.85 + k * hz * 1.7 / 14, up = 0.25 + 0.95 * broken(k / 14.0, 2.0, 0.1, 1, salt);
-            r.capsule(w(whole * (hx - 0.08), lift, z), w(whole * (hx - 0.08), lift + up, z), 0.026, 0.010, Mat.of(k % 4 == 0 ? 0x8E7648 : 0x342820));
-            for (int row = 0; row < 7 && row * 0.12 < up - 0.05 && k < 14; row++) {
-                double bulge = ((row + k) & 1) == 0 ? 0.03 : -0.03;
-                r.capsule(w(whole * (hx - 0.08) + bulge, lift + 0.07 + row * 0.12, z), w(whole * (hx - 0.08) - bulge, lift + 0.07 + row * 0.12, z + hz * 1.7 / 14), 0.028, row < 3 ? Mat.of(0x9A8254) : Mat.of(0x4A3A28));
-            }
-        }
-        fallen(hx, hz, 1.0, 5, salt);
-        // The hood of reed, slumped off to one side: a black mat, pale where it lay underneath.
-        Mat reed = sooty(thatch(variant == 0 ? 0xD0BC80 : 0xC4B078, 0.03), 0.26, 0.90, salt + 5);
-        r.ellipsoid(w(-whole * hx * 0.45, 0.18, hz * 0.72), wd(hx * 0.50, 0, 0.10), wd(0, 0.24, 0), wd(-0.1, 0.04, hz * 0.52), reed);
-        for (int i = 0; i < 26; i++) {
-            double a = hash(i, salt, 131) * Math.PI * 2, q = 0.85 + 0.35 * hash(i, salt, 133);
-            V at = w(-whole * hx * 0.45 + hx * 0.50 * q * Math.cos(a), 0.10, hz * 0.72 + hz * 0.52 * q * Math.sin(a));
-            r.capsule(at, at.add(wd(0.22 * Math.cos(a), 0.05, 0.22 * Math.sin(a))), 0.015, 0.006, Mat.of(i % 3 == 0 ? 0xD0BC80 : i % 3 == 1 ? 0x8A7448 : 0x342A20));
-        }
-        household(hx, hz, salt);
-    }
-
-    /** Logs burn slowly and go out: courses of them left, eaten away from the top, round a chimney of stone. */
-    private void logRuin(double hx, double hz, int variant, int salt) {
-        box(0, 0.1, 0, hx + 0.08, 0.1, hz + 0.08, sooty(stone(0x7C766A, 0.3), 0.3, 0.6, salt));
-        box(0, 0.206, 0, hx - 0.1, 0.006, hz - 0.1, RUBBLE_ASH);
-        Mat end = Mat.of(0x8E6C44), core = Mat.of(0x1A1512);
-        for (int wall = 0; wall < 4; wall++) {
-            boolean front = wall < 2;
-            double e = (wall & 1) == 0 ? 1 : -1, half = (front ? hx : hz) + 0.13;
-            for (int i = 0; i < 6; i++) {
-                double y = 0.32 + i * 0.23 + (front ? 0 : 0.115), keep = hash(i, wall, salt);
-                Mat log = charred(Math.min(1, 0.12 + i * 0.24), salt + i * 5 + wall);
-                // From either corner, less and less of each the higher it lies.
-                for (int c = -1; c <= 1; c += 2) {
-                    double reach = 2.35 - i * (0.34 + 0.14 * hash(wall, c + 2, salt)) - 0.55 * keep;
-                    if (reach < 0.22) {
-                        continue;
-                    }
-                    double to = c * half - c * Math.min(half * 2, reach * half), door = 0.36;
-                    if (wall == 0) {
-                        to = c < 0 ? Math.min(to, -door) : Math.max(to, door);
-                    } else if (c * to < 0) {
-                        to = 0;
-                    }
-                    double x0 = front ? c * half : e * hx, z0 = front ? e * hz : c * half, x1 = front ? to : e * hx, z1 = front ? e * hz : to;
-                    double mx = x1 + (x0 - x1) * 0.14, mz = z1 + (z0 - z1) * 0.14;
-                    r.capsule(w(x0, y, z0), w(mx, y, mz), 0.12, 0.112, log);
-                    r.capsule(w(mx, y, mz), w(x1, y - 0.01, z1), 0.112, 0.045, charred(1, salt + i));
-                    if (i < 4) {
-                        r.sphere(w(front ? x0 + c * 0.012 : x0, y, front ? z0 : z0 + c * 0.012), 0.105, i < 2 ? end : core);
-                    }
-                }
-            }
-        }
-        double cx = variant == 0 ? 0.75 : -0.75;
-        box(cx, 1.60, -0.25, 0.21, 1.45, 0.21, sooty(stone(0x7C746A, 0.22), 1.6, 0.75, salt + 2));
-        flue(cx, 3.05, -0.25, 0.13);
-        box(cx, 0.46, -0.03, 0.15, 0.20, 0.02, DARK);
-        ashes(hx - 0.1, hz - 0.1, salt);
-        fallen(hx - 0.1, hz - 0.1, 1.1, hx > 2 ? 7 : 5, salt);
-        // The turf of the roof smothered what it fell on, and is green in places yet.
-        Mat turf = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-            double n = noise(x * 6, y * 6, z * 6) * 0.6 + noise(x * 19, y * 19, z * 19) * 0.4;
-            set(out, noise(x * 2, 1, z * 2) > 0.55 ? 0x6E7C42 : 0x4A3C2C, 0.62 + 0.50 * n);
-            mix(out, 0x1E1916, 0.55 * smooth((noise(x * 3, y * 3, z * 3 + 9) - 0.45) * 5));
-        });
-        for (int i = 0; i < 7; i++) {
-            double x = (hash(i, salt, 141) - 0.5) * 1.6 * hx, z = (hash(i, salt, 143) - 0.5) * 1.5 * hz, q = 0.24 + 0.22 * hash(i, salt, 145), yaw = hash(i, salt, 147) * 3.1;
-            r.ellipsoid(w(x, 0.34, z), wd(q * Math.cos(yaw), 0.04, q * Math.sin(yaw)), wd(0, 0.10, 0), wd(-q * 0.7 * Math.sin(yaw), 0, q * 0.7 * Math.cos(yaw)), turf);
-        }
-        rubble(hx, hz, 12, 0.10, salt, charred(0.8, salt + 70));
-        household(hx, hz, salt);
-    }
-
-    /** What tells, in the ashes of a trade house, which trade it was. */
-    private void relics(int trade) {
-        switch (trade) {
-            case 1:
-                // The drying rack, and what hung on it.
-                for (int e = -1; e <= 1; e += 2) {
-                    stick(1.2 + e * 0.75, 0, 2.15, 1.2 + e * 0.70, 1.15 + 0.2 * e, 2.15, 0.05, charred(0.7, 5));
-                }
-                r.capsule(w(0.45, 0.82, 2.15), w(1.95, 1.12, 2.15), 0.030, charred(0.6, 6));
-                for (int i = 0; i < 5; i++) {
-                    r.capsule(w(0.65 + i * 0.27, 0.84 + i * 0.055, 2.16), w(0.65 + i * 0.27, 0.56 + i * 0.055, 2.18), 0.045, 0.012, Mat.of(i % 2 == 0 ? 0x4A4038 : 0x8A7A62));
-                }
-                break;
-            case 2:
-                // Antlers over what was the door, and hides on a frame.
-                for (int e = -1; e <= 1; e += 2) {
-                    V a = w(-0.6 + e * 0.05, 0.14, 2.2), b = w(-0.6 + e * 0.32, 0.36, 2.25), c = w(-0.6 + e * 0.40, 0.62, 2.15);
-                    r.capsule(a, b, 0.030, 0.024, Mat.of(0xC8B890));
-                    r.capsule(b, c, 0.024, 0.008, Mat.of(0xD8CAA4));
-                    r.capsule(b, b.add(wd(e * 0.18, 0.12, 0.06)), 0.020, 0.006, Mat.of(0xD8CAA4));
-                }
-                r.ellipsoid(w(-0.6, 0.11, 2.2), wd(0.10, 0, 0), wd(0, 0.09, 0), wd(0, 0, 0.18), Mat.of(0xD0C4A8));
-                break;
-            case 3:
-                // The great saw, out of its frame, and logs that were waiting for it.
-                r.box(w(0.2, 0.30, 2.25), wd(0.95, 0.16, 0), wd(-0.018, 0.10, 0), wd(0, 0.0, 0.014), Mat.metal(0x7A6A5C));
-                for (int i = 0; i < 15; i++) {
-                    double x = -0.68 + i * 0.125;
-                    r.capsule(w(x, 0.055 + (x + 0.75) * 0.168, 2.25), w(x + 0.03, 0.0 + (x + 0.75) * 0.168, 2.25), 0.024, 0.004, Mat.metal(0x8A7A6C));
-                }
-                for (int i = 0; i < 3; i++) {
-                    r.capsule(w(-1.9, 0.16 + (i == 2 ? 0.26 : 0), 2.05 + (i == 2 ? 0.16 : i * 0.32)), w(-0.75, 0.16 + (i == 2 ? 0.26 : 0), 2.10 + (i == 2 ? 0.16 : i * 0.32)), 0.155, charred(0.35 + 0.2 * i, 9 + i));
-                }
-                break;
-            case 4:
-                // The anvil on its block has seen worse fires.
-                r.capsule(w(0.5, 0, 2.15), w(0.5, 0.42, 2.15), 0.21, charred(0.5, 3));
-                box(0.5, 0.52, 2.15, 0.12, 0.09, 0.09, IRONWORK);
-                box(0.5, 0.66, 2.15, 0.27, 0.055, 0.105, IRONWORK.shade(1.25));
-                r.capsule(w(0.76, 0.67, 2.15), w(1.02, 0.69, 2.15), 0.070, 0.015, IRONWORK.shade(1.25));
-                box(-0.9, 0.62, -0.5, 0.52, 0.42, 0.42, sooty(stone(0x7A6E64, 0.24), 0.8, 0.85, 4));
-                box(-0.9, 1.05, -0.5, 0.34, 0.02, 0.26, Mat.of(0x15110E));
-                for (int i = 0; i < 4; i++) {
-                    r.capsule(w(1.35 + i * 0.09, 0.04, 2.0), w(1.45 + i * 0.05, 0.04, 2.55), 0.018, Mat.metal(0x6A5A50));
-                }
-                break;
-            case 0:
-            default:
-                // Grain, scorched on the heap and golden under it.
-                Mat grain = sooty(Mat.paint((x, y, z, nx, ny, nz, out) -> set(out, 0xD0A448, 0.72 + 0.5 * noise(x * 38, y * 38, z * 38))), 0.62, 0.95, 12);
-                r.ellipsoid(w(0.55, 0.16, 1.35), wd(0.95, 0, 0), wd(0, 0.44, 0), wd(0, 0, 0.85), grain);
-                for (int i = 0; i < 2; i++) {
-                    r.ellipsoid(w(-0.9 - i * 0.5, 0.17, 2.1 + i * 0.12), wd(0.24, 0, 0.05), wd(0, 0.17, 0), wd(0, 0, 0.19), sooty(L_SACK, 0.24, 0.8, 14 + i));
-                }
-                break;
         }
     }
 
@@ -2650,18 +2339,6 @@ public final class Structures {
         r.capsule(w(x + 0.05 * k, y + 0.08 * k, z + 0.170 * k), w(x + 0.03 * k, y + 0.34 * k, z + 0.130 * k), 0.006, m.shade(0.62));
     }
 
-    /** A rope or a line, hanging by {@code sag} in the middle. */
-    private void line(V a, V b, double sag, double thick, Mat m) {
-        V prev = a;
-        int n = sag == 0 ? 1 : 7;
-        for (int i = 1; i <= n; i++) {
-            double t = i / (double) n;
-            V at = a.lerp(b, t).add(V.UP, -4 * sag * t * (1 - t));
-            r.capsule(w(prev), w(at), thick, m);
-            prev = at;
-        }
-    }
-
     /** A sheaf stood on its butt, tied round the waist. */
     private void sheaf(double x, double y, double z, double tall) {
         for (int i = 0; i < 34; i++) {
@@ -2729,21 +2406,6 @@ public final class Structures {
     }
 
     // ------------------------------------------------------ trade houses
-
-    /** Trade houses in the order of Settlement.Craft: granary, fish house, lodge, sawmill, smithy. */
-    public static final int TRADES = 5;
-
-    /** The house of a village's trade, which tells one village from another at a glance. */
-    public static void hall(Raster r, int trade, int orientation, boolean ruined) {
-        Structures s = new Structures(r, yaw(orientation));
-        r.ink = 0.55;
-        if (ruined) {
-            s.ruin(Kind.BARN, trade);
-            s.relics(trade);
-            return;
-        }
-        s.trade(trade);
-    }
 
     private void trade(int trade) {
         switch (trade) {
@@ -3821,152 +3483,6 @@ public final class Structures {
     public static final double CART_SHAFTS = 1.17, CART_WHEEL = 0.33;
     /** Loads as world.Carts counts them; and the pictures of a wheel from one spoke to the next. */
     public static final int CART_LOADS = 5, CART_TURNS = 4;
-    private static final int SPOKES = 6;
-
-    /** A trader's two-wheeled cart, its shafts reaching forward to the mule; the origin is under the axle. */
-    public static void cart(Raster r, int load, int turn, int direction) {
-        V f = View.facing(direction), l = V.UP.cross(f).norm();
-        Mat wood = Mat.of(0x8A6038).as(Mat.Grain.TIMBER), dark = Mat.of(0x5C3E24).as(Mat.Grain.TIMBER), board = Mat.of(0x9A7046).as(Mat.Grain.TIMBER), iron = Mat.metal(0x5A5C60);
-        double hub = CART_WHEEL;
-        for (int e = -1; e <= 1; e += 2) {
-            double x = e * 0.35, roll = turn / (double) CART_TURNS * 2 * Math.PI / SPOKES;
-            V c = local(l, f, x, hub, 0);
-            // Felloes in six lengths, an iron tyre shrunk on them.
-            for (int i = 0; i < 24; i++) {
-                double a = i * Math.PI / 12 + roll, b = a + Math.PI / 12;
-                V p = V.UP.mul(Math.cos(a)).add(f, Math.sin(a)), q = V.UP.mul(Math.cos(b)).add(f, Math.sin(b));
-                r.capsule(c.add(p, hub - 0.036), c.add(q, hub - 0.036), 0.024, wood.shade(i % 4 == 0 ? 0.70 : 0.94 + 0.10 * hash(i / 4, e, 173)));
-                r.capsule(c.add(p, hub - 0.010), c.add(q, hub - 0.010), 0.013, iron);
-            }
-            for (int i = 0; i < SPOKES; i++) {
-                double a = i * 2 * Math.PI / SPOKES + roll;
-                V p = V.UP.mul(Math.cos(a)).add(f, Math.sin(a));
-                r.capsule(c.add(l, 0.012 * e), c.add(p, 0.285), 0.020, 0.014, wood);
-            }
-            r.capsule(c.add(l, -0.035 * e), c.add(l, 0.045 * e), 0.056, 0.044, dark);
-            for (double q : new double[]{-0.020, 0.030}) {
-                hoop(r, c.add(l, q * e), V.UP.mul(0.054), f.mul(0.054), 0.009, 12, iron);
-            }
-            r.sphere(c.add(l, 0.082 * e), 0.021, iron);
-        }
-        r.capsule(local(l, f, -0.35, hub, 0), local(l, f, 0.35, hub, 0), 0.028, dark);
-        // The bed: five boards on two bearers, staves and two rails at the sides, a board at the head and a tail gate.
-        for (int i = 0; i < 5; i++) {
-            r.box(local(l, f, -0.216 + i * 0.108, 0.42, -0.04), l.mul(0.050), V.UP.mul(0.018), f.mul(0.52), board.shade(0.84 + 0.30 * hash(i, 1, 175)));
-        }
-        for (int k = -1; k <= 1; k += 2) {
-            r.box(local(l, f, 0, 0.388, -0.04 + k * 0.34), l.mul(0.29), V.UP.mul(0.020), f.mul(0.026), dark);
-        }
-        for (int e = -1; e <= 1; e += 2) {
-            for (int k = 0; k < 2; k++) {
-                r.box(local(l, f, e * (0.272 + 0.010 * k), 0.485 + 0.105 * k, -0.04), l.mul(0.011), V.UP.mul(0.036), f.mul(0.53), board.shade(k == 0 ? 0.92 : 1.06));
-            }
-            for (int i = 0; i < 5; i++) {
-                double z = -0.52 + i * 0.24;
-                r.capsule(local(l, f, e * 0.286, 0.40, z), local(l, f, e * 0.304, i == 0 || i == 4 ? 0.71 : 0.66, z), 0.015, dark);
-                r.sphere(local(l, f, e * 0.302, 0.59, z), 0.009, iron);
-            }
-            // Shafts, bent in a little, with the hooks for the traces.
-            V a = local(l, f, e * 0.24, 0.41, 0.28), b = local(l, f, e * 0.245, 0.45, 0.72), c = local(l, f, e * 0.22, 0.50, CART_SHAFTS + 0.16);
-            r.capsule(a, b, 0.026, 0.023, wood);
-            r.capsule(b, c, 0.023, 0.017, wood);
-            hoop(r, b, V.UP.mul(0.028), l.mul(0.028), 0.008, 10, iron);
-        }
-        r.box(local(l, f, 0, 0.53, 0.48), l.mul(0.27), V.UP.mul(0.09), f.mul(0.014), board);
-        r.box(local(l, f, 0, 0.60, 0.48), l.mul(0.28), V.UP.mul(0.014), f.mul(0.020), dark);
-        if (load != 2) {
-            r.box(local(l, f, 0, 0.50, -0.565), l.mul(0.26), V.UP.mul(0.055), f.mul(0.012), board.shade(0.9));
-        }
-        // A pail hung under the tail, a lantern at the head.
-        r.capsule(local(l, f, 0.10, 0.36, -0.46), local(l, f, 0.10, 0.27, -0.46), 0.006, ROPE);
-        r.capsule(local(l, f, 0.10, 0.20, -0.46), local(l, f, 0.10, 0.25, -0.46), 0.042, 0.052, wood.shade(0.82));
-        r.capsule(local(l, f, -0.29, 0.62, 0.50), local(l, f, -0.30, 0.78, 0.52), 0.010, iron);
-        r.box(local(l, f, -0.30, 0.73, 0.555), l.mul(0.024), V.UP.mul(0.034), f.mul(0.024), Mat.of(0xD8B870).shine(0.5));
-        r.box(local(l, f, -0.30, 0.772, 0.555), l.mul(0.030), V.UP.mul(0.010), f.mul(0.030), iron);
-        switch (load) {
-            case 1: {
-                Mat sack = Mat.of(0xC8B282).as(Mat.Grain.CLOTH), tie = Mat.of(0x6E5636);
-                double[][] at = {{-0.13, 0.55, 0.28}, {0.13, 0.55, 0.27}, {-0.13, 0.55, -0.06}, {0.13, 0.55, -0.08},
-                    {0.0, 0.55, -0.38}, {0.02, 0.73, 0.10}};
-                for (int i = 0; i < at.length; i++) {
-                    Mat m = sack.shade(i % 2 == 0 ? 1.02 : 0.88);
-                    V c = local(l, f, at[i][0], at[i][1], at[i][2]);
-                    r.ellipsoid(c, l.mul(0.135), V.UP.mul(0.105), f.mul(0.175), m);
-                    r.capsule(c.add(f, -0.15).add(V.UP, 0.04), c.add(f, -0.20).add(V.UP, 0.065), 0.040, 0.032, m);
-                    hoop(r, c.add(f, -0.175).add(V.UP, 0.055), l.mul(0.036), V.UP.mul(0.036), 0.010, 10, tie);
-                    for (int k = -1; k <= 1; k += 2) {
-                        r.capsule(c.add(f, -0.20).add(V.UP, 0.065), c.add(f, -0.245).add(V.UP, 0.09).add(l, k * 0.035), 0.020, 0.013, m.shade(1.06));
-                    }
-                    r.capsule(c.add(V.UP, 0.104).add(f, 0.12), c.add(V.UP, 0.104).add(f, -0.09), 0.005, tie);
-                }
-                break;
-            }
-            case 2: {
-                Mat bark = Mat.of(0x6A5036).as(Mat.Grain.TIMBER), cut = Mat.of(0xD8AE70);
-                double[][] at = {{-0.17, 0.53}, {0.0, 0.53}, {0.17, 0.53}, {-0.085, 0.67}, {0.085, 0.67}};
-                for (int i = 0; i < at.length; i++) {
-                    double back = -0.74 + 0.06 * (i % 3), front = 0.42 + 0.03 * (i % 2);
-                    r.capsule(local(l, f, at[i][0], at[i][1], back), local(l, f, at[i][0], at[i][1], front), 0.082, bark.shade(0.84 + 0.32 * hash(i, 1, 177)));
-                    for (int e = -1; e <= 1; e += 2) {
-                        V end = local(l, f, at[i][0], at[i][1], e < 0 ? back - 0.072 : front + 0.072);
-                        r.ellipsoid(end, l.mul(0.066), V.UP.mul(0.066), f.mul(0.014), cut.shade(0.9 + 0.16 * hash(i, e, 179)));
-                        for (double q : new double[]{0.020, 0.043}) {
-                            hoop(r, end.add(f, e * 0.012), l.mul(q), V.UP.mul(q), 0.0045, 10, Mat.of(0x9A7242));
-                        }
-                    }
-                    // A stub of a branch.
-                    r.capsule(local(l, f, at[i][0], at[i][1] + 0.06, -0.34 + 0.13 * i), local(l, f, at[i][0] + 0.02, at[i][1] + 0.115, -0.31 + 0.13 * i), 0.022, 0.017, bark);
-                }
-                for (double z : new double[]{-0.36, 0.14}) {
-                    r.capsule(local(l, f, -0.27, 0.60, z), local(l, f, -0.10, 0.758, z), 0.013, ROPE);
-                    r.capsule(local(l, f, -0.10, 0.758, z), local(l, f, 0.10, 0.758, z), 0.013, ROPE);
-                    r.capsule(local(l, f, 0.10, 0.758, z), local(l, f, 0.27, 0.60, z), 0.013, ROPE);
-                }
-                break;
-            }
-            case 3: {
-                Mat basket = Mat.of(0x9A7A4A).as(Mat.Grain.WOVEN);
-                for (int i = 0; i < 2; i++) {
-                    double z = 0.22 - i * 0.48;
-                    r.capsule(local(l, f, 0, 0.53, z), local(l, f, 0, 0.60, z), 0.20, 0.215, basket);
-                    hoop(r, local(l, f, 0, 0.735, z), l.mul(0.178), f.mul(0.178), 0.020, 18, Mat.of(0x7E6238));
-                    for (int e = -1; e <= 1; e += 2) {
-                        hoop(r, local(l, f, e * 0.185, 0.755, z), f.mul(0.045), V.UP.mul(0.045), 0.012, 10, Mat.of(0x7E6238));
-                    }
-                    for (int k = 0; k < 30; k++) {
-                        double a = k * 2.399, q = Math.sqrt((k + 0.5) / 30), d = 0.155 * q;
-                        r.sphere(local(l, f, Math.cos(a) * d, 0.815 - 0.075 * q * q, z + Math.sin(a) * d), 0.030 + 0.016 * hash(k, i, 181),
-                                Mat.of(k % 4 == 0 ? 0x9A5636 : k % 4 == 1 ? 0x5A5658 : k % 4 == 2 ? 0x6E3E2C : 0x7A6A62).shine(0.2));
-                    }
-                }
-                break;
-            }
-            case 4: {
-                Mat fleece = Mat.of(0xE8E0CC).as(Mat.Grain.FLEECE);
-                for (int i = 0; i < 8; i++) {
-                    double x = (i % 2 == 0 ? -0.12 : 0.12) * (i < 6 ? 1 : 0.4), z = 0.30 - (i / 2) * 0.30 + (i < 6 ? 0 : 0.42);
-                    V c = local(l, f, x, i < 6 ? 0.56 : 0.72, z);
-                    r.ellipsoid(c, l.mul(0.150), V.UP.mul(0.135), f.mul(0.158), i % 3 == 0 ? fleece.shade(0.9) : fleece);
-                    // Rolled with the clean side out and tied with a twist of its own wool.
-                    hoop(r, c, l.mul(0.151), V.UP.mul(0.137), 0.012, 14, Mat.of(0xB8A884));
-                }
-                r.capsule(local(l, f, -0.29, 0.63, 0.02), local(l, f, 0, 0.862, 0.02), 0.011, ROPE);
-                r.capsule(local(l, f, 0, 0.862, 0.02), local(l, f, 0.29, 0.63, 0.02), 0.011, ROPE);
-                break;
-            }
-            default:
-                // A halter and an empty sack thrown in the bottom, straws of the last load.
-                r.ellipsoid(local(l, f, 0.08, 0.46, 0.22), l.mul(0.14), V.UP.mul(0.03), f.mul(0.16), Mat.of(0xB49E70).as(Mat.Grain.CLOTH));
-                for (int k = 0; k < 3; k++) {
-                    hoop(r, local(l, f, -0.10, 0.450 + 0.012 * k, -0.16), l.mul(0.085 - 0.012 * k), f.mul(0.085 - 0.012 * k), 0.011, 12, ROPE);
-                }
-                for (int k = 0; k < 18; k++) {
-                    double x = 0.44 * (hash(k, 1, 183) - 0.5), z = -0.52 + 0.94 * hash(k, 2, 183), a = 6.28 * hash(k, 3, 183);
-                    r.capsule(local(l, f, x, 0.445, z), local(l, f, x + 0.05 * Math.cos(a), 0.447, z + 0.05 * Math.sin(a)), 0.0055, Mat.of(0xDCBC64));
-                }
-                break;
-        }
-    }
 
     /** A torch: a stick with pitched rag bound round its head; the flame is drawn over it. */
     public static void torch(Raster r, double tall) {
@@ -4366,16 +3882,6 @@ public final class Structures {
             out[2] = Math.min(1, 0.05 + 0.35 * h * h * h);
         });
         return m.glowing();
-    }
-
-    /** A soft grey puff for chimney and burning smoke. */
-    public static void smoke(Raster r) {
-        r.castShadow = false;
-        r.ink = 0.0;
-        Mat m = Mat.of(0x8C8884);
-        r.sphere(V.of(0, 0.4, 0), 0.32, m);
-        r.sphere(V.of(0.18, 0.5, 0.05), 0.24, m.shade(1.08));
-        r.sphere(V.of(-0.16, 0.48, -0.06), 0.22, m.shade(0.95));
     }
 
     // ---------------------------------------------------------------- boat
@@ -4950,12 +4456,6 @@ public final class Structures {
 
     // ------------------------------------------------------------- palisade
 
-    private static final Mat STAKE = Mat.paint((x, y, z, nx, ny, nz, out) -> {
-        double grain = 0.9 + 0.1 * Math.sin(y * 37 + x * 11);
-        out[0] = 0.50 * grain;
-        out[1] = 0.36 * grain;
-        out[2] = 0.22 * grain;
-    });
     private static final Mat STAKE_TIP = Mat.of(0xC8A878);
     private static final Mat LASHING = Mat.of(0x6A5434);
 

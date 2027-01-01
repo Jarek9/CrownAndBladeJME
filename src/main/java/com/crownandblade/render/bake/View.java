@@ -50,19 +50,4 @@ public final class View {
         return h.mul(Math.cos(a)).add(RIGHT, Math.sin(a));
     }
 
-    /**
-     * Screen direction index for a world-space heading.
-     *
-     * 0 faces the viewer, 2 screen right, 4 away, 6 screen left.
-     */
-    public static int direction(float dx, float dz) {
-        double c = (dx + dz) * 0.70710678;
-        double s = (dx - dz) * 0.70710678;
-        if (c * c + s * s < 1e-10) {
-            return 0;
-        }
-        double a = Math.atan2(s, c);
-        int d = (int) Math.round(a / (Math.PI / 4.0));
-        return ((d % 8) + 8) % 8;
-    }
 }

@@ -49,6 +49,7 @@ varying vec2 texCoord;
 varying vec3 worldPos;
 
 #import "Shaders/Clouds.glsllib"
+#import "Shaders/Shaded.glsllib"
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -756,6 +757,10 @@ void main() {
             }
         }
     }
+#ifdef SHADED
+    // On water it is fainter: the light comes back out of it from all round.
+    rgb *= mix(vec3(1.0), vec3(0.40, 0.46, 0.57), shaded(worldPos, vec3(0.0, 1.0, 0.0)) * m_ShadeHow.x * (1.0 - 0.45 * smoothstep(0.1, 0.6, water)));
+#endif
     rgb *= cloudShade(worldPos, m_Air, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;

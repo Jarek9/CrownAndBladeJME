@@ -17,6 +17,8 @@ varying vec3 worldPos;
 varying vec3 normal;
 varying vec4 grain;
 varying vec4 look;
+// Where in the world it is, turned and bent and all.
+varying vec3 standing;
 
 #ifdef SWAY
 // Corn and the like, as in Sprite.vert: what bends carries 20 and its height over its foot.
@@ -83,5 +85,10 @@ void main() {
     }
 #endif
     look = inColor;
+    standing = at.xyz;
     gl_Position = g_ViewProjectionMatrix * at;
+#if defined(GHOST) || defined(NOTHING)
+    // Throws no shadow.
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
 }

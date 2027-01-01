@@ -107,7 +107,9 @@ public final class Sprites {
         plain = BridgeMesh.timber(assets, false);
         plain.setBoolean("Turning", true);
         plain.setVector3("Livery", new Vector3f(0.3f, 0.3f, 0.3f));
-        snowy = plain.clone();
+        snowy = BridgeMesh.timber(assets, false);
+        snowy.setBoolean("Turning", true);
+        snowy.setVector3("Livery", new Vector3f(0.3f, 0.3f, 0.3f));
         shade = BridgeMesh.timber(assets, true);
     }
 

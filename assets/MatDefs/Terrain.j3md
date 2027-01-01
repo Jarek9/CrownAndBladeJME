@@ -36,6 +36,10 @@ MaterialDef CnbTerrain {
         // Standing water in the hollows, 0..1; it outlasts the mud.
         Float Puddle
         Float Rain
+        // What the sun sees; see render.Sunlight.
+        Texture2D ShadeMap
+        Matrix4 ShadeView
+        Vector4 ShadeHow
     }
 
     Technique {
@@ -54,6 +58,7 @@ MaterialDef CnbTerrain {
             HAS_FLOOD : FloodMap
             HAS_FLOW : FlowMap
             HAS_SCARS : ScarMap
+            SHADED : ShadeMap
         }
     }
 }

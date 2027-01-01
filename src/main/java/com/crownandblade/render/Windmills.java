@@ -262,7 +262,7 @@ public final class Windmills {
     }
 
     /** What a unit of height throws on the ground, as BridgeMesh has it. */
-    private static float[] thrown(Vector4f cast) {
+    static float[] thrown(Vector4f cast) {
         double sx = -com.crownandblade.render.bake.View.SUN.x / com.crownandblade.render.bake.View.SUN.y, sz = -com.crownandblade.render.bake.View.SUN.z / com.crownandblade.render.bake.View.SUN.y;
         double right = (sx - sz) * 0.7071, up = -(sx + sz) * 0.7071, ca = Math.cos(cast.y), sa = Math.sin(cast.y);
         double r2 = (right * ca - up * sa) * cast.x, u2 = (right * sa + up * ca) * cast.x;

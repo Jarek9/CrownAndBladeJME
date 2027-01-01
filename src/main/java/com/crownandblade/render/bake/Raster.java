@@ -151,14 +151,6 @@ public class Raster {
 
     private static final ThreadLocal<Canvas> KEPT = ThreadLocal.withInitial(Canvas::new);
 
-    /** Bytes a canvas takes for each unit of model area seen at a scale of one. */
-    public static final double BYTES = 33.0 * SS * SS;
-
-    /** Lets go of what this thread kept, once the last frame is drawn. */
-    public static void forget() {
-        KEPT.remove();
-    }
-
     private final Canvas canvas;
 
     /** When false, primitives are drawn but cast no ground shadow. */
@@ -257,33 +249,6 @@ public class Raster {
 
     /** The sill of the front door, on the ground, and the way it faces; null when there is none. */
     public V sill, sillOut;
-
-    /** The windows noted that nothing drawn hides; see Sprites.panes. The frame is done with after. */
-    public float[][] panes() {
-        java.util.List<float[]> seen = new java.util.ArrayList<>();
-        for (V[] g : glass) {
-            V mid = g[0].lerp(g[2], 0.5);
-            if (g[4].dot(T) < 0.15) {
-                continue;
-            }
-            int sx = toSX(mid.dot(R)), sy = toSY(mid.dot(U));
-            if (sx < 0 || sy < 0 || sx >= sw || sy >= sh || depth[sy * sw + sx] > mid.dot(T) + 0.12) {
-                continue;
-            }
-            float[] p = new float[12];
-            for (int i = 0; i < 4; i++) {
-                p[i * 2] = (float) g[i].dot(R);
-                p[i * 2 + 1] = (float) g[i].dot(U);
-            }
-            p[8] = (float) mid.x;
-            p[9] = (float) mid.z;
-            p[10] = (float) g[4].x;
-            p[11] = (float) g[4].z;
-            seen.add(p);
-        }
-        release();
-        return seen.toArray(new float[0][]);
-    }
 
     /**
      * A canvas that fits everything inside the given model-space box, plus

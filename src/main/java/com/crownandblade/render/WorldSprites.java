@@ -2,7 +2,6 @@ package com.crownandblade.render;
 
 import com.crownandblade.audio.Sfx;
 import com.crownandblade.render.bake.Animals;
-import com.crownandblade.render.bake.Crops;
 import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Structures;
 import com.crownandblade.world.BattleMap;
@@ -744,7 +743,7 @@ public final class WorldSprites {
         float into = smith != null && smith.shownAct == Unit.Act.WORK && smith.stroke(smith.shownTime) == Unit.BREATHER
                 ? smith.breather(smith.shownTime) : 0f;
         if (k[2] < QUENCHES && into >= QUENCHES && into < QUENCHES + 4f) {
-            place(s, h, solid(h) ? Workshops.TUB : TUB, aside);
+            place(s, h, Workshops.TUB, aside);
             steams.add(new float[]{h.x + aside[0], aside[1], h.z + aside[2]});
         }
         k[2] = into;
@@ -752,7 +751,6 @@ public final class WorldSprites {
 
     /** Ticks into his breather, and where the tub is. */
     private static final float QUENCHES = 7f;
-    private static final double[] TUB = {0.3, 0.55, 2.42};
 
     /** Where the helpers stand and which way they look, in the house's own axes: across, up, out to the front. */
     private static final double[] SAW_AT = {-0.7, 0, 3.7}, SAW_LOOK = {1, 0, 0},
@@ -2025,7 +2023,7 @@ public final class WorldSprites {
                     if (up <= 0.02f) {
                         continue;
                     }
-                    float roof = solid(h) ? Cottages.plan(s, h).top() : h.kind == Settlement.HouseKind.COTTAGE ? 2.7f : 3.5f;
+                    float roof = Cottages.plan(s, h).top();
                     batch.add(sprites.banner((int) (air.flap() * 1.2f) + k * 5), h.x, map.elevationAt(h.x, h.z) + roof,
                             h.z, 0.55f * up, s.owner.colour(), 0.6f);
                 }
@@ -2070,15 +2068,12 @@ public final class WorldSprites {
                 continue;
             } else if (h.kind == Settlement.HouseKind.HALL) {
                 atWork(s, h, ground, realTime, map);
-            } else if (!h.ruined && (h.kind == Settlement.HouseKind.COTTAGE || h.kind == Settlement.HouseKind.LONGHOUSE && solid(h)) && smoke != null) {
+            } else if (!h.ruined && (h.kind == Settlement.HouseKind.COTTAGE || h.kind == Settlement.HouseKind.LONGHOUSE) && smoke != null) {
                 // Hearth smoke from the chimney itself: a thin wisp on a
                 // summer noon, a thick column over every roof in winter,
                 // laid flat in a gale.
-                chimney(s, h, vent);
-                if (solid(h)) {
-                    float[] from = Cottages.plan(s, h).vent(h.variant & 3);
-                    place(s, h, new double[]{from[0], from[1], from[2]}, vent);
-                }
+                float[] from = Cottages.plan(s, h).vent(h.variant & 3);
+                place(s, h, new double[]{from[0], from[1], from[2]}, vent);
                 smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], 1f,
                         (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
@@ -2113,11 +2108,8 @@ public final class WorldSprites {
         for (int k = 0; k < Math.min(2, s.population()); k++) {
             place(s, h, BUILD_LOOK[k], aside);
             int dir = Unit.direction(aside[0], aside[2]);
-            double[] stand = BUILD_AT[k];
-            if (solid(h)) {
-                Joinery plan = Cottages.plan(s, h);
-                stand = new double[]{stand[0] + (k == 1 ? plan.halfX - 1.83 : 0), 0, stand[2] + plan.halfZ - 1.36};
-            }
+            Joinery plan = Cottages.plan(s, h);
+            double[] stand = {BUILD_AT[k][0] + (k == 1 ? plan.halfX - 1.83 : 0), 0, BUILD_AT[k][2] + plan.halfZ - 1.36};
             place(s, h, stand, aside);
             float x = h.x + aside[0], z = h.z + aside[2];
             if (map.isWater(Math.round(x), Math.round(z))) {
@@ -2766,10 +2758,6 @@ public final class WorldSprites {
         cottages = all;
     }
 
-    private boolean solid(Settlement.House h) {
-        return cottages != null;
-    }
-
     private Hearths hearths;
 
     public void setHearths(Hearths all) {
@@ -3395,7 +3383,7 @@ public final class WorldSprites {
     }
 
     private void flames(Settlement s, Settlement.House h, float ground, float realTime, float up, float burnt) {
-        float broad = solid(h) ? Cottages.plan(s, h).halfX / 1.83f : 1f, rise = solid(h) ? Cottages.plan(s, h).eaves() - 0.15f : 1.3f;
+        float broad = Cottages.plan(s, h).halfX / 1.83f, rise = Cottages.plan(s, h).eaves() - 0.15f;
         int seed = (int) (h.x * 13 + h.z * 7);
         // Tongues of flame along the roof, each leaping and sinking on its
         // own clock; the middle ones the tallest.
@@ -3460,10 +3448,10 @@ public final class WorldSprites {
         helper(s, h, map, realTime, seed);
         if (h.trade == Settlement.Craft.MINING) {
             if (smoke != null) {
-                place(s, h, solid(h) ? Workshops.FLUE : Structures.FLUE, vent);
+                place(s, h, Workshops.FLUE, vent);
                 smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], 1f, seed, 7, 0.8f, 0.6f, 0.45f, 0.15f);
             }
-            place(s, h, solid(h) ? Workshops.FORGE : Structures.FORGE, vent);
+            place(s, h, Workshops.FORGE, vent);
             float fx = h.x + vent[0], fz = h.z + vent[2];
             // The bellows: the fire swells and sinks.
             float blow = 0.72f + 0.28f * (float) Math.sin(realTime * 2.4f + seed * 6f);
@@ -3472,13 +3460,13 @@ public final class WorldSprites {
             }
             if (flames != null && vent[0] + vent[2] > 0.3f) {
                 // Only where the forge is on the near side of the walls.
-                fire(fx, ground + vent[1], fz, 2, 0.24f, 0.55f * blow, 0.12f, 0.9f, solid(h) ? 0.25f : LIFT_HOUSE + 0.2f, s.id * 7);
+                fire(fx, ground + vent[1], fz, 2, 0.24f, 0.55f * blow, 0.12f, 0.9f, 0.25f, s.id * 7);
                 if (blow > 0.9f) {
                     flames.embers(fx, ground + vent[1] + 0.2f, fz, 4, 0.12f, 1.3f, seed, realTime);
                 }
             }
         } else if (h.trade == Settlement.Craft.FISHING && smoke != null) {
-            smoke.column(h.x, ground + (solid(h) ? (float) Workshops.VENT[1] : 3.0f), h.z, 1f, seed, 5, 0.6f, 0.34f, 0.92f, 0f);
+            smoke.column(h.x, ground + (float) Workshops.VENT[1], h.z, 1f, seed, 5, 0.6f, 0.34f, 0.92f, 0f);
         }
     }
 
@@ -3489,26 +3477,6 @@ public final class WorldSprites {
         out[0] = (float) (fz * at[0] + fx * at[2]);
         out[1] = (float) at[1];
         out[2] = (float) (-fx * at[0] + fz * at[2]);
-    }
-
-    private static void chimney(Settlement s, Settlement.House h, float[] out) {
-        if (s.style == Settlement.Style.REED) {
-            // No chimney in a reed hut: the smoke finds its way out at the ridge.
-            out[0] = 0f;
-            out[1] = 3.5f;
-            out[2] = 0f;
-            return;
-        }
-        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
-        double a = orientation * Math.PI / 4.0;
-        // View.facing: the diagonal toward the viewer, turned by a.
-        double fx = Math.cos(a) * 0.70710678 + Math.sin(a) * 0.70710678;
-        double fz = Math.cos(a) * 0.70710678 - Math.sin(a) * 0.70710678;
-        double lx = fz, lz = -fx;
-        double cx = (h.variant & 3) % 2 == 0 ? 0.75 : -0.75;
-        out[0] = (float) (lx * cx - fx * 0.25);
-        out[1] = 3.55f;
-        out[2] = (float) (lz * cx - fz * 0.25);
     }
 
     // ------------------------------------------------------------- colour

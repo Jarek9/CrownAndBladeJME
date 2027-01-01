@@ -40,6 +40,11 @@ Zoom to połowa wysokości kadru w jednostkach: od 14 do 420, domyślnie 45. Kam
 **Animowane bryły.** `Gait` liczy pozy (ten sam rachunek co w `bake/Animals`), `Clay` składa obłe kształty, na każdą klatkę ruchu jest jedna siatka.
 Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, co rysują `bake/Figure` i `bake/Animals`, w bryły. Rysuj zawsze dla kierunku 0. Faktury `Mat.Grain` odtwarza `Timber.frag` (rodzaje 30 i dalej, w kolejności enuma), a wartość `worn` poniżej zera oznacza kolor strony (`Livery`).
 
+**Cienie.** `Sunlight` ogląda świat od strony słońca (technika `Cast` w `Timber.j3md`) i zapisuje głębię do `ShadeMap`. `Shaded.glsllib` odczytuje ją w `Timber.frag` i `Terrain.frag`.
+- Materiał spoza `BridgeMesh.timber(...)` nie rzuca cienia i go nie dostaje.
+- Jeśli nowy rodzaj powierzchni wycina kształt przez `discard`, powtórz wycięcie w `Cast.frag`.
+- Owale (`Shade`, `Underfoot`) przy włączonej mapie są tylko słabym przyciemnieniem pod rzeczą.
+
 **Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, `Wildwood` ma jeszcze próg 3,5.
 Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wersję.
 

@@ -1,0 +1,26 @@
+// Whether the sun reaches a spot; see render.Sunlight.
+#ifdef SHADED
+uniform sampler2D m_ShadeMap;
+uniform mat4 m_ShadeView;
+// How dark a shadow is; the width of a dot; how far off a surface to ask; how much nearer a thing must be to shade it.
+uniform vec4 m_ShadeHow;
+
+// 0 in the open .. 1 in full shade, soft at the edge.
+float shaded(vec3 p, vec3 n) {
+    vec3 q = (m_ShadeView * vec4(p + n * m_ShadeHow.z, 1.0)).xyz * 0.5 + 0.5;
+    if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998 || q.z > 1.0) {
+        return 0.0;
+    }
+    float z = q.z - m_ShadeHow.w;
+    vec2 at = q.xy / m_ShadeHow.y - 0.5, cell = floor(at), f = at - cell;
+    // Nine dots asked, and weighed by where between them it is.
+    float sum = 0.0;
+    for (int j = -1; j <= 2; j++) {
+        for (int i = -1; i <= 2; i++) {
+            float w = (i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0) * (j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0);
+            sum += w * step(texture2D(m_ShadeMap, (cell + vec2(float(i), float(j)) + 0.5) * m_ShadeHow.y).r, z);
+        }
+    }
+    return sum / 9.0;
+}
+#endif

@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update230** (2027-01-01)
+Ostatnia aktualizacja: **update231** (2027-01-01)
 
 ---
 
@@ -455,6 +455,11 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Prawdziwe cienie (update231)**
+
+Domy, drzewa, płoty, łany, ludzie i zwierzęta rzucają cienie o własnym kształcie: na ziemię i na siebie nawzajem. Cienie obracają się i wydłużają z porą dnia, nocą rzuca je księżyc, a pod chmurami bledną. Wyłączają się razem z pozostałymi efektami obrazu; wtedy wracają owale.
+Przy słabszej karcie można zmniejszyć mapę cieni: `-Dshadows.size=2048` (domyślnie 4096).
 
 **Koniec sprite'ów (update230)**
 
@@ -1557,7 +1562,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update227 | Jelenie, wilki i psy w 3D. |
 | update228 | Konie, muły i wodzowie w 3D; mniejszy atlas sprite'ów. |
 | update229 | Wszyscy ludzie w 3D; atlas sprite'ów cztery razy mniejszy. |
-| **update230** | Koniec sprite'ów: cała gra jest w 3D i niczego nie generuje przy starcie. |
+| update230 | Koniec sprite'ów: cała gra jest w 3D i niczego nie generuje przy starcie. |
+| **update231** | Prawdziwe cienie wszystkiego, co stoi i chodzi; usunięty stary kod malujący domy, drzewa i uprawy. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1669,7 +1675,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Prawdziwe cienie postaci**: obrys człowieka i konia zamiast owalu. Przy okazji usunięcie nieużywanego kodu malarzy domów i drzew.
+1. **Odbicia w wodzie**: łodzie, domy, drzewa i ludzie przy brzegu odbijają się w rzece, jeziorze i morzu.
 
 ---
 
