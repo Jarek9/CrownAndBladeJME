@@ -44,6 +44,8 @@ MaterialDef CnbTimber {
         Vector4 Mill
         Vector4 Vanes
         Vector2 Throw
+        // Always so; only the Mirror technique asks.
+        Boolean Mirrored : true
     }
 
     Technique {
@@ -85,6 +87,34 @@ MaterialDef CnbTimber {
             GHOST : Afloat
             TURNING : Turning
             SWAY : Sway
+            FADE : Fade
+            NOTHING : Hull
+        }
+
+        RenderState {
+            FaceCull Off
+            DepthTest On
+            DepthWrite On
+            Blend Off
+        }
+    }
+
+    // Seen in the water; see render.Reflections.
+    Technique Mirror {
+        VertexShader GLSL150 GLSL100 : Shaders/Timber.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Timber.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+            WorldMatrix
+        }
+
+        Defines {
+            MIRROR : Mirrored
+            GHOST : Afloat
+            TURNING : Turning
+            SWAY : Sway
+            LIVERY : Livery
             FADE : Fade
             NOTHING : Hull
         }

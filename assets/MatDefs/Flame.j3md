@@ -3,6 +3,8 @@ MaterialDef CnbFlame {
     MaterialParameters {
         Float Time
         Float Blaze : 1.0
+        // Always so; only the Mirror technique asks.
+        Boolean Mirrored : true
     }
 
     Technique {
@@ -16,6 +18,27 @@ MaterialDef CnbFlame {
         RenderState {
             Blend PremultAlpha
             DepthWrite Off
+            FaceCull Off
+        }
+    }
+
+    // Seen in the water; see render.Reflections.
+    Technique Mirror {
+        VertexShader GLSL150 GLSL100 : Shaders/Flame.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Flame.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        Defines {
+            MIRROR : Mirrored
+        }
+
+        RenderState {
+            Blend Off
+            DepthTest On
+            DepthWrite On
             FaceCull Off
         }
     }

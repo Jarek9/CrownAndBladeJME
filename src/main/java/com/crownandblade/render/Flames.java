@@ -288,10 +288,14 @@ public final class Flames {
         uz += bend * dirZ;
         pos.put(bx + rx + ux + dx).put(by + uy + dy).put(bz + rz + uz + dz);
         pos.put(bx - rx + ux + dx).put(by + uy + dy).put(bz - rz + uz + dz);
-        tex.put(0f).put(0f).put(seed).put(heat);
-        tex.put(1f).put(0f).put(seed).put(heat);
-        tex.put(1f).put(1f).put(seed).put(heat);
-        tex.put(0f).put(1f).put(seed).put(heat);
+        // With them goes, in whole numbers, how tall it is and how far it was
+        // moved toward the eye: seen in the water it must stand where it burns.
+        float s = (float) Math.floor(height * 16f) + Math.min(0.999f, seed - (float) Math.floor(seed));
+        float h = (float) Math.floor(Math.max(0f, lift) * 16f) + Math.max(0f, Math.min(0.999f, heat));
+        tex.put(0f).put(0f).put(s).put(h);
+        tex.put(1f).put(0f).put(s).put(h);
+        tex.put(1f).put(1f).put(s).put(h);
+        tex.put(0f).put(1f).put(s).put(h);
     }
 
     public void end(float time) {

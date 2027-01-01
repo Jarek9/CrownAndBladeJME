@@ -481,8 +481,13 @@ void main() {
         lit += rgb * vec3(1.0, 0.42, 0.11) * k * k * fract(m_Fires[i].w) * (0.25 + 0.75 * max(0.0, dot(n, d / max(len, 0.3)))) * 5.0 * m_Blaze;
     }
     lit += vec3(2.0, 0.55, 0.08) * ember * m_Blaze;
+#ifdef MIRROR
+    // The water does the rest; it asks how high this is.
+    gl_FragColor = vec4(lit, standing.y);
+#else
     lit = mist(lit, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(grade(lit), 1.0);
+#endif
 }
 #endif
 #endif

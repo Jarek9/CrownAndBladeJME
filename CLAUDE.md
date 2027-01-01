@@ -45,6 +45,10 @@ Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, 
 - Jeśli nowy rodzaj powierzchni wycina kształt przez `discard`, powtórz wycięcie w `Cast.frag`.
 - Owale (`Shade`, `Underfoot`) przy włączonej mapie są tylko słabym przyciemnieniem pod rzeczą.
 
+**Odbicia.** `Reflections` ogląda świat spod wody (technika `Mirror` w `Timber`, `Flame`, `Terrain`); w alfie jest wysokość rzeczy, żeby woda nie pokazywała tego, co leży niżej od niej. Miesza to `Terrain.frag`, poziom wody bierze z `LevelMap`.
+- Technika jest wymuszona tylko do `postFrame`, a kolejka `Translucent` rysuje się później. Dlatego `Reflections` rysuje ją sam w `postQueue`.
+- `#import` w shaderach przyjmuje tylko pliki `.glsllib`.
+
 **Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, `Wildwood` ma jeszcze próg 3,5.
 Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wersję.
 

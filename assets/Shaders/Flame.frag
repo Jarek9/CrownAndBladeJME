@@ -13,6 +13,19 @@ uniform float m_Blaze;
 varying vec2 uv;
 varying float seed;
 varying float heat;
+varying float high;
+
+// What is drawn; in the water only the thick of it, with how high it is.
+vec4 shown(vec4 c) {
+#ifdef MIRROR
+    if (max(c.r, c.a) < 0.30) {
+        discard;
+    }
+    return vec4(c.rgb, high);
+#else
+    return c;
+#endif
+}
 
 // A spark struck from steel: a needle of light, white at its head and drawn
 // out to orange behind it.
@@ -75,7 +88,7 @@ vec4 ember() {
 void main() {
     if (seed < 0.0) {
         // What kind of quad this is: see Flames.
-        gl_FragColor = seed > -1.5 ? ember() : seed > -2.5 ? spark() : seed > -4.0 ? flash() : seed > -6.5 ? ash() : bolt();
+        gl_FragColor = shown(seed > -1.5 ? ember() : seed > -2.5 ? spark() : seed > -4.0 ? flash() : seed > -6.5 ? ash() : bolt());
         return;
     }
     // Finer threads where there are pixels enough to show them.
@@ -129,5 +142,5 @@ void main() {
     // Premultiplied: the red edges cover what is behind them, the white
     // core covers it less and adds to it, so the root of the fire glows
     // even over a bright thatch.
-    gl_FragColor = vec4(m_Blaze * c * a * (1.0 + 3.2 * core * core), a * (1.0 - 0.45 * core));
+    gl_FragColor = shown(vec4(m_Blaze * c * a * (1.0 + 3.2 * core * core), a * (1.0 - 0.45 * core)));
 }

@@ -51,6 +51,26 @@ varying vec3 worldPos;
 #import "Shaders/Clouds.glsllib"
 #import "Shaders/Shaded.glsllib"
 
+#ifdef MIRRORS
+uniform sampler2D m_MirrorMap;
+uniform sampler2D m_LevelMap;
+uniform mat4 m_MirrorView;
+uniform float m_Mirror;
+
+// What is seen in the water at a spot of its surface; a: how much there is of it.
+vec4 mirrored(vec3 w) {
+    vec3 at = (m_MirrorView * vec4(w, 1.0)).xyz * 0.5 + 0.5;
+    vec2 edge = min(at.xy, 1.0 - at.xy);
+    if (min(edge.x, edge.y) <= 0.0) {
+        return vec4(0.0);
+    }
+    vec4 c = texture2D(m_MirrorMap, at.xy);
+    // Only what stands higher than the water.
+    float there = step(w.y - 0.02, c.a) * smoothstep(0.0, 0.03, min(edge.x, edge.y));
+    return vec4(c.rgb * min(1.0, 3.0 / max(0.01, max(c.r, max(c.g, c.b)))) * there, there);
+}
+#endif
+
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -154,6 +174,7 @@ void main() {
 #endif
     vec3 rgb = c.rgb;
     float water = 1.0 - c.a;
+    vec3 calmRgb = rgb, froth = vec3(0.0);
 #ifdef HAS_GRAIN
     if (water > 0.004) {
         // The small waves, two sets of them crossing, livelier in the wind.
@@ -255,6 +276,7 @@ void main() {
         float sheen = smoothstep(0.60, 0.80, swell * 0.6 + ripple * 0.4);
         rgb += vec3(0.06, 0.07, 0.08) * sheen * deep;
 
+        calmRgb = rgb;
         // Rain on open water: rings spreading where drops land, each cell
         // of the surface with its own drop on its own clock.
         if (m_Rain > 0.0 && near > 0.0) {
@@ -317,6 +339,7 @@ void main() {
 #else
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * breathe * 0.35);
 #endif
+        froth = max(vec3(0.0), rgb - calmRgb);
     }
     if (m_Snow > 0.0) {
         // Winter: snow settles on land in drifts that grow with the season.
@@ -764,6 +787,40 @@ void main() {
     rgb *= cloudShade(worldPos, m_Air, m_Clouds);
 #ifdef HAS_COLOR
     rgb *= m_Color.rgb;
+#endif
+#ifdef MIRRORS
+    if (water > 0.004) {
+        // Where the line of sight meets the surface: what is drawn here is the bottom.
+        float level = max(worldPos.y, texture2D(m_LevelMap, texCoord).r);
+        vec3 w = worldPos + vec3(0.5487, 0.6310, 0.5487) * ((level - worldPos.y) / 0.6310);
+        // The waves pull it about, most of all toward and away from the eye.
+        vec2 pulled = surface.rg * 0.16 + vec2(0.7071) * (surface.r + surface.g) * 0.24;
+        pulled *= 1.0 + 0.8 * m_Wind;
+        // Eight asked of: the sides of a thing are less sharp than its foot, and it is drawn out downwards.
+        vec4 m = vec4(0.0);
+        for (int i = 0; i < 8; i++) {
+            float k = (float(i) - 3.5) / 3.5, side = (mod(float(i), 2.0) - 0.5) * (0.5 + abs(k));
+            m += mirrored(w + vec3(pulled.x, 0.0, pulled.y) * (1.0 + 0.5 * k) + (vec3(0.13, 0.0, 0.13) * k + vec3(0.12, 0.0, -0.12) * side) * (1.0 + m_Wind)) * 0.125;
+        }
+        m.rgb /= max(m.a, 0.001);
+        // Over a shallow bed the bed shows through; and each small wave has its own share of it.
+        float keeps = mix(0.62, 1.0, smoothstep(0.15, 0.60, water)) * (1.0 - 0.7 * clamp(dot(surface.rg, vec2(-0.86, -0.51)), 0.0, 1.0));
+        // Not through foam or ice, and hardly on water beaten by rain.
+        float foam = smoothstep(0.22, 0.65, dot(froth, vec3(0.3333)));
+        float much = m.a * keeps * min(1.0, water * 7.0) * m_Mirror * (1.0 - foam) * (1.0 - 0.45 * m_Rain) * (1.0 - 0.85 * m_Snow * smoothstep(0.4, 0.8, c.a));
+        // A little of the water's own colour goes with it.
+        rgb = mix(rgb, m.rgb * vec3(0.80, 0.88, 0.94), much * 0.74);
+        if (m_Blaze > 1.05) {
+            // A light in the dark: a broken streak of it lies on the water toward the eye.
+            vec3 light = vec3(0.0);
+            for (int i = 0; i < 9; i++) {
+                float k = (float(i) - 3.0) * 0.26;
+                vec4 one = mirrored(w + vec3(pulled.x, 0.0, pulled.y) * 2.2 + vec3(k, 0.0, k) + vec3(0.10, 0.0, -0.10) * (mod(float(i), 2.0) - 0.5));
+                light += max(vec3(0.0), one.rgb - 1.0) * (1.0 - 0.12 * abs(float(i) - 3.0));
+            }
+            rgb += light * vec3(0.75, 0.36, 0.11) * keeps * m_Mirror * (1.0 - m_Snow * smoothstep(0.4, 0.8, c.a)) * min(1.0, water * 7.0);
+        }
+    }
 #endif
     rgb += vec3(2.1, 0.52, 0.07) * coals * m_Blaze;
     rgb = mist(rgb, worldPos, m_Air, m_Mist);

@@ -1,0 +1,187 @@
+package com.crownandblade.render;
+
+import com.crownandblade.world.BattleMap;
+import com.jme3.material.Material;
+import com.jme3.math.ColorRGBA;
+import com.jme3.math.Matrix4f;
+import com.jme3.math.Vector3f;
+import com.jme3.post.SceneProcessor;
+import com.jme3.profile.AppProfiler;
+import com.jme3.renderer.Camera;
+import com.jme3.renderer.RenderManager;
+import com.jme3.renderer.ViewPort;
+import com.jme3.renderer.queue.RenderQueue;
+import com.jme3.scene.Node;
+import com.jme3.texture.FrameBuffer;
+import com.jme3.texture.Image;
+import com.jme3.texture.Texture;
+import com.jme3.texture.Texture2D;
+import com.jme3.texture.image.ColorSpace;
+import com.jme3.util.BufferUtils;
+import java.nio.ByteBuffer;
+
+/**
+ * What stands by the water or floats on it, seen in the water.
+ *
+ * The world is looked at from below, along the lines in which sight is
+ * thrown back by a level surface. As the view is parallel those lines are the
+ * same for water at any height, so one picture serves the sea, the lakes and
+ * every reach of a river: where a line leaves the water says what is seen
+ * there. With the colour goes how high the thing is, so that what lies lower
+ * than the water does not show in it. The blending is in Shaders/Terrain.frag.
+ */
+public final class Reflections implements SceneProcessor {
+
+    private static final int WIDE = 1280, HIGH = 800;
+    /** From so far up nothing of it could be made out. */
+    private static final float FARTHEST = 170f;
+    /** How much more than the view is drawn, for water higher or lower than its middle. */
+    private static final float SPARE = 9f;
+    private static final int LEVELS = 512;
+
+    private final Camera below = new Camera(WIDE, HIGH);
+    private final Texture2D seen = new Texture2D(WIDE, HIGH, Image.Format.RGBA16F);
+    private final Material ground;
+    private final BattleMap map;
+    private final Matrix4f from = new Matrix4f();
+    private RenderManager manager;
+    private ViewPort view;
+    private boolean ready;
+
+    public Reflections(RenderManager manager, Node world, Material ground, BattleMap map) {
+        this.manager = manager;
+        this.ground = ground;
+        this.map = map;
+        seen.setMagFilter(Texture.MagFilter.Bilinear);
+        seen.setMinFilter(Texture.MinFilter.BilinearNoMipMaps);
+        seen.setWrap(Texture.WrapMode.EdgeClamp);
+        FrameBuffer into = new FrameBuffer(WIDE, HIGH, 1);
+        into.setDepthTarget(FrameBuffer.FrameBufferTarget.newTarget(Image.Format.Depth24));
+        into.addColorTarget(FrameBuffer.FrameBufferTarget.newTarget(seen));
+        below.setParallelProjection(true);
+        view = manager.createPreView("reflections", below);
+        view.setClearFlags(true, true, false);
+        // Where there is nothing it is far below any water.
+        view.setBackgroundColor(new ColorRGBA(0f, 0f, 0f, -1000f));
+        view.setOutputFrameBuffer(into);
+        view.attachScene(world);
+        view.addProcessor(this);
+        ground.setTexture("LevelMap", levels(map));
+    }
+
+    /** How high the water stands over each spot, in sixteen bits; on dry land the ground itself. */
+    private static Texture2D levels(BattleMap map) {
+        ByteBuffer bytes = BufferUtils.createByteBuffer(LEVELS * LEVELS * 8);
+        float scale = (BattleMap.VERTS - 1) / (float) LEVELS;
+        for (int y = 0; y < LEVELS; y++) {
+            for (int x = 0; x < LEVELS; x++) {
+                float px = (x + 0.5f) * scale, pz = (y + 0.5f) * scale;
+                bytes.putShort(com.jme3.math.FastMath.convertFloatToHalf(Math.max(map.groundAt(px, pz), map.waterLevelAt(px, pz))));
+                bytes.putShort((short) 0).putShort((short) 0).putShort((short) 0);
+            }
+        }
+        bytes.flip();
+        Texture2D t = new Texture2D(new Image(Image.Format.RGBA16F, LEVELS, LEVELS, bytes, ColorSpace.Linear));
+        t.setMinFilter(Texture.MinFilter.BilinearNoMipMaps);
+        t.setMagFilter(Texture.MagFilter.Bilinear);
+        t.setWrap(Texture.WrapMode.EdgeClamp);
+        return t;
+    }
+
+    /**
+     * @param eye  the camera of the picture, and the spot on the ground it looks at
+     * @param wide half the width of the view, {@code high} half its height
+     */
+    public void update(Camera eye, float x, float y, float z, float wide, float high, boolean wanted) {
+        boolean on = wanted && high < FARTHEST && watery(x, z, wide, high);
+        view.setEnabled(on);
+        if (!on) {
+            if (ground.getParam("MirrorMap") != null) {
+                ground.clearParam("MirrorMap");
+            }
+            return;
+        }
+        Vector3f way = eye.getDirection();
+        below.setLocation(new Vector3f(x, y, z));
+        below.lookAtDirection(new Vector3f(way.x, -way.y, way.z), Vector3f.UNIT_Y);
+        float tall = high + SPARE;
+        below.setFrustum(-1500f, 1500f, -wide, wide, tall, -tall);
+        below.update();
+        from.set(below.getViewProjectionMatrix());
+        ground.setTexture("MirrorMap", seen);
+        ground.setMatrix4("MirrorView", from);
+        // Fainter from high up, and gone before it is left out.
+        ground.setFloat("Mirror", 1f - Math.max(0f, Math.min(1f, (high - 110f) / (FARTHEST - 110f))));
+    }
+
+    /** Whether there is water anywhere in view. */
+    private boolean watery(float x, float z, float wide, float high) {
+        int n = 14;
+        float deep = high * 1.585f + 6f;
+        for (int i = -n; i <= n; i++) {
+            for (int j = -n; j <= n; j++) {
+                float a = (wide + 3f) * i / n * 0.70710678f, b = deep * j / n * 0.70710678f;
+                float px = x + a + b, pz = z - a + b;
+                if (px < 0f || pz < 0f || px > BattleMap.VERTS - 1 || pz > BattleMap.VERTS - 1) {
+                    continue;
+                }
+                if (map.isWater(Math.round(px), Math.round(pz)) || map.waterLevelAt(px, pz) > map.groundAt(px, pz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public void stop() {
+        if (view != null) {
+            view.clearProcessors();
+            view.clearScenes();
+            manager.removePreView(view);
+            view = null;
+        }
+    }
+
+    // ------------------------------------------------------------ the looking
+
+    @Override
+    public void initialize(RenderManager rm, ViewPort vp) {
+        manager = rm;
+        ready = true;
+    }
+
+    @Override
+    public void reshape(ViewPort vp, int w, int h) {
+    }
+
+    @Override
+    public boolean isInitialized() {
+        return ready;
+    }
+
+    @Override
+    public void preFrame(float tpf) {
+        // Whatever has no such technique is not drawn at all.
+        manager.setForcedTechnique("Mirror");
+    }
+
+    @Override
+    public void postQueue(RenderQueue rq) {
+        // Flames are kept for after everything else, when this is over: here they are drawn with the rest.
+        rq.renderQueue(RenderQueue.Bucket.Translucent, manager, below, true);
+    }
+
+    @Override
+    public void postFrame(FrameBuffer out) {
+        manager.setForcedTechnique(null);
+    }
+
+    @Override
+    public void cleanup() {
+        ready = false;
+    }
+
+    @Override
+    public void setProfiler(AppProfiler profiler) {
+    }
+}
