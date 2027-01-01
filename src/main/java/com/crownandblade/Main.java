@@ -6,7 +6,6 @@ import com.crownandblade.audio.Soundtrack;
 import com.crownandblade.core.Config;
 import com.crownandblade.core.I18n;
 import com.crownandblade.core.ScreenManager;
-import com.crownandblade.render.Sprites;
 import com.crownandblade.ui.Cursors;
 import com.crownandblade.ui.TitleState;
 import com.crownandblade.ui.UiStyle;
@@ -96,9 +95,10 @@ public class Main extends SimpleApplication {
         inputManager.setCursorVisible(true);
         inputManager.setMouseCursor(Cursors.sword(cam.getHeight() / 1080f));
 
-        // Baking the sprite atlas takes a few seconds of CPU; doing it while
-        // the player reads the title screen means battles open at once.
-        Sprites.prepareAsync();
+        // Until update230 people and things were pictures, painted at the first
+        // start and kept here: half a gigabyte that nothing reads any more.
+        new File(dataDir(), "sprites.cache").delete();
+        new File(dataDir(), "sprites.cache.tmp").delete();
 
         screens = new ScreenManager();
         stateManager.attach(screens);

@@ -13,13 +13,13 @@ import com.jme3.math.Vector4f;
  * behind him.
  *
  * A short list of places where the plants are pushed aside just now, which
- * the shader reads for every one of them (Sprite.vert). A place stays where
+ * the shader reads for every one of them (Timber.vert). A place stays where
  * it is; someone walking makes a new one every half pace, and those behind
  * him spring back one after another, so he leaves a wake that closes.
  */
 public final class Parting {
 
-    /** Must be as many as in Sprite.vert. */
+    /** Must be as many as in Timber.vert. */
     static final int MOST = 24;
     /** Paces between two places, and seconds for one to close. */
     private static final float APART = 0.60f, CLOSES = 1.7f;
@@ -107,10 +107,5 @@ public final class Parting {
 
     int many() {
         return many;
-    }
-
-    /** Hands the places to the plants' materials. */
-    public void apply() {
-        FrameBatch.press(sent, many);
     }
 }

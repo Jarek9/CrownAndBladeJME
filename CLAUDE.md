@@ -18,7 +18,7 @@ Pełny opis stanu gry, historia zmian i plan są w `README.md`. Czytaj z niego t
 ## Układ kodu (`src/main/java/com/crownandblade`)
 
 - `world/`: symulacja i stan zapisu. Nie zależy od czasu rzeczywistego.
-- `render/`: rysowanie. `render/bake/`: malowanie sprite'ów na procesorze.
+- `render/`: rysowanie. `render/bake/`: kształty postaci, zwierząt i rzeczy.
 - `ui/`: ekrany. `BattleState` to region: tworzy warstwy i co klatkę podaje im światło i kamerę.
 - `audio/`: synteza dźwięku. `core/`: kampania, zegar, ustawienia, tłumaczenia.
 - Teksty: `assets/Interface/Lang/messages*.properties`, 10 języków, ASCII, bez apostrofów. Nowy klucz dodaj do wszystkich.
@@ -28,9 +28,7 @@ Pełny opis stanu gry, historia zmian i plan są w `README.md`. Czytaj z niego t
 **Skala.** Człowiek ma ok. 2,95 jednostki wysokości (`FIGURE_SCALE` 1,7). Nowe rzeczy mierz do niego.
 Zoom to połowa wysokości kadru w jednostkach: od 14 do 420, domyślnie 45. Kamera jest ortogonalna, patrzy z kierunku (1; 1,15; 1).
 
-**Sprite'y.** Cache zależy od klas `Sprites`, `Animals`, `Structures`, `Trees`, `Crops`, `BlockCodec`, `Raster`, `Mat`, `View`, `V`.
-Każda zmiana w nich wymusza ponowne generowanie sprite'ów, które trwa wiele minut. Nie ruszaj ich bez potrzeby i uprzedź o tym.
-Ptaki i drób są sprite'ami. Budynki, pola, sady, cała roślinność, zwierzęta i ludzie są już bryłami.
+**Wszystko jest bryłą.** Od update230 nie ma sprite'ów ani generowania przy starcie. Nazwy `Sprites`, `WorldSprites`, `Frame`, `FrameBatch` zostały, ale `Frame` to przepis: postać (kto, z czym, co robi) albo sposób rysowania rzeczy. `bake/Figure`, `bake/Animals` i `bake/Structures` nadal opisują wygląd za pomocą prostych kształtów, a `Sculptor` robi z nich siatki. Te klasy można zmieniać swobodnie.
 
 **Bryły.** `Carpentry` składa siatki dla shadera `Timber` (`assets/Shaders/Timber.*`):
 - `beam`, `block`, `log`, `turned`, `crag`, `leaf`, `corner`; rodzaj powierzchni to stała (`PLANK`, `PILE`, `CAP`, `LEAF`...), jego część ułamkowa to cecha własna elementu.
@@ -39,7 +37,7 @@ Ptaki i drób są sprite'ami. Budynki, pola, sady, cała roślinność, zwierzę
 
 **Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Beasts` (zwierzęta, jeźdźcy, ludzie), `Flipbook` (siatki klatek ruchu, robione w osobnym wątku), `TerrainMesh` (teren w 64 kaflach).
 
-**Animowane bryły.** `Gait` liczy pozy (kopia rachunku z `bake/Animals`, celowo osobna, żeby nie ruszać cache sprite'ów), `Clay` składa obłe kształty, na każdą klatkę ruchu jest jedna siatka.
+**Animowane bryły.** `Gait` liczy pozy (ten sam rachunek co w `bake/Animals`), `Clay` składa obłe kształty, na każdą klatkę ruchu jest jedna siatka.
 Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, co rysują `bake/Figure` i `bake/Animals`, w bryły. Rysuj zawsze dla kierunku 0. Faktury `Mat.Grain` odtwarza `Timber.frag` (rodzaje 30 i dalej, w kolejności enuma), a wartość `worn` poniżej zera oznacza kolor strony (`Livery`).
 
 **Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, `Wildwood` ma jeszcze próg 3,5.
@@ -51,7 +49,7 @@ Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wer
 - `LOG` ciemnieje, gdy stoi pionowo. Na słupy i tyczki używaj `PILE`.
 - `CAP` ciemnieje z odległością od środka: podawaj `u`, `v` w zakresie ok. -0,5..0,5, nie współrzędne świata.
 - W materiale z `Sway` wartość `over` powyżej 15 oznacza roślinę, która się gnie (20 + wysokość). Dla `PILE` podaj tam `water` ok. -8, nie -99.
-- `Parting.MOST` musi się zgadzać z rozmiarem `m_Press` w `Sprite.vert` i `Timber.vert`, a `Glow.LIGHTS` z `m_Fires`.
+- `Parting.MOST` musi się zgadzać z rozmiarem `m_Press` w `Timber.vert`, a `Glow.LIGHTS` z `m_Fires`.
 - `Geometry.updateModelBound()` na kaflu terenu policzyłoby granice całej mapy, bo kafle mają wspólne wierzchołki.
 - Po zmianie wysokości obiektu sprawdź też: płomienie, dym, światło okien, chorągwie, pszczoły, liście i `Picker`.
 - Po zmianie obrysu budynku sprawdź odstępy w `Homesteads`. Raz zniknęły przez to wszystkie beczki na deszczówkę.

@@ -24,10 +24,6 @@ public final class ProjectileMesh {
     private static final int MAX_STUCK = 260;
     private static final float STAND = 45f, FADE = 4f;
 
-    /** Camera axes; must match the battle camera like everything billboarded. */
-    private static final float RX = 0.70710678f, RZ = -0.70710678f;
-    private static final float UX = -0.44612f, UY = 0.77586f, UZ = -0.44612f;
-
     private final Sprites sprites;
     private final FrameBatch flying, standing;
     private final BattleMap map;
@@ -87,12 +83,9 @@ public final class ProjectileMesh {
                 }
                 float x = a.x0 + dx * tk, z = a.z0 + dz * tk;
                 float y = g0 + (g1 - g0) * tk + 4f * arc * tk * (1f - tk);
-                // Velocity, for the arrow's heading on the screen.
+                // Nose along the way it goes at that moment.
                 float vy = (g1 - g0) + 4f * arc * (1f - 2f * tk);
-                float across = dx * RX + dz * RZ;
-                float up = dx * UX + vy * UY + dz * UZ;
-                flying.add(shaft, x, y, z, LENGTH * (1f - 0.2f * k), 1f, 1f, 1f,
-                        k == 0 ? 1f : k == 1 ? 0.45f : 0.22f, 0.4f, -(float) Math.atan2(up, across));
+                flying.flying(shaft, x, y, z, LENGTH * (1f - 0.2f * k), dx, vy, dz, k == 0 ? 1f : k == 1 ? 0.45f : 0.22f);
             }
         }
         flying.flush();

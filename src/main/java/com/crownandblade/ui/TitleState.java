@@ -90,7 +90,6 @@ public class TitleState extends BaseAppState {
         ui.attachChild(status);
         setStatus("");
 
-        bake = new BakeBar(ui, width, height, fontSize);
         buildLanguageRow();
         showMainMenu();
 
@@ -329,15 +328,11 @@ public class TitleState extends BaseAppState {
     }
 
     private TitleBackdrop backdrop;
-    private BakeBar bake;
 
     @Override
     public void update(float tpf) {
         if (backdrop != null) {
             backdrop.update(tpf);
-        }
-        if (bake != null) {
-            bake.update();
         }
     }
 
@@ -349,7 +344,6 @@ public class TitleState extends BaseAppState {
         }
         panel = null;
         status = null;
-        bake = null;
     }
 
     @Override

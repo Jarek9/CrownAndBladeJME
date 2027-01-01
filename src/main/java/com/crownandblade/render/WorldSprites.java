@@ -46,19 +46,13 @@ public final class WorldSprites {
     private static final Figure.Anim[] ANIM = new Figure.Anim[Unit.Act.values().length];
 
     /** Model enums by world enum ordinal, so drawing never parses a name. */
-    static final com.crownandblade.render.bake.Trees.Species[] SPECIES;
     private static final Structures.Kind[] KINDS;
 
     static {
-        com.crownandblade.world.Vegetation.Species[] vs = com.crownandblade.world.Vegetation.Species.values();
-        SPECIES = new com.crownandblade.render.bake.Trees.Species[vs.length];
-        for (com.crownandblade.world.Vegetation.Species v : vs) {
-            SPECIES[v.ordinal()] = com.crownandblade.render.bake.Trees.Species.valueOf(v.name());
-        }
         Settlement.HouseKind[] hk = Settlement.HouseKind.values();
         KINDS = new Structures.Kind[hk.length];
         for (Settlement.HouseKind k : hk) {
-            // The trade house has sprites of its own; see houseFrame.
+            // The trade house has a shape of its own; see sill.
             KINDS[k.ordinal()] = k == Settlement.HouseKind.HALL ? Structures.Kind.LONGHOUSE
                     : Structures.Kind.valueOf(k.name());
         }
@@ -75,8 +69,6 @@ public final class WorldSprites {
 
     private final Sprites sprites;
     private final FrameBatch batch;
-    /** What bends in the wind: corn low and all together, fruit trees like any other. */
-    private final FrameBatch corn, fruitTrees;
     private final java.util.List<float[]> souls = new java.util.ArrayList<>();
 
     /** Releases a soul from where someone fell; it rises on real time. */
@@ -91,8 +83,6 @@ public final class WorldSprites {
     public WorldSprites(Sprites sprites, AssetManager assets, Node parent) {
         this.sprites = sprites;
         this.batch = new FrameBatch(sprites, assets, parent, "world-sprites");
-        this.corn = new FrameBatch(sprites, assets, parent, "corn-sprites", true).limp();
-        this.fruitTrees = new FrameBatch(sprites, assets, parent, "orchard-sprites", true);
     }
 
     public void detach() {
@@ -580,11 +570,6 @@ public final class WorldSprites {
         }
     }
 
-    public Frame treeFrame(com.crownandblade.world.Vegetation.Plant p,
-                           com.crownandblade.core.GameClock.Season season) {
-        return sprites.tree(SPECIES[p.species.ordinal()], VegetationMesh.stateOf(p, season), p.variant);
-    }
-
     /** 0 calm .. 1 a gale; bends the chimney smoke over. */
     private float wind = 0.2f;
     private Wind air = new Wind(0L);
@@ -847,14 +832,6 @@ public final class WorldSprites {
         return site.fortified() ? sprites.fort() : sprites.landmark(site.kind);
     }
 
-    public Frame houseFrame(Settlement s, Settlement.House h) {
-        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
-        if (h.kind == Settlement.HouseKind.HALL && h.trade != null) {
-            return sprites.hall(h.trade.ordinal(), orientation, h.ruined);
-        }
-        return sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, h.ruined);
-    }
-
     private static Animals.Anim animOf(Posture p) {
         switch (p.show) {
             case WALK:
@@ -984,10 +961,9 @@ public final class WorldSprites {
         idleClock += halted ? 0f : frameTime;
         lastRealTime = realTime;
         airs();
+        batch.ground(map);
         batch.clear();
-        corn.clear();
         solid.begin();
-        fruitTrees.clear();
         torchesLit = 0;
         greenLit = false;
         if (smoke != null) {
@@ -1113,7 +1089,7 @@ public final class WorldSprites {
             // one, since they work far out in the woods and on the water.
             boolean near = seen(s.x, s.z, s.radius + 34f);
             if (near) {
-                fields(map, s);
+                fields(s);
                 structures(map, s, realTime);
             }
             landing(map, s);
@@ -1122,18 +1098,11 @@ public final class WorldSprites {
             windmill(s, realTime);
             homestead(map, s, realTime);
             if (s.orchard != null) {
-                orchard(map, s);
+                orchard(s);
             }
             float shut = closed(s);
-            if (watermills != null && s.mill != null && seen(s.mill[0], s.mill[1], 6f)) {
+            if (s.mill != null && seen(s.mill[0], s.mill[1], 6f)) {
                 watermills.show(s, Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]), millRound + s.id * 0.37f, shut);
-            } else if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
-                int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
-                float my = map.elevationAt(s.mill[0], s.mill[1]);
-                batch.add(sprites.mill(o), s.mill[0], my, s.mill[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
-                if (shut < 1f) {
-                    batch.part(FrameBatch.RISING, 0.10f + 0.90f * shut);
-                }
             }
             if (s.mill != null && shut >= 1f && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
@@ -1364,8 +1333,6 @@ public final class WorldSprites {
         }
         batch.flush();
         solid.end();
-        corn.flush();
-        fruitTrees.flush();
         if (smoke != null) {
             smoke.end();
         }
@@ -1374,7 +1341,6 @@ public final class WorldSprites {
         }
         if (glow != null) {
             glow.end();
-            sprites.setFires(glow.lights(), glow.lit());
         }
     }
 
@@ -1391,34 +1357,8 @@ public final class WorldSprites {
         orchards = all;
     }
 
-    private void orchard(BattleMap map, Settlement s) {
-        if (orchards != null) {
-            orchards.show(s, season);
-            return;
-        }
-        int state = season.ordinal();
-        if (season == com.crownandblade.core.GameClock.Season.AUTUMN && s.fruit < 1f) {
-            state = com.crownandblade.render.bake.Trees.FRUIT_STATES - 1;
-        }
-        for (float[] t : s.orchard) {
-            if (seen(t[0], t[1], 4f)) {
-                fruitTrees.add(sprites.fruit(state, (int) t[2]), t[0], map.elevationAt(t[0], t[1]), t[1], 1f,
-                        ColorRGBA.White, LIFT_SMALL);
-            }
-        }
-    }
-
-    /** Where the corn is down: stubble, and stooks standing on it until the field is carted. */
-    private void reaped(BattleMap map, Settlement.Field f, int r, int c, float x, float z) {
-        if (f.crop == Settlement.Crop.ROOTS) {
-            return;
-        }
-        float y = map.elevationAt(x, z);
-        batch.add(sprites.stubble(r + c), x, y, z, 1f, Sprites.SCENERY, 0.6f);
-        boolean carted = f.cut >= 1f && (f.growth > 0.06f || season == com.crownandblade.core.GameClock.Season.WINTER);
-        if (!carted && (r * 2 + c * 3 + f.variant) % 5 == 0) {
-            batch.add(sprites.stook(r + c + f.variant), x, y, z, 1f, Sprites.SCENERY, 0.8f);
-        }
+    private void orchard(Settlement s) {
+        orchards.show(s, season);
     }
 
     private Tilth tilth;
@@ -1427,29 +1367,8 @@ public final class WorldSprites {
         tilth = all;
     }
 
-    private void fields(BattleMap map, Settlement s) {
-        if (tilth != null) {
-            tilth.show(s, season);
-            return;
-        }
-        for (Settlement.Field f : s.fields) {
-            float ca = (float) Math.cos(f.angle), sa = (float) Math.sin(f.angle);
-            Crops.Kind kind = Crops.Kind.valueOf(f.crop.name());
-            int cols = f.columns(), rows = f.rows();
-            for (int r = 0; r < rows; r++) {
-                for (int c = 0; c < cols; c++) {
-                    float lx = -f.halfWidth + (c + 0.5f) * (2f * f.halfWidth / cols);
-                    float lz = -f.halfDepth + (r + 0.5f) * (2f * f.halfDepth / rows);
-                    float wx = f.x + ca * lx - sa * lz, wz = f.z + sa * lx + ca * lz;
-                    if (f.down(r, c)) {
-                        reaped(map, f, r, c, wx, wz);
-                        continue;
-                    }
-                    Frame fr = sprites.crop(kind, f.growth, f.variant + r + c);
-                    corn.add(fr, wx, map.elevationAt(wx, wz), wz, 1f, ColorRGBA.White, 0.6f);
-                }
-            }
-        }
+    private void fields(Settlement s) {
+        tilth.show(s, season);
     }
 
     /** On open water a man sits in a boat; the hull is drawn by the vector layer. */
@@ -2133,21 +2052,13 @@ public final class WorldSprites {
             float ground = map.elevationAt(h.x, h.z);
             HouseWorks.Work work = works.of(h);
             boolean busy = HouseWorks.busy(h, work);
-            if (solid(h)) {
-                Household.Home home = busy || h.ruined ? null : household.home(s, h);
-                float ice = h.burning > 0f ? 0f : Math.max(0f, Math.min(1f, (snowLies - 0.30f) * 3f)), shut = home == null ? 0f : home.shut;
-                cottages.show(s, h, busy ? work : null, h.kind == Settlement.HouseKind.BARN ? lamps < 0.1f && s.population() > 0 ? 1f : 0f : home == null ? 0f : home.ajar, shut, ice);
-                if (busy && work.built < 1f) {
-                    builders(s, h, work, map);
-                } else if (!busy && !h.ruined) {
-                    doorLight(h, home, ground, realTime);
-                    windows(s, h, ground, shut);
-                }
-            } else if (busy) {
-                between(s, h, work, ground, map);
-            } else {
-                batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
-                float shut = h.ruined ? 0f : fittings(s, h, ground, realTime);
+            Household.Home home = busy || h.ruined ? null : household.home(s, h);
+            float ice = h.burning > 0f ? 0f : Math.max(0f, Math.min(1f, (snowLies - 0.30f) * 3f)), shut = home == null ? 0f : home.shut;
+            cottages.show(s, h, busy ? work : null, h.kind == Settlement.HouseKind.BARN ? lamps < 0.1f && s.population() > 0 ? 1f : 0f : home == null ? 0f : home.ajar, shut, ice);
+            if (busy && work.built < 1f) {
+                builders(s, h, work, map);
+            } else if (!busy && !h.ruined) {
+                doorLight(h, home, ground, realTime);
                 windows(s, h, ground, shut);
             }
             // How high it burns is kept by followFires, in view or not.
@@ -2187,50 +2098,6 @@ public final class WorldSprites {
     }
 
     private float daysPassed;
-
-    private Frame openFrame(Settlement s, Settlement.House h, boolean raised) {
-        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
-        return h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.open(null, 0, h.trade.ordinal(), orientation, raised)
-                : sprites.open(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, raised);
-    }
-
-    private Frame wholeFrame(Settlement s, Settlement.House h, boolean ruined) {
-        int orientation = Unit.direction(s.x - h.x, s.z - h.z);
-        return h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.hall(h.trade.ordinal(), orientation, ruined)
-                : sprites.house(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, orientation, ruined);
-    }
-
-    /**
-     * A house on its way down or up: one picture whole, and over it what is
-     * left, or there is already, of another.
-     */
-    private void between(Settlement s, Settlement.House h, HouseWorks.Work w, float ground, BattleMap map) {
-        final float over = LIFT_HOUSE + 0.04f, half = 0.55f;
-        if (w.built < 1f) {
-            boolean roofing = w.built >= half;
-            Frame under = roofing ? openFrame(s, h, true) : null;
-            if (under != null) {
-                batch.add(under, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
-                batch.add(wholeFrame(s, h, false), h.x, ground, h.z, 1f, Sprites.SCENERY, over);
-                batch.part(FrameBatch.RISING, 0.34f + 0.66f * (w.built - half) / (1f - half));
-            } else {
-                if (!w.fresh) {
-                    // The ashes are cleared as the walls go up.
-                    batch.add(wholeFrame(s, h, true), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE - 0.04f);
-                    batch.part(FrameBatch.SCORCHED, w.built / half);
-                }
-                batch.add(openFrame(s, h, true), h.x, ground, h.z, 1f, Sprites.SCENERY, over);
-                batch.part(FrameBatch.RISING, 0.10f + 0.90f * w.built / half);
-            }
-            builders(s, h, w, map);
-            return;
-        }
-        float how = h.burning > 0f || h.ruined ? FrameBatch.BURNING : FrameBatch.SCORCHED;
-        boolean roof = w.burnt < half;
-        batch.add(roof ? openFrame(s, h, false) : wholeFrame(s, h, true), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
-        batch.add(roof ? wholeFrame(s, h, false) : openFrame(s, h, false), h.x, ground, h.z, 1f, Sprites.SCENERY, over);
-        batch.part(how, roof ? w.burnt / half : (w.burnt - half) / (1f - half));
-    }
 
     /** Where the builders stand, in the house's own axes, and which way they face. */
     private static final double[][] BUILD_AT = {{-0.9, 0, 2.9}, {3.0, 0, 1.3}}, BUILD_LOOK = {{0.2, 0, -1}, {-1, 0, -0.2}};
@@ -3294,34 +3161,6 @@ public final class WorldSprites {
 
     private final Household household = new Household();
 
-    /** The door and shutters of a house, wherever they are not as in its picture; how far the shutters are to. */
-    private float fittings(Settlement s, Settlement.House h, float ground, float realTime) {
-        Household.Home home = household.home(s, h);
-        float ice = h.burning > 0f || h.kind == Settlement.HouseKind.BARN ? 0f : Math.max(0f, Math.min(1f, (snowLies - 0.30f) * 3f));
-        if (home == null || home.ajar <= 0f && home.shut <= 0f && ice <= 0f) {
-            return 0f;
-        }
-        boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
-        Structures.Kind kind = hall ? null : KINDS[h.kind.ordinal()];
-        int style = hall || s.style == null ? 0 : s.style.ordinal(), variant = hall ? h.trade.ordinal() : h.variant;
-        int o = Unit.direction(s.x - h.x, s.z - h.z);
-        int door = Math.round(home.ajar * Structures.AJAR), shutters = Math.round(home.shut * Structures.SHUT);
-        Frame hang = ice <= 0f ? null : sprites.fitting(kind, style, variant, o, Structures.ICE);
-        if (hang != null) {
-            batch.add(hang, h.x, ground, h.z, 1f, fade(Sprites.SCENERY, ice), LIFT_HOUSE + 0.01f);
-        }
-        Frame f = shutters == 0 ? null : sprites.fitting(kind, style, variant, o, Structures.AJAR + shutters - 1);
-        if (f != null) {
-            batch.add(f, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE + 0.02f);
-        }
-        f = door == 0 ? null : sprites.fitting(kind, style, variant, o, door - 1);
-        if (f != null) {
-            batch.add(f, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE + 0.03f);
-        }
-        doorLight(h, home, ground, realTime);
-        return home.shut;
-    }
-
     private void doorLight(Settlement.House h, Household.Home home, float ground, float realTime) {
         if (home != null && glow != null && lamps > 0.1f && home.ajar > 0f && home.sill != null) {
             // Firelight falls out over the step.
@@ -3334,8 +3173,8 @@ public final class WorldSprites {
         boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
         float[] at = h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
                 hall || of.style == null ? 0 : of.style.ordinal(), hall ? h.trade.ordinal() : h.variant, Unit.direction(of.x - h.x, of.z - h.z));
-        if (at == null || !solid(h)) {
-            return at;
+        if (at == null || at.length == 0) {
+            return null;
         }
         // Left of the way it faces is {z, -x} of that.
         float[] door = Cottages.plan(of, h).step();
@@ -3453,11 +3292,7 @@ public final class WorldSprites {
             return;
         }
         int o = Unit.direction(s.x - h.x, s.z - h.z);
-        final int style = s.style == null ? 0 : s.style.ordinal();
-        boolean whole = solid(h);
-        float[][] panes = whole ? cottagePanes.computeIfAbsent(Cottages.plan(s, h).id() * 8 + (o & 7), k -> Cottages.plan(s, h).panes(o)).toArray(new float[0][])
-                : h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.panes(h.trade.ordinal(), o)
-                : sprites.panes(KINDS[h.kind.ordinal()], style, h.variant, o);
+        float[][] panes = cottagePanes.computeIfAbsent(Cottages.plan(s, h).id() * 8 + (o & 7), k -> Cottages.plan(s, h).panes(o)).toArray(new float[0][]);
         for (int i = 0; i < panes.length; i++) {
             // Each its own hour to be lit and put out.
             float turn = Math.abs((float) Math.sin(h.x * 12.99f + h.z * 78.23f + i * 3.7f) * 437.58f) % 1f;
@@ -3465,7 +3300,7 @@ public final class WorldSprites {
             // Through closed shutters only a chink of it is seen.
             lit *= 1f - 0.7f * shut;
             if (lit > 0f) {
-                glow.window(panes[i], h.x, ground, h.z, whole ? panes[i][12] + 0.06f : LIFT_HOUSE + 0.05f, lit, snowLies, wetness);
+                glow.window(panes[i], h.x, ground, h.z, panes[i][12] + 0.06f, lit, snowLies, wetness);
             }
         }
     }

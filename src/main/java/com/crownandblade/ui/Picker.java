@@ -80,8 +80,9 @@ public final class Picker {
 
         for (Vegetation.Plant p : vegetation.plants()) {
             float size = Math.max(0.1f, vegetation.scaleOf(p, day)) * com.crownandblade.render.Wildwood.GROWN;
-            float depth = frameDepth(cam, cursor, p.x, map.elevationAt(p.x, p.z), p.z,
-                    sprites.treeFrame(p, season), size);
+            boolean wood = p.species.woody();
+            float depth = boxDepth(cam, cursor, p.x, map.elevationAt(p.x, p.z), p.z, (wood ? 0.95f : 0.70f) * size,
+                    (p.species == Vegetation.Species.CONIFER ? 3.5f : wood ? 2.9f : 1.0f) * size);
             if (depth < bestDepth) {
                 bestDepth = depth;
                 best = new Pick();
@@ -96,8 +97,7 @@ public final class Picker {
         // the hardest one to open.
         for (Settlement s : settlements.all()) {
             for (Settlement.House h : s.houses) {
-                float depth = frameDepth(cam, cursor, h.x, map.elevationAt(h.x, h.z), h.z,
-                        sprites.houseFrame(s, h), 1.3f);
+                float depth = boxDepth(cam, cursor, h.x, map.elevationAt(h.x, h.z), h.z, 2.5f, 3.5f);
                 if (depth < bestDepth) {
                     bestDepth = depth;
                     best = new Pick();

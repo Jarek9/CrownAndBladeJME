@@ -72,6 +72,7 @@ public final class Battlefield {
         this.sprites = sprites;
         this.map = map;
         batch = new FrameBatch(sprites, assets, parent, "litter-sprites");
+        batch.ground(map);
         image = new Image(Image.Format.RGBA8, SIZE, SIZE, bytes, ColorSpace.Linear);
         texture = new Texture2D(image);
         texture.setMinFilter(Texture.MinFilter.BilinearNoMipMaps);

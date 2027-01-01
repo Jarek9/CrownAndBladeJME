@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update229** (2027-01-01)
+Ostatnia aktualizacja: **update230** (2027-01-01)
 
 ---
 
@@ -455,6 +455,15 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Koniec sprite'ów (update230)**
+
+- Gra nie maluje już żadnych obrazków. Nie ma generowania przy pierwszym uruchomieniu, paska postępu ani pliku `sprites.cache` (stary jest usuwany przy starcie gry).
+- `Frame` to teraz przepis: kto i co robi albo jak narysować rzecz. `Sprites` trzyma przepisy, a bryłę robi z nich `Sculptor`, gdy jest pierwszy raz potrzebna. `FrameBatch` stawia bryły w świecie.
+- Bryłami stały się ostatnie rzeczy ze sprite'ów: kury, gęsi, kruki, szpaki, mewy, kaczki, orły, gołębie, ryby, palisady i bramy, drabiny, tarany, chorągwie, pochodnie, łupy, porzucony sprzęt, strzały, pieńki, kości, słupy przy brodach, bałwany i pranie.
+- Strzała w locie jest ustawiona dokładnie wzdłuż toru.
+- `render/Underfoot.java`: miękkie cienie pod postaciami i rzeczami.
+- Usunięte pliki: `ui/BakeBar.java`, `render/bake/BlockCodec.java`, `MatDefs/Sprite.j3md`, `Shaders/Sprite.vert`, `Shaders/Sprite.frag`.
 
 **Wszyscy ludzie z bliska (update229)**
 
@@ -1547,7 +1556,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update226 | Owce i świnie w 3D: pierwsze animowane bryły. |
 | update227 | Jelenie, wilki i psy w 3D. |
 | update228 | Konie, muły i wodzowie w 3D; mniejszy atlas sprite'ów. |
-| **update229** | Wszyscy ludzie w 3D; atlas sprite'ów cztery razy mniejszy. |
+| update229 | Wszyscy ludzie w 3D; atlas sprite'ów cztery razy mniejszy. |
+| **update230** | Koniec sprite'ów: cała gra jest w 3D i niczego nie generuje przy starcie. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1659,7 +1669,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Sprzątanie po sprite'ach**: usunąć z generowania budynki, drzewa i resztę, której nikt już nie pokazuje. Potem ptaki i drób w 3D.
+1. **Prawdziwe cienie postaci**: obrys człowieka i konia zamiast owalu. Przy okazji usunięcie nieużywanego kodu malarzy domów i drzew.
 
 ---
 

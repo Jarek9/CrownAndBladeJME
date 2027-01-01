@@ -25,6 +25,7 @@ public final class RemnantMesh {
     }
 
     public void rebuild(BattleMap map, Remnants remnants, double day) {
+        batch.ground(map);
         batch.clear();
         for (Remnants.Remnant r : remnants.all()) {
             boolean stump = r.kind == Remnants.Kind.STUMP;

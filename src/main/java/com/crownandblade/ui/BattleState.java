@@ -610,8 +610,6 @@ public class BattleState extends BaseAppState {
      * through it rather than stopping.
      */
     private static final float[] STAGE_WEIGHTS = {0.22f, 0.05f, 0.50f, 0.06f, 0.15f, 0.02f};
-    /** The stage that needs the sprites. */
-    private static final int SCENERY = 4;
 
     /** Rows of the ground's texture painted in one frame while loading. */
     private static final int PAINT_ROWS = 160;
@@ -767,12 +765,6 @@ public class BattleState extends BaseAppState {
     private boolean loadStep() {
         Application app = getApplication();
         boolean again = false;
-        if (loadStage == SCENERY && Sprites.drawing()) {
-            // The first launch, and the player was quick: the screen goes on
-            // moving and says how much is left, instead of standing still.
-            loader.progress(waited(before(SCENERY)), "load.sprites", Sprites.percent());
-            return true;
-        }
         if (loadStage >= 0) {
             switch (loadStage) {
                 case 0:
@@ -812,20 +804,8 @@ public class BattleState extends BaseAppState {
         if (loadStage == 2 && groundPainter != null) {
             done += STAGE_WEIGHTS[2] * groundPainter.progress();
         }
-        loader.progress(waited(done), STAGES[loadStage]);
+        loader.progress(done, STAGES[loadStage]);
         return true;
-    }
-
-    /** Set when the sprites were still being drawn as the loading began. */
-    private boolean firstLaunch;
-
-    /** The bar's place: the drawing of the sprites takes most of it when there is that to wait for. */
-    private float waited(float done) {
-        firstLaunch |= Sprites.drawing();
-        if (!firstLaunch) {
-            return done;
-        }
-        return 0.3f * done + 0.7f * (Sprites.drawing() ? Sprites.progress() : 1f);
     }
 
     /** The share of the wait that is over when a stage begins. */
@@ -915,13 +895,12 @@ public class BattleState extends BaseAppState {
 
         // Normally finished in the background long before this point.
         sprites = Sprites.get();
-        sprites.fit(app.getRenderer().getCaps());
 
         vegetation = resume != null ? resume.vegetation
                 : new Vegetation(map, settlements.mask(), campaign.regionSeed(region));
         map.setWoods(vegetation);
         wildfire = new com.crownandblade.world.Wildfire(vegetation, settlements, campaign.regionSeed(region));
-        forest = new VegetationMesh(sprites, app.getAssetManager(), worldNode);
+        forest = new VegetationMesh();
         tilth = new com.crownandblade.render.Tilth(app.getAssetManager(), map);
         worldNode.attachChild(tilth.node());
         wildwood = new com.crownandblade.render.Wildwood(app.getAssetManager(), map, tilth);
@@ -968,8 +947,7 @@ public class BattleState extends BaseAppState {
             }
         }
         arrows = new ProjectileMesh(sprites, app.getAssetManager(), worldNode, map);
-        treeFall = new com.crownandblade.render.TreeFall(sprites, app.getAssetManager(), worldNode, map);
-        treeFall.setWood(wildwood, worldNode);
+        treeFall = new com.crownandblade.render.TreeFall(wildwood, worldNode, map);
         ripples = new com.crownandblade.render.Ripples(app.getAssetManager(), map);
         worldNode.attachChild(ripples.geometry());
         storm = new com.crownandblade.render.Storm();
@@ -1335,10 +1313,7 @@ public class BattleState extends BaseAppState {
         }
         ground.setColor("Color", tint);
         surround.getMaterial().setColor("Color", tint);
-        if (sprites != null) {
-            bridgeTint = new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f, 0.5f + tint.b * 0.5f, 1f);
-            sprites.setTint(bridgeTint);
-        }
+        bridgeTint = new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f, 0.5f + tint.b * 0.5f, 1f);
     }
 
     /**
@@ -1803,11 +1778,9 @@ public class BattleState extends BaseAppState {
         wind.update(tpf, airWind());
         ground.setVector2("Air", wind.air());
         ground.setVector2("Gusts", wind.gusts());
-        sprites.setAir(wind);
         if (!clock.isPaused()) {
             parting.update(tpf, settlements, regionState.bands, focus.x, focus.z, zoom);
         }
-        parting.apply();
         hourOfLight(clock.isPaused() ? 0f : tpf);
         // Fair-weather cumulus throw patches of shade that sail over the
         // land; under rain or snow the sky is one grey lid and they go.
@@ -1834,21 +1807,14 @@ public class BattleState extends BaseAppState {
         wantMist = Math.min(0.8f, wantMist + wetness * 0.45f);
         mist += (wantMist - mist) * Math.min(1f, tpf * 0.2f);
         ground.setFloat("Mist", mist);
-        if (sprites != null) {
-            sprites.setClouds(realTime, clouds, mist);
-        }
         float snow = snowCover();
         ground.setFloat("Snow", snow);
         ground.setFloat("Frost", frost(snow));
-        sprites.setSnow(snow);
         worldSprites.setSeason(clock.season());
         worldSprites.setAir(wind, weather.kind() == Weather.Kind.RAIN && weather.isFalling() ? weather.intensity() : 0f,
                 hearthFires());
         // Trees and grass move with the same wind as the chimney smoke.
         float windNow = 0.3f + 0.7f * wind.strength();
-        if (sprites != null) {
-            sprites.setWind(windNow);
-        }
         ground.setFloat("Wind", windNow);
         soundCooldown = Math.max(0f, soundCooldown - tpf);
         clashCooldown = Math.max(0f, clashCooldown - tpf);
@@ -2149,7 +2115,7 @@ public class BattleState extends BaseAppState {
             }
         }
         if (rebuilt > 0) {
-            forest.rebuild(dirtyChunks, rebuilt, map, vegetation, clock.days(), clock.season());
+            forest.rebuild(dirtyChunks, rebuilt, vegetation, clock.days(), clock.season());
             for (int k = 0; k < rebuilt; k++) {
                 vegetation.clearDirty(dirtyChunks[k]);
             }
@@ -4072,7 +4038,7 @@ public class BattleState extends BaseAppState {
         for (int i = 0; i < n; i++) {
             all[i] = i;
         }
-        forest.rebuild(all, n, map, vegetation, clock.days(), clock.season());
+        forest.rebuild(all, n, vegetation, clock.days(), clock.season());
         for (int i = 0; i < n; i++) {
             vegetation.clearDirty(i);
         }
@@ -4244,7 +4210,6 @@ public class BattleState extends BaseAppState {
     private void hourOfLight(float tpf) {
         daylight.update(tpf, lookEffects && diorama != null);
         float blaze = daylight.blaze(), overcast = weather.isFalling() ? weather.intensity() : 0f;
-        sprites.setLight(daylight.sun(overcast), blaze);
         worldSprites.setBlaze(blaze);
         worldSprites.setHour(daylight.lamps(), daylight.night(), snowCover(), wetness);
         sparks.setBlaze(blaze);
@@ -4313,6 +4278,9 @@ public class BattleState extends BaseAppState {
         beasts.view(getApplication().getCamera().getHeight() / (2f * zoom));
         beasts.light(realTime, bridgeTint, clouds, mist, wind, wetness, blaze);
         beasts.fires(worldSprites.fires(), worldSprites.firesLit());
+        sprites.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        sprites.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        sprites.fires(worldSprites.fires(), worldSprites.firesLit());
         wildwood.update(focus.x, focus.z, zoom, getApplication().getCamera().getHeight() / (2f * zoom));
         wildwood.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.view(getApplication().getCamera().getHeight() / (2f * zoom));

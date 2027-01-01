@@ -13,16 +13,11 @@ import com.jme3.math.ColorRGBA;
 import com.jme3.math.Quaternion;
 import com.jme3.math.Vector3f;
 import com.jme3.math.Vector4f;
-import com.jme3.renderer.queue.RenderQueue;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
 import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
-import com.jme3.scene.VertexBuffer;
 import com.jme3.shader.VarType;
-import com.jme3.util.BufferUtils;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +44,8 @@ public final class Beasts {
 
     private final BattleMap map;
     private final Node node = new Node("beasts");
-    private final Material hide, hull;
+    private final Material hide, hull, dark;
+    private final Underfoot shades;
     private final Flipbook book = new Flipbook();
     /** Plainer ones made at once since the last picture while the fine ones are in the making, and how many may be. */
     private int made;
@@ -78,11 +74,8 @@ public final class Beasts {
         hull.setBoolean("Turning", true);
         hull.setBoolean("Hull", true);
         Material dark = BridgeMesh.timber(assets, true);
-        shades = BridgeMesh.unpicked("beast-shades", dark);
-        shades.setQueueBucket(RenderQueue.Bucket.Transparent);
-        shades.setCullHint(Spatial.CullHint.Always);
-        node.attachChild(shades);
         this.dark = dark;
+        shades = new Underfoot(node, dark);
     }
 
     public Node node() {
@@ -114,7 +107,6 @@ public final class Beasts {
     void begin() {
         used = 0;
         made = 0;
-        shaded = 0;
         book.collect();
     }
 
@@ -132,7 +124,7 @@ public final class Beasts {
         float y = map.elevationAt(x, z);
         place(beast(kind, anim, ticks), x, y - gone * 0.7f * size, z, turned < 0f ? facing & 7 : turned, size, 0f, true, null, there);
         if (gone < 0.3f) {
-            shade(x, y, z, 0.16f * size, 0.62f * size, 0.58f * size, there);
+            shades.add(x, y, z, 0.16f * size, 0.62f * size, 0.58f * size, there);
         }
     }
 
@@ -141,14 +133,14 @@ public final class Beasts {
         int f = Math.max(0, Math.min(ROAR_FRAMES - 1, (int) (t * ROAR_FRAMES)));
         float y = map.elevationAt(x, z);
         place(moment(STAG, ROAR, f, ROAR_FRAMES), x, y, z, turned < 0f ? facing & 7 : turned, size, 0f, true, null, 1f);
-        shade(x, y, z, 0.16f * size, 0.62f * size, 0.58f * size, 1f);
+        shades.add(x, y, z, 0.16f * size, 0.62f * size, 0.58f * size, 1f);
     }
 
     /** A horse or a mule; what it wears is in its lord's colours. */
     void horse(int kind, Anim anim, float ticks, float x, float y, float z, float turned, int facing, float size, ColorRGBA whose, float roll, float there) {
         place(beast(kind, anim, ticks), x, y, z, turned < 0f ? facing & 7 : turned, size, roll, roll == 0f, whose, there);
         if (roll == 0f) {
-            shade(x, y, z, 0.24f * size, 0.72f * size, 0.60f * size, there);
+            shades.add(x, y, z, 0.24f * size, 0.72f * size, 0.60f * size, there);
         }
     }
 
@@ -156,7 +148,7 @@ public final class Beasts {
     void rider(int coat, Animals.Ride ride, float ticks, float x, float y, float z, float turned, int facing, float size, ColorRGBA whose, float a) {
         int f = Math.floorMod((int) Math.floor(ticks * ride.frames / ride.cycle), ride.frames);
         place(moment(RIDER + coat, ride.ordinal(), f, ride.frames), x, y, z, turned < 0f ? facing & 7 : turned, size, 0f, true, whose, a);
-        shade(x, y, z, 0.50f * size, 0.95f * size, 0.58f * size, 1f);
+        shades.add(x, y, z, 0.50f * size, 0.95f * size, 0.58f * size, 1f);
     }
 
     /**
@@ -179,9 +171,9 @@ public final class Beasts {
             return;
         }
         if (lies) {
-            shade(x, y, z, 0.10f * k, 0.62f * k, 0.62f * k, Math.min(1f, a) * 0.8f);
+            shades.add(x, y, z, 0.10f * k, 0.62f * k, 0.62f * k, Math.min(1f, a) * 0.8f);
         } else {
-            shade(x, y, z, 0.40f * k, 0.60f * k, 0.25f * k, Math.min(1f, a));
+            shades.add(x, y, z, 0.40f * k, 0.60f * k, 0.25f * k, Math.min(1f, a));
         }
     }
 
@@ -279,99 +271,7 @@ public final class Beasts {
             }
         }
         last = used;
-        layShades();
-    }
-
-    // ------------------------------------------------------------- the shadows
-
-    /** Corners round the edge of one, and the one in its middle. */
-    private static final int EDGE = 10, EACH = EDGE + 1;
-    private static final float[] COS = new float[EDGE], SIN = new float[EDGE];
-    /** The way shadows fall. */
-    private static final float SX, SZ;
-
-    static {
-        for (int i = 0; i < EDGE; i++) {
-            COS[i] = (float) Math.cos(i * 2 * Math.PI / EDGE);
-            SIN[i] = (float) Math.sin(i * 2 * Math.PI / EDGE);
-        }
-        double len = Math.hypot(View.SUN.x, View.SUN.z);
-        SX = (float) (-View.SUN.x / len);
-        SZ = (float) (-View.SUN.z / len);
-    }
-
-    private final Geometry shades;
-    private final Material dark;
-    private float[] spots = new float[64 * 7];
-    private int shaded, room;
-    private FloatBuffer places;
-
-    /** What lies under one: {@code out} the way the sun throws it, so long and so wide. */
-    private void shade(float x, float y, float z, float out, float len, float wide, float much) {
-        if ((shaded + 1) * 7 > spots.length) {
-            spots = java.util.Arrays.copyOf(spots, spots.length * 2);
-        }
-        int o = shaded++ * 7;
-        spots[o] = x + SX * out;
-        spots[o + 1] = y;
-        spots[o + 2] = z + SZ * out;
-        spots[o + 3] = len;
-        spots[o + 4] = wide * (0.35f + 0.65f * much);
-        spots[o + 5] = x;
-        spots[o + 6] = z;
-    }
-
-    private void layShades() {
-        if (shaded == 0) {
-            shades.setCullHint(Spatial.CullHint.Always);
-            return;
-        }
-        if (shaded > room) {
-            room = Math.max(64, shaded * 3 / 2);
-            int n = room * EACH;
-            FloatBuffer ways = BufferUtils.createFloatBuffer(n * 3), what = BufferUtils.createFloatBuffer(n * 4), hue = BufferUtils.createFloatBuffer(n * 4);
-            IntBuffer idx = BufferUtils.createIntBuffer(room * EDGE * 3);
-            for (int i = 0; i < room; i++) {
-                for (int k = 0; k < EACH; k++) {
-                    ways.put(0f).put(1f).put(0f);
-                    what.put(0f).put(k == 0 ? -0.33f : 1f).put(Carpentry.SHADOW).put(0f);
-                    hue.put(0f).put(0f).put(0f).put(0.50f);
-                }
-                for (int k = 0; k < EDGE; k++) {
-                    idx.put(i * EACH).put(i * EACH + 1 + k).put(i * EACH + 1 + (k + 1) % EDGE);
-                }
-            }
-            places = BufferUtils.createFloatBuffer(n * 3);
-            Mesh m = new Mesh();
-            VertexBuffer at = new VertexBuffer(VertexBuffer.Type.Position);
-            at.setupData(VertexBuffer.Usage.Stream, 3, VertexBuffer.Format.Float, places);
-            m.setBuffer(at);
-            m.setBuffer(VertexBuffer.Type.Normal, 3, (FloatBuffer) ways.flip());
-            m.setBuffer(VertexBuffer.Type.TexCoord, 4, (FloatBuffer) what.flip());
-            m.setBuffer(VertexBuffer.Type.Color, 4, (FloatBuffer) hue.flip());
-            m.setBuffer(VertexBuffer.Type.Index, 3, (IntBuffer) idx.flip());
-            m.updateCounts();
-            shades.setMesh(m);
-        }
-        places.clear();
-        for (int i = 0; i < shaded; i++) {
-            int o = i * 7;
-            float cx = spots[o], y = spots[o + 1] + 0.07f, cz = spots[o + 2], len = spots[o + 3], wide = spots[o + 4], x = spots[o + 5], z = spots[o + 6];
-            // As steep as the ground is there.
-            float ex = (map.elevationAt(x + 0.5f, z) - map.elevationAt(x - 0.5f, z)), ez = (map.elevationAt(x, z + 0.5f) - map.elevationAt(x, z - 0.5f));
-            places.put(cx).put(y + ex * (cx - x) + ez * (cz - z)).put(cz);
-            for (int k = 0; k < EDGE; k++) {
-                float px = cx + SX * COS[k] * len - SZ * SIN[k] * wide, pz = cz + SZ * COS[k] * len + SX * SIN[k] * wide;
-                places.put(px).put(y + ex * (px - x) + ez * (pz - z)).put(pz);
-            }
-        }
-        for (int i = shaded * EACH * 3; i < room * EACH * 3; i++) {
-            places.put(0f);
-        }
-        places.flip();
-        shades.getMesh().getBuffer(VertexBuffer.Type.Position).updateData(places);
-        // It is all over the place: not worth asking whether it is in view.
-        shades.setCullHint(Spatial.CullHint.Never);
+        shades.lay(map);
     }
 
     // --------------------------------------------------- moments of a movement

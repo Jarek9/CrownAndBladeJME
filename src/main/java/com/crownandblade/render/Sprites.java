@@ -1,209 +1,152 @@
 package com.crownandblade.render;
 
 import com.crownandblade.render.bake.Animals;
-import com.crownandblade.render.bake.BlockCodec;
 import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.Raster;
 import com.crownandblade.render.bake.Structures;
-import com.crownandblade.render.bake.Trees;
+import com.crownandblade.render.bake.V;
 import com.crownandblade.render.bake.View;
-import com.crownandblade.render.bake.Crops;
-import com.crownandblade.Main;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
-import com.jme3.material.RenderState.BlendMode;
-import com.jme3.material.RenderState.FaceCullMode;
 import com.jme3.math.ColorRGBA;
-import com.jme3.texture.Image;
-import com.jme3.texture.Texture;
-import com.jme3.texture.Texture2D;
-import com.jme3.texture.image.ColorSpace;
-import com.jme3.util.BufferUtils;
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.Comparator;
+import com.jme3.math.Vector3f;
+import com.jme3.math.Vector4f;
+import com.jme3.scene.Mesh;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.Future;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import java.util.zip.Deflater;
-import java.util.zip.DeflaterOutputStream;
-import java.util.zip.Inflater;
-import java.util.zip.InflaterInputStream;
+import java.util.Set;
 
 /**
- * Every baked sprite in the game, and the textures they live in.
+ * Everyone and everything that is shown by what it is rather than built by a
+ * class of its own: people in all they do, and the many small things.
  *
- * Baking takes a few seconds of CPU, so it starts on a background pool as soon
- * as the game launches and is normally finished long before the player has
- * picked a region. Only the GPU upload happens on the render thread, the first
- * time a battle asks for a material.
+ * These were pictures once, painted at the first start of the game. Now a
+ * frame is a recipe: how a thing is drawn, which Sculptor makes solid the
+ * first time it is wanted. Nothing is painted and nothing is kept on disk.
  */
 public final class Sprites {
 
-    private static final Logger LOG = Logger.getLogger(Sprites.class.getName());
-
-    /** Whether there is memory enough to draw everything as finely as it can be seen. */
-    private static final boolean FINE = Runtime.getRuntime().maxMemory() >= 3_600L << 20;
-    /**
-     * Atlas pixels per world unit, for buildings, trees and things: the
-     * closest zoom shows 39 of them on a full-HD screen, 51 on one of 1440
-     * lines and 77 on a 4K one. There are few of them beside the people, so
-     * their fineness costs little.
-     */
-    public static final double SCALE = FINE ? 72.0 : 40.0;
-    /**
-     * People and animals are drawn larger than their model
-     * (WorldSprites.FIGURE_SCALE), and at the closest zoom on a full-HD
-     * screen a unit of it is 66 pixels. Drawn for less than that they are a
-     * blur. A gigabyte of the card goes on it; with too little memory to
-     * draw it in, half as fine has to do, and -Dsprites.figures sets it.
-     */
-    public static final double FIGURE_SCALE = figureScale();
-
-    private static double figureScale() {
-        String asked = System.getProperty("sprites.figures");
-        if (asked != null) {
-            try {
-                return Math.max(24, Math.min(96, Double.parseDouble(asked)));
-            } catch (NumberFormatException e) {
-                LOG.log(Level.WARNING, "Not a number: -Dsprites.figures={0}", asked);
-            }
-        }
-        return FINE ? 64.0 : 36.0;
-    }
-
-    /** Width of the dark contour round people and animals, in atlas pixels: finer than it was on the coarse ones. */
-    private static final double CONTOUR = Math.max(1.6, FIGURE_SCALE * 0.034);
-
-    private static final int PAGE = 4096;
-    private static final int PAD = 3;
-    /** Room round a picture drawn finer than it is mostly seen: its coarse mip levels reach further. */
-    private static final int PAD_FINE = 6;
-
-    private static Future<Sprites> pending;
     private static Sprites ready;
 
-    /** Set while pictures are being drawn, not while they are read back from the last time. */
-    private static volatile boolean drawing;
-    /** Work done and in all, by the size of the canvases; see {@link #progress}. */
-    private static final java.util.concurrent.atomic.AtomicLong DONE = new java.util.concurrent.atomic.AtomicLong();
-    private static volatile long work = 1;
-    /** Share of the wait that goes on drawing, as measured; the rest is packing the pages. */
-    private static final float DRAWING = 0.68f;
-    private static volatile float packing;
-
-    /** True while the set is drawn anew: at the first launch, and after an update. */
-    public static boolean drawing() {
-        return drawing;
+    public static synchronized Sprites get() {
+        if (ready == null) {
+            ready = new Sprites();
+        }
+        return ready;
     }
 
-    /** How far the drawing has got, 0..1. */
-    public static float progress() {
-        return DRAWING * Math.min(1f, DONE.get() / (float) work) + (1f - DRAWING) * packing;
+    private Sprites() {
+        planFigures();
+        planThings();
     }
 
-    /** The same in whole percents, never saying 100 before it is over. */
-    public static int percent() {
-        return Math.min(99, (int) (progress() * 100f));
+    // --------------------------------------------------------------- recipes
+
+    /** How a thing is drawn. */
+    interface Draw {
+        void into(Raster r);
     }
 
-    /**
-     * All the cores, but each giving way to anything else: the title screen
-     * must stay smooth, and nothing else needs them while it is up.
-     */
-    private static ForkJoinPool pool() {
-        // Each has a canvas of its own, of some eighty megabytes.
-        int most = (int) Math.max(2, Runtime.getRuntime().maxMemory() / 4 / (80L << 20));
-        return new ForkJoinPool(Math.min(most, Runtime.getRuntime().availableProcessors()), p -> {
-            java.util.concurrent.ForkJoinWorkerThread t =
-                    ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(p);
-            t.setName("sprites-" + t.getPoolIndex());
-            t.setPriority(Thread.MIN_PRIORITY);
-            return t;
-        }, null, false);
+    /** What stands outside all winter and gathers snow; to be drawn with {@link #SCENERY}. */
+    private static final Set<String> WEATHERED = new HashSet<>(Arrays.asList("stall", "well", "mine", "ruin", "mill", "fort", "boulder",
+            "stones", "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "moored", "hauled", "votive"));
+    /** What is broad enough and near enough to the ground to shade it. */
+    private static final Set<String> SHADING = new HashSet<>(Arrays.asList("fordpost", "stakes", "gate", "ladder", "ram", "loot", "litter",
+            "stump", "bones", "poultry", "snowman", "washing", "boulder", "stones", "beacon", "shrine", "monument"));
+
+    /** The colour of whatever gathers snow: a red below zero, which no faction has. */
+    public static final ColorRGBA SCENERY = new ColorRGBA(-1f, 1f, 1f, 1f);
+
+    /** Ends the name of a sheet of things drawn under snow. */
+    private static final String SNOWED = ":snow";
+
+    private final Map<String, Frame[]> sheets = new HashMap<>();
+
+    private void recipe(String key, int index, double halfX, double maxY, Draw draw) {
+        Frame[] sheet = sheets.getOrDefault(key, new Frame[index + 1]);
+        if (index >= sheet.length) {
+            sheet = Arrays.copyOf(sheet, index + 1);
+        }
+        sheet[index] = Frame.thing(draw, (float) halfX, (float) maxY, WEATHERED.contains(key), SHADING.contains(key));
+        sheets.put(key, sheet);
     }
 
-    /** Starts baking in the background; cheap to call more than once. */
-    public static synchronized void prepareAsync() {
-        if (pending != null || ready != null) {
+    private static final int MANY = 6000;
+    private final Sculptor hands = new Sculptor();
+
+    /** The thing itself, made when it is first asked for and kept from then on: there are not many. */
+    Mesh mesh(Frame f, int level) {
+        int k = Math.min(level, f.solid.length - 1);
+        if (f.solid[k] == null) {
+            hands.begin(k);
+            f.draw.into(hands);
+            if (k == 0 && hands.done().triangles() > MANY) {
+                // Made of so many pieces that none needs to be as round as all that.
+                hands.begin(1);
+                f.draw.into(hands);
+            }
+            f.solid[k] = hands.done().mesh();
+        }
+        return f.solid[k];
+    }
+
+    // ------------------------------------------------------- what it is made of
+
+    private AssetManager from;
+    private Material plain, snowy, shade;
+    private int level = 1;
+
+    private void stuff(AssetManager assets) {
+        if (from == assets) {
             return;
         }
-        ForkJoinPool pool = pool();
-        pending = pool.submit(() -> {
-            long t0 = System.nanoTime();
-            File cache = new File(Main.dataDir(), "sprites.cache");
-            long key = bakeKey();
-            Sprites s = load(cache, key);
-            if (s != null) {
-                LOG.log(Level.INFO, "Loaded {0} sprite frames from cache in {1} ms",
-                        new Object[]{s.frameCount, (System.nanoTime() - t0) / 1_000_000});
-                return s;
-            }
-            drawing = true;
-            try {
-                s = new Sprites(pool);
-            } finally {
-                drawing = false;
-            }
-            LOG.log(Level.INFO, "Baked {0} sprite frames on {1} pages in {2} ms",
-                    new Object[]{s.frameCount, s.pages.size(), (System.nanoTime() - t0) / 1_000_000});
-            // Written on the side: the game can go on with what it has. The
-            // lists are copied, since the pages leave them for the card.
-            Sprites made = s;
-            List<byte[]> colour = new ArrayList<>(s.pages), aux = new ArrayList<>(s.auxPages),
-                    shade = new ArrayList<>(s.shadowPages);
-            Thread save = new Thread(() -> made.save(cache, key, colour, aux, shade), "sprites-save");
-            // Not cut short when the game is closed: the next start needs it.
-            save.setDaemon(false);
-            save.setPriority(Thread.NORM_PRIORITY);
-            save.start();
-            return s;
-        });
+        from = assets;
+        plain = BridgeMesh.timber(assets, false);
+        plain.setBoolean("Turning", true);
+        plain.setVector3("Livery", new Vector3f(0.3f, 0.3f, 0.3f));
+        snowy = plain.clone();
+        shade = BridgeMesh.timber(assets, true);
     }
 
-    /** The baked set, waiting for the bake if it is still running. */
-    public static Sprites get() {
-        synchronized (Sprites.class) {
-            if (ready != null) {
-                return ready;
-            }
-            prepareAsync();
+    Material stuff(AssetManager assets, boolean gathersSnow) {
+        stuff(assets);
+        return gathersSnow ? snowy : plain;
+    }
+
+    Material shade(AssetManager assets) {
+        stuff(assets);
+        return shade;
+    }
+
+    int level() {
+        return level;
+    }
+
+    /** @param dots how many dots of the screen a unit takes */
+    public void view(float dots) {
+        level = dots > 20f * (level == 0 ? 0.92f : 1f) ? 0 : dots > 7.5f * (level <= 1 ? 0.92f : 1f) ? 1 : 2;
+    }
+
+    public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet, float blaze) {
+        if (from == null) {
+            return;
         }
-        try {
-            Sprites s = pending.get();
-            synchronized (Sprites.class) {
-                ready = s;
-            }
-            return s;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Sprite bake interrupted", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("Sprite bake failed", e.getCause());
+        BridgeMesh.light(plain, time, tint, clouds, mist, air, 0f, wet * 0.5f, blaze);
+        BridgeMesh.light(snowy, time, tint, clouds, mist, air, snow, wet, blaze);
+        BridgeMesh.light(shade, time, tint, clouds, mist, air, 0f, 0f, blaze);
+    }
+
+    public void fires(Vector4f[] fires, int count) {
+        if (from != null) {
+            BridgeMesh.fires(plain, fires, count);
+            BridgeMesh.fires(snowy, fires, count);
         }
     }
 
-    public static boolean isReady() {
-        synchronized (Sprites.class) {
-            return ready != null || (pending != null && pending.isDone());
-        }
-    }
-
-    // --------------------------------------------------------------- sheets
+    // ---------------------------------------------------------------- people
 
     /**
      * What one body can do with one item in hand. These are not pictures any
@@ -273,23 +216,6 @@ public final class Sprites {
     }
 
     private final Map<String, FigureSheet> figures = new HashMap<>();
-    private final Map<String, Frame[]> sheets = new HashMap<>();
-    /**
-     * The pages as the card reads them (BlockCodec), bottom row first, every
-     * mip level after the last: colour with coverage, and where the faction
-     * colour or the snow goes.
-     */
-    private final List<byte[]> pages = new ArrayList<>();
-    private final List<byte[]> auxPages = new ArrayList<>();
-    private final List<Integer> pageHeights = new ArrayList<>();
-    /** The shadows, one mask at half the size. */
-    private final List<byte[]> shadowPages = new ArrayList<>();
-    private final List<Integer> shadowHeights = new ArrayList<>();
-    private int frameCount;
-
-    private Material[] bodyMaterials;
-    private Material[] shadowMaterials;
-
     private FigureSheet[][] figureCache;
 
     /** The sheet for a body and what it holds; an array lookup after the first call. */
@@ -324,20 +250,25 @@ public final class Sprites {
         return s;
     }
 
-    public Frame house(Structures.Kind kind, int variant, int orientation, boolean ruined) {
-        Frame[][][] cache = houseSheets;
-        if (cache == null) {
-            cache = new Frame[Structures.Kind.values().length][2][];
-            String[] states = {"false", "true"};
-            for (Structures.Kind k : Structures.Kind.values()) {
-                for (int st = 0; st < 2; st++) {
-                    cache[k.ordinal()][st] = sheets.get("house:" + k + ":" + states[st]);
-                }
-            }
-            houseSheets = cache;
-        }
-        return cache[kind.ordinal()][ruined ? 1 : 0][(variant & 3) * 8 + (orientation & 7)];
+    private final Map<String, float[]> sills = new HashMap<>();
+
+    /**
+     * Where the front door of a house is, on the ground from its middle, and
+     * the way it faces: {x, z, dx, dz}; null for none.
+     *
+     * @param kind null for a trade house, its trade the variant
+     */
+    public float[] sill(Structures.Kind kind, int style, int variant, int orientation) {
+        return sills.computeIfAbsent(kind + ":" + style + ":" + variant + ":" + (orientation & 7), k -> {
+            hands.begin(2);
+            hands.sill = null;
+            Structures.fitted(hands, kind, style, variant, orientation & 7, -3);
+            V at = hands.sill, out = hands.sillOut;
+            return at == null ? new float[0] : new float[]{(float) at.x, (float) at.z, (float) out.x, (float) out.z};
+        });
     }
+
+    // ---------------------------------------------------------------- things
 
     public Frame mine() {
         return sheets.get("mine")[0];
@@ -425,40 +356,6 @@ public final class Sprites {
         return sheets.get("soul")[Math.floorMod(frame, Structures.SOUL_FRAMES)];
     }
 
-    public Frame stubble(int variant) {
-        return sheets.get("stubble")[variant & 1];
-    }
-
-    public Frame stook(int variant) {
-        return sheets.get("stook")[variant & 1];
-    }
-
-    public Frame crop(Crops.Kind kind, float growth, int variant) {
-        int stage = Math.max(0, Math.min(Crops.STAGES - 1, (int) (growth * Crops.STAGES)));
-        return sheets.get("crop:" + kind)[stage * Crops.VARIANTS + (variant & 1)];
-    }
-
-    public Frame tree(Trees.Species species, int season, int variant) {
-        // Looked up thousands of times a frame: an array by ordinal, not a
-        // string built and hashed for every tree.
-        Frame[][] cache = treeSheets;
-        if (cache == null) {
-            cache = new Frame[Trees.Species.values().length][];
-            for (Trees.Species sp : Trees.Species.values()) {
-                cache[sp.ordinal()] = sheets.get("tree:" + sp);
-            }
-            treeSheets = cache;
-        }
-        int state = season < 0 || season >= Trees.STATES ? 0 : season;
-        return cache[species.ordinal()][state * Trees.VARIANTS + (variant & 3)];
-    }
-
-    private Frame[][] treeSheets;
-    private Frame[][][] houseSheets;
-
-    public Frame smoke() {
-        return sheets.get("smoke")[0];
-    }
 
     /** A run of palisade lying along {@code direction}, whole or broken down. */
     public Frame stakes(int variant, int direction, boolean broken) {
@@ -583,332 +480,27 @@ public final class Sprites {
         return sheets.get(front ? "barge:front" : "barge:back")[direction & 7];
     }
 
-    // ----------------------------------------------------------------- bake
-
-    private interface Draw {
-        void into(Raster r);
+    /** What is set out for a feast; see Structures.feast. */
+    public Frame feast(int thing) {
+        return sheets.get("feast")[thing];
     }
 
-    private static final java.util.Set<String> WEATHERED = new java.util.HashSet<>(java.util.Arrays.asList(
-            "styled", "hall", "shell", "raised", "fruit", "stall", "well", "mine", "ruin", "mill", "fort", "boulder", "stones",
-            "beacon", "market", "fordpost", "shrine", "monument", "stakes", "gate", "stump", "bones", "stubble", "stook", "cart",
-            "moored", "hauled", "fitting", "votive"));
-
-    /**
-     * The instance colour of whatever gathers snow: a red below zero, which
-     * no faction has, tells the shader that the mask is not a faction's.
-     */
-    public static final ColorRGBA SCENERY = new ColorRGBA(-1f, 1f, 1f, 1f);
-
-    /** Ends the name of a sheet of things drawn under snow. */
-    private static final String SNOWED = ":snow";
-
-    private static final class Job {
-        final String key;
-        final int index;
-        final double halfX, maxY, scale;
-        final Draw draw;
-        /** What this is laid over: only what differs from it is kept. Null for a picture of its own. */
-        Draw over;
-        String overKey;
-        int w, h;
-        /** The picture, colour and mask, squeezed: all of them at once as they are would be gigabytes. */
-        byte[] picture;
-        byte[] shadow;
-        /** What the two boil down to, to find equal ones by. */
-        int print, shadowPrint;
-        /** Whether the picture is on its page, and only kept to compare others with. */
-        boolean laid;
-        double originX, originY;
-        /** The shadow at half the size: its measure, and the anchor from its corner in pixels of the full one. */
-        int sw, sh;
-        double shadowX, shadowY;
-        int shadowPage = -1, atX, atY;
-        int hitX0, hitX1, hitY0, hitY1;
-        Frame frame;
-
-        /** People and beasts take the contour and the harder light. */
-        boolean living() {
-            return key.equals("litter") || key.equals("poultry");
-        }
-
-        /**
-         * What stands outside all winter and gathers snow. These wear no
-         * one's colours, and must be drawn with {@link #SCENERY}, or as plants.
-         */
-        boolean weathered() {
-            return WEATHERED.contains(key) || key.startsWith("house:") || key.startsWith("tree:");
-        }
-
-        Job(String key, int index, double halfX, double maxY, double scale, Draw draw) {
-            this.key = key;
-            this.index = index;
-            this.halfX = halfX;
-            this.maxY = maxY;
-            this.scale = scale;
-            this.draw = draw;
-        }
-
-        /** Lets the picture go, once it is on a page. */
-        void empty() {
-            picture = null;
-        }
-
-        /** Lays the picture down on a page. */
-        void unfold(int[] colour, byte[] aux, int ox, int oy) {
-            int n = w * h * 5;
-            byte[] room = new byte[n];
-            Inflater inflater = new Inflater();
-            inflater.setInput(picture);
-            try {
-                for (int at = 0; at < n; ) {
-                    int got = inflater.inflate(room, at, n - at);
-                    if (got == 0) {
-                        throw new IllegalStateException("Sprite cut short: " + key);
-                    }
-                    at += got;
-                }
-            } catch (java.util.zip.DataFormatException e) {
-                throw new IllegalStateException(e);
-            } finally {
-                inflater.end();
-            }
-            int px = w * h;
-            for (int y = 0; y < h; y++) {
-                int to = (oy + y) * PAGE + ox;
-                for (int x = 0, i = y * w; x < w; x++, i++) {
-                    colour[to + x] = (room[i] & 255) << 24 | (room[px + i] & 255) << 16 | (room[px * 2 + i] & 255) << 8 | room[px * 3 + i] & 255;
-                }
-                System.arraycopy(room, px * 4 + y * w, aux, to, w);
-            }
-        }
-
-        /** Its four colours one after another, which squeeze better so, and the mask. */
-        private static byte[] fold(int[] full, byte[] t, int width, int x0, int y0, int w, int h) {
-            byte[] plain = new byte[w * h * 5];
-            int px = w * h;
-            for (int y = 0; y < h; y++) {
-                int from = (y + y0) * width + x0;
-                for (int x = 0, i = y * w; x < w; x++, i++) {
-                    int p = full[from + x];
-                    plain[i] = (byte) (p >>> 24);
-                    if (p >>> 24 == 0) {
-                        continue;
-                    }
-                    plain[px + i] = (byte) (p >> 16);
-                    plain[px * 2 + i] = (byte) (p >> 8);
-                    plain[px * 3 + i] = (byte) p;
-                }
-                System.arraycopy(t, from, plain, px * 4 + y * w, w);
-            }
-            Deflater d = new Deflater(Deflater.BEST_SPEED);
-            try {
-                d.setInput(plain);
-                d.finish();
-                byte[] out = new byte[plain.length + 64 + plain.length / 1000];
-                int n = 0;
-                while (!d.finished()) {
-                    if (n == out.length) {
-                        out = java.util.Arrays.copyOf(out, n * 2);
-                    }
-                    n += d.deflate(out, n, out.length - n);
-                }
-                return java.util.Arrays.copyOf(out, n);
-            } finally {
-                d.end();
-            }
-        }
-
-        /** Roughly how long it takes to draw, in no particular unit. */
-        long cost() {
-            long area = (long) (halfX * (halfX + maxY) * scale * scale);
-            // Walls and trees are many more pieces, and grained, than a man is.
-            return 2000 + (scale == SCALE ? area * 8 : area);
-        }
-
-        /** How large a canvas it wants, in bytes; see Raster.fitting. */
-        double room() {
-            double broad = 2 * halfX * 1.42 + maxY * 0.55, high = 2 * halfX * 0.90 + maxY * 0.80;
-            return broad * high * scale * scale * Raster.BYTES;
-        }
-
-        /** The last few pictures laid over, so that each is drawn once or twice and not for every stage. */
-        private static final Map<String, int[][]> UNDER = new java.util.LinkedHashMap<String, int[][]>(16, 0.75f, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, int[][]> eldest) {
-                return size() > 6;
-            }
-        };
-
-        private int[][] under(int width, int height) {
-            synchronized (UNDER) {
-                int[][] had = UNDER.get(overKey);
-                if (had != null && had[0].length == width * height) {
-                    return had;
-                }
-            }
-            Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
-            r.weathered = weathered();
-            r.inkReach = FINE ? 5 : 4;
-            over.into(r);
-            int[] full = new int[width * height];
-            byte[] t = new byte[full.length];
-            r.resolve(full, t, new byte[full.length]);
-            int[] mask = new int[t.length];
-            for (int i = 0; i < t.length; i++) {
-                mask[i] = t[i];
-            }
-            int[][] made = {full, mask};
-            synchronized (UNDER) {
-                UNDER.put(overKey, made);
-            }
-            return made;
-        }
-
-        void bake() {
-            Raster r = Raster.fitting(halfX, 0, maxY, halfX, scale);
-            if (living()) {
-                r.outline = CONTOUR;
-                r.punch = true;
-            }
-            r.weathered = weathered();
-            r.snowed = key.endsWith(SNOWED);
-            if (scale == SCALE) {
-                r.inkReach = FINE ? 5 : 4;
-            }
-            draw.into(r);
-            int[] full = new int[r.width * r.height];
-            byte[] t = new byte[full.length];
-            byte[] s = new byte[full.length];
-            r.resolve(full, t, s);
-            if (over != null) {
-                int[][] plain = under(r.width, r.height);
-                for (int i = 0; i < full.length; i++) {
-                    if (full[i] == plain[0][i] && t[i] == (byte) plain[1][i]) {
-                        full[i] = 0;
-                        t[i] = 0;
-                    }
-                }
-                java.util.Arrays.fill(s, (byte) 0);
-            }
-            // Tight crop: the canvas is generous, the content is not.
-            // Body and shadow part here: a shadow is as broad again as the
-            // man, and together they were mostly empty corners.
-            int x0 = r.width, y0 = r.height, x1 = -1, y1 = -1;
-            int bx0 = r.width, by0 = r.height, bx1 = -1, by1 = -1;
-            int sx0 = r.width, sy0 = r.height, sx1 = -1, sy1 = -1;
-            for (int y = 0; y < r.height; y++) {
-                for (int x = 0; x < r.width; x++) {
-                    int i = y * r.width + x;
-                    if ((full[i] >>> 24) > 0) {
-                        x0 = Math.min(x0, x);
-                        y0 = Math.min(y0, y);
-                        x1 = Math.max(x1, x);
-                        y1 = Math.max(y1, y);
-                    }
-                    if (s[i] != 0) {
-                        sx0 = Math.min(sx0, x);
-                        sy0 = Math.min(sy0, y);
-                        sx1 = Math.max(sx1, x);
-                        sy1 = Math.max(sy1, y);
-                    }
-                    if ((full[i] >>> 24) >= 128) {
-                        bx0 = Math.min(bx0, x);
-                        by0 = Math.min(by0, y);
-                        bx1 = Math.max(bx1, x);
-                        by1 = Math.max(by1, y);
-                    }
-                }
-            }
-            if (x1 < 0) {
-                x0 = y0 = 0;
-                x1 = y1 = 0;
-            }
-            if (bx1 < 0) {
-                bx0 = x0;
-                by0 = y0;
-                bx1 = x1;
-                by1 = y1;
-            }
-            w = x1 - x0 + 1;
-            h = y1 - y0 + 1;
-            picture = fold(full, t, r.width, x0, y0, w, h);
-            print = java.util.Arrays.hashCode(picture);
-            if (sx1 >= 0) {
-                // Of one colour and seen lying on the ground: at half the size only its edge is a little softer.
-                sw = (sx1 - sx0) / 2 + 1;
-                sh = (sy1 - sy0) / 2 + 1;
-                shadow = new byte[sw * sh];
-                for (int y = 0; y < sh; y++) {
-                    for (int x = 0; x < sw; x++) {
-                        int sum = 0;
-                        for (int k = 0; k < 4; k++) {
-                            int px = sx0 + x * 2 + (k & 1), py = sy0 + y * 2 + (k >> 1);
-                            sum += px < r.width && py < r.height ? s[py * r.width + px] & 255 : 0;
-                        }
-                        shadow[y * sw + x] = (byte) (sum + 2 >> 2);
-                    }
-                }
-                shadowPrint = java.util.Arrays.hashCode(shadow);
-                shadowX = r.originX - sx0;
-                shadowY = r.originY - sy0;
-            }
-            originX = r.originX - x0;
-            originY = r.originY - y0;
-            hitX0 = bx0 - x0;
-            hitX1 = bx1 - x0 + 1;
-            hitY0 = by0 - y0;
-            hitY1 = by1 - y0 + 1;
-        }
+    /** Of snow: a ball being rolled, or how far a snowman has got; see Structures.snowman. */
+    public Frame snowman(int stage, int look) {
+        return sheets.get("snowman")[look * Structures.SNOWMAN + stage];
     }
 
-    private Sprites() {
-        planFigures();
+    /** Washing on a line; see Structures.washing. */
+    public Frame washing(int way, int cloths, int frame) {
+        return sheets.get("washing")[((way & Structures.WASH_WAYS - 1) * (Structures.WASH_CLOTHS + 1) + cloths) * Structures.WASH_FRAMES
+                + (cloths == 0 ? 0 : Math.floorMod(frame, Structures.WASH_FRAMES))];
     }
 
-    private Sprites(ForkJoinPool pool) throws InterruptedException, ExecutionException {
-        List<Job> jobs = new ArrayList<>();
-        planFigures();
-        planStructures(jobs);
-        long all = 0;
-        for (Job j : jobs) {
-            all += j.cost();
-        }
-        DONE.set(0);
-        work = all;
-        // One after another off a common list, each to whoever is free, the
-        // largest first: shared out beforehand, the houses all fell to one
-        // core and the others stood by. It also has the great canvases done
-        // with before the pictures fill the memory.
-        List<Job> order = new ArrayList<>(jobs);
-        order.sort(Comparator.comparingDouble((Job j) -> -j.room()));
-        java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger(),
-                hands = new java.util.concurrent.atomic.AtomicInteger();
-        double spare = Runtime.getRuntime().maxMemory() / 3.0;
-        pool.submit(() -> java.util.stream.IntStream.range(0, pool.getParallelism()).parallel().forEach(k -> {
-            int hand = hands.getAndIncrement();
-            while (true) {
-                // The canvas of a house takes a quarter of a gigabyte: only as many
-                // work on such at a time as there is memory for, the others wait
-                // until it comes to smaller things.
-                int ahead = next.get();
-                if (ahead < order.size() && hand > 0 && (hand + 1) * order.get(ahead).room() > spare) {
-                    java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
-                    continue;
-                }
-                int i = next.getAndIncrement();
-                if (i >= order.size()) {
-                    break;
-                }
-                Job j = order.get(i);
-                j.bake();
-                DONE.addAndGet(j.cost());
-            }
-        })).get();
-        pack(jobs);
-        publish(jobs);
-        frameCount = jobs.size();
+    /** One market stall, for a village square. */
+    public Frame stall() {
+        return sheets.get("stall")[0];
     }
+
 
     private static final Figure.Anim[] TOOL_ANIMS = {Figure.Anim.IDLE, Figure.Anim.WALK,
         Figure.Anim.CARRY, Figure.Anim.WORK, Figure.Anim.DEATH};
@@ -1071,343 +663,153 @@ public final class Sprites {
         }
     }
 
-    /** A cottage or longhouse in one of the ways of building, standing or burnt out; barns look alike everywhere. */
-    public Frame house(Structures.Kind kind, int style, int variant, int orientation, boolean ruined) {
-        if (style <= 0 || kind == Structures.Kind.BARN) {
-            return house(kind, variant, orientation, ruined);
-        }
-        return sheets.get("styled")[styledIndex(kind.ordinal(), style, variant, orientation) + (ruined ? STYLED : 0)];
-    }
-
-    /** Pictures of standing houses in the other styles; as many of their ruins come after them. */
-    private static final int STYLED = (Structures.STYLES - 1) * 2 * Structures.STYLE_VARIANTS * 8;
-
-    private static int styledIndex(int kind, int style, int variant, int orientation) {
-        int v = variant & (Structures.STYLE_VARIANTS - 1);
-        return (((style - 1) * 2 + kind) * Structures.STYLE_VARIANTS + v) * 8 + (orientation & 7);
-    }
-
-    /** Pictures of a house without its roof, before those in other styles, and before the trade houses. */
-    private static final int OPEN_STYLED = Structures.Kind.values().length * 32, OPEN_HALLS = OPEN_STYLED + STYLED;
-
-    /**
-     * A house with no roof on it: burnt to the rafters, or going up.
-     *
-     * @param kind null for a trade house, its trade the variant
-     */
-    public Frame open(Structures.Kind kind, int style, int variant, int orientation, boolean raised) {
-        int i = openIndex(kind, style, variant, orientation);
-        return sheets.get(raised ? "raised" : "shell")[i];
-    }
-
-    /** A door on its way open, or shutters on their way to, to lay over the house; null when nothing of it is seen from here. */
-    public Frame fitting(Structures.Kind kind, int style, int variant, int orientation, int stage) {
-        if (!Structures.fittingSeen(orientation, stage)) {
-            return null;
-        }
-        Frame[] sheet = sheets.get("fitting");
-        int i = openIndex(kind, style, variant, orientation) * Structures.FITTINGS + stage;
-        return sheet == null || i >= sheet.length ? null : sheet[i];
-    }
-
-    private static int openIndex(Structures.Kind kind, int style, int variant, int orientation) {
-        return kind == null ? OPEN_HALLS + variant * 8 + (orientation & 7)
-                : style > 0 && kind != Structures.Kind.BARN ? OPEN_STYLED + styledIndex(kind.ordinal(), style, variant, orientation)
-                : kind.ordinal() * 32 + (variant & 3) * 8 + (orientation & 7);
-    }
-
-    private void planFittings(List<Job> jobs, Structures.Kind kind, int style, int variants) {
-        for (int v = 0; v < variants; v++) {
-            for (int o = 0; o < 8; o++) {
-                for (int f = 0; f < Structures.FITTINGS; f++) {
-                    if (!Structures.fittingSeen(o, f)) {
-                        continue;
-                    }
-                    final int vv = v, oo = o, ff = f, at = openIndex(kind, style, v, o);
-                    Job j = new Job("fitting", at * Structures.FITTINGS + f, kind == null ? 4.3 : style > 0 ? 3.8 : 3.5, 5.0, SCALE,
-                            r -> Structures.fitted(r, kind, style, vv, oo, ff));
-                    final int plain = f == Structures.ICE ? -4 : f < Structures.AJAR ? -1 : -2;
-                    j.over = r -> Structures.fitted(r, kind, style, vv, oo, plain);
-                    j.overKey = "fitting" + at + plain;
-                    jobs.add(j);
-                }
-            }
-        }
-    }
-
-    /** What is set out for a feast; see Structures.feast. */
-    public Frame feast(int thing) {
-        return sheets.get("feast")[thing];
-    }
-
-    /** Of snow: a ball being rolled, or how far a snowman has got; see Structures.snowman. */
-    public Frame snowman(int stage, int look) {
-        return sheets.get("snowman")[look * Structures.SNOWMAN + stage];
-    }
-
-    /** Washing on a line; see Structures.washing. */
-    public Frame washing(int way, int cloths, int frame) {
-        return sheets.get("washing")[((way & Structures.WASH_WAYS - 1) * (Structures.WASH_CLOTHS + 1) + cloths) * Structures.WASH_FRAMES
-                + (cloths == 0 ? 0 : Math.floorMod(frame, Structures.WASH_FRAMES))];
-    }
-
-    private void planOpen(List<Job> jobs) {
-        for (Structures.Kind kind : new Structures.Kind[]{Structures.Kind.COTTAGE, Structures.Kind.LONGHOUSE}) {
-            planFittings(jobs, kind, 0, 4);
-            for (int st = 1; st < Structures.STYLES; st++) {
-                planFittings(jobs, kind, st, Structures.STYLE_VARIANTS);
-            }
-        }
-        planFittings(jobs, null, 0, Structures.TRADES);
+    private void planThings() {
         for (int th = 0; th < Structures.FEAST_THINGS; th++) {
             final int what = th;
-            jobs.add(new Job("feast", th, 1.9, 2.8, SCALE, r -> Structures.feast(r, what)));
+            recipe("feast", th, 1.9, 2.8, r -> Structures.feast(r, what));
         }
         for (int n = 0; n <= Structures.CANDLES; n++) {
             final int many = n;
-            jobs.add(new Job("votive", n, 0.7, 0.6, SCALE, r -> Structures.votive(r, many)));
+            recipe("votive", n, 0.7, 0.6, r -> Structures.votive(r, many));
         }
         for (int look = 0; look < Structures.SNOW_LOOKS; look++) {
             for (int st = 0; st < Structures.SNOWMAN; st++) {
                 final int kk = look, ss = st;
-                jobs.add(new Job("snowman", look * Structures.SNOWMAN + st, 0.95, 1.8, SCALE, r -> Structures.snowman(r, ss, kk)));
+                recipe("snowman", look * Structures.SNOWMAN + st, 0.95, 1.8, r -> Structures.snowman(r, ss, kk));
             }
         }
         for (int way = 0; way < Structures.WASH_WAYS; way++) {
             for (int c = 0; c <= Structures.WASH_CLOTHS; c++) {
                 for (int f = 0; f < (c == 0 ? 1 : Structures.WASH_FRAMES); f++) {
                     final int ww = way, cc = c, ff = f;
-                    jobs.add(new Job("washing", (way * (Structures.WASH_CLOTHS + 1) + c) * Structures.WASH_FRAMES + f, 1.8, 2.0, SCALE,
-                            r -> Structures.washing(r, ww, cc, ff)));
+                    recipe("washing", (way * (Structures.WASH_CLOTHS + 1) + c) * Structures.WASH_FRAMES + f, 1.8, 2.0, r -> Structures.washing(r, ww, cc, ff));
                 }
             }
         }
 
-        for (int w = 0; w < 2; w++) {
-            final boolean raised = w == 1;
-            String key = raised ? "raised" : "shell";
-            for (Structures.Kind kind : Structures.Kind.values()) {
-                for (int i = 0; i < 32; i++) {
-                    final int v = i >> 3, o = i & 7;
-                    jobs.add(new Job(key, kind.ordinal() * 32 + i, 4.3, 5.0, SCALE, r -> Structures.open(r, kind, 0, v, o, raised)));
-                }
-            }
-            for (int i = 0; i < STYLED; i++) {
-                final int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS, style = (rest >> 1) + 1;
-                final Structures.Kind kind = (rest & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
-                jobs.add(new Job(key, OPEN_STYLED + i, 4.3, 5.0, SCALE, r -> Structures.open(r, kind, style, v, o, raised)));
-            }
-            for (int i = 0; i < Structures.TRADES * 8; i++) {
-                final int o = i & 7, t = i >> 3;
-                jobs.add(new Job(key, OPEN_HALLS + i, 4.6, 5.0, SCALE, r -> Structures.open(r, null, 0, t, o, raised)));
-            }
-        }
-    }
-
-    /** A village's trade house; {@code trade} counts as Settlement.Craft does. */
-    public Frame hall(int trade, int orientation, boolean ruined) {
-        return sheets.get("hall")[((ruined ? 1 : 0) * Structures.TRADES + trade) * 8 + (orientation & 7)];
-    }
-
-    /** A tree of a village orchard; {@code state} as in Trees.fruit. */
-    public Frame fruit(int state, int variant) {
-        return sheets.get("fruit")[state * Trees.FRUIT_VARIANTS + Math.floorMod(variant, Trees.FRUIT_VARIANTS)];
-    }
-
-    /** One market stall, for a village square. */
-    public Frame stall() {
-        return sheets.get("stall")[0];
-    }
-
-    private void planStructures(List<Job> jobs) {
-        planOpen(jobs);
-        for (int i = 0; i < STYLED; i++) {
-            int o = i & 7, v = i / 8 % Structures.STYLE_VARIANTS, rest = i / 8 / Structures.STYLE_VARIANTS;
-            Structures.Kind kind = (rest & 1) == 0 ? Structures.Kind.COTTAGE : Structures.Kind.LONGHOUSE;
-            int style = (rest >> 1) + 1;
-            jobs.add(new Job("styled", i, 3.8, 5.0, SCALE,
-                    r -> Structures.styled(r, kind, style, v, o)));
-            jobs.add(new Job("styled", STYLED + i, 3.8, 5.0, SCALE,
-                    r -> Structures.styledRuin(r, kind, style, v, o)));
-        }
-        for (int st = 0; st < 2; st++) {
-            for (int t = 0; t < Structures.TRADES; t++) {
-                for (int o = 0; o < 8; o++) {
-                    final int state = st, trade = t, oo = o;
-                    jobs.add(new Job("hall", (st * Structures.TRADES + t) * 8 + o, 4.3, 5.0, SCALE,
-                            r -> Structures.hall(r, trade, oo, state == 1)));
-                }
-            }
-        }
-        for (int st = 0; st < Trees.FRUIT_STATES; st++) {
-            for (int v = 0; v < Trees.FRUIT_VARIANTS; v++) {
-                final int state = st, vv = v;
-                jobs.add(new Job("fruit", st * Trees.FRUIT_VARIANTS + v, 1.8, 3.6, SCALE,
-                        r -> Trees.fruit(r, state, vv)));
-            }
-        }
         for (int k = 0; k < Structures.STAKE_WAYS * Structures.GATE_STAGES; k++) {
             final int way = k % Structures.STAKE_WAYS, shut = k / Structures.STAKE_WAYS;
-            jobs.add(new Job("gate", k, 2.6, 4.2, SCALE, r -> Structures.palisadeGate(r, way, shut)));
+            recipe("gate", k, 2.6, 4.2, r -> Structures.palisadeGate(r, way, shut));
         }
         for (int d = 0; d < 8; d++) {
             final int dir = d;
-            jobs.add(new Job("ladder", d, 2.0, 3.6, SCALE, r -> Structures.ladder(r, dir)));
+            recipe("ladder", d, 2.0, 3.6, r -> Structures.ladder(r, dir));
             for (int f = 0; f < Structures.RAM_ROLL + Structures.RAM_SWING; f++) {
                 final int fr = f;
-                jobs.add(new Job("ram", d * (Structures.RAM_ROLL + Structures.RAM_SWING) + f, 3.4, 3.2, FIGURE_SCALE,
-                        r -> Structures.ram(r, fr, dir)));
+                recipe("ram", d * (Structures.RAM_ROLL + Structures.RAM_SWING) + f, 3.4, 3.2, r -> Structures.ram(r, fr, dir));
             }
         }
         for (int st = 0; st < Structures.TENT_STAGES; st++) {
             final int stage = st;
-            jobs.add(new Job("pavilion", st, 3.6, 5.4, SCALE, r -> Structures.pavilion(r, stage)));
-            jobs.add(new Job("pavilion" + SNOWED, st, 3.6, 5.4, SCALE, r -> Structures.pavilion(r, stage)));
+            recipe("pavilion", st, 3.6, 5.4, r -> Structures.pavilion(r, stage));
+            recipe("pavilion" + SNOWED, st, 3.6, 5.4, r -> Structures.pavilion(r, stage));
         }
-        jobs.add(new Job("camp", 0, 1.8, 4.0, SCALE, Structures::armsStack));
-        jobs.add(new Job("camp" + SNOWED, 0, 1.8, 4.0, SCALE, Structures::armsStack));
-        jobs.add(new Job("camp", 1, 1.6, 3.0, SCALE, Structures::pot));
-        jobs.add(new Job("camp", 2, 1.7, 1.0, SCALE, Structures::ashes));
-        jobs.add(new Job("stall", 0, 1.9, 2.8, SCALE, Structures::stall));
-        for (Structures.Kind kind : Structures.Kind.values()) {
-            for (String state : new String[]{"false", "true"}) {
-                boolean ruined = state.equals("true");
-                for (int v = 0; v < 4; v++) {
-                    for (int o = 0; o < 8; o++) {
-                        final int vv = v, oo = o;
-                        jobs.add(new Job("house:" + kind + ":" + state, v * 8 + o, 3.5, 5.0, SCALE,
-                                r -> Structures.house(r, kind, vv, oo, ruined)));
-                    }
-                }
-            }
-        }
+        recipe("camp", 0, 1.8, 4.0, Structures::armsStack);
+        recipe("camp" + SNOWED, 0, 1.8, 4.0, Structures::armsStack);
+        recipe("camp", 1, 1.6, 3.0, Structures::pot);
+        recipe("camp", 2, 1.7, 1.0, Structures::ashes);
+        recipe("stall", 0, 1.9, 2.8, Structures::stall);
         for (int f = 0; f < Structures.WELL_FRAMES; f++) {
             final int fr = f;
-            jobs.add(new Job("well", f, 1.6, 2.6, SCALE, r -> Structures.well(r, fr)));
+            recipe("well", f, 1.6, 2.6, r -> Structures.well(r, fr));
         }
-        jobs.add(new Job("mine", 0, 2.4, 2.6, SCALE, Structures::mine));
-        jobs.add(new Job("ruin", 0, 7.4, 4.2, SCALE, Structures::ruin));
+        recipe("mine", 0, 2.4, 2.6, Structures::mine);
+        recipe("ruin", 0, 7.4, 4.2, Structures::ruin);
         for (int o = 0; o < 8; o++) {
             final int oo = o;
-            jobs.add(new Job("mill", o, 3.0, 3.6, SCALE, r -> Structures.mill(r, oo)));
+            recipe("mill", o, 3.0, 3.6, r -> Structures.mill(r, oo));
             for (int t = 0; t < Structures.WHEEL_TURNS; t++) {
                 final int turn = t;
-                jobs.add(new Job("millwheel", o * Structures.WHEEL_TURNS + t, 3.0, 2.6, SCALE, r -> Structures.millWheel(r, oo, turn)));
+                recipe("millwheel", o * Structures.WHEEL_TURNS + t, 3.0, 2.6, r -> Structures.millWheel(r, oo, turn));
             }
         }
-        jobs.add(new Job("fort", 0, 7.4, 5.4, SCALE, Structures::fort));
+        recipe("fort", 0, 7.4, 5.4, Structures::fort);
         for (int k = 0; k < 2; k++) {
             final double tall = k == 0 ? 0.95 : TORCH_STAKE;
-            jobs.add(new Job("torch", k, 0.4, 2.6, SCALE, r -> Structures.torch(r, tall)));
+            recipe("torch", k, 0.4, 2.6, r -> Structures.torch(r, tall));
         }
         for (int v = 0; v < 4; v++) {
             final int vv = v;
-            jobs.add(new Job("boulder", v, 1.6, 1.4, SCALE, r -> Structures.boulder(r, vv)));
+            recipe("boulder", v, 1.6, 1.4, r -> Structures.boulder(r, vv));
         }
-        jobs.add(new Job("stones", 0, 5.2, 3.0, SCALE, Structures::stones));
+        recipe("stones", 0, 5.2, 3.0, Structures::stones);
         for (int st = 0; st < 3; st++) {
             final int stage = st;
-            jobs.add(new Job("beacon", st, 1.9, 3.2, SCALE, r -> Structures.beacon(r, stage)));
+            recipe("beacon", st, 1.9, 3.2, r -> Structures.beacon(r, stage));
         }
-        jobs.add(new Job("market", 0, 3.4, 3.4, SCALE, Structures::market));
-        jobs.add(new Job("fordpost", 0, 0.6, 2.2, SCALE, Structures::fordPost));
-        jobs.add(new Job("shrine", 0, 1.0, 2.6, SCALE, Structures::shrine));
-        jobs.add(new Job("monument", 0, 1.6, 4.0, SCALE, Structures::monument));
+        recipe("market", 0, 3.4, 3.4, Structures::market);
+        recipe("fordpost", 0, 0.6, 2.2, Structures::fordPost);
+        recipe("shrine", 0, 1.0, 2.6, Structures::shrine);
+        recipe("monument", 0, 1.6, 4.0, Structures::monument);
         for (int f = 0; f < Structures.BANNER_FRAMES; f++) {
             final int ff = f;
-            jobs.add(new Job("banner", f, 2.2, 4.0, SCALE, r -> Structures.banner(r, ff)));
+            recipe("banner", f, 2.2, 4.0, r -> Structures.banner(r, ff));
         }
         for (int f = 0; f < Structures.FIRE_FRAMES; f++) {
             final int ff = f;
-            jobs.add(new Job("fire", f, 0.8, 1.3, SCALE, r -> Structures.fire(r, ff)));
-        }
-        jobs.add(new Job("smoke", 0, 0.8, 1.0, SCALE, Structures::smoke));
-        for (int v = 0; v < Crops.VARIANTS; v++) {
-            final int vv = v;
-            jobs.add(new Job("stubble", v, 1.1, 0.6, SCALE, r -> Crops.stubble(r, vv)));
-            jobs.add(new Job("stook", v, 1.0, 1.5, SCALE, r -> Crops.stook(r, vv)));
-        }
-        for (Crops.Kind kind : Crops.Kind.values()) {
-            for (int stage = 0; stage < Crops.STAGES; stage++) {
-                for (int v = 0; v < Crops.VARIANTS; v++) {
-                    final int st = stage, vv = v;
-                    jobs.add(new Job("crop:" + kind, stage * Crops.VARIANTS + v, 1.1, 1.4, SCALE,
-                            r -> Crops.draw(r, kind, st, vv)));
-                }
-            }
-        }
-        for (Trees.Species sp : Trees.Species.values()) {
-            boolean shrub = sp == Trees.Species.SHRUB || sp == Trees.Species.REED;
-            for (int season = 0; season < Trees.STATES; season++) {
-                for (int v = 0; v < Trees.VARIANTS; v++) {
-                    final int ss = season, vv = v;
-                    jobs.add(new Job("tree:" + sp, season * Trees.VARIANTS + v, shrub ? 1.0 : 2.2,
-                            shrub ? 1.5 : 5.0, SCALE, r -> Trees.draw(r, sp, ss, vv)));
-                }
-            }
+            recipe("fire", f, 0.8, 1.3, r -> Structures.fire(r, ff));
         }
         for (int f = 0; f < Structures.SOUL_FRAMES; f++) {
             final int ff = f;
-            jobs.add(new Job("soul", f, 0.8, 1.8, SCALE, r -> Structures.soul(r, ff)));
+            recipe("soul", f, 0.8, 1.8, r -> Structures.soul(r, ff));
         }
         for (int v = 0; v < Structures.STAKE_VARIANTS; v++) {
             final int vv = v;
             for (int k = 0; k < Structures.STAKE_WAYS * 2; k++) {
                 final int way = k % Structures.STAKE_WAYS;
                 final boolean broken = k >= Structures.STAKE_WAYS;
-                jobs.add(new Job("stakes", k * Structures.STAKE_VARIANTS + v, 2.4, 3.2, SCALE,
-                        r -> Structures.stakes(r, vv, way, broken)));
+                recipe("stakes", k * Structures.STAKE_VARIANTS + v, 2.4, 3.2, r -> Structures.stakes(r, vv, way, broken));
             }
         }
         for (int kind = 0; kind < 5; kind++) {
             for (int dir = 0; dir < 8; dir++) {
                 final int k = kind, d = dir;
-                jobs.add(new Job("loot", kind * 8 + dir, 1.3, 0.7, SCALE, r -> Structures.loot(r, k, d)));
+                recipe("loot", kind * 8 + dir, 1.3, 0.7, r -> Structures.loot(r, k, d));
             }
         }
         for (int kind = 0; kind < Battlefield.KINDS; kind++) {
             for (int dir = 0; dir < 8; dir++) {
                 final int k = kind, d = dir;
-                jobs.add(new Job("litter", kind * 8 + dir, 1.2, 0.8, SCALE, r -> Structures.litter(r, k, d)));
+                recipe("litter", kind * 8 + dir, 1.2, 0.8, r -> Structures.litter(r, k, d));
             }
         }
         for (int v = 0; v < Structures.REMNANT_VARIANTS; v++) {
             final int vv = v;
-            jobs.add(new Job("stump", v, 0.8, 0.9, FIGURE_SCALE, r -> Structures.stump(r, vv)));
-            jobs.add(new Job("bones", v, 0.8, 0.6, FIGURE_SCALE, r -> Structures.bones(r, vv)));
+            recipe("stump", v, 0.8, 0.9, r -> Structures.stump(r, vv));
+            recipe("bones", v, 0.8, 0.6, r -> Structures.bones(r, vv));
         }
         for (int f = 0; f < Animals.FISH_FRAMES * 2; f++) {
             final int fr = f % Animals.FISH_FRAMES;
             final boolean left = f >= Animals.FISH_FRAMES;
-            jobs.add(new Job("fish", f, 0.9, 0.8, FIGURE_SCALE, r -> Animals.fish(r, fr, left)));
+            recipe("fish", f, 0.9, 0.8, r -> Animals.fish(r, fr, left));
         }
-        jobs.add(new Job("arrow", 0, 0.8, 0.5, FIGURE_SCALE, Structures::arrow));
+        recipe("arrow", 0, 0.8, 0.5, Structures::arrow);
         for (int dir = 0; dir < 8; dir++) {
             final int d = dir;
-            jobs.add(new Job("arrow:stuck", dir, 0.8, 0.9, FIGURE_SCALE, r -> Structures.arrowStuck(r, d)));
+            recipe("arrow:stuck", dir, 0.8, 0.9, r -> Structures.arrowStuck(r, d));
         }
         for (int dir = 0; dir < 8; dir++) {
             final int d = dir;
-            jobs.add(new Job("moored", dir, 2.4, 1.0, SCALE, r -> Structures.moored(r, d)));
-            jobs.add(new Job("hauled", dir, 1.7, 1.2, SCALE, r -> Structures.hauled(r, d)));
-            jobs.add(new Job("boat:back", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, false)));
-            jobs.add(new Job("boat:front", dir, 1.5, 1.0, SCALE, r -> Structures.boat(r, d, true)));
+            recipe("moored", dir, 2.4, 1.0, r -> Structures.moored(r, d));
+            recipe("hauled", dir, 1.7, 1.2, r -> Structures.hauled(r, d));
+            recipe("boat:back", dir, 1.5, 1.0, r -> Structures.boat(r, d, false));
+            recipe("boat:front", dir, 1.5, 1.0, r -> Structures.boat(r, d, true));
             for (int st = 0; st < Structures.TENT_STAGES; st++) {
                 final int stage = st;
-                jobs.add(new Job("tent", d * Structures.TENT_STAGES + st, 3.0, 3.2, SCALE, r -> Structures.tent(r, stage, d)));
-                jobs.add(new Job("tent" + SNOWED, d * Structures.TENT_STAGES + st, 3.0, 3.2, SCALE, r -> Structures.tent(r, stage, d)));
-                jobs.add(new Job("shelter" + SNOWED, d * Structures.TENT_STAGES + st, 2.6, 2.8, SCALE, r -> Structures.shelter(r, stage, d)));
-                jobs.add(new Job("shelter", d * Structures.TENT_STAGES + st, 2.6, 2.8, SCALE, r -> Structures.shelter(r, stage, d)));
+                recipe("tent", d * Structures.TENT_STAGES + st, 3.0, 3.2, r -> Structures.tent(r, stage, d));
+                recipe("tent" + SNOWED, d * Structures.TENT_STAGES + st, 3.0, 3.2, r -> Structures.tent(r, stage, d));
+                recipe("shelter" + SNOWED, d * Structures.TENT_STAGES + st, 2.6, 2.8, r -> Structures.shelter(r, stage, d));
+                recipe("shelter", d * Structures.TENT_STAGES + st, 2.6, 2.8, r -> Structures.shelter(r, stage, d));
             }
-            jobs.add(new Job("barge:back", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, false)));
-            jobs.add(new Job("barge:front", dir, 2.4, 1.0, SCALE, r -> Structures.barge(r, d, true)));
+            recipe("barge:back", dir, 2.4, 1.0, r -> Structures.barge(r, d, false));
+            recipe("barge:front", dir, 2.4, 1.0, r -> Structures.barge(r, d, true));
         }
         for (Animals.Poultry kind : Animals.Poultry.values()) {
             boolean goose = kind == Animals.Poultry.GOOSE;
             for (int i = 0; i < 8 * Animals.YARD_FRAMES; i++) {
                 final int dir = i / Animals.YARD_FRAMES, fr = i % Animals.YARD_FRAMES;
-                jobs.add(new Job("poultry", kind.ordinal() * 8 * Animals.YARD_FRAMES + i, goose ? 0.85 : 0.6, goose ? 1.3 : 0.8,
-                        FIGURE_SCALE, r -> Animals.poultry(r, kind, fr, dir)));
+                recipe("poultry", kind.ordinal() * 8 * Animals.YARD_FRAMES + i, goose ? 0.85 : 0.6, goose ? 1.3 : 0.8,
+                        r -> Animals.poultry(r, kind, fr, dir));
             }
         }
         for (Animals.Fowl kind : Animals.Fowl.values()) {
@@ -1417,8 +819,7 @@ public final class Sprites {
                 if (kind == Animals.Fowl.EAGLE && fr >= Animals.EAGLE_FRAMES) {
                     continue;
                 }
-                jobs.add(new Job("fowl", kind.ordinal() * 8 * Animals.FOWL_FRAMES + i, reach, 1.3 + reach * 0.4, SCALE,
-                        r -> Animals.fowl(r, kind, fr, dir)));
+                recipe("fowl", kind.ordinal() * 8 * Animals.FOWL_FRAMES + i, reach, 1.3 + reach * 0.4, r -> Animals.fowl(r, kind, fr, dir));
             }
         }
         for (int kind = 0; kind < 6; kind++) {
@@ -1431,731 +832,9 @@ public final class Sprites {
             for (int dir = 0; dir < 8; dir++) {
                 for (int f = 0; f < frames; f++) {
                     final int d = dir, fr = f;
-                    jobs.add(new Job("bird", (kind * 8 + dir) * Animals.BIRD_STRIDE + f, 0.7, 0.9, SCALE,
-                            r -> Animals.bird(r, crow, dove, flying, fr, d)));
+                    recipe("bird", (kind * 8 + dir) * Animals.BIRD_STRIDE + f, 0.7, 0.9, r -> Animals.bird(r, crow, dove, flying, fr, d));
                 }
             }
         }
-    }
-
-    // ----------------------------------------------------------------- pack
-
-    private void pack(List<Job> jobs) {
-        List<Job> order = new ArrayList<>(jobs);
-        order.sort(Comparator.comparingInt((Job j) -> -j.h).thenComparingInt(j -> -j.w));
-        int page = -1, x = PAGE, y = 0, shelf = 0;
-        // One sheet, wiped for each page; and the pictures that have a place on the present one.
-        int[] colour = new int[PAGE * PAGE];
-        byte[] aux = new byte[PAGE * PAGE];
-        List<Job> here = new ArrayList<>();
-        // The same picture is kept once: a man lying dead looks alike in the
-        // last frames of his fall, a barn alike in two of its forms. Equal
-        // ones have equal sizes, so the sort has brought them together, and
-        // with each new size the ones before can go: all the pictures at once
-        // take more memory than a small computer gives the game.
-        Map<Long, List<Job>> kept = new HashMap<>();
-        int placed = 0;
-        // Laying out is quick and packing a page is not, so the progress is
-        // told by the area that has gone to each page as it is packed.
-        double all = 0, laid = 0;
-        for (Job j : order) {
-            all += (double) j.w * j.h;
-        }
-        for (Job j : order) {
-            if (placed > 0 && (order.get(placed - 1).w != j.w || order.get(placed - 1).h != j.h)) {
-                for (List<Job> done : kept.values()) {
-                    for (Job o : done) {
-                        if (o.laid) {
-                            o.empty();
-                        }
-                    }
-                }
-                kept.clear();
-            }
-            placed++;
-            double before = laid;
-            laid += (double) j.w * j.h;
-            List<Job> alike = kept.computeIfAbsent((long) j.print, k -> new ArrayList<>(1));
-            Job twin = null;
-            for (Job o : alike) {
-                if (o.w == j.w && o.h == j.h && java.util.Arrays.equals(o.picture, j.picture)) {
-                    twin = o;
-                    break;
-                }
-            }
-            if (twin != null) {
-                j.frame = twin.frame;
-                j.empty();
-                continue;
-            }
-            alike.add(j);
-            int pad = j.scale >= 40 ? PAD_FINE : PAD;
-            int w = j.w + pad * 2, h = j.h + pad * 2;
-            if (x + w > PAGE) {
-                x = 0;
-                y += shelf;
-                shelf = 0;
-            }
-            if (page < 0 || y + h > PAGE) {
-                if (page >= 0) {
-                    lay(here, colour, aux);
-                    seal(colour, aux, Math.min(PAGE, y + shelf), (float) (before / all));
-                    for (Job o : here) {
-                        // Those of the present size are still wanted, to compare with.
-                        if (o.w != j.w || o.h != j.h) {
-                            o.empty();
-                        }
-                    }
-                    here.clear();
-                }
-                page++;
-                x = 0;
-                y = 0;
-                shelf = 0;
-            }
-            int ox = x + pad, oy = y + pad;
-            here.add(j);
-            j.frame = new Frame(page, ox, oy, ox + j.w, oy + j.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, null);
-            x += w;
-            shelf = Math.max(shelf, h);
-        }
-        lay(here, colour, aux);
-        for (Job j : order) {
-            j.empty();
-        }
-        seal(colour, aux, Math.min(PAGE, y + shelf), 1f);
-        packShadows(jobs);
-    }
-
-    /** Lays the pictures of a page down on a clean sheet. */
-    private static void lay(List<Job> here, int[] colour, byte[] aux) {
-        java.util.stream.IntStream.range(0, PAGE).parallel().forEach(row -> {
-            java.util.Arrays.fill(colour, row * PAGE, (row + 1) * PAGE, 0);
-            java.util.Arrays.fill(aux, row * PAGE, (row + 1) * PAGE, (byte) 0);
-        });
-        here.parallelStream().forEach(j -> {
-            j.unfold(colour, aux, (int) j.frame.u0, (int) j.frame.v0);
-            j.laid = true;
-        });
-    }
-
-    /** Room round a shadow, in its own half-size pixels. */
-    private static final int PAD_SHADOW = 2;
-
-    /** The shadows on pages of their own, equal ones once: a man casts much the same one whatever he wears. */
-    private void packShadows(List<Job> jobs) {
-        List<Job> order = new ArrayList<>();
-        for (Job j : jobs) {
-            if (j.shadow != null) {
-                order.add(j);
-            }
-        }
-        order.sort(Comparator.comparingInt((Job j) -> -j.sh).thenComparingInt(j -> -j.sw));
-        Map<Long, List<Job>> kept = new HashMap<>();
-        byte[] page = new byte[PAGE * PAGE];
-        int x = 0, y = 0, shelf = 0;
-        for (Job j : order) {
-            List<Job> alike = kept.computeIfAbsent(31L * j.shadowPrint + j.sw, k -> new ArrayList<>(1));
-            Job twin = null;
-            for (Job o : alike) {
-                if (o.sw == j.sw && o.sh == j.sh && java.util.Arrays.equals(o.shadow, j.shadow)) {
-                    twin = o;
-                    break;
-                }
-            }
-            if (twin != null) {
-                j.shadowPage = twin.shadowPage;
-                j.atX = twin.atX;
-                j.atY = twin.atY;
-                continue;
-            }
-            alike.add(j);
-            int w = j.sw + PAD_SHADOW * 2, h = j.sh + PAD_SHADOW * 2;
-            if (x + w > PAGE) {
-                x = 0;
-                y += shelf;
-                shelf = 0;
-            }
-            if (y + h > PAGE) {
-                sealShadows(page, y + shelf);
-                page = new byte[PAGE * PAGE];
-                x = 0;
-                y = 0;
-                shelf = 0;
-            }
-            j.shadowPage = shadowPages.size();
-            j.atX = x + PAD_SHADOW;
-            j.atY = y + PAD_SHADOW;
-            for (int row = 0; row < j.sh; row++) {
-                System.arraycopy(j.shadow, row * j.sw, page, (j.atY + row) * PAGE + j.atX, j.sw);
-            }
-            x += w;
-            shelf = Math.max(shelf, h);
-        }
-        for (Job j : order) {
-            j.shadow = null;
-        }
-        sealShadows(page, Math.max(4, y + shelf));
-    }
-
-    private void sealShadows(byte[] page, int height) {
-        int h = Math.min(PAGE, height + 3 & ~3);
-        byte[] a = new byte[PAGE * h];
-        for (int row = 0; row < h; row++) {
-            System.arraycopy(page, row * PAGE, a, (h - 1 - row) * PAGE, PAGE);
-        }
-        shadowHeights.add(h);
-        shadowPages.add(BlockCodec.packMask(a, PAGE, h));
-    }
-
-    /**
-     * Packs a finished page for the card; the plain pixels are not kept.
-     *
-     * @param share how much of the packing is over when this page is
-     */
-    private void seal(int[] colour, byte[] aux, int height, float share) {
-        pageHeights.add(height);
-        int h = textureHeight(pageHeights.size() - 1);
-        // Image rows run bottom-up in GL; the page is flipped so that v = 1
-        // is its first row. In place: a second sheet would be eighty megabytes.
-        java.util.stream.IntStream.range(0, h / 2).parallel().forEach(row -> {
-            int one = row * PAGE, two = (h - 1 - row) * PAGE;
-            for (int i = 0; i < PAGE; i++) {
-                int c = colour[one + i];
-                colour[one + i] = colour[two + i];
-                colour[two + i] = c;
-                byte a = aux[one + i];
-                aux[one + i] = aux[two + i];
-                aux[two + i] = a;
-            }
-        });
-        float from = packing;
-        java.util.concurrent.atomic.AtomicInteger rows = new java.util.concurrent.atomic.AtomicInteger();
-        pages.add(BlockCodec.packColour(colour, PAGE, h,
-                () -> packing = from + (share - from) * Math.min(1f, rows.incrementAndGet() * 4f / h)));
-        packing = share;
-        auxPages.add(BlockCodec.packMask(aux, PAGE, h));
-    }
-
-    /** Converts pixel rectangles to texture coordinates and world extents. */
-    private void publish(List<Job> jobs) {
-        Map<String, Integer> sizes = new HashMap<>();
-        for (Job j : jobs) {
-            sizes.merge(j.key, j.index + 1, Math::max);
-        }
-        for (Job j : jobs) {
-            int pageH = textureHeight(j.frame.page);
-            float px0 = j.frame.u0, py0 = j.frame.v0, px1 = j.frame.u1, py1 = j.frame.v1;
-            // Rows are uploaded top-down, so v runs downward from 1.
-            float u0 = px0 / PAGE, u1 = px1 / PAGE;
-            float v0 = 1f - py1 / pageH, v1 = 1f - py0 / pageH;
-            float s = (float) j.scale;
-            float left = (float) (-j.originX / s), right = (float) ((j.w - j.originX) / s);
-            float top = (float) (j.originY / s), bottom = (float) ((j.originY - j.h) / s);
-            Frame f = new Frame(j.frame.page, u0, v0, u1, v1, left, right, bottom, top,
-                    (float) ((j.hitX0 - j.originX) / s), (float) ((j.hitX1 - j.originX) / s),
-                    (float) ((j.originY - j.hitY1) / s), (float) ((j.originY - j.hitY0) / s), footOf(j.key),
-                    j.shadowPage, shadowOf(j));
-            register(j.key, j.index, sizes.get(j.key), f);
-        }
-    }
-
-    /** Where a shadow lies on its page and how far it goes from the anchor, as {@link Frame} takes it; null for none. */
-    private float[] shadowOf(Job j) {
-        if (j.shadowPage < 0) {
-            return null;
-        }
-        float pageH = shadowHeights.get(j.shadowPage), s = (float) j.scale;
-        return new float[]{j.atX / (float) PAGE, 1f - (j.atY + j.sh) / pageH, (j.atX + j.sw) / (float) PAGE, 1f - j.atY / pageH,
-            (float) (-j.shadowX / s), (float) ((j.sw * 2 - j.shadowX) / s), (float) ((j.shadowY - j.sh * 2) / s), (float) (j.shadowY / s)};
-    }
-
-    private final List<String> keys = new ArrayList<>();
-    private final List<int[]> slots = new ArrayList<>();
-    private final List<Frame> frames = new ArrayList<>();
-
-    private void register(String key, int index, int size, Frame f) {
-        keys.add(key);
-        slots.add(new int[]{index, size});
-        frames.add(f);
-        sheets.computeIfAbsent(key, k -> new Frame[size])[index] = f;
-    }
-
-    // ---------------------------------------------------------------- cache
-
-    private static final int MAGIC = 0x434E4255;
-
-    /**
-     * Identifies one version of everything that decides how sprites look.
-     *
-     * The bytecode of the modelling classes is hashed, so any change to a
-     * figure, a building or the renderer invalidates the cache by itself -
-     * there is no version number to forget to bump.
-     */
-    private static long bakeKey() {
-        long h = 1469598103934665603L;
-        Class<?>[] sources = {Sprites.class, Animals.Anim.class, Raster.class, Structures.class,
-            Animals.class, Trees.class, Crops.class, BlockCodec.class, com.crownandblade.render.bake.Mat.class,
-            com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
-        for (Class<?> c : sources) {
-            String res = "/" + c.getName().replace('.', '/') + ".class";
-            try (InputStream in = Sprites.class.getResourceAsStream(res)) {
-                if (in == null) {
-                    continue;
-                }
-                byte[] b = in.readAllBytes();
-                for (byte x : b) {
-                    h = (h ^ (x & 0xFF)) * 1099511628211L;
-                }
-            } catch (IOException e) {
-                return 0L;
-            }
-        }
-        return h ^ Double.doubleToLongBits(SCALE) ^ Double.doubleToLongBits(FIGURE_SCALE) * 31;
-    }
-
-    private void save(File file, long key, List<byte[]> pages, List<byte[]> auxPages, List<byte[]> shadowPages) {
-        if (key == 0L) {
-            return;
-        }
-        File tmp = new File(file.getPath() + ".tmp");
-        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(
-                new DeflaterOutputStream(new FileOutputStream(tmp), new Deflater(Deflater.BEST_SPEED), 1 << 16),
-                1 << 16))) {
-            out.writeInt(MAGIC);
-            out.writeLong(key);
-            out.writeInt(pages.size());
-            for (int p = 0; p < pages.size(); p++) {
-                int h = pageHeights.get(p);
-                out.writeInt(h);
-                out.writeInt(pages.get(p).length);
-                out.write(pages.get(p));
-                out.write(auxPages.get(p));
-            }
-            out.writeInt(shadowPages.size());
-            for (int p = 0; p < shadowPages.size(); p++) {
-                out.writeInt(shadowHeights.get(p));
-                out.writeInt(shadowPages.get(p).length);
-                out.write(shadowPages.get(p));
-            }
-            out.writeInt(frames.size());
-            for (int i = 0; i < frames.size(); i++) {
-                Frame f = frames.get(i);
-                out.writeUTF(keys.get(i));
-                out.writeInt(slots.get(i)[0]);
-                out.writeInt(slots.get(i)[1]);
-                out.writeInt(f.page);
-                float[] v = {f.u0, f.v0, f.u1, f.v1, f.left, f.right, f.bottom, f.top,
-                    f.hitLeft, f.hitRight, f.hitBottom, f.hitTop,
-                    f.su0, f.sv0, f.su1, f.sv1, f.shadowLeft, f.shadowRight, f.shadowBottom, f.shadowTop};
-                out.writeInt(f.shadowPage);
-                for (float x : v) {
-                    out.writeFloat(x);
-                }
-            }
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Cannot write sprite cache", e);
-            tmp.delete();
-            return;
-        }
-        if (file.exists() && !file.delete()) {
-            tmp.delete();
-            return;
-        }
-        if (!tmp.renameTo(file)) {
-            tmp.delete();
-        }
-    }
-
-    private static Sprites load(File file, long key) {
-        if (key == 0L || !file.isFile()) {
-            return null;
-        }
-        try (DataInputStream in = new DataInputStream(new BufferedInputStream(
-                new InflaterInputStream(new FileInputStream(file), new Inflater(), 1 << 16), 1 << 16))) {
-            if (in.readInt() != MAGIC || in.readLong() != key) {
-                return null;
-            }
-            Sprites s = new Sprites();
-            int n = in.readInt();
-            for (int p = 0; p < n; p++) {
-                int h = in.readInt();
-                byte[] colour = new byte[in.readInt()];
-                in.readFully(colour);
-                byte[] aux = new byte[colour.length / 2];
-                in.readFully(aux);
-                s.pages.add(colour);
-                s.auxPages.add(aux);
-                s.pageHeights.add(h);
-            }
-            n = in.readInt();
-            for (int p = 0; p < n; p++) {
-                s.shadowHeights.add(in.readInt());
-                byte[] shade = new byte[in.readInt()];
-                in.readFully(shade);
-                s.shadowPages.add(shade);
-            }
-            int count = in.readInt();
-            for (int i = 0; i < count; i++) {
-                String k = in.readUTF();
-                int index = in.readInt();
-                int size = in.readInt();
-                int page = in.readInt();
-                int shadowPage = in.readInt();
-                float[] v = new float[20];
-                for (int j = 0; j < v.length; j++) {
-                    v[j] = in.readFloat();
-                }
-                s.register(k, index, size, new Frame(page, v[0], v[1], v[2], v[3], v[4], v[5],
-                        v[6], v[7], v[8], v[9], v[10], v[11], footOf(k), shadowPage,
-                        java.util.Arrays.copyOfRange(v, 12, 20)));
-            }
-            s.frameCount = count;
-            return s;
-        } catch (IOException | RuntimeException e) {
-            LOG.log(Level.WARNING, "Sprite cache unreadable, baking again", e);
-            return null;
-        }
-    }
-
-    /** Half the depth of what a thing stands on: a house has walls a pace and a half out, a man only his feet. */
-    private static float footOf(String key) {
-        if (key.startsWith("house:") || key.equals("styled") || key.equals("hall") || key.equals("shell") || key.equals("raised") || key.equals("fitting")) {
-            return 1.4f;
-        }
-        switch (key) {
-            case "ruin":
-            case "fort":
-                return 5f;
-            case "stones":
-                return 4f;
-            case "mill":
-            case "millwheel":
-            case "mine":
-            case "market":
-                return 1.6f;
-            case "stall":
-            case "boulder":
-            case "well":
-            case "beacon":
-            case "moored":
-            case "hauled":
-            case "boat:back":
-            case "boat:front":
-                return 0.9f;
-            case "stook":
-            case "shrine":
-            case "monument":
-            case "loot":
-                return 0.4f;
-            default:
-                return key.startsWith("crop") || key.equals("stubble") || key.equals("bones") ? 0.8f : 0.12f;
-        }
-    }
-
-    private int textureHeight(int page) {
-        // Rounded up to a multiple of four so every row stays word aligned.
-        return (pageHeights.get(page) + 3) & ~3;
-    }
-
-    // --------------------------------------------------------------- upload
-
-    public int pageCount() {
-        return pages.size();
-    }
-
-    public int shadowPageCount() {
-        return shadowPages.size();
-    }
-
-    /**
-     * The material for one page of bodies, or of shadows, created on first use on the render
-     * thread.
-     */
-    public Material material(AssetManager assets, int page, boolean shadow) {
-        if (bodyMaterials == null) {
-            upload(assets);
-        }
-        return shadow ? shadowMaterials[page] : bodyMaterials[page];
-    }
-
-    /** Copies of the page materials that bend in the wind, for plants. */
-    private Material[] swayBodies, swayShadows;
-    private final java.util.List<Material> swaying = new java.util.ArrayList<>();
-    private float wind = 0.3f;
-
-    /**
-     * The material for a page whose quads sway in the wind: the top of each
-     * plant moves, its foot stays put. Shares the textures of the plain one.
-     */
-    public Material swayMaterial(AssetManager assets, int page, boolean shadow) {
-        if (bodyMaterials == null) {
-            upload(assets);
-        }
-        if (swayBodies == null || swayBodies.length < bodyMaterials.length) {
-            swayBodies = new Material[bodyMaterials.length];
-            swayShadows = new Material[shadowMaterials.length];
-        }
-        Material[] set = shadow ? swayShadows : swayBodies;
-        if (set[page] == null) {
-            Material m = (shadow ? shadowMaterials[page] : bodyMaterials[page]).clone();
-            m.setBoolean("Sway", true);
-            m.setFloat("Wind", wind);
-            set[page] = m;
-            swaying.add(m);
-        }
-        return set[page];
-    }
-
-    /** How hard the wind blows the plants about, 0 still .. 1 a gale. */
-    public void setWind(float value) {
-        wind = value;
-        for (Material m : swaying) {
-            m.setFloat("Wind", value);
-        }
-    }
-
-    /** Where the clouds and the gusts have got to, and how the wind blows across the screen. */
-    public void setAir(Wind air) {
-        if (bodyMaterials == null) {
-            return;
-        }
-        com.jme3.math.Vector2f clouds = air.air(), gusts = air.gusts();
-        for (Material m : bodyMaterials) {
-            m.setVector2("Air", clouds);
-        }
-        for (Material m : swaying) {
-            m.setVector2("Air", clouds);
-            m.setVector2("Gusts", gusts);
-            m.setFloat("Across", air.across());
-        }
-    }
-
-    /** How the shadows fall (Daylight.sun), and how much brighter fire is drawn. */
-    public void setLight(com.jme3.math.Vector4f sun, float blaze) {
-        if (bodyMaterials == null) {
-            return;
-        }
-        for (Material m : bodyMaterials) {
-            m.setFloat("Blaze", blaze);
-        }
-        for (Material m : shadowMaterials) {
-            m.setVector4("Sun", sun);
-        }
-        for (Material m : swaying) {
-            m.setFloat("Blaze", blaze);
-            m.setVector4("Sun", sun);
-        }
-    }
-
-    // --------------------------------------------------------------- windows
-
-    private final Map<String, float[][]> panes = new HashMap<>();
-
-    /**
-     * The windows of a house that can be seen, each as twelve numbers: its
-     * four corners across and up the screen from the anchor, then on the
-     * ground where it stands below the window, and which way that faces.
-     * Worked out from the model the first time a kind of house is lit.
-     */
-    public float[][] panes(Structures.Kind kind, int style, int variant, int orientation) {
-        boolean plain = style <= 0 || kind == Structures.Kind.BARN;
-        int v = plain ? variant & 3 : variant & (Structures.STYLE_VARIANTS - 1);
-        return panes.computeIfAbsent(kind + ":" + (plain ? 0 : style) + ":" + v + ":" + (orientation & 7), k -> {
-            Raster r = Raster.fitting(3.8, 0, 5.0, 3.8, 14);
-            if (plain) {
-                Structures.house(r, kind, v, orientation & 7, false);
-            } else {
-                Structures.styled(r, kind, style, v, orientation & 7);
-            }
-            return r.panes();
-        });
-    }
-
-    /** The same for a village's trade house. */
-    public float[][] panes(int trade, int orientation) {
-        return panes.computeIfAbsent("hall:" + trade + ":" + (orientation & 7), k -> {
-            Raster r = Raster.fitting(4.3, 0, 5.0, 4.3, 14);
-            Structures.hall(r, trade, orientation & 7, false);
-            return r.panes();
-        });
-    }
-
-    private final Map<String, float[]> sills = new HashMap<>();
-
-    /** Where the front door of a house is, on the ground from its middle, and the way it faces: {x, z, dx, dz}; null for none. */
-    public float[] sill(Structures.Kind kind, int style, int variant, int orientation) {
-        String key = openIndex(kind, style, variant, orientation) + "";
-        if (!sills.containsKey(key)) {
-            Raster r = Raster.fitting(4.3, 0, 5.0, 4.3, 14);
-            Structures.fitted(r, kind, style, variant, orientation & 7, -3);
-            r.panes();
-            sills.put(key, r.sill == null ? null : new float[]{(float) r.sill.x, (float) r.sill.z, (float) r.sillOut.x, (float) r.sillOut.z});
-        }
-        return sills.get(key);
-    }
-
-    /** Season tint applied to every sprite, matching the terrain's. */
-    public void setTint(ColorRGBA tint) {
-        if (bodyMaterials == null) {
-            return;
-        }
-        for (Material m : bodyMaterials) {
-            m.setColor("Tint", tint);
-        }
-        if (swayBodies != null) {
-            for (Material m : swayBodies) {
-                if (m != null) {
-                    m.setColor("Tint", tint);
-                }
-            }
-        }
-    }
-
-    /**
-     * Drifting cloud shadows on every sprite, matching the terrain's.
-     *
-     * @param amount how much a cloud darkens what is under it, 0 for none
-     */
-    public void setClouds(float time, float amount) {
-        setClouds(time, amount, 0f);
-    }
-
-    /** Cloud shade and ground mist over the figures, as over the ground. */
-    public void setClouds(float time, float amount, float mist) {
-        if (bodyMaterials == null) {
-            return;
-        }
-        for (Material m : bodyMaterials) {
-            m.setFloat("Time", time);
-            m.setFloat("Clouds", amount);
-            m.setFloat("Mist", mist);
-        }
-        for (Material m : swaying) {
-            m.setFloat("Time", time);
-            m.setFloat("Clouds", amount);
-            m.setFloat("Mist", mist);
-        }
-    }
-
-    /** Snow on roofs and trees, 0 none .. 1 deep winter. */
-    public void setSnow(float snow) {
-        if (bodyMaterials == null) {
-            return;
-        }
-        for (Material m : bodyMaterials) {
-            m.setFloat("Snow", snow);
-        }
-        for (Material m : swaying) {
-            m.setFloat("Snow", snow);
-        }
-    }
-
-    /**
-     * The fires whose light falls on everyone and everything about them.
-     *
-     * @param fires {@link Glow#LIGHTS} of them: place, and reach and strength in one
-     * @param count how many of them burn
-     */
-    public void setFires(com.jme3.math.Vector4f[] fires, int count) {
-        if (bodyMaterials == null) {
-            return;
-        }
-        for (Material m : bodyMaterials) {
-            light(m, fires, count);
-        }
-        for (Material m : swaying) {
-            light(m, fires, count);
-        }
-    }
-
-    private static void light(Material m, com.jme3.math.Vector4f[] fires, int count) {
-        if (count > 0) {
-            m.setParam("Fires", com.jme3.shader.VarType.Vector4Array, fires);
-        }
-        m.setInt("FireCount", count);
-    }
-
-    /** Whether the card reads the packed pages as they are. */
-    private boolean packed;
-
-    /**
-     * Told what the card can do before the first material is made. All made
-     * in the last dozen years read the packed pages; for the rest, and with
-     * -Dsprites.plain=true, they are unpacked to three times the size.
-     */
-    public void fit(java.util.Set<com.jme3.renderer.Caps> caps) {
-        boolean colour = caps.contains(com.jme3.renderer.Caps.OpenGL42)
-                || caps.contains(com.jme3.renderer.Caps.TextureCompressionBPTC);
-        boolean masks = caps.contains(com.jme3.renderer.Caps.OpenGL30)
-                || caps.contains(com.jme3.renderer.Caps.TextureCompressionRGTC);
-        packed = colour && masks && !Boolean.getBoolean("sprites.plain");
-        LOG.log(Level.INFO, "Sprite atlas goes to the card {0}", packed ? "packed" : "unpacked");
-    }
-
-    private static ByteBuffer direct(byte[] data) {
-        ByteBuffer b = BufferUtils.createByteBuffer(data.length);
-        b.put(data).flip();
-        return b;
-    }
-
-    private void upload(AssetManager assets) {
-        int n = pages.size();
-        bodyMaterials = new Material[n];
-        shadowMaterials = new Material[shadowPages.size()];
-        for (int p = 0; p < n; p++) {
-            int h = textureHeight(p);
-            Texture2D ct, at;
-            if (packed) {
-                int[] levels = BlockCodec.levelSizes(PAGE, h);
-                ct = texture(new Image(Image.Format.BC7_UNORM, PAGE, h, direct(pages.get(p)), levels, ColorSpace.Linear));
-                at = mask(auxPages.get(p), h);
-            } else {
-                ByteBuffer cb = BufferUtils.createByteBuffer(PAGE * h * 4);
-                BlockCodec.unpackColour(pages.get(p), PAGE, h, cb);
-                ct = texture(new Image(Image.Format.RGBA8, PAGE, h, cb, ColorSpace.Linear));
-                at = mask(auxPages.get(p), h);
-            }
-
-            Material body = new Material(assets, "MatDefs/Sprite.j3md");
-            body.setVector2("Texel", new com.jme3.math.Vector2f(1f / PAGE, 1f / h));
-            body.setTexture("ColorMap", ct);
-            body.setTexture("AuxMap", at);
-            body.setColor("Tint", ColorRGBA.White);
-            body.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
-            body.getAdditionalRenderState().setBlendMode(BlendMode.Off);
-            bodyMaterials[p] = body;
-        }
-        for (int p = 0; p < shadowMaterials.length; p++) {
-            Material shade = new Material(assets, "MatDefs/Sprite.j3md");
-            shade.setTexture("AuxMap", mask(shadowPages.get(p), shadowHeights.get(p)));
-            shade.setBoolean("ShadowPass", true);
-            shade.getAdditionalRenderState().setFaceCullMode(FaceCullMode.Off);
-            shade.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
-            shade.getAdditionalRenderState().setDepthWrite(false);
-            shadowMaterials[p] = shade;
-        }
-        // The CPU copies are no longer needed once the images own the data.
-        pages.replaceAll(a -> new byte[0]);
-        auxPages.replaceAll(a -> new byte[0]);
-        shadowPages.replaceAll(a -> new byte[0]);
-    }
-
-    /** A page of one mask, read as red either way. */
-    private Texture2D mask(byte[] page, int h) {
-        if (packed) {
-            return texture(new Image(Image.Format.RGTC1, PAGE, h, direct(page), BlockCodec.maskSizes(PAGE, h), ColorSpace.Linear));
-        }
-        ByteBuffer b = BufferUtils.createByteBuffer(PAGE * h);
-        BlockCodec.unpackMask(page, PAGE, h, b);
-        return texture(new Image(Image.Format.Luminance8, PAGE, h, b, ColorSpace.Linear));
-    }
-
-    private static Texture2D texture(Image image) {
-        Texture2D t = new Texture2D(image);
-        t.setMinFilter(Texture.MinFilter.Trilinear);
-        t.setMagFilter(Texture.MagFilter.Bilinear);
-        t.setWrap(Texture.WrapMode.EdgeClamp);
-        return t;
     }
 }
