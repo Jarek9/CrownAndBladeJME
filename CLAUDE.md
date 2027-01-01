@@ -30,14 +30,14 @@ Zoom to połowa wysokości kadru w jednostkach: od 14 do 420, domyślnie 45. Kam
 
 **Sprite'y.** Cache zależy od klas `Sprites`, `Figure`, `Animals`, `Structures`, `Trees`, `Crops`, `BlockCodec`, `Raster`, `Mat`, `View`, `V`.
 Każda zmiana w nich wymusza ponowne generowanie sprite'ów, które trwa wiele minut. Nie ruszaj ich bez potrzeby i uprzedź o tym.
-Ludzie i większość zwierząt są sprite'ami. Budynki, pola, sady, cała roślinność oraz owce i świnie są już bryłami.
+Ludzie, konie, muły i ptaki są sprite'ami. Budynki, pola, sady, cała roślinność oraz owce, świnie, jelenie, wilki i psy są już bryłami.
 
 **Bryły.** `Carpentry` składa siatki dla shadera `Timber` (`assets/Shaders/Timber.*`):
 - `beam`, `block`, `log`, `turned`, `crag`, `leaf`, `corner`; rodzaj powierzchni to stała (`PLANK`, `PILE`, `CAP`, `LEAF`...), jego część ułamkowa to cecha własna elementu.
 - Materiał: `BridgeMesh.timber(...)`, geometria: `BridgeMesh.unpicked(...)`. Co klatkę wołaj `light(...)`, a przy ogniu także `fires(...)`.
 - Geometria przesuwana lub obracana przez węzeł wymaga `setBoolean("Turning", true)`.
 
-**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Beasts` (owce i świnie), `TerrainMesh` (teren w 64 kaflach).
+**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Beasts` (owce, świnie, jelenie, wilki, psy), `TerrainMesh` (teren w 64 kaflach).
 
 **Animowane bryły.** `Gait` liczy pozy (kopia rachunku z `bake/Animals`, celowo osobna, żeby nie ruszać cache sprite'ów), `Clay` składa obłe kształty, `Beasts` trzyma po jednej siatce na klatkę ruchu.
 

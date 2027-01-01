@@ -464,4 +464,129 @@ final class Gait {
         b.feedLook = V.of(0, -0.75, 0.66).norm();
         b.sleepLook = V.of(0.1, -0.08, 1).norm();
     }
+
+    static final Build DEER = new Build();
+
+    static {
+        Build b = DEER;
+        b.habit = Habit.FLANK;
+        b.shake = 0.2;
+        b.flank = V.of(0.27, 0.24, 0.10);
+        b.stand = 0.86;
+        b.lie = 0.12;
+        b.drop = 0.42;
+        b.over = 0.35;
+        b.foreX = b.hindX = 0.10;
+        b.foreZ = 0.30;
+        b.hindZ = -0.32;
+        b.step = 0.24;
+        b.down = 0.62;
+        b.lift = 0.13;
+        b.leap = 0.40;
+        b.leapDown = 0.32;
+        b.leapLift = 0.26;
+        b.bounce = 0.20;
+        b.rock = 0.17;
+        b.knee = 0.05;
+        b.hock = -0.12;
+        b.nod = 0.03;
+        b.neck = V.of(0, 0.22, 0.34);
+        b.carry = V.of(0, 0.62, 0.55);
+        b.feed = V.of(0, 0.18, 0.70);
+        b.sleep = V.of(0.20, 0.36, 0.48);
+        b.look = V.of(0, -0.25, 1).norm();
+        b.feedLook = V.of(0, -0.6, 0.8).norm();
+        b.sleepLook = V.of(0.9, -0.35, 0.15).norm();
+    }
+
+    static final Build WOLF = new Build();
+
+    static {
+        Build b = WOLF;
+        b.habit = Habit.STRETCH;
+        b.shake = 0.32;
+        b.stand = 0.56;
+        b.lie = 0.10;
+        b.drop = 0.26;
+        b.over = 0.25;
+        b.foreX = b.hindX = 0.09;
+        b.foreZ = 0.27;
+        b.hindZ = -0.30;
+        b.step = 0.22;
+        b.down = 0.50;
+        b.lift = 0.10;
+        b.gait = TROTTING;
+        b.leap = 0.37;
+        b.leapDown = 0.32;
+        b.leapLift = 0.16;
+        b.bounce = 0.08;
+        b.rock = 0.13;
+        b.knee = 0.04;
+        b.hock = -0.09;
+        b.paws = true;
+        b.nod = 0.015;
+        b.neck = V.of(0, 0.16, 0.34);
+        b.carry = V.of(0, 0.30, 0.56);
+        b.feed = V.of(0, 0.20, 0.62);
+        b.sleep = V.of(0.04, 0.12, 0.60);
+        b.look = V.of(0, -0.15, 1).norm();
+        b.feedLook = V.of(0, -0.7, 0.7).norm();
+        b.sleepLook = V.of(0.15, -0.05, 1).norm();
+    }
+
+    static final Build DOG = new Build();
+
+    static {
+        Build b = DOG;
+        b.habit = Habit.SCRATCH;
+        b.shake = 0.36;
+        b.stand = 0.44;
+        b.lie = 0.07;
+        b.drop = 0.20;
+        b.over = 0.2;
+        b.foreX = b.hindX = 0.075;
+        b.foreZ = 0.20;
+        b.hindZ = -0.23;
+        b.step = 0.17;
+        b.down = 0.50;
+        b.lift = 0.08;
+        b.gait = TROTTING;
+        b.leap = 0.30;
+        b.leapDown = 0.32;
+        b.leapLift = 0.13;
+        b.bounce = 0.08;
+        b.rock = 0.15;
+        b.knee = 0.03;
+        b.hock = -0.07;
+        b.paws = true;
+        b.nod = 0.015;
+        b.neck = V.of(0, 0.13, 0.25);
+        b.carry = V.of(0, 0.30, 0.39);
+        b.feed = V.of(0, 0.15, 0.46);
+        b.sleep = V.of(0.03, 0.10, 0.46);
+        b.look = V.of(0, -0.12, 1).norm();
+        b.feedLook = V.of(0, -0.75, 0.66).norm();
+        b.sleepLook = V.of(0.1, -0.05, 1).norm();
+    }
+
+    /** A stag in the rut, neck stretched and mouth open; {@code t} 0..1 through the whole of it. */
+    static Pose roar(double t) {
+        Pose p = pose(DEER, Anim.IDLE, 0);
+        double k = roaring(t), shake = k >= 1 ? 0.014 * Math.cos(t * 50) : 0;
+        p.head = p.head.lerp(V.of(0, p.by + 0.52 + shake, 0.80), k);
+        p.look = p.look.lerp(V.of(0, 0.52 + shake * 3, 0.85), k).norm();
+        p.side = V.UP.cross(p.look).norm();
+        p.crown = p.look.cross(p.side).norm();
+        return p;
+    }
+
+    /** How far its mouth is open. */
+    static double roaring(double t) {
+        return ease(Math.min((t * 8 + 0.5) / 3, (8.5 - t * 8) / 3));
+    }
+
+    /** A tail does not hang through the ground when its owner lies down. */
+    static V grounded(V v) {
+        return V.of(v.x, Math.max(0.04, v.y), v.z);
+    }
 }

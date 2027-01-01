@@ -931,6 +931,10 @@ public final class WorldSprites {
         return lamb ? Beasts.LAMB : coat > 54 ? Beasts.BROWN : coat > 43 ? Beasts.RAM : Beasts.SHEEP;
     }
 
+    private static int beast(boolean wolf, boolean deer, boolean stag, boolean adult, int coat) {
+        return wolf ? Beasts.WOLF : !deer ? fleece(coat, !adult) : stag ? Beasts.STAG : adult ? Beasts.HIND : Beasts.FAWN;
+    }
+
     private void beasts(BattleMap map, Fauna fauna) {
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
@@ -946,9 +950,14 @@ public final class WorldSprites {
             shaken(s.posture, s.x, s.z);
             s.posture.pace = s.wolf ? 0.5f : 1f;
             s.drawn = s.walk;
-            if (solid != null && kind == Animals.Beast.SHEEP) {
-                if (seen(s.x, s.z, 3f)) {
-                    solid.show(fleece(s.coat, !s.adult()), animOf(s.posture), s.posture.at, s.x, s.z, s.turned, s.facing, size, 0f);
+            if (solid != null) {
+                if (!seen(s.x, s.z, 3f)) {
+                    continue;
+                }
+                if (s.roar > 0f && s.stag()) {
+                    solid.roar(1f - s.roar / com.crownandblade.audio.BeastSounds.ROAR, s.x, s.z, s.turned, s.facing, size);
+                } else {
+                    solid.show(beast(s.wolf, s.deer, s.stag(), s.adult(), s.coat), animOf(s.posture), s.posture.at, s.x, s.z, s.turned, s.facing, size, 0f);
                 }
                 continue;
             }
@@ -968,6 +977,12 @@ public final class WorldSprites {
             shaken(d.posture, d.x, d.z);
             d.posture.pace = 2f;
             d.drawn = d.walk;
+            if (solid != null) {
+                if (d.seen > 0.5f) {
+                    solid.show(Beasts.DOG + d.coat % COATS.length, animOf(d.posture), d.posture.at, d.x, d.z, d.turned, d.facing, DOG_SCALE, 0f);
+                }
+                continue;
+            }
             ColorRGBA c = COATS[d.coat % COATS.length];
             batch.add(sprites.dog(animOf(d.posture), Unit.finely(d.turned, d.facing), d.posture.at),
                     d.x, map.elevationAt(d.x, d.z), d.z, DOG_SCALE, c.r, c.g, c.b, d.seen, LIFT_FIGURE * DOG_SCALE);
@@ -1340,8 +1355,8 @@ public final class WorldSprites {
             Frame fallen = c.wolf ? sprites.wolf(Animals.Anim.DEATH, c.facing, ft)
                     : c.deer ? sprites.deer(Animals.Anim.DEATH, c.facing, ft, c.stag)
                     : sprites.sheep(Animals.Anim.DEATH, c.facing, ft);
-            if (solid != null && !c.wolf && !c.deer) {
-                solid.show(fleece(c.coat, !c.adult), Animals.Anim.DEATH, ft, c.x, c.z, -1f, c.facing, size, 1f - alpha);
+            if (solid != null) {
+                solid.show(beast(c.wolf, c.deer, c.stag, c.adult, c.coat), Animals.Anim.DEATH, ft, c.x, c.z, -1f, c.facing, size, 1f - alpha);
                 continue;
             }
             batch.add(fallen,
