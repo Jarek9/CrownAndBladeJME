@@ -205,32 +205,45 @@ public final class Sprites {
 
     // --------------------------------------------------------------- sheets
 
-    /** Animations of one body with one item, by animation, direction, frame. */
+    /**
+     * What one body can do with one item in hand. These are not pictures any
+     * more: a frame only says what is to be seen, and Beasts makes it.
+     */
     public static final class FigureSheet {
 
-        private final Frame[][][] frames = new Frame[Figure.Anim.values().length][View.FINE][];
+        private final Figure.Body body;
+        private final Figure.Item item;
+        private final boolean[] can = new boolean[Figure.Anim.values().length];
+        private final Frame[][] frames = new Frame[Figure.Anim.values().length][];
+
+        FigureSheet(Figure.Body body, Figure.Item item) {
+            this.body = body;
+            this.item = item;
+        }
 
         /**
-         * @param direction as {@link View#facing} takes it; a half way there is no picture of counts as the one before it
+         * @param direction as {@link View#facing} takes it
          * @param time any non-negative counter in frames; wraps per animation,
          *             except death, which holds on its last frame
          */
         public Frame frame(Figure.Anim anim, int direction, float time) {
             Figure.Anim a = resolve(anim);
-            Frame[] set = frames[a.ordinal()][direction & a.turns() - 1];
+            // The clock counts in cycle ticks; there may be more frames.
+            int n = a.frames, step = (int) Math.floor(time * n / a.cycle);
+            int i = a.falls() ? Math.min(Math.max(0, step), n - 1) : Math.floorMod(step, n);
+            Frame[] set = frames[a.ordinal()];
             if (set == null) {
-                a = Figure.Anim.IDLE;
-                set = frames[a.ordinal()][direction & 7];
+                set = frames[a.ordinal()] = new Frame[n * View.FINE];
             }
-            // The clock counts in cycle ticks; the sheet may have more frames.
-            int step = (int) Math.floor(time * set.length / a.cycle);
-            int i = a.falls() ? Math.min(Math.max(0, step), set.length - 1)
-                    : Math.floorMod(step, set.length);
-            return set[i];
+            int at = (direction & View.FINE - 1) * n + i;
+            if (set[at] == null) {
+                set[at] = Frame.person(body, item, a, i, direction & View.FINE - 1);
+            }
+            return set[at];
         }
 
         public boolean has(Figure.Anim anim) {
-            return frames[anim.ordinal()][0] != null;
+            return can[anim.ordinal()];
         }
 
         private Figure.Anim resolve(Figure.Anim anim) {
@@ -616,7 +629,7 @@ public final class Sprites {
 
         /** People and beasts take the contour and the harder light. */
         boolean living() {
-            return key.startsWith("fig:") || key.equals("litter") || key.equals("poultry");
+            return key.equals("litter") || key.equals("poultry");
         }
 
         /**
@@ -850,11 +863,12 @@ public final class Sprites {
     }
 
     private Sprites() {
+        planFigures();
     }
 
     private Sprites(ForkJoinPool pool) throws InterruptedException, ExecutionException {
         List<Job> jobs = new ArrayList<>();
-        planFigures(jobs);
+        planFigures();
         planStructures(jobs);
         long all = 0;
         for (Job j : jobs) {
@@ -945,127 +959,115 @@ public final class Sprites {
     private static final Figure.Anim[] KNEEL_ONLY = {Figure.Anim.KNEEL};
     private static final Figure.Anim[] LIFT_ONLY = {Figure.Anim.LIFT};
 
-    private void planFigures(List<Job> jobs) {
+    private void planFigures() {
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
             for (Figure.Item item : new Figure.Item[]{Figure.Item.SCYTHE, Figure.Item.FLAIL, Figure.Item.HAMMER}) {
-                planFigure(jobs, body, item, WORK_ONLY);
-                planFigure(jobs, body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
+                planFigure(body, item, WORK_ONLY);
+                planFigure(body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
             }
-            planFigure(jobs, body, Figure.Item.CROOK, SHEPHERD_ANIMS);
-            planFigure(jobs, body, Figure.Item.ROD, BOAT_ANIMS);
+            planFigure(body, Figure.Item.CROOK, SHEPHERD_ANIMS);
+            planFigure(body, Figure.Item.ROD, BOAT_ANIMS);
             for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE, Figure.Item.ROD}) {
-                planFigure(jobs, body, item, ROUND_WORK);
+                planFigure(body, item, ROUND_WORK);
             }
             for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.ROD, Figure.Item.KNIFE, Figure.Item.BOW}) {
-                planFigure(jobs, body, item, LIFT_ONLY);
+                planFigure(body, item, LIFT_ONLY);
             }
         }
         for (Figure.Body body : new Figure.Body[]{Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
             // The commonest work only; for the rest, and under arms, they look as the others do.
-            planFigure(jobs, body, Figure.Item.NONE, new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.SIT});
+            planFigure(body, Figure.Item.NONE, new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.SIT});
             for (Figure.Item item : new Figure.Item[]{Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
-                planFigure(jobs, body, item, TOOL_ANIMS);
-                planFigure(jobs, body, item, ROUND_WORK);
-                planFigure(jobs, body, item, LIFT_ONLY);
+                planFigure(body, item, TOOL_ANIMS);
+                planFigure(body, item, ROUND_WORK);
+                planFigure(body, item, LIFT_ONLY);
             }
             for (Figure.Item item : new Figure.Item[]{Figure.Item.SCYTHE, Figure.Item.FLAIL}) {
-                planFigure(jobs, body, item, WORK_ONLY);
-                planFigure(jobs, body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
+                planFigure(body, item, WORK_ONLY);
+                planFigure(body, item, item == Figure.Item.SCYTHE ? MOWERS : ROUND_WORK);
             }
         }
         Figure.Item[] tools = {Figure.Item.HOE, Figure.Item.AXE, Figure.Item.BOW, Figure.Item.ROD};
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN}) {
             for (Figure.Item item : tools) {
-                planFigure(jobs, body, item, item == Figure.Item.ROD ? FISHER_ANIMS : TOOL_ANIMS);
+                planFigure(body, item, item == Figure.Item.ROD ? FISHER_ANIMS : TOOL_ANIMS);
             }
         }
         for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
             for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
-                planFigure(jobs, body, item, item == Figure.Item.BOW ? STRUCK_ANIMS : CLOSE_ANIMS);
+                planFigure(body, item, item == Figure.Item.BOW ? STRUCK_ANIMS : CLOSE_ANIMS);
             }
             if (item != Figure.Item.BOW) {
-                planFigure(jobs, Figure.Body.MAN, item, CLOSE_ANIMS);
+                planFigure(Figure.Body.MAN, item, CLOSE_ANIMS);
             }
         }
-        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, CLOSE_ANIMS);
-        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, TUMBLE_ANIMS);
+        planFigure(Figure.Body.CAPTAIN, Figure.Item.SWORD, CLOSE_ANIMS);
+        planFigure(Figure.Body.CAPTAIN, Figure.Item.SWORD, TUMBLE_ANIMS);
         // Men under arms; a spear or sword also hunts, so those two carry
         // the work and carry poses as well.
         for (Figure.Item item : new Figure.Item[]{Figure.Item.SPEAR, Figure.Item.SWORD}) {
-            planFigure(jobs, Figure.Body.MAN, item, HUNT_FIGHT_ANIMS);
+            planFigure(Figure.Body.MAN, item, HUNT_FIGHT_ANIMS);
         }
-        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, FIGHT_ANIMS);
-        planFigure(jobs, Figure.Body.MAN, Figure.Item.KNIFE, TOOL_ANIMS);
+        planFigure(Figure.Body.MAN, Figure.Item.NONE, FIGHT_ANIMS);
+        planFigure(Figure.Body.MAN, Figure.Item.KNIFE, TOOL_ANIMS);
         // No woman is called to arms: a huntress has her bow, or a knife.
-        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.KNIFE, TOOL_ANIMS);
-        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE,
+        planFigure(Figure.Body.WOMAN, Figure.Item.KNIFE, TOOL_ANIMS);
+        planFigure(Figure.Body.WOMAN, Figure.Item.NONE,
                 new Figure.Anim[]{Figure.Anim.IDLE, Figure.Anim.WALK, Figure.Anim.DEATH, Figure.Anim.SIT});
         for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW,
             Figure.Item.SPEAR, Figure.Item.SWORD}) {
-            planFigure(jobs, Figure.Body.SOLDIER, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
-            planFigure(jobs, Figure.Body.CLOAKED, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
+            planFigure(Figure.Body.SOLDIER, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
+            planFigure(Figure.Body.CLOAKED, item, item == Figure.Item.BOW ? BOW_ANIMS : FIGHT_ANIMS);
         }
-        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, FIGHT_ANIMS);
+        planFigure(Figure.Body.CAPTAIN, Figure.Item.SWORD, FIGHT_ANIMS);
         for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
-            planFigure(jobs, body, Figure.Item.NONE, ROW_ONLY);
+            planFigure(body, Figure.Item.NONE, ROW_ONLY);
         }
-        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, ROW_ONLY);
+        planFigure(Figure.Body.CAPTAIN, Figure.Item.SWORD, ROW_ONLY);
         for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
-            planFigure(jobs, body, Figure.Item.NONE, REST_ANIMS);
-            planFigure(jobs, body, Figure.Item.NONE, CLIMB_ONLY);
+            planFigure(body, Figure.Item.NONE, REST_ANIMS);
+            planFigure(body, Figure.Item.NONE, CLIMB_ONLY);
             for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
-                planFigure(jobs, body, item, RISE_ONLY);
+                planFigure(body, item, RISE_ONLY);
             }
         }
-        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, RISE_ONLY);
-        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, CLIMB_ONLY);
-        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, BENCH_ANIMS);
-        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
-        planFigure(jobs, Figure.Body.BOY, Figure.Item.NONE, CHILD_ANIMS);
-        planFigure(jobs, Figure.Body.GIRL, Figure.Item.NONE, CHILD_ANIMS);
-        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.PAILS, WATER_ANIMS);
+        planFigure(Figure.Body.CAPTAIN, Figure.Item.SWORD, RISE_ONLY);
+        planFigure(Figure.Body.MAN, Figure.Item.NONE, CLIMB_ONLY);
+        planFigure(Figure.Body.MAN, Figure.Item.NONE, BENCH_ANIMS);
+        planFigure(Figure.Body.WOMAN, Figure.Item.NONE, OFFER_ONLY);
+        planFigure(Figure.Body.BOY, Figure.Item.NONE, CHILD_ANIMS);
+        planFigure(Figure.Body.GIRL, Figure.Item.NONE, CHILD_ANIMS);
+        planFigure(Figure.Body.WOMAN, Figure.Item.PAILS, WATER_ANIMS);
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
-            planFigure(jobs, body, Figure.Item.NONE, FEAST_ANIMS);
-            planFigure(jobs, body, Figure.Item.NONE, KNEEL_ONLY);
+            planFigure(body, Figure.Item.NONE, FEAST_ANIMS);
+            planFigure(body, Figure.Item.NONE, KNEEL_ONLY);
         }
-        planFigure(jobs, Figure.Body.MAN, Figure.Item.CROOK, KNEEL_ONLY);
-        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.CROOK, KNEEL_ONLY);
-        planFigure(jobs, Figure.Body.MAN, Figure.Item.NONE, PLAYERS);
-        planFigure(jobs, Figure.Body.NEIGHBOUR, Figure.Item.NONE, PLAYERS);
+        planFigure(Figure.Body.MAN, Figure.Item.CROOK, KNEEL_ONLY);
+        planFigure(Figure.Body.WOMAN, Figure.Item.CROOK, KNEEL_ONLY);
+        planFigure(Figure.Body.MAN, Figure.Item.NONE, PLAYERS);
+        planFigure(Figure.Body.NEIGHBOUR, Figure.Item.NONE, PLAYERS);
         // Standing about, for all who are seen to stand about.
         for (Figure.Body body : new Figure.Body[]{Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID}) {
             for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.HOE, Figure.Item.AXE, Figure.Item.KNIFE}) {
-                planFigure(jobs, body, item, STILL_ANIMS);
+                planFigure(body, item, STILL_ANIMS);
             }
         }
         for (Figure.Body body : new Figure.Body[]{Figure.Body.SOLDIER, Figure.Body.CLOAKED}) {
             for (Figure.Item item : new Figure.Item[]{Figure.Item.NONE, Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
-                planFigure(jobs, body, item, STILL_ANIMS);
+                planFigure(body, item, STILL_ANIMS);
             }
         }
         for (Figure.Item item : new Figure.Item[]{Figure.Item.BOW, Figure.Item.SPEAR, Figure.Item.SWORD}) {
-            planFigure(jobs, Figure.Body.MAN, item, STILL_ANIMS);
+            planFigure(Figure.Body.MAN, item, STILL_ANIMS);
         }
-        planFigure(jobs, Figure.Body.WOMAN, Figure.Item.BOW, STILL_ANIMS);
-        planFigure(jobs, Figure.Body.CAPTAIN, Figure.Item.SWORD, STILL_ANIMS);
+        planFigure(Figure.Body.WOMAN, Figure.Item.BOW, STILL_ANIMS);
+        planFigure(Figure.Body.CAPTAIN, Figure.Item.SWORD, STILL_ANIMS);
     }
 
-    private void planFigure(List<Job> jobs, Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
-        String key = body + ":" + item;
-        double reach = (anims == ROW_ONLY || anims == TUMBLE_ANIMS || anims == BENCH_ANIMS || anims == REST_ANIMS || item == Figure.Item.ROD || item == Figure.Item.SPEAR || item == Figure.Item.CROOK) ? 2.4 : 1.6;
+    private void planFigure(Figure.Body body, Figure.Item item, Figure.Anim[] anims) {
+        FigureSheet sheet = figures.computeIfAbsent(body + ":" + item, k -> new FigureSheet(body, item));
         for (Figure.Anim anim : anims) {
-            for (int dir = 0; dir < anim.turns(); dir++) {
-                for (int f = 0; f < anim.frames; f++) {
-                    final int d = dir, fr = f;
-                    int index = (anim.ordinal() * View.FINE + dir) * Figure.Anim.MAX_FRAMES + f;
-                    // The variant goes with the sheet, not the direction: it
-                    // used to be the facing, so a man's hair changed colour
-                    // as he turned.
-                    final int variant = item.ordinal() + body.ordinal() * 3;
-                    jobs.add(new Job("fig:" + key, index, reach * body.scale, 2.8 * body.scale, FIGURE_SCALE,
-                            r -> Figure.draw(r, body, item, anim, fr, d, variant)));
-                }
-            }
+            sheet.can[anim.ordinal()] = true;
         }
     }
 
@@ -1673,24 +1675,10 @@ public final class Sprites {
     private final List<Frame> frames = new ArrayList<>();
 
     private void register(String key, int index, int size, Frame f) {
-        f.sheet = key;
-        f.index = index;
         keys.add(key);
         slots.add(new int[]{index, size});
         frames.add(f);
-        if (key.startsWith("fig:")) {
-            FigureSheet sheet = figures.computeIfAbsent(key.substring(4), k -> new FigureSheet());
-            int stride = Figure.Anim.MAX_FRAMES;
-            int anim = index / (View.FINE * stride), dir = (index / stride) % View.FINE, fr = index % stride;
-            Frame[] set = sheet.frames[anim][dir];
-            if (set == null) {
-                set = new Frame[Figure.Anim.values()[anim].frames];
-                sheet.frames[anim][dir] = set;
-            }
-            set[fr] = f;
-        } else {
-            sheets.computeIfAbsent(key, k -> new Frame[size])[index] = f;
-        }
+        sheets.computeIfAbsent(key, k -> new Frame[size])[index] = f;
     }
 
     // ---------------------------------------------------------------- cache
@@ -1706,8 +1694,8 @@ public final class Sprites {
      */
     private static long bakeKey() {
         long h = 1469598103934665603L;
-        Class<?>[] sources = {Sprites.class, Figure.Anim.class, Figure.Body.class, Animals.Anim.class, Raster.class, Figure.class, Structures.class,
-            Animals.class, Animals.Ride.class, Trees.class, Crops.class, BlockCodec.class, com.crownandblade.render.bake.Mat.class,
+        Class<?>[] sources = {Sprites.class, Animals.Anim.class, Raster.class, Structures.class,
+            Animals.class, Trees.class, Crops.class, BlockCodec.class, com.crownandblade.render.bake.Mat.class,
             com.crownandblade.render.bake.View.class, com.crownandblade.render.bake.V.class};
         for (Class<?> c : sources) {
             String res = "/" + c.getName().replace('.', '/') + ".class";

@@ -20,6 +20,10 @@ MaterialDef CnbTimber {
         Int FireCount : 0
         // The colour of whoever's cloth it is, for what carries a wear of less than nought.
         Vector3 Livery
+        // How much of it is there, 0..1.
+        Float Fade
+        // The bright line round whoever is pointed out: the same thing a little larger, behind it.
+        Boolean Hull
         // What lies on the water: foam, weed, the shadow of the deck.
         Boolean Afloat
         // Made about its own middle and turned: the body and the sails of a windmill.
@@ -52,6 +56,8 @@ MaterialDef CnbTimber {
             TURNING : Turning
             SWAY : Sway
             LIVERY : Livery
+            FADE : Fade
+            HULL : Hull
             VANES : Vanes
         }
 

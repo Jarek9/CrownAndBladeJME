@@ -28,19 +28,19 @@ Pełny opis stanu gry, historia zmian i plan są w `README.md`. Czytaj z niego t
 **Skala.** Człowiek ma ok. 2,95 jednostki wysokości (`FIGURE_SCALE` 1,7). Nowe rzeczy mierz do niego.
 Zoom to połowa wysokości kadru w jednostkach: od 14 do 420, domyślnie 45. Kamera jest ortogonalna, patrzy z kierunku (1; 1,15; 1).
 
-**Sprite'y.** Cache zależy od klas `Sprites`, `Figure`, `Animals`, `Structures`, `Trees`, `Crops`, `BlockCodec`, `Raster`, `Mat`, `View`, `V`.
+**Sprite'y.** Cache zależy od klas `Sprites`, `Animals`, `Structures`, `Trees`, `Crops`, `BlockCodec`, `Raster`, `Mat`, `View`, `V`.
 Każda zmiana w nich wymusza ponowne generowanie sprite'ów, które trwa wiele minut. Nie ruszaj ich bez potrzeby i uprzedź o tym.
-Żołnierze, wieśniacy i ptaki są sprite'ami. Budynki, pola, sady, cała roślinność, zwierzęta i wodzowie są już bryłami.
+Ptaki i drób są sprite'ami. Budynki, pola, sady, cała roślinność, zwierzęta i ludzie są już bryłami.
 
 **Bryły.** `Carpentry` składa siatki dla shadera `Timber` (`assets/Shaders/Timber.*`):
 - `beam`, `block`, `log`, `turned`, `crag`, `leaf`, `corner`; rodzaj powierzchni to stała (`PLANK`, `PILE`, `CAP`, `LEAF`...), jego część ułamkowa to cecha własna elementu.
 - Materiał: `BridgeMesh.timber(...)`, geometria: `BridgeMesh.unpicked(...)`. Co klatkę wołaj `light(...)`, a przy ogniu także `fires(...)`.
 - Geometria przesuwana lub obracana przez węzeł wymaga `setBoolean("Turning", true)`.
 
-**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Beasts` (zwierzęta, jeźdźcy, wodzowie), `TerrainMesh` (teren w 64 kaflach).
+**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Beasts` (zwierzęta, jeźdźcy, ludzie), `Flipbook` (siatki klatek ruchu, robione w osobnym wątku), `TerrainMesh` (teren w 64 kaflach).
 
-**Animowane bryły.** `Gait` liczy pozy (kopia rachunku z `bake/Animals`, celowo osobna, żeby nie ruszać cache sprite'ów), `Clay` składa obłe kształty, `Beasts` trzyma po jednej siatce na klatkę ruchu.
-Konie, muły i wodzów robi `Sculptor`: podstawia się za `Raster` i zamienia to, co rysują `bake/Figure` i `bake/Animals`, w bryły. Rysuj zawsze dla kierunku 0. Faktury `Mat.Grain` odtwarza `Timber.frag` (rodzaje 30 i dalej, w kolejności enuma), a wartość `worn` poniżej zera oznacza kolor strony (`Livery`).
+**Animowane bryły.** `Gait` liczy pozy (kopia rachunku z `bake/Animals`, celowo osobna, żeby nie ruszać cache sprite'ów), `Clay` składa obłe kształty, na każdą klatkę ruchu jest jedna siatka.
+Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, co rysują `bake/Figure` i `bake/Animals`, w bryły. Rysuj zawsze dla kierunku 0. Faktury `Mat.Grain` odtwarza `Timber.frag` (rodzaje 30 i dalej, w kolejności enuma), a wartość `worn` poniżej zera oznacza kolor strony (`Livery`).
 
 **Poziomy szczegółu** zależą od liczby punktów ekranu na jednostkę: poniżej 20 prostsze, poniżej 7 uproszczone, `Wildwood` ma jeszcze próg 3,5.
 Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wersję.

@@ -20,6 +20,9 @@ uniform int m_FireCount;
 #ifdef LIVERY
 uniform vec3 m_Livery;
 #endif
+#ifdef FADE
+uniform float m_Fade;
+#endif
 
 varying vec3 worldPos;
 varying vec3 normal;
@@ -166,6 +169,16 @@ float speck(float at, float wide) {
 }
 
 void main() {
+#ifdef HULL
+    gl_FragColor = vec4(1.0, 0.93, 0.60, 1.0);
+    return;
+#endif
+#ifdef FADE
+    // A screen-door, as for the sprites.
+    if (m_Fade < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453)) {
+        discard;
+    }
+#endif
     float kind = floor(grain.z + 0.001), own = fract(grain.z + 0.001);
     float u = grain.x, v = grain.y, over = grain.w;
     vec3 n = normalize(normal);

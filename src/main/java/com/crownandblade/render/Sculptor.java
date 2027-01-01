@@ -34,8 +34,8 @@ final class Sculptor extends Raster {
     Sculptor begin(int level) {
         clay.clear();
         pieces = 0;
-        least = level == 0 ? 0 : level == 1 ? 0.0165 : 0.040;
-        fine = level == 0 ? 0.78 : level == 1 ? 0.50 : 0.34;
+        least = level == 0 ? 0 : level == 1 ? 0.0165 : level == 2 ? 0.040 : 0.060;
+        fine = level == 0 ? 0.78 : level == 1 ? 0.50 : level == 2 ? 0.34 : 0.10;
         grainFrom = null;
         grainSize = 1;
         return this;
@@ -97,11 +97,21 @@ final class Sculptor extends Raster {
     @Override
     public void capsule(V a, V b, double ra, double rb, Mat m) {
         double most = Math.max(ra, rb);
-        if (most < least || most <= 0) {
+        if (most <= 0) {
             return;
         }
         V way = b.sub(a);
         double len = way.len();
+        if (most < least) {
+            // Of what is thin only the long is left: a spear, a sword, a hoe; and not so thin that it comes and goes.
+            if (len < 0.45 || fine < 0.2) {
+                return;
+            }
+            double k = Math.max(1, least * 0.5 / most);
+            most *= k;
+            ra *= k;
+            rb *= k;
+        }
         if (len < 1e-5) {
             sphere(a, most, m);
             return;
@@ -142,7 +152,7 @@ final class Sculptor extends Raster {
         }
         float kind = kind(m);
         V n1 = a1.mul(1 / (l1 * l1)), n2 = a2.mul(1 / (l2 * l2)), n3 = a3.mul(1 / (l3 * l3));
-        int round = round(most), rings = Math.max(3, (round + 1) / 2), from = clay.corners();
+        int round = round(most), rings = Math.max(fine < 0.2 ? 2 : 3, (round + 1) / 2), from = clay.corners();
         for (int j = 0; j <= rings; j++) {
             double b = Math.PI * j / rings, sb = j == 0 || j == rings ? 0 : Math.sin(b), cb = Math.cos(b);
             for (int e = 0; e <= round; e++) {

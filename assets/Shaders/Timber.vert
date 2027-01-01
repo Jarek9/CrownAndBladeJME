@@ -69,6 +69,9 @@ void main() {
     worldPos += g_WorldMatrix[3].xyz;
     normal = mat3(g_WorldMatrix) * inNormal;
     at = g_WorldMatrix * at;
+#ifdef HULL
+    at.xyz += normalize(normal) * 0.075 - vec3(0.5487, 0.6310, 0.5487) * 0.45;
+#endif
 #endif
     grain = inTexCoord;
 #ifdef SWAY

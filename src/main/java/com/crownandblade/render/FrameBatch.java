@@ -127,6 +127,12 @@ public final class FrameBatch {
         if (f == null || a <= 0f) {
             return;
         }
+        if (f.body != null) {
+            if (people != null) {
+                people.person(f, x, y, z, size, r, g, b, a, heading, roll);
+            }
+            return;
+        }
         if ((count + 1) * 12 > data.length) {
             data = java.util.Arrays.copyOf(data, data.length * 2);
         }
@@ -145,6 +151,18 @@ public final class FrameBatch {
         frames = ensure(frames, count + 1);
         frames[count] = f;
         count++;
+    }
+
+    /** People are no pictures: who makes them, and the way the next one is turned, 0..8; below 0 as his frame says. */
+    private Beasts people;
+    private float heading = -1f;
+
+    void people(Beasts all) {
+        people = all;
+    }
+
+    void heading(float turned) {
+        heading = turned;
     }
 
     private Frame[] frames = new Frame[64];

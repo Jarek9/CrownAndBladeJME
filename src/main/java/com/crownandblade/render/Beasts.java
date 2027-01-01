@@ -6,8 +6,8 @@ import com.crownandblade.render.bake.Figure;
 import com.crownandblade.render.bake.V;
 import com.crownandblade.render.bake.View;
 import com.crownandblade.world.BattleMap;
-import com.crownandblade.world.Faction;
 import com.jme3.asset.AssetManager;
+import com.jme3.material.MatParamOverride;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.Quaternion;
@@ -18,15 +18,17 @@ import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
 import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
+import com.jme3.scene.VertexBuffer;
+import com.jme3.shader.VarType;
+import com.jme3.util.BufferUtils;
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Sheep, pigs, deer, wolves, dogs, mules and horses as solid beasts, and the lords who ride.
+ * Everyone who goes on two legs or four, as solids: beasts, the lords who ride, soldiers and villagers.
  *
  * Every moment of every movement is a mesh of its own, made when it is first
  * wanted and shared by all who go through it after. So a beast is one thing
@@ -37,80 +39,74 @@ public final class Beasts {
 
     /** What there is: sheep, a brown one, a ram, a lamb; a pig, and one with black patches; a hind, a stag, a fawn; a wolf; dogs, by their coats. */
     static final int SHEEP = 0, BROWN = 1, RAM = 2, LAMB = 3, PIG = 4, SPOTTED = 5, HIND = 6, STAG = 7, FAWN = 8, WOLF = 9, DOG = 10,
-        /** A mule with its packs and one in harness; a saddled horse, by its coat, and one with its lord on it; a lord on his feet. */
-        MULE = 20, DRAUGHT = 21, HORSE = 22, RIDER = 24, LORD = 26;
+        /** A mule with its packs and one in harness; a saddled horse, by its coat, and one with its lord on it; and from there on people, by who they are and what they hold. */
+        MULE = 20, DRAUGHT = 21, HORSE = 22, RIDER = 24, PEOPLE = 64;
     /** In place of a movement: a stag roaring; and the pictures to it. */
     private static final int ROAR = 15, ROAR_FRAMES = 16;
     /** Black, brown, sandy and grey. */
     private static final int[] DOGS = {0x565254, 0x90786A, 0xC0AE98, 0x96969A};
-    private static final int NEAR = 0, MID = 1;
+    private static final int NEAR = 0, MID = 1, FAR = 2, TINY = 3;
 
     private final BattleMap map;
-    private final AssetManager assets;
     private final Node node = new Node("beasts");
-    private final Material hide, dark;
-    /** Corners kept at most: some 100 MB. Those longest unseen go first. */
-    private static final int KEPT = 2_600_000;
-    private final Map<Long, Mesh> meshes = new LinkedHashMap<>(256, 0.75f, true);
-    private int corners;
-    /** Fine ones made since the last picture, and how many may be: a whole pack setting off at once would hold it up. */
+    private final Material hide, hull;
+    private final Flipbook book = new Flipbook();
+    /** Plainer ones made at once since the last picture while the fine ones are in the making, and how many may be. */
     private int made;
-    private static final int AT_ONCE = 2;
-    private final List<Geometry> pool = new ArrayList<>(), shades = new ArrayList<>();
-    private final Mesh shade;
+    private static final int AT_ONCE = 5;
+    private final List<Slot> pool = new ArrayList<>();
     private int used, last, level = MID;
+
+    private static final Mesh NOTHING = new Clay().mesh();
+
+    /** One thing shown, and what is peculiar to it. */
+    private static final class Slot {
+        Geometry body, rim;
+        final Vector3f dye = new Vector3f();
+        final MatParamOverride livery = new MatParamOverride(VarType.Vector3, "Livery", dye),
+                there = new MatParamOverride(VarType.Float, "Fade", 1f),
+                struck = new MatParamOverride(VarType.Vector4, "Tint", ColorRGBA.White);
+        boolean rimmed;
+    }
 
     public Beasts(AssetManager assets, BattleMap map) {
         this.map = map;
-        this.assets = assets;
         hide = BridgeMesh.timber(assets, false);
         hide.setBoolean("Turning", true);
-        dark = BridgeMesh.timber(assets, true);
-        dark.setBoolean("Turning", true);
-        shade = shadow();
+        hide.setVector3("Livery", new Vector3f(0.3f, 0.3f, 0.3f));
+        hull = BridgeMesh.timber(assets, false);
+        hull.setBoolean("Turning", true);
+        hull.setBoolean("Hull", true);
+        Material dark = BridgeMesh.timber(assets, true);
+        shades = BridgeMesh.unpicked("beast-shades", dark);
+        shades.setQueueBucket(RenderQueue.Bucket.Transparent);
+        shades.setCullHint(Spatial.CullHint.Always);
+        node.attachChild(shades);
+        this.dark = dark;
     }
 
     public Node node() {
         return node;
     }
 
-    /** For tests: beasts shown, meshes made, corners in all of them. */
+    /** For tests: how many are shown, meshes made, corners in all of them, meshes waited for. */
     public int[] counts() {
-        int n = 0;
-        for (Mesh m : meshes.values()) {
-            n += m.getVertexCount();
-        }
-        return new int[]{last, meshes.size(), n};
+        return new int[]{last, book.size(), book.corners(), book.waiting(), book.made()};
     }
 
     public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float wet, float blaze) {
-        this.time = time;
         this.tint = tint;
-        this.clouds = clouds;
-        this.mist = mist;
-        this.air = air;
-        this.wet = wet;
-        this.blaze = blaze;
         BridgeMesh.light(hide, time, tint, clouds, mist, air, 0f, wet * 0.5f, blaze);
         BridgeMesh.light(dark, time, tint, clouds, mist, air, 0f, 0f, blaze);
     }
 
     public void fires(Vector4f[] fires, int count) {
         BridgeMesh.fires(hide, fires, count);
-        near = fires;
-        nearBy = count;
-        for (int k = 0; k < 2; k++) {
-            for (Material m : liveries[k]) {
-                if (m != null) {
-                    lit(m, k == 1);
-                }
-            }
-        }
     }
 
     /** @param dots how many dots of the screen a unit takes */
     public void view(float dots) {
-        level = dots > 20f * (level == NEAR ? 0.92f : 1f) ? NEAR : dots > 7f * (level <= MID ? 0.92f : 1f) ? MID : MID + 1;
+        level = dots > 20f * (level == NEAR ? 0.92f : 1f) ? NEAR : dots > 7.5f * (level <= MID ? 0.92f : 1f) ? MID : dots > 3f * (level <= FAR ? 0.92f : 1f) ? FAR : TINY;
     }
 
     // ------------------------------------------------------------ what is shown
@@ -118,6 +114,8 @@ public final class Beasts {
     void begin() {
         used = 0;
         made = 0;
+        shaded = 0;
+        book.collect();
     }
 
     /**
@@ -126,177 +124,265 @@ public final class Beasts {
      * @param gone   how far it has sunk away, 0..1
      */
     void show(int kind, Anim anim, float ticks, float x, float z, float turned, int facing, float size, float gone) {
-        show(mesh(kind, anim, ticks, level), hide, x, map.elevationAt(x, z), z, turned, facing, size, gone, 0f, 1f);
+        show(kind, anim, ticks, x, z, turned, facing, size, gone, 1f);
+    }
+
+    /** @param there how much of it is to be seen, 0..1 */
+    void show(int kind, Anim anim, float ticks, float x, float z, float turned, int facing, float size, float gone, float there) {
+        float y = map.elevationAt(x, z);
+        place(beast(kind, anim, ticks), x, y - gone * 0.7f * size, z, turned < 0f ? facing & 7 : turned, size, 0f, true, null, there);
+        if (gone < 0.3f) {
+            shade(x, y, z, 0.16f * size, 0.62f * size, 0.58f * size, there);
+        }
     }
 
     /** A stag in the rut. @param t how far through its roar, 0..1 */
     void roar(float t, float x, float z, float turned, int facing, float size) {
         int f = Math.max(0, Math.min(ROAR_FRAMES - 1, (int) (t * ROAR_FRAMES)));
-        Long key = key(STAG, ROAR, f, level);
-        Mesh m = meshes.get(key);
-        show(m != null ? m : kept(key, deer(f, level)), hide, x, map.elevationAt(x, z), z, turned, facing, size, 0f, 0f, 1f);
-    }
-
-    private static Clay deer(int f, int level) {
-        Clay c = new Clay();
-        double t = f / (ROAR_FRAMES - 1.0);
-        deer(c, Gait.roar(t), STAG, Gait.roaring(t), level);
-        return c;
+        float y = map.elevationAt(x, z);
+        place(moment(STAG, ROAR, f, ROAR_FRAMES), x, y, z, turned < 0f ? facing & 7 : turned, size, 0f, true, null, 1f);
+        shade(x, y, z, 0.16f * size, 0.62f * size, 0.58f * size, 1f);
     }
 
     /** A horse or a mule; what it wears is in its lord's colours. */
-    void horse(int kind, Anim anim, float ticks, float x, float y, float z, float turned, int facing, float size, Faction whose, float roll, float gone) {
-        show(mesh(kind, anim, ticks, level), livery(whose, false), x, y, z, turned, facing, size, gone, roll, roll == 0f ? 1f : 0f);
+    void horse(int kind, Anim anim, float ticks, float x, float y, float z, float turned, int facing, float size, ColorRGBA whose, float roll, float there) {
+        place(beast(kind, anim, ticks), x, y, z, turned < 0f ? facing & 7 : turned, size, roll, roll == 0f, whose, there);
+        if (roll == 0f) {
+            shade(x, y, z, 0.24f * size, 0.72f * size, 0.60f * size, there);
+        }
     }
 
-    /** A lord in the saddle. */
-    void rider(int coat, Animals.Ride ride, float ticks, float x, float y, float z, float turned, int facing, float size, Faction whose, boolean struck) {
+    /** A lord in the saddle. @param a as for {@link #person} */
+    void rider(int coat, Animals.Ride ride, float ticks, float x, float y, float z, float turned, int facing, float size, ColorRGBA whose, float a) {
         int f = Math.floorMod((int) Math.floor(ticks * ride.frames / ride.cycle), ride.frames);
-        show(painted(RIDER + coat, ride.ordinal(), f), livery(whose, struck), x, y, z, turned, facing, size, 0f, 0f, 1f);
+        place(moment(RIDER + coat, ride.ordinal(), f, ride.frames), x, y, z, turned < 0f ? facing & 7 : turned, size, 0f, true, whose, a);
+        shade(x, y, z, 0.50f * size, 0.95f * size, 0.58f * size, 1f);
     }
 
-    /** A lord on his feet, as the picture shows him. */
-    void lord(Frame shown, float x, float y, float z, float turned, int facing, float size, Faction whose, boolean struck, float roll, float gone) {
-        int stride = Figure.Anim.MAX_FRAMES, anim = shown.index / (View.FINE * stride), f = shown.index % stride;
-        show(painted(LORD, anim, f), livery(whose, struck), x, y, z, turned, facing, size, gone, roll,
-                // One who has fallen lies along the slope.
-                Figure.Anim.values()[anim].falls() ? 0.92f : 0.62f);
-    }
-
-    /** Whether it is the picture of a lord that can be shown so. */
-    static boolean lordly(Frame f) {
-        return f.sheet != null && f.sheet.equals("fig:CAPTAIN:SWORD");
-    }
-
-    /** The same stuff in each side's colours, and again for the blink of one just struck. */
-    private final Material[][] liveries = new Material[2][Faction.values().length];
-
-    private Material livery(Faction whose, boolean struck) {
-        Material[] of = liveries[struck ? 1 : 0];
-        int k = whose == null ? Faction.NEUTRAL.ordinal() : whose.ordinal();
-        if (of[k] == null) {
-            of[k] = BridgeMesh.timber(assets, false);
-            of[k].setBoolean("Turning", true);
-            ColorRGBA c = (whose == null ? Faction.NEUTRAL : whose).colour();
-            float grey = (c.r + c.g + c.b) / 3f;
-            of[k].setVector3("Livery", new Vector3f(Smoke.linear(c.r + (grey - c.r) * 0.24f) * 1.65f + 0.010f, Smoke.linear(c.g + (grey - c.g) * 0.24f) * 1.65f + 0.010f, Smoke.linear(c.b + (grey - c.b) * 0.24f) * 1.65f + 0.010f));
-            lit(of[k], struck);
+    /**
+     * Someone on his own feet.
+     *
+     * @param a      below one he is only partly there; above it he blinks, for a blow
+     * @param turned the way he is turned, 0..8; where that is not near what his frame says, as the frame says
+     */
+    void person(Frame who, float x, float y, float z, float size, float r, float g, float b, float a, float turned, float roll) {
+        float way = (who.turned & 7) + (who.turned >> 3) * 0.5f;
+        if (turned >= 0f) {
+            float off = Math.abs(turned - way) % 8f;
+            way = Math.min(off, 8f - off) < 0.8f ? turned : way;
         }
-        return of[k];
+        boolean lies = who.anim.falls() || who.anim == Figure.Anim.SLEEP;
+        whose.set(r, g, b, 1f);
+        place(moment(PEOPLE + who.body.ordinal() * 16 + who.item.ordinal(), who.anim.ordinal(), who.moment, who.anim.frames), x, y, z, way, size, roll, lies, whose, a);
+        float k = size * (float) who.body.scale, ground = map.elevationAt(x, z);
+        if (who.anim == Figure.Anim.ROW || Math.abs(y - ground) > 0.7f || level == TINY) {
+            return;
+        }
+        if (lies) {
+            shade(x, y, z, 0.10f * k, 0.62f * k, 0.62f * k, Math.min(1f, a) * 0.8f);
+        } else {
+            shade(x, y, z, 0.40f * k, 0.60f * k, 0.25f * k, Math.min(1f, a));
+        }
     }
 
-    private float time, clouds, mist, wet, blaze = 1f;
+    private final ColorRGBA whose = new ColorRGBA();
+
+    /** The one shown last has a bright line round it. */
+    void mark() {
+        if (used == 0) {
+            return;
+        }
+        Slot s = pool.get(used - 1);
+        if (s.rim == null) {
+            s.rim = BridgeMesh.unpicked("beast-rim", hull);
+            node.attachChild(s.rim);
+        }
+        s.rim.setMesh(s.body.getMesh());
+        s.rim.updateModelBound();
+        s.rim.setLocalTransform(s.body.getLocalTransform());
+        s.rim.setCullHint(Spatial.CullHint.Inherit);
+        s.rimmed = true;
+    }
+
     private ColorRGBA tint = ColorRGBA.White;
-    private Wind air;
-    private Vector4f[] near = new Vector4f[0];
-    private int nearBy;
 
-    private void lit(Material m, boolean struck) {
-        if (air != null) {
-            BridgeMesh.light(m, time, struck ? new ColorRGBA(tint.r * 1.9f + 0.25f, tint.g * 1.9f + 0.25f, tint.b * 1.9f + 0.25f, 1f) : tint, clouds, mist, air, 0f, wet * 0.5f, blaze);
-        }
-        BridgeMesh.fires(m, near, nearBy);
+    private static float dyed(float c, float grey) {
+        return Smoke.linear(c + (grey - c) * 0.24f) * 1.65f + 0.010f;
     }
 
-    private final Sculptor sculptor = new Sculptor();
-
-    /** What a painter draws, made solid. */
-    private Mesh painted(int kind, int anim, int f) {
-        return painted(kind, anim, f, level);
-    }
-
-    private Mesh painted(int kind, int anim, int f, int level) {
-        Long key = key(kind, anim, f, level);
-        Mesh m = meshes.get(key);
-        if (m != null) {
-            return m;
-        }
-        if (level == NEAR && ++made > AT_ONCE) {
-            for (int back = 1; back <= 3 && f - back >= 0; back++) {
-                m = meshes.get(key(kind, anim, f - back, level));
-                if (m != null) {
-                    return m;
-                }
-            }
-            return painted(kind, anim, f, MID);
-        }
-        return kept(key, sculpted(sculptor, kind, anim, f, level));
-    }
-
-    static Clay sculpted(Sculptor r, int kind, int anim, int f, int level) {
-        r.begin(level);
-        if (kind == LORD) {
-            Figure.draw(r, Figure.Body.CAPTAIN, Figure.Item.SWORD, Figure.Anim.values()[anim], f, 0, Figure.Item.SWORD.ordinal() + Figure.Body.CAPTAIN.ordinal() * 3);
-        } else if (kind >= RIDER) {
-            Animals.rider(r, Animals.Ride.values()[anim], f, 0, kind - RIDER);
-        } else if (kind >= HORSE) {
-            Animals.horse(r, Anim.values()[anim], f, 0, kind - HORSE);
-        } else {
-            Animals.mule(r, Anim.values()[anim], f, 0, kind == DRAUGHT);
-        }
-        return r.done();
-    }
-
-    /** @param wide how broad its shadow is for its size; 0 for none */
-    private void show(Mesh m, Material stuff, float x, float y, float z, float turned, int facing, float size, float gone, float roll, float wide) {
-        Geometry g, s;
+    /** @param slopes whether it lies or stands with the slope, fore and aft; a man stands upright on it */
+    private void place(Mesh m, float x, float y, float z, float turned, float size, float roll, boolean slopes, ColorRGBA dye, float a) {
+        Slot s;
         if (used == pool.size()) {
-            g = BridgeMesh.unpicked("beast", hide);
-            s = BridgeMesh.unpicked("beast-shade", dark);
-            s.setQueueBucket(RenderQueue.Bucket.Transparent);
-            s.setMesh(shade);
-            pool.add(g);
-            shades.add(s);
-            node.attachChild(g);
-            node.attachChild(s);
+            s = new Slot();
+            s.body = BridgeMesh.unpicked("beast", hide);
+            s.body.addMatParamOverride(s.livery);
+            s.body.addMatParamOverride(s.there);
+            s.body.addMatParamOverride(s.struck);
+            pool.add(s);
+            node.attachChild(s.body);
         } else {
-            g = pool.get(used);
-            s = shades.get(used);
+            s = pool.get(used);
         }
         used++;
-        if (g.getMaterial() != stuff) {
-            g.setMaterial(stuff);
-        }
+        Geometry g = s.body;
         if (g.getMesh() != m) {
             g.setMesh(m);
             g.updateModelBound();
         }
-        double a = (turned < 0f ? facing & 7 : turned) * Math.PI / 4;
-        float fx = (float) (0.70710678 * (Math.cos(a) + Math.sin(a))), fz = (float) (0.70710678 * (Math.cos(a) - Math.sin(a)));
-        // It stands with the slope, fore and aft.
-        float d = 0.5f * size, rise = roll != 0f || wide < 0.9f ? 0f : (map.elevationAt(x + fx * d, z + fz * d) - map.elevationAt(x - fx * d, z - fz * d)) / (2f * d);
-        g.setLocalRotation(new Quaternion().fromAngleAxis((float) Math.atan2(fx, fz), Vector3f.UNIT_Y).mult(new Quaternion().fromAngleAxis(-(float) Math.atan(rise) * 0.85f, Vector3f.UNIT_X)));
+        if (s.rimmed) {
+            s.rim.setCullHint(Spatial.CullHint.Always);
+            s.rim.setMesh(NOTHING);
+            s.rimmed = false;
+        }
+        s.livery.setEnabled(dye != null);
+        if (dye != null) {
+            float grey = (dye.r + dye.g + dye.b) / 3f;
+            s.dye.set(dyed(dye.r, grey), dyed(dye.g, grey), dyed(dye.b, grey));
+        }
+        s.there.setEnabled(a < 1f);
+        if (a < 1f) {
+            s.there.setValue(a);
+        }
+        s.struck.setEnabled(a > 1f);
+        if (a > 1f) {
+            float k = Math.min(1f, a - 1f);
+            s.struck.setValue(new ColorRGBA(tint.r * (1f + 1.1f * k) + 0.3f * k, tint.g * (1f + 1.1f * k) + 0.3f * k, tint.b * (1f + 1.1f * k) + 0.3f * k, 1f));
+        }
+        double w = turned * Math.PI / 4;
+        float fx = (float) (0.70710678 * (Math.cos(w) + Math.sin(w))), fz = (float) (0.70710678 * (Math.cos(w) - Math.sin(w)));
+        Quaternion way = new Quaternion().fromAngleAxis((float) Math.atan2(fx, fz), Vector3f.UNIT_Y);
+        if (slopes) {
+            float d = 0.5f * size, rise = (map.elevationAt(x + fx * d, z + fz * d) - map.elevationAt(x - fx * d, z - fz * d)) / (2f * d);
+            way.multLocal(new Quaternion().fromAngleAxis(-(float) Math.atan(rise) * 0.85f, Vector3f.UNIT_X));
+        }
         if (roll != 0f) {
             // Over with the boat, about the line of sight.
-            g.setLocalRotation(new Quaternion().fromAngleAxis(roll, new Vector3f(0.7071f, 0f, 0.7071f)).mult(g.getLocalRotation()));
+            way = new Quaternion().fromAngleAxis(roll, new Vector3f(0.7071f, 0f, 0.7071f)).mult(way);
         }
-        g.setLocalTranslation(x, y - gone * 0.7f * size, z);
+        g.setLocalRotation(way);
+        g.setLocalTranslation(x, y, z);
         g.setLocalScale(size);
         g.setCullHint(Spatial.CullHint.Inherit);
-        float ex = (map.elevationAt(x + 0.5f, z) - map.elevationAt(x - 0.5f, z)), ez = (map.elevationAt(x, z + 0.5f) - map.elevationAt(x, z - 0.5f));
-        s.setLocalRotation(new Quaternion().fromAngles((float) Math.atan(-ez), 0f, (float) Math.atan(ex)));
-        s.setLocalTranslation(x, y, z);
-        s.setLocalScale(size * wide);
-        s.setCullHint(gone > 0.3f || wide <= 0f ? Spatial.CullHint.Always : Spatial.CullHint.Inherit);
     }
 
     void end() {
         for (int i = used; i < last; i++) {
-            pool.get(i).setCullHint(Spatial.CullHint.Always);
-            shades.get(i).setCullHint(Spatial.CullHint.Always);
+            Slot s = pool.get(i);
+            s.body.setCullHint(Spatial.CullHint.Always);
+            // What it showed may be thrown out now.
+            s.body.setMesh(NOTHING);
+            if (s.rimmed) {
+                s.rim.setCullHint(Spatial.CullHint.Always);
+                s.rim.setMesh(NOTHING);
+                s.rimmed = false;
+            }
         }
         last = used;
+        layShades();
     }
+
+    // ------------------------------------------------------------- the shadows
+
+    /** Corners round the edge of one, and the one in its middle. */
+    private static final int EDGE = 10, EACH = EDGE + 1;
+    private static final float[] COS = new float[EDGE], SIN = new float[EDGE];
+    /** The way shadows fall. */
+    private static final float SX, SZ;
+
+    static {
+        for (int i = 0; i < EDGE; i++) {
+            COS[i] = (float) Math.cos(i * 2 * Math.PI / EDGE);
+            SIN[i] = (float) Math.sin(i * 2 * Math.PI / EDGE);
+        }
+        double len = Math.hypot(View.SUN.x, View.SUN.z);
+        SX = (float) (-View.SUN.x / len);
+        SZ = (float) (-View.SUN.z / len);
+    }
+
+    private final Geometry shades;
+    private final Material dark;
+    private float[] spots = new float[64 * 7];
+    private int shaded, room;
+    private FloatBuffer places;
+
+    /** What lies under one: {@code out} the way the sun throws it, so long and so wide. */
+    private void shade(float x, float y, float z, float out, float len, float wide, float much) {
+        if ((shaded + 1) * 7 > spots.length) {
+            spots = java.util.Arrays.copyOf(spots, spots.length * 2);
+        }
+        int o = shaded++ * 7;
+        spots[o] = x + SX * out;
+        spots[o + 1] = y;
+        spots[o + 2] = z + SZ * out;
+        spots[o + 3] = len;
+        spots[o + 4] = wide * (0.35f + 0.65f * much);
+        spots[o + 5] = x;
+        spots[o + 6] = z;
+    }
+
+    private void layShades() {
+        if (shaded == 0) {
+            shades.setCullHint(Spatial.CullHint.Always);
+            return;
+        }
+        if (shaded > room) {
+            room = Math.max(64, shaded * 3 / 2);
+            int n = room * EACH;
+            FloatBuffer ways = BufferUtils.createFloatBuffer(n * 3), what = BufferUtils.createFloatBuffer(n * 4), hue = BufferUtils.createFloatBuffer(n * 4);
+            IntBuffer idx = BufferUtils.createIntBuffer(room * EDGE * 3);
+            for (int i = 0; i < room; i++) {
+                for (int k = 0; k < EACH; k++) {
+                    ways.put(0f).put(1f).put(0f);
+                    what.put(0f).put(k == 0 ? -0.33f : 1f).put(Carpentry.SHADOW).put(0f);
+                    hue.put(0f).put(0f).put(0f).put(0.50f);
+                }
+                for (int k = 0; k < EDGE; k++) {
+                    idx.put(i * EACH).put(i * EACH + 1 + k).put(i * EACH + 1 + (k + 1) % EDGE);
+                }
+            }
+            places = BufferUtils.createFloatBuffer(n * 3);
+            Mesh m = new Mesh();
+            VertexBuffer at = new VertexBuffer(VertexBuffer.Type.Position);
+            at.setupData(VertexBuffer.Usage.Stream, 3, VertexBuffer.Format.Float, places);
+            m.setBuffer(at);
+            m.setBuffer(VertexBuffer.Type.Normal, 3, (FloatBuffer) ways.flip());
+            m.setBuffer(VertexBuffer.Type.TexCoord, 4, (FloatBuffer) what.flip());
+            m.setBuffer(VertexBuffer.Type.Color, 4, (FloatBuffer) hue.flip());
+            m.setBuffer(VertexBuffer.Type.Index, 3, (IntBuffer) idx.flip());
+            m.updateCounts();
+            shades.setMesh(m);
+        }
+        places.clear();
+        for (int i = 0; i < shaded; i++) {
+            int o = i * 7;
+            float cx = spots[o], y = spots[o + 1] + 0.07f, cz = spots[o + 2], len = spots[o + 3], wide = spots[o + 4], x = spots[o + 5], z = spots[o + 6];
+            // As steep as the ground is there.
+            float ex = (map.elevationAt(x + 0.5f, z) - map.elevationAt(x - 0.5f, z)), ez = (map.elevationAt(x, z + 0.5f) - map.elevationAt(x, z - 0.5f));
+            places.put(cx).put(y + ex * (cx - x) + ez * (cz - z)).put(cz);
+            for (int k = 0; k < EDGE; k++) {
+                float px = cx + SX * COS[k] * len - SZ * SIN[k] * wide, pz = cz + SZ * COS[k] * len + SX * SIN[k] * wide;
+                places.put(px).put(y + ex * (px - x) + ez * (pz - z)).put(pz);
+            }
+        }
+        for (int i = shaded * EACH * 3; i < room * EACH * 3; i++) {
+            places.put(0f);
+        }
+        places.flip();
+        shades.getMesh().getBuffer(VertexBuffer.Type.Position).updateData(places);
+        // It is all over the place: not worth asking whether it is in view.
+        shades.setCullHint(Spatial.CullHint.Never);
+    }
+
+    // --------------------------------------------------- moments of a movement
 
     /** Pictures to a movement: for the gaits more than the painted ones had. */
-    private static int frames(Anim anim, int level) {
-        int n = anim == Anim.WALK || anim == Anim.RUN ? 32 : anim.frames;
-        return level > MID ? n / 2 : n;
+    private static int frames(int kind, Anim anim) {
+        return kind < MULE && (anim == Anim.WALK || anim == Anim.RUN) ? 32 : anim.frames;
     }
 
-    private Mesh mesh(int kind, Anim anim, float ticks, int level) {
-        // The painters count in whole pictures.
-        int n = kind >= MULE ? anim.frames : frames(anim, level), f;
+    private Mesh beast(int kind, Anim anim, float ticks) {
+        int n = frames(kind, anim), f;
         if (anim == Anim.DEATH || anim == Anim.DOWN) {
             f = Math.max(0, Math.min(n - 1, (int) (ticks * n / anim.cycle)));
         } else if (anim == Anim.GRAZE || anim == Anim.HABIT) {
@@ -306,68 +392,74 @@ public final class Beasts {
         } else {
             f = Math.floorMod((int) Math.floor(ticks * n / anim.cycle), n);
         }
-        if (kind >= MULE) {
-            return painted(kind, anim.ordinal(), f, level);
-        }
-        Long key = key(kind, anim.ordinal(), f, level);
-        Mesh m = meshes.get(key);
-        if (m != null) {
-            return m;
-        }
-        if (level == NEAR && ++made > AT_ONCE) {
-            // The moment just before it will do for now, or a plainer one.
-            for (int back = 1; back <= 3 && f - back >= 0; back++) {
-                m = meshes.get(key(kind, anim.ordinal(), f - back, level));
-                if (m != null) {
-                    return m;
-                }
-            }
-            return mesh(kind, anim, ticks, MID);
-        }
-        return kept(key, make(kind, anim, f * (double) anim.frames / n, level));
+        return moment(kind, anim.ordinal(), f, n);
     }
 
     private static long key(int kind, int anim, int f, int level) {
         return ((kind * 128L + anim) * 64 + f) * 4 + level;
     }
 
-    private Mesh kept(Long key, Clay made) {
-        Mesh m = made.mesh();
-        meshes.put(key, m);
-        corners += m.getVertexCount();
-        for (Iterator<Mesh> old = meshes.values().iterator(); corners > KEPT; ) {
-            corners -= old.next().getVertexCount();
-            old.remove();
+    /** One moment out of {@code n}, or the nearest thing there is to it while it is being made. */
+    private Mesh moment(int kind, int anim, int f, int n) {
+        int level = this.level == TINY && kind < MULE ? FAR : this.level;
+        long key = key(kind, anim, f, level);
+        Mesh m = book.get(key);
+        if (m != null) {
+            return m;
         }
-        return m;
-    }
-
-    /** What lies under one, a little to the side the sun does not come from. */
-    private static Mesh shadow() {
-        Carpentry c = new Carpentry();
-        float ox = (float) (-View0.x() * 0.28), oz = (float) (-View0.z() * 0.28);
-        int round = 12;
-        for (int j = 0; j < 2; j++) {
-            for (int e = 0; e < round; e++) {
-                for (int[] t : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) {
-                    double a = (e + t[1]) * Math.PI * 2 / round;
-                    float u = (j + t[0]) / 2f;
-                    c.corner(ox + (float) Math.cos(a) * 0.62f * u, 0.07f, oz + (float) Math.sin(a) * 0.62f * u, 0f, 1f, 0f, 0f, (u - 0.25f) / 0.75f, Carpentry.SHADOW, 0f, new float[3], 0.55f);
-                }
+        if (level >= FAR) {
+            return book.now(key, hands -> make(hands, kind, anim, f, n, level));
+        }
+        book.want(key, hands -> make(hands, kind, anim, f, n, level));
+        for (int off = 1; off <= 4; off++) {
+            m = f - off >= 0 ? book.get(key(kind, anim, f - off, level)) : null;
+            if (m == null && f + off < n) {
+                m = book.get(key(kind, anim, f + off, level));
+            }
+            if (m != null) {
+                return m;
             }
         }
-        return c.mesh();
+        for (int plain = level + 1; plain <= FAR; plain++) {
+            m = book.get(key(kind, anim, f, plain));
+            if (m != null) {
+                return m;
+            }
+        }
+        int plain = level == NEAR && ++made <= AT_ONCE ? MID : FAR;
+        return book.now(key(kind, anim, f, plain), hands -> make(hands, kind, anim, f, n, plain));
     }
 
-    /** The sun's way over its height. */
-    private static final class View0 {
-        static double x() {
-            return View.SUN.x / View.SUN.y;
+    private static Clay make(Sculptor hands, int kind, int anim, int f, int n, int level) {
+        if (kind >= MULE) {
+            return sculpted(hands, kind, anim, f, level);
         }
+        if (anim == ROAR) {
+            Clay c = new Clay();
+            double t = f / (ROAR_FRAMES - 1.0);
+            deer(c, Gait.roar(t), STAG, Gait.roaring(t), level);
+            return c;
+        }
+        Anim a = Anim.values()[anim];
+        return make(kind, a, f * (double) a.frames / n, level);
+    }
 
-        static double z() {
-            return View.SUN.z / View.SUN.y;
+    /** What a painter draws, made solid. */
+    static Clay sculpted(Sculptor r, int kind, int anim, int f, int level) {
+        r.begin(level);
+        if (kind >= PEOPLE) {
+            Figure.Body body = Figure.Body.values()[(kind - PEOPLE) / 16];
+            Figure.Item item = Figure.Item.values()[(kind - PEOPLE) % 16];
+            // His hair goes with who he is and what he does, not with the way he faces.
+            Figure.draw(r, body, item, Figure.Anim.values()[anim], f, 0, item.ordinal() + body.ordinal() * 3);
+        } else if (kind >= RIDER) {
+            Animals.rider(r, Animals.Ride.values()[anim], f, 0, kind - RIDER);
+        } else if (kind >= HORSE) {
+            Animals.horse(r, Anim.values()[anim], f, 0, kind - HORSE);
+        } else {
+            Animals.mule(r, Anim.values()[anim], f, 0, kind == DRAUGHT);
         }
+        return r.done();
     }
 
     // -------------------------------------------------------------- the making
@@ -444,7 +536,7 @@ public final class Beasts {
         return WOOL.computeIfAbsent(key, k -> reckoned(ux, uy, uz));
     }
 
-    private static final Map<Long, Double> WOOL = new HashMap<>();
+    private static final Map<Long, Double> WOOL = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static double reckoned(double ux, double uy, double uz) {
         double best = 9;

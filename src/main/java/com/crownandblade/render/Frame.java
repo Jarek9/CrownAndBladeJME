@@ -10,9 +10,31 @@ package com.crownandblade.render;
  */
 public final class Frame {
 
-    /** The sheet it is from and its place there; see Sprites. Null until it is registered. */
-    String sheet;
-    int index;
+    /**
+     * For people: who he is, what he holds and what he is at, the moment of
+     * it, and the way he is turned, in sixteenths as {@link com.crownandblade.render.bake.View#facing}
+     * takes them. Nobody paints these; they stand in the world as solids, see
+     * Beasts. Null for a picture.
+     */
+    com.crownandblade.render.bake.Figure.Body body;
+    com.crownandblade.render.bake.Figure.Item item;
+    com.crownandblade.render.bake.Figure.Anim anim;
+    int moment, turned;
+
+    static Frame person(com.crownandblade.render.bake.Figure.Body body, com.crownandblade.render.bake.Figure.Item item,
+                        com.crownandblade.render.bake.Figure.Anim anim, int moment, int turned) {
+        float k = (float) body.scale;
+        boolean low = anim == com.crownandblade.render.bake.Figure.Anim.SIT || anim == com.crownandblade.render.bake.Figure.Anim.SQUAT
+                || anim == com.crownandblade.render.bake.Figure.Anim.SLEEP || anim == com.crownandblade.render.bake.Figure.Anim.LOUNGE;
+        float wide = (anim.falls() ? 0.75f : 0.36f) * k, high = (anim.falls() || low ? 0.95f : 1.48f) * k;
+        Frame f = new Frame(-1, 0f, 0f, 0f, 0f, -wide, wide, -0.12f, high, -wide, wide, -0.12f, high, 0f, -1, null);
+        f.body = body;
+        f.item = item;
+        f.anim = anim;
+        f.moment = moment;
+        f.turned = turned;
+        return f;
+    }
 
     public final int page;
     public final float u0, v0, u1, v1;

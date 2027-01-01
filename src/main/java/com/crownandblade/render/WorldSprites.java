@@ -474,7 +474,7 @@ public final class WorldSprites {
     private final float[] drawnSpot = new float[2];
 
     /** A lord in the saddle: his blows as on foot, his legs the horse's. */
-    private void riding(Unit u, com.crownandblade.world.Mounts.Mount m, float x, float y, float z, boolean struck) {
+    private void riding(Unit u, com.crownandblade.world.Mounts.Mount m, float x, float y, float z, float struck) {
         if (m.climb < 1f) {
             ride(Animals.Ride.MOUNT, m.climb * (Animals.Ride.MOUNT.cycle - 0.01f), u, m, x, y, z, m.turned, m.facing, struck);
             return;
@@ -504,8 +504,8 @@ public final class WorldSprites {
         ride(how, at, u, m, x, y, z, u.turned, u.facing, struck);
     }
 
-    private void ride(Animals.Ride how, float at, Unit u, com.crownandblade.world.Mounts.Mount m, float x, float y, float z, float turned, int facing, boolean struck) {
-        solid.rider(m.coat, how, at, x, y, z, turned, facing, FIGURE_SCALE, u.faction(), struck);
+    private void ride(Animals.Ride how, float at, Unit u, com.crownandblade.world.Mounts.Mount m, float x, float y, float z, float turned, int facing, float struck) {
+        solid.rider(m.coat, how, at, x, y, z, turned, facing, FIGURE_SCALE, u.faction().colour(), struck);
     }
 
     private com.crownandblade.world.Carts carts;
@@ -542,8 +542,8 @@ public final class WorldSprites {
                     wagons.show(c, c.load, c.x, c.z, c.muleX - c.x, c.muleZ - c.z, c.rolled, false);
                 }
             }
-            if (c.seen > 0.35f) {
-                solid.horse(Beasts.DRAUGHT, animOf(c.posture), c.posture.at, c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, c.muleTurned, c.muleFacing, MULE_SCALE, null, 0f, 0f);
+            if (c.seen > 0f) {
+                solid.horse(Beasts.DRAUGHT, animOf(c.posture), c.posture.at, c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, c.muleTurned, c.muleFacing, MULE_SCALE, null, 0f, c.seen);
             }
         }
     }
@@ -574,8 +574,8 @@ public final class WorldSprites {
                 continue;
             }
             m.turned = m.course.turn(m.turned, m.facing, m.x, m.z, m.moving, frameTime);
-            if (m.fade > 0.5f) {
-                solid.horse(Beasts.HORSE + m.coat, animOf(m.posture), m.posture.at, m.x, map.elevationAt(m.x, m.z), m.z, m.turned, m.facing, FIGURE_SCALE, m.faction, 0f, 0f);
+            if (m.fade > 0f) {
+                solid.horse(Beasts.HORSE + m.coat, animOf(m.posture), m.posture.at, m.x, map.elevationAt(m.x, m.z), m.z, m.turned, m.facing, FIGURE_SCALE, m.faction.colour(), 0f, m.fade);
             }
         }
     }
@@ -908,6 +908,7 @@ public final class WorldSprites {
 
     public void setBeasts(Beasts all) {
         solid = all;
+        batch.people(all);
     }
 
     /** One in a dozen is brown; of the rest one in five is a ram. */
@@ -957,9 +958,7 @@ public final class WorldSprites {
             shaken(d.posture, d.x, d.z);
             d.posture.pace = 2f;
             d.drawn = d.walk;
-            if (d.seen > 0.5f) {
-                solid.show(Beasts.DOG + d.coat, animOf(d.posture), d.posture.at, d.x, d.z, d.turned, d.facing, DOG_SCALE, 0f);
-            }
+            solid.show(Beasts.DOG + d.coat, animOf(d.posture), d.posture.at, d.x, d.z, d.turned, d.facing, DOG_SCALE, 0f, d.seen);
         }
     }
 
@@ -1292,7 +1291,7 @@ public final class WorldSprites {
                     (p.muleWalk - p.muleDrawn) * Animals.ticks(Animals.Beast.MULE, false, MULE_SCALE),
                     false, p.muleStill > 0.5f ? MULE_FEEDS : 0f);
             p.muleDrawn = p.muleWalk;
-            solid.horse(Beasts.MULE, animOf(p.mulePosture), p.mulePosture.at, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, p.muleTurned, p.muleFacing, MULE_SCALE, null, 0f, 0f);
+            solid.horse(Beasts.MULE, animOf(p.mulePosture), p.mulePosture.at, p.muleX, map.elevationAt(p.muleX, p.muleZ), p.muleZ, p.muleTurned, p.muleFacing, MULE_SCALE, null, 0f, 1f);
             figure(p, map.elevationAt(p.x, p.z), PEDLAR_CLOTH, 1f);
         }
 
@@ -1578,7 +1577,7 @@ public final class WorldSprites {
         float to = fleet != null ? 0.75f : HORSE_AT * BOAT_SIZE;
         solid.horse(Beasts.HORSE + m.coat, Animals.Anim.IDLE, m.posture.show == Posture.Show.IDLE ? m.posture.at : 0f, c.x + (float) ahead.x * to,
                 (fleet != null ? y + 0.14f : y) - (float) ahead.dot(com.crownandblade.render.bake.View.RIGHT) * to * roll, c.z + (float) ahead.z * to,
-                c.turned, c.facing, FIGURE_SCALE, c.faction(), roll == 0f ? 1e-4f : roll, 0f);
+                c.turned, c.facing, FIGURE_SCALE, colour, roll == 0f ? 1e-4f : roll, 1f);
         aboard(rowing(c), c, fleet != null ? y + 0.10f : y + 0.02f, fleet != null ? -1.95f : LORD_AT * BOAT_SIZE, ahead, dir, colour, roll);
         if (fleet == null) {
             batch.add(sprites.barge(dir, true), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
@@ -1593,10 +1592,6 @@ public final class WorldSprites {
         float toward = (float) ahead.dot(com.crownandblade.render.bake.View.TOWARD) * off;
         // The nearer of the two is a little before the other.
         float order = 0.2f * Math.signum(toward) * Math.min(1f, Math.abs(toward) * 4f);
-        if (Beasts.lordly(f)) {
-            solid.lord(f, c.x + ox, y - across * roll, c.z + oz, c.turned, c.facing, FIGURE_SCALE, c.faction(), false, roll == 0f ? 1e-4f : roll, 0f);
-            return;
-        }
         batch.add(f, c.x + ox, y - across * roll, c.z + oz, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f,
                 fleet != null ? ABOARD : LIFT_FIGURE + order - toward, roll);
     }
@@ -1637,10 +1632,9 @@ public final class WorldSprites {
 
     /** Draws a figure, rimmed in light when it is one of the selected band. */
     private void figure(Unit u, float ground, ColorRGBA colour, float alpha, boolean rim) {
-        int before = batch.size();
         figure(u, ground, colour, alpha);
-        if (rim && batch.size() > before) {
-            batch.markLast(3f);
+        if (rim) {
+            solid.mark();
         }
     }
 
@@ -2052,18 +2046,16 @@ public final class WorldSprites {
             }
         }
         if (u instanceof Warband.Captain && ((Warband.Captain) u).mounted()) {
-            riding(u, ((Warband.Captain) u).mount, px, py, pz, a > 1.2f);
+            riding(u, ((Warband.Captain) u).mount, px, py, pz, a);
             return;
         }
         Frame f = shown != null ? shown : frameOf(u);
-        if (Beasts.lordly(f)) {
-            com.crownandblade.world.Mounts.Mount m = ((Warband.Captain) u).mount;
-            boolean off = u.alive() && m != null && (m.footX != 0f || m.footZ != 0f);
-            solid.lord(f, px, py, pz, off ? -1f : u.turned, off ? Unit.direction(-m.footX, -m.footZ) : u.facing, FIGURE_SCALE, u.faction(), a > 1.2f, 0f, 1f - Math.min(1f, alpha));
-            return;
-        }
+        // As he comes round, not in eighths; just off his horse a lord goes the way his feet do.
+        boolean off = u instanceof Warband.Captain && ((Warband.Captain) u).mount != null && (((Warband.Captain) u).mount.footX != 0f || ((Warband.Captain) u).mount.footZ != 0f);
+        batch.heading(off ? -1f : u.turned);
         batch.add(f, px, py, pz, FIGURE_SCALE,
                 colour.r, colour.g, colour.b, a, LIFT_FIGURE);
+        batch.heading(-1f);
     }
 
     /** Villages just taken, and the real time each was taken at. */
@@ -2655,8 +2647,8 @@ public final class WorldSprites {
             e.turned = e.course.turn(e.turned, e.facing, e.x, e.z, e.moving, frameTime);
             e.posture.update(seconds, e.moving, false, (e.walked - e.drawn) * Animals.ticks(Animals.Beast.SHEEP, false, size), late && !e.moving, 0.6f);
             e.drawn = e.walked;
-            if (e.seen > 0.5f) {
-                solid.show(e.lamb ? Beasts.LAMB : f.flock.indexOf(e) == 1 ? Beasts.RAM : f.flock.indexOf(e) == 4 ? Beasts.BROWN : Beasts.SHEEP, animOf(e.posture), e.posture.at, e.x, e.z, e.turned, e.facing, size, 0f);
+            if (e.seen > 0f) {
+                solid.show(e.lamb ? Beasts.LAMB : f.flock.indexOf(e) == 1 ? Beasts.RAM : f.flock.indexOf(e) == 4 ? Beasts.BROWN : Beasts.SHEEP, animOf(e.posture), e.posture.at, e.x, e.z, e.turned, e.facing, size, 0f, e.seen);
             }
         }
         f.call -= seconds;
