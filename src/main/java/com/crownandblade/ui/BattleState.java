@@ -191,7 +191,9 @@ public class BattleState extends BaseAppState {
     private float arrowCooldown;
     private Node worldNode;
     private Node ui;
-    private Geometry terrain, surround;
+    private Node terrain;
+    private com.jme3.material.Material ground;
+    private Geometry surround;
     private FaunaMesh wildlife;
     private com.crownandblade.render.TrackTexture trackTexture;
     private com.crownandblade.render.FloodTexture floodTexture;
@@ -888,18 +890,19 @@ public class BattleState extends BaseAppState {
     /** The ground: its mesh, its wear, its floods and streams. */
     private void loadTerrain(Application app) {
         terrain = TerrainMesh.build(app.getAssetManager(), map, groundPainter);
+        ground = TerrainMesh.paint(terrain);
         groundPainter = null;
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());
         trackTexture.update(0f, map.tracks(), settlements, false);
-        terrain.getMaterial().setTexture("WearMap", trackTexture.texture());
+        ground.setTexture("WearMap", trackTexture.texture());
         if (map.riverCount() > 0) {
             // Rivers can rise over their meadows: the ground shader draws the water.
             floodTexture = new com.crownandblade.render.FloodTexture();
             floodTexture.update(regionState.floods());
-            terrain.getMaterial().setTexture("FloodMap", floodTexture.texture());
+            ground.setTexture("FloodMap", floodTexture.texture());
             // And they run downhill: the ripples drift with the stream.
-            terrain.getMaterial().setTexture("FlowMap", com.crownandblade.render.FlowTexture.build(map));
+            ground.setTexture("FlowMap", com.crownandblade.render.FlowTexture.build(map));
         }
         worldNode.attachChild(terrain);
 
@@ -950,7 +953,7 @@ public class BattleState extends BaseAppState {
         wildlife = new FaunaMesh(sprites, app.getAssetManager(), worldNode);
         remnantMesh = new RemnantMesh(sprites, app.getAssetManager(), worldNode);
         battlefield = new com.crownandblade.render.Battlefield(sprites, app.getAssetManager(), worldNode, map);
-        terrain.getMaterial().setTexture("ScarMap", battlefield.texture());
+        ground.setTexture("ScarMap", battlefield.texture());
         // Marks are not saved: the ground under a ruin was burnt before now.
         for (Settlement s : settlements.all()) {
             for (Settlement.House h : s.houses) {
@@ -1317,7 +1320,7 @@ public class BattleState extends BaseAppState {
                 tint = ColorRGBA.White;
                 break;
         }
-        terrain.getMaterial().setColor("Color", tint);
+        ground.setColor("Color", tint);
         surround.getMaterial().setColor("Color", tint);
         if (sprites != null) {
             bridgeTint = new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f, 0.5f + tint.b * 0.5f, 1f);
@@ -1782,11 +1785,11 @@ public class BattleState extends BaseAppState {
         // Banners, flames and smoke move on real time; they are scenery, not
         // simulation, and should not freeze when the game is paused.
         realTime += tpf;
-        terrain.getMaterial().setFloat("Time", realTime);
-        terrain.getMaterial().setFloat("Zoom", zoom);
+        ground.setFloat("Time", realTime);
+        ground.setFloat("Zoom", zoom);
         wind.update(tpf, airWind());
-        terrain.getMaterial().setVector2("Air", wind.air());
-        terrain.getMaterial().setVector2("Gusts", wind.gusts());
+        ground.setVector2("Air", wind.air());
+        ground.setVector2("Gusts", wind.gusts());
         sprites.setAir(wind);
         if (!clock.isPaused()) {
             parting.update(tpf, settlements, regionState.bands, focus.x, focus.z, zoom);
@@ -1797,7 +1800,7 @@ public class BattleState extends BaseAppState {
         // land; under rain or snow the sky is one grey lid and they go.
         float wantClouds = weather.isFalling() ? 0.22f * (1f - Math.min(1f, weather.intensity())) : 0.22f;
         clouds += (wantClouds - clouds) * Math.min(1f, tpf * 0.3f);
-        terrain.getMaterial().setFloat("Clouds", clouds);
+        ground.setFloat("Clouds", clouds);
         // Mist lies in the low ground after rain, and on most autumn and
         // winter days; summer burns it off.
         float wantMist;
@@ -1817,13 +1820,13 @@ public class BattleState extends BaseAppState {
         }
         wantMist = Math.min(0.8f, wantMist + wetness * 0.45f);
         mist += (wantMist - mist) * Math.min(1f, tpf * 0.2f);
-        terrain.getMaterial().setFloat("Mist", mist);
+        ground.setFloat("Mist", mist);
         if (sprites != null) {
             sprites.setClouds(realTime, clouds, mist);
         }
         float snow = snowCover();
-        terrain.getMaterial().setFloat("Snow", snow);
-        terrain.getMaterial().setFloat("Frost", frost(snow));
+        ground.setFloat("Snow", snow);
+        ground.setFloat("Frost", frost(snow));
         sprites.setSnow(snow);
         worldSprites.setSeason(clock.season());
         worldSprites.setAir(wind, weather.kind() == Weather.Kind.RAIN && weather.isFalling() ? weather.intensity() : 0f,
@@ -1833,7 +1836,7 @@ public class BattleState extends BaseAppState {
         if (sprites != null) {
             sprites.setWind(windNow);
         }
-        terrain.getMaterial().setFloat("Wind", windNow);
+        ground.setFloat("Wind", windNow);
         soundCooldown = Math.max(0f, soundCooldown - tpf);
         clashCooldown = Math.max(0f, clashCooldown - tpf);
         arrowCooldown = Math.max(0f, arrowCooldown - tpf);
@@ -4183,7 +4186,7 @@ public class BattleState extends BaseAppState {
     private void afterRain(float tpf) {
         boolean falling = weather.isFalling(), raining = falling && weather.kind() == Weather.Kind.RAIN;
         puddles = Math.max(clock.season() == GameClock.Season.WINTER ? 0f : wetness, puddles - tpf / 60f);
-        terrain.getMaterial().setFloat("Puddle", puddles);
+        ground.setFloat("Puddle", puddles);
         float bySeason;
         switch (clock.season()) {
             case AUTUMN:
@@ -4229,7 +4232,7 @@ public class BattleState extends BaseAppState {
         worldSprites.setBlaze(blaze);
         worldSprites.setHour(daylight.lamps(), daylight.night(), snowCover(), wetness);
         sparks.setBlaze(blaze);
-        terrain.getMaterial().setFloat("Blaze", blaze);
+        ground.setFloat("Blaze", blaze);
         float warm = clock.season() == GameClock.Season.SUMMER ? 1f : clock.season() == GameClock.Season.SPRING ? 0.3f : 0f;
         fireflies.update(realTime, warm * Math.max(0f, daylight.night() * 1.5f - 0.5f) * (weather.isFalling() ? 0f : 1f),
                 focus.x, focus.z, zoom, blaze);
@@ -4287,6 +4290,7 @@ public class BattleState extends BaseAppState {
         wagons.fires(worldSprites.fires(), worldSprites.firesLit());
         hearths.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         hearths.fires(worldSprites.fires(), worldSprites.firesLit());
+        cottages.view(getApplication().getCamera().getHeight() / (2f * zoom));
         cottages.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
@@ -4674,8 +4678,8 @@ public class BattleState extends BaseAppState {
             wetness = Math.max(0f, wetness - days * 2f);
         }
         map.tracks().setWet(wetness);
-        terrain.getMaterial().setFloat("Wet", wetness);
-        terrain.getMaterial().setFloat("Rain", raining ? Math.min(1f, weather.intensity() + 0.3f) : 0f);
+        ground.setFloat("Wet", wetness);
+        ground.setFloat("Rain", raining ? Math.min(1f, weather.intensity() + 0.3f) : 0f);
         if (diorama != null) {
             // Warm light in summer and autumn, cold in winter; rain greys it all.
             float warmth;

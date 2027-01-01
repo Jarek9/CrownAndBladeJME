@@ -5,6 +5,7 @@ import com.crownandblade.world.BattleMap;
 import com.crownandblade.world.VillageMask;
 import com.crownandblade.world.WorldMap;
 import com.jme3.asset.AssetManager;
+import com.jme3.bounding.BoundingBox;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import com.jme3.texture.Image;
@@ -14,6 +15,7 @@ import com.jme3.texture.image.ColorSpace;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
+import com.jme3.scene.Node;
 import com.jme3.scene.VertexBuffer;
 import com.jme3.util.BufferUtils;
 import java.util.Arrays;
@@ -57,7 +59,7 @@ public final class TerrainMesh {
     }
 
     // ------------------------------------------------------- playable region
-    public static Geometry build(AssetManager assets, BattleMap map, VillageMask mask) {
+    public static Node build(AssetManager assets, BattleMap map, VillageMask mask) {
         TerrainTexture.Painter painter = painter(map, mask);
         painter.paint(painter.size());
         return build(assets, map, painter);
@@ -70,7 +72,7 @@ public final class TerrainMesh {
     }
 
     /** The ground with its texture already painted. */
-    public static Geometry build(AssetManager assets, BattleMap map, TerrainTexture.Painter painted) {
+    public static Node build(AssetManager assets, BattleMap map, TerrainTexture.Painter painted) {
         byte[] rgba = painted.result();
         int size = painted.size();
         int n = BattleMap.VERTS;
@@ -87,15 +89,6 @@ public final class TerrainMesh {
                 tex[i * 2 + 1] = y * BattleMap.CELL / span;
             }
         }
-        int cells = n - 1;
-        int[] idx = new int[cells * cells * 6];
-        int k = 0;
-        for (int y = 0; y < cells; y++) {
-            for (int x = 0; x < cells; x++) {
-                k = quad(idx, k, y * n + x, n);
-            }
-        }
-
         // The ground is painted, not vertex-coloured: four texels to a world
         // unit carry detail and light the one-unit grid never could.
         Image image = new Image(Image.Format.RGBA8, size, size,
@@ -105,12 +98,6 @@ public final class TerrainMesh {
         texture.setMagFilter(Texture.MagFilter.Bilinear);
         texture.setAnisotropicFilter(4);
         texture.setWrap(Texture.WrapMode.EdgeClamp);
-
-        Mesh mesh = new Mesh();
-        mesh.setBuffer(VertexBuffer.Type.Position, 3, BufferUtils.createFloatBuffer(pos));
-        mesh.setBuffer(VertexBuffer.Type.TexCoord, 2, BufferUtils.createFloatBuffer(tex));
-        mesh.setBuffer(VertexBuffer.Type.Index, 3, BufferUtils.createIntBuffer(idx));
-        mesh.updateBound();
 
         Material mat = new Material(assets, "MatDefs/Terrain.j3md");
         mat.setTexture("ColorMap", texture);
@@ -138,10 +125,49 @@ public final class TerrainMesh {
         mat.setFloat("Snow", 0f);
         mat.setFloat("Frost", 0f);
         mat.setFloat("Zoom", 45f);
-        Geometry geom = new Geometry("terrain", mesh);
-        geom.setMaterial(mat);
-        return geom;
+        Node ground = new Node("terrain");
+        // Laid in tiles, so that only those in view are drawn; they all share the corners.
+        VertexBuffer corners = new VertexBuffer(VertexBuffer.Type.Position), painting = new VertexBuffer(VertexBuffer.Type.TexCoord);
+        corners.setupData(VertexBuffer.Usage.Static, 3, VertexBuffer.Format.Float, BufferUtils.createFloatBuffer(pos));
+        painting.setupData(VertexBuffer.Usage.Static, 2, VertexBuffer.Format.Float, BufferUtils.createFloatBuffer(tex));
+        int cells = n - 1;
+        for (int ty = 0; ty < cells; ty += TILE) {
+            for (int tx = 0; tx < cells; tx += TILE) {
+                int wide = Math.min(TILE, cells - tx), deep = Math.min(TILE, cells - ty), k = 0;
+                int[] idx = new int[wide * deep * 6];
+                float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
+                for (int y = ty; y <= ty + deep; y++) {
+                    for (int x = tx; x <= tx + wide; x++) {
+                        float up = pos[(y * n + x) * 3 + 1];
+                        low = Math.min(low, up);
+                        high = Math.max(high, up);
+                        if (x < tx + wide && y < ty + deep) {
+                            k = quad(idx, k, y * n + x, n);
+                        }
+                    }
+                }
+                Mesh mesh = new Mesh();
+                mesh.setBuffer(corners);
+                mesh.setBuffer(painting);
+                mesh.setBuffer(VertexBuffer.Type.Index, 3, BufferUtils.createIntBuffer(idx));
+                // Its own bounds: worked out from the corners they would be the whole map's.
+                mesh.setBound(new BoundingBox(new Vector3f(tx * BattleMap.CELL, low - 1f, ty * BattleMap.CELL),
+                        new Vector3f((tx + wide) * BattleMap.CELL, high + 1f, (ty + deep) * BattleMap.CELL)));
+                Geometry geom = new Geometry("terrain", mesh);
+                geom.setMaterial(mat);
+                ground.attachChild(geom);
+            }
+        }
+        return ground;
     }
+
+    /** What all the tiles of a ground are painted with. */
+    public static Material paint(Node ground) {
+        return ((Geometry) ground.getChild(0)).getMaterial();
+    }
+
+    /** Cells along the side of a tile. */
+    private static final int TILE = 64;
 
     // ------------------------------------------------------ surrounding land
     /**

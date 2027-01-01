@@ -27,6 +27,9 @@ final class Carpentry {
         return n;
     }
 
+    /** For things seen from afar: nothing that would be thinner than a dot, and round timber with few sides. */
+    boolean plain;
+
     void corner(float x, float y, float z, float nx, float ny, float nz, float u, float v, float what, float over, float[] rgb, float worn) {
         if ((n + 1) * 4 > tex.length) {
             tex = Arrays.copyOf(tex, tex.length * 2);
@@ -101,10 +104,21 @@ final class Carpentry {
     private void beam(float x, float y, float z, float[] a, float[] b, float[] t, float own, float[] rgb, int side, int end) {
         float[][] axes = {a, b, t};
         float long1 = size(b);
+        float least = Math.min(size(a), Math.min(long1, size(t))), most = Math.max(size(a), Math.max(long1, size(t))), middle = size(a) + long1 + size(t) - least - most;
+        if (plain && (middle < 0.045f || most < 0.10f)) {
+            return;
+        }
         for (int k = 0; k < 3; k++) {
+            if (plain && least < 0.05f && size(axes[k]) > least * 1.01f) {
+                // Of a board only its broad sides.
+                continue;
+            }
             float[] n = axes[k], p = axes[(k + 1) % 3], q = axes[(k + 2) % 3];
             float l = size(n);
             for (int s = -1; s <= 1; s += 2) {
+                if (plain && n[1] / l * s < -0.3f) {
+                    continue;
+                }
                 for (int c : FAN) {
                     float e = c == 0 || c == 3 ? -1f : 1f, f = c < 2 ? -1f : 1f;
                     // Along the grain, and across it: on the edges a narrow strip, at the ends cut through.
@@ -122,6 +136,9 @@ final class Carpentry {
 
     /** A leaf growing out one way, up at first by {@code up} and hanging over by {@code droop} at its tip. */
     void leaf(float x, float y, float z, float dx, float dz, float len, float wide, float up, float droop, float own, float[] rgb) {
+        if (plain) {
+            return;
+        }
         int parts = 3;
         for (int k = 0; k < parts; k++) {
             float t0 = k / (float) parts, t1 = (k + 1f) / parts;
@@ -223,6 +240,10 @@ final class Carpentry {
      * in four.
      */
     void crag(float x, float y, float z, float fx, float fz, float wide, float high, float deep, float own, float[] rgb, boolean fine) {
+        if (plain && Math.max(wide, high) < 0.10f) {
+            return;
+        }
+        fine &= !plain;
         float[][] p = new float[12][];
         for (int i = 0; i < 12; i++) {
             p[i] = chip(ICO[i], own, fine ? 0.20f : 0.34f);
@@ -292,6 +313,9 @@ final class Carpentry {
     /** A round piece from one point to another, thicker at the one end than the other, a little crooked, both ends cut. */
     void log(float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int kind, float own, float[] rgb, float worn,
              float crooked, float water) {
+        if (plain && Math.max(r0, r1) < 0.042f) {
+            return;
+        }
         float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.max(1e-4f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
         dx /= len;
         dy /= len;
@@ -310,7 +334,7 @@ final class Carpentry {
             pz = 0f;
         }
         float qx = dy * pz - dz * py, qy = dz * px - dx * pz, qz = dx * py - dy * px;
-        int sides = Math.max(r0, r1) < 0.05f ? 5 : 8, rings = crooked > 0f ? 3 : 1;
+        int sides = plain ? Math.max(r0, r1) < 0.10f ? 3 : 5 : Math.max(r0, r1) < 0.05f ? 5 : 8, rings = crooked > 0f && !plain ? 3 : 1;
         float[][] mid = new float[rings + 1][];
         for (int k = 0; k <= rings; k++) {
             float t = k / (float) rings, s = crooked * (float) Math.sin(t * 5.1f + own * 40f), w = crooked * (float) Math.cos(t * 4.3f + own * 70f) * 0.5f;
@@ -335,7 +359,7 @@ final class Carpentry {
         for (int end = 0; end < 2; end++) {
             float[] m = mid[end * rings];
             float s = end == 0 ? -1f : 1f;
-            if (m[3] < 0.03f) {
+            if (m[3] < (plain ? 0.07f : 0.03f)) {
                 continue;
             }
             for (int e = 0; e < sides; e++) {
@@ -382,6 +406,7 @@ final class Carpentry {
      */
     void turned(float x, float y, float z, float[] r, float[] up, int round, float what, float[] rgb, float uneven) {
         float own = what - (int) what;
+        round = plain ? Math.min(round, 8) : round;
         for (int k = 0; k + 1 < r.length; k++) {
             float slope = (r[k] - r[k + 1]) / Math.max(1e-3f, up[k + 1] - up[k]), l = (float) Math.sqrt(1f + slope * slope);
             for (int e = 0; e < round; e++) {

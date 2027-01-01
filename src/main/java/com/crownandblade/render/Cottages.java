@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class Cottages {
 
-    static final int WALLS = 0, PROPS = 1, ROOF = 2, DOOR = 3, ICE = 4, RAFTERS = 5, CHARRED = 6, SHELL = 7, RUIN = 8, SCAFFOLD = 9, SHUTTERS = 10, OTHER = 11, PART = 20, SHUT = 40;
+    static final int WALLS = 0, PROPS = 1, ROOF = 2, DOOR = 3, ICE = 4, RAFTERS = 5, CHARRED = 6, SHELL = 7, RUIN = 8, SCAFFOLD = 9, SHUTTERS = 10, OTHER = 11, PART = 20, SHUT = 40, FAR = 60, FAR_RUIN = 61;
     /** Pieces a roof burns off and is laid in, and steps of a shutter. */
     static final int PIECES = 8, STEPS = 4;
 
@@ -36,7 +36,7 @@ public final class Cottages {
         final Geometry[] parts = new Geometry[12];
         Joinery plan;
         final Geometry[] pieces = new Geometry[PIECES];
-        Geometry shade;
+        Geometry shade, far;
         int step = -1;
         /** How far a barn stands open. */
         float open;
@@ -48,6 +48,8 @@ public final class Cottages {
     private final Material walls;
     private static final Joinery[] PLANS = new Joinery[32];
     private float clock, passed;
+    /** Seen from so far that the fine work would be lost. */
+    private boolean afar;
     private final Map<Integer, Mesh> meshes = new HashMap<>();
     private final Map<Settlement.House, Home> all = new IdentityHashMap<>();
 
@@ -56,6 +58,20 @@ public final class Cottages {
         this.map = map;
         walls = BridgeMesh.timber(assets, false);
         walls.setBoolean("Turning", true);
+    }
+
+    /** @param dots how many dots of the screen a unit takes */
+    public void view(float dots) {
+        // Not to and fro at the very edge of it.
+        afar = dots < (afar ? NEAR * 1.1f : NEAR);
+    }
+
+    /** Dots to a unit below which a board is two dots wide. */
+    private static final float NEAR = 7f;
+
+    /** For tests: seen from afar. */
+    boolean afar() {
+        return afar;
     }
 
     public Node node() {
@@ -188,6 +204,19 @@ public final class Cottages {
         }
         for (Geometry g : q.pieces) {
             put(g, false);
+        }
+        put(q.far, false);
+        if (w == null && afar) {
+            if (q.far == null) {
+                q.far = part(q, v, FAR);
+            }
+            Mesh shape = mesh(plan, v, h.ruined ? FAR_RUIN : FAR);
+            if (q.far.getMesh() != shape) {
+                q.far.setMesh(shape);
+                q.far.updateModelBound();
+            }
+            put(q.far, true);
+            return;
         }
         if (w == null && h.ruined) {
             put(of(q, v, RUIN), true);
