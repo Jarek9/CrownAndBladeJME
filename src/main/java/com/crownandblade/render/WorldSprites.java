@@ -1032,6 +1032,9 @@ public final class WorldSprites {
         if (hearths != null) {
             hearths.begin(halted ? 0f : frameTime * Math.min(3f, pace));
         }
+        if (cottages != null) {
+            cottages.update();
+        }
         if (squares != null) {
             squares.update();
         }
@@ -2078,7 +2081,7 @@ public final class WorldSprites {
                     if (up <= 0.02f) {
                         continue;
                     }
-                    float roof = h.kind == Settlement.HouseKind.COTTAGE ? 2.7f : 3.5f;
+                    float roof = solid(h) ? 4.7f : h.kind == Settlement.HouseKind.COTTAGE ? 2.7f : 3.5f;
                     batch.add(sprites.banner((int) (air.flap() * 1.2f) + k * 5), h.x, map.elevationAt(h.x, h.z) + roof,
                             h.z, 0.55f * up, s.owner.colour(), 0.6f);
                 }
@@ -2105,7 +2108,17 @@ public final class WorldSprites {
             float ground = map.elevationAt(h.x, h.z);
             HouseWorks.Work work = works.of(h);
             boolean busy = HouseWorks.busy(h, work);
-            if (busy) {
+            if (solid(h)) {
+                Household.Home home = busy || h.ruined ? null : household.home(s, h);
+                float ice = h.burning > 0f ? 0f : Math.max(0f, Math.min(1f, (snowLies - 0.30f) * 3f)), shut = home == null ? 0f : home.shut;
+                cottages.show(s, h, busy ? work : null, home == null ? 0f : home.ajar, shut, ice);
+                if (busy && work.built < 1f) {
+                    builders(s, h, work, map);
+                } else if (!busy && !h.ruined) {
+                    doorLight(h, home, ground, realTime);
+                    windows(s, h, ground, shut);
+                }
+            } else if (busy) {
                 between(s, h, work, ground, map);
             } else {
                 batch.add(houseFrame(s, h), h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE);
@@ -2126,6 +2139,10 @@ public final class WorldSprites {
                 // summer noon, a thick column over every roof in winter,
                 // laid flat in a gale.
                 chimney(s, h, vent);
+                if (solid(h)) {
+                    float[] from = Cottages.vent(s.style == null ? 0 : s.style.ordinal(), h.variant & 3);
+                    place(s, h, new double[]{from[0], from[1], from[2]}, vent);
+                }
                 smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], 1f,
                         (h.variant * 0.37f + s.id * 0.13f + h.x * 0.01f) % 1f,
                         hearth > 0.75f ? 6 : 5, 0.55f + 0.30f * hearth,
@@ -2845,6 +2862,17 @@ public final class WorldSprites {
         watermills = all;
     }
 
+    private Cottages cottages;
+    private final java.util.Map<Integer, List<float[]>> cottagePanes = new java.util.HashMap<>();
+
+    public void setCottages(Cottages all) {
+        cottages = all;
+    }
+
+    private boolean solid(Settlement.House h) {
+        return cottages != null && Cottages.shows(h);
+    }
+
     private Hearths hearths;
 
     public void setHearths(Hearths all) {
@@ -3260,18 +3288,23 @@ public final class WorldSprites {
         if (f != null) {
             batch.add(f, h.x, ground, h.z, 1f, Sprites.SCENERY, LIFT_HOUSE + 0.03f);
         }
-        if (glow != null && lamps > 0.1f && home.ajar > 0f && home.sill != null) {
+        doorLight(h, home, ground, realTime);
+        return home.shut;
+    }
+
+    private void doorLight(Settlement.House h, Household.Home home, float ground, float realTime) {
+        if (home != null && glow != null && lamps > 0.1f && home.ajar > 0f && home.sill != null) {
             // Firelight falls out over the step.
             glow.pool(home.sill[0] + home.sill[2] * 0.7f, ground, home.sill[1] + home.sill[3] * 0.7f, 1.7f, 0.20f * home.ajar * lamps, realTime,
                     (h.x * 0.13f) % 1f);
         }
-        return home.shut;
     }
 
     private float[] sill(Settlement of, Settlement.House h) {
         boolean hall = h.kind == Settlement.HouseKind.HALL && h.trade != null;
-        return h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
+        float[] at = h.kind == Settlement.HouseKind.BARN ? null : sprites.sill(hall ? null : KINDS[h.kind.ordinal()],
                 hall || of.style == null ? 0 : of.style.ordinal(), hall ? h.trade.ordinal() : h.variant, Unit.direction(of.x - h.x, of.z - h.z));
+        return at == null || !solid(h) ? at : new float[]{at[0] * Cottages.BROAD, at[1] * Cottages.BROAD, at[2], at[3]};
     }
 
     /** Whether the boulders are laid out as solid rock elsewhere. */
@@ -3385,8 +3418,11 @@ public final class WorldSprites {
             return;
         }
         int o = Unit.direction(s.x - h.x, s.z - h.z);
-        float[][] panes = h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.panes(h.trade.ordinal(), o)
-                : sprites.panes(KINDS[h.kind.ordinal()], s.style == null ? 0 : s.style.ordinal(), h.variant, o);
+        final int style = s.style == null ? 0 : s.style.ordinal();
+        boolean whole = solid(h);
+        float[][] panes = whole ? cottagePanes.computeIfAbsent(style * 8 + (o & 7), k -> Cottages.panes(style, o)).toArray(new float[0][])
+                : h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.panes(h.trade.ordinal(), o)
+                : sprites.panes(KINDS[h.kind.ordinal()], style, h.variant, o);
         for (int i = 0; i < panes.length; i++) {
             // Each its own hour to be lit and put out.
             float turn = Math.abs((float) Math.sin(h.x * 12.99f + h.z * 78.23f + i * 3.7f) * 437.58f) % 1f;
@@ -3394,7 +3430,7 @@ public final class WorldSprites {
             // Through closed shutters only a chink of it is seen.
             lit *= 1f - 0.7f * shut;
             if (lit > 0f) {
-                glow.window(panes[i], h.x, ground, h.z, LIFT_HOUSE + 0.05f, lit, snowLies, wetness);
+                glow.window(panes[i], h.x, ground, h.z, whole ? panes[i][12] + 0.06f : LIFT_HOUSE + 0.05f, lit, snowLies, wetness);
             }
         }
     }
@@ -3496,7 +3532,7 @@ public final class WorldSprites {
             float ox = (float) Math.cos(seed + k * 1.9) * 1.2f;
             float oz = (float) Math.sin(seed + k * 1.9) * 1.0f;
             float leap = 0.85f + 0.25f * (float) Math.sin(realTime * (6.5f + k * 1.3f) + k * 2.1f);
-            float y = ground + 1.3f + (k % 2) * 0.9f + (k == 2 || k == 3 ? 0.4f : 0f);
+            float y = ground + (solid(h) ? 2.3f : 1.3f) + (k % 2) * 0.9f + (k == 2 || k == 3 ? 0.4f : 0f);
             float size = (1.05f + 0.3f * (k % 3)) * leap;
             if (flames != null) {
                 // The shader does the leaping; the size here only sets the

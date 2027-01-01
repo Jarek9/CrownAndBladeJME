@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update217** (2027-01-01)
+Ostatnia aktualizacja: **update218** (2027-01-01)
 
 ---
 
@@ -455,6 +455,16 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Chaty z bliska (update218)**
+
+- Chaty (`HouseKind.COTTAGE`) są geometrią 3D rysowaną shaderem Timber (`render/Cottages.java`), we wszystkich czterech stylach: szachulec i polepa pod strzechą (4 układy belek), kamień pod łupkiem, plecionka na palach pod trzciną, bale pod darnią.
+- Skala bliższa ludzkiej, ale nie pełna: drzwi mają ok. 1,9 jednostki wysokości (1,6 w chacie na palach), a człowiek 2,95. Okap ok. 2,4, kalenica 4,0-5,0. Obrys rośnie o 18%, a wysokość o 45%.
+- Drzwi obracają się na zawiasie, okiennice zamykają się w 4 krokach, sople rosną z zimnem, śnieg leży na dachu, progu, ławie i beczkach.
+- Pożar zdejmuje dach w 8 częściach i odsłania zwęglone krokwie, potem opadają osmalone ściany. Odbudowa: usuwanie zgliszcz, ściany, nowe krokwie, dach po kawałku. Komin zostaje w ruinie.
+- Nowy rodzaj powierzchni w `Timber.frag`: polepa (kind 16) z rysami, ubytkami i sadzą.
+- Siatki są wspólne dla stylu i wariantu; najcięższa chata ma ok. 57 tys. wierzchołków.
+- Chaty długie, stodoły i warsztaty są nadal sprite'ami.
 
 **Ogniska i biesiada z bliska (update217)**
 
@@ -1434,7 +1444,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update214 | Palisada, brama przy drodze, podnoszone drabiny, taran i przewracające się pale w 3D i w ludzkiej skali. |
 | update215 | Młyn wodny z kołem w korycie, łodzie rybackie i żołnierskie, szeroka łódź lorda i przystań w 3D i w ludzkiej skali. |
 | update216 | Namioty, szałasy banitów, kozły z bronią i wozy z ładunkiem w 3D i w ludzkiej skali, płynne rozbijanie obozu. |
-| **update217** | Ognisko z kociołkiem, stos dożynkowy, stoły, wieniec i girlanda w 3D i w ludzkiej skali, biesiada omija szopy i płoty. |
+| update217 | Ognisko z kociołkiem, stos dożynkowy, stoły, wieniec i girlanda w 3D i w ludzkiej skali, biesiada omija szopy i płoty. |
+| **update218** | Chaty wieśniaków w 3D, wyższe o 45%, cztery style, ruchome drzwi i okiennice, pożar i odbudowa po kawałku. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1546,7 +1557,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Chaty z bliska**: chaty wieśniaków w 3D zamiast sprite'ów, ze strzechą, oknami i drzwiami w ludzkiej skali.
+1. **Chaty długie i stodoły z bliska**: pozostałe budynki mieszkalne i gospodarcze w 3D; warsztaty w kolejnym kroku.
 
 ---
 

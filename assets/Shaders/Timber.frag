@@ -230,6 +230,19 @@ void main() {
     } else if (kind < 4.5) {
         // Rope: strands laid slantwise.
         rgb *= 0.55 + 0.65 * abs(sin((v * 6.2832 * 2.0 + u * 95.0)));
+    } else if (kind > 15.5) {
+        // Daub: laid on by hand, hair cracks in it, splashed brown along the foot; and where a fire has been, black from a height on.
+        vec2 q = vec2(u, over);
+        float hand = cnoise(q * 2.1 + own * 40.0) * 0.55 + cnoise(q * 6.5 + own * 13.0) * 0.45;
+        rgb *= 0.84 + 0.28 * hand;
+        float crack = speck(abs(cnoise(q * 3.3 + own * 21.0) - 0.5), 0.012) * smoothstep(0.45, 0.7, cnoise(q * 1.3 + 7.0));
+        rgb *= 1.0 - 0.45 * crack * fine;
+        rgb = mix(rgb, rgb * vec3(0.62, 0.52, 0.40), 0.75 * (1.0 - smoothstep(0.35, 0.85, over + 0.35 * (hand - 0.5))));
+        // Where a piece has dropped off the rods show.
+        float gone = smoothstep(0.735, 0.765, cnoise(q * 1.7 + own * 77.0) * 0.8 + cnoise(q * 7.0) * 0.2);
+        rgb = mix(rgb, vec3(0.13, 0.085, 0.045) * (0.6 + 0.8 * abs(sin(over * 38.0 + 1.5 * sin(u * 14.0)))), gone);
+        rgb *= mix(1.0, 0.10, worn * smoothstep(0.4, 1.7, over + 0.9 * (hand - 0.5)));
+        worn = 0.0;
     } else if (kind > 14.5) {
         // A broad leaf: cut out of its strip, a pale rib down the middle and veins going off it.
         float side = abs(v), wide = pow(max(0.0, sin(3.1416 * pow(clamp(u, 0.0, 1.0), 0.72))), 0.7) * (0.93 + 0.07 * sin(u * 34.0 + own * 20.0));

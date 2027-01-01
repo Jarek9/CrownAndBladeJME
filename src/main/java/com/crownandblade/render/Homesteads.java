@@ -233,7 +233,7 @@ public final class Homesteads {
                 }
             }
             for (int k = 0; k < 2; k++) {
-                float right = (k == 0 ? 2.35f : -2.35f) * e, x = h.x + fx * 0.9f - fz * right, z = h.z + fz * 0.9f + fx * right;
+                float right = (k == 0 ? 2.50f : -2.50f) * e, x = h.x + fx * 0.9f - fz * right, z = h.z + fz * 0.9f + fx * right;
                 if (hash(h.x, h.z, 5) < 0.75f && add(p, s, all, BUTT, h, x, z, fx, fz, 0.32f, 0.32f)) {
                     break;
                 }
@@ -292,7 +292,7 @@ public final class Homesteads {
             return false;
         }
         for (Settlement.House h : s.houses) {
-            float room = h == own ? close ? 1.9f : 2.45f : h.kind == Settlement.HouseKind.HALL ? 4.4f : h.kind == Settlement.HouseKind.COTTAGE ? 2.8f : 3.6f;
+            float room = h == own ? close ? 2.15f : 2.58f : h.kind == Settlement.HouseKind.HALL ? 4.4f : h.kind == Settlement.HouseKind.COTTAGE ? 3.0f : 3.6f;
             if (Math.hypot(h.x - x, h.z - z) < room) {
                 return false;
             }
