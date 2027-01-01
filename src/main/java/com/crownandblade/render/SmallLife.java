@@ -542,9 +542,9 @@ public final class SmallLife {
                 float u = turn - n, fx, fz, fy;
                 if (spring) {
                     float[] t = s.orchard.get((int) (hash(s.id + n, k, 302) * s.orchard.size()));
-                    fx = t[0] + 0.5f + 0.5f * (hash(s.id + n, k, 303) - 0.5f);
-                    fz = t[1] + 0.5f + 0.5f * (hash(s.id + n, k, 304) - 0.5f);
-                    fy = map.elevationAt(t[0], t[1]) + 1.1f + 0.6f * hash(s.id + n, k, 305);
+                    fx = t[0] + 0.9f + 0.7f * (hash(s.id + n, k, 303) - 0.5f);
+                    fz = t[1] + 0.9f + 0.7f * (hash(s.id + n, k, 304) - 0.5f);
+                    fy = map.elevationAt(t[0], t[1]) + 2.9f + 1.0f * hash(s.id + n, k, 305);
                 } else {
                     double w = hash(s.id + n, k, 306) * Math.PI * 2;
                     float r = 2.5f + 5f * hash(s.id + n, k, 307);

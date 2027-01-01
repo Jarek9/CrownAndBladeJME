@@ -88,9 +88,9 @@ public final class Leaves {
                 while (carry >= 1f && count < MAX) {
                     carry -= 1f;
                     float[] t = s.orchard.get(rng.nextInt(s.orchard.size()));
-                    spawn(t[0] + 0.3f, t[1] + 0.3f);
+                    spawn(t[0] + 0.9f + rng.nextFloat() * 0.5f, t[1] + 0.9f + rng.nextFloat() * 0.5f);
                     int i = count - 1;
-                    y[i] = ground[i] + 0.9f + rng.nextFloat() * 1.1f;
+                    y[i] = ground[i] + 2.4f + rng.nextFloat() * 1.6f;
                     size[i] = 0.045f + rng.nextFloat() * 0.025f;
                     colour[i] = (byte) (LEAF_COLOURS + rng.nextInt(2));
                     rest[i] = 6f + rng.nextFloat() * 8f;

@@ -1059,6 +1059,9 @@ public class BattleState extends BaseAppState {
         tilth = new com.crownandblade.render.Tilth(app.getAssetManager(), map);
         worldNode.attachChild(tilth.node());
         worldSprites.setTilth(tilth);
+        com.crownandblade.render.Orchards orchards = new com.crownandblade.render.Orchards(app.getAssetManager(), map, tilth);
+        worldNode.attachChild(orchards.node());
+        worldSprites.setOrchards(orchards);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);

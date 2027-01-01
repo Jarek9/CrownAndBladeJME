@@ -74,6 +74,15 @@ public final class Tilth {
         return node;
     }
 
+    /** For the orchards: what bends in the wind, and how near all of it is seen. */
+    Material stuff() {
+        return stuff;
+    }
+
+    int level() {
+        return level;
+    }
+
     /** For tests: how often a whole field has been made anew. */
     public int made() {
         return made;
@@ -305,7 +314,7 @@ public final class Tilth {
     private static final int[] FAN = {0, 1, 2, 0, 2, 3}, TIP = {0, 1, 2};
 
     /** A narrow leaf: up from where it grows, out, and its tip hanging over. */
-    private static void blade(Carpentry c, float x, float y, float z, float a, float len, float up, float droop, float wide, int parts, float[] low, float[] high, float own) {
+    static void blade(Carpentry c, float x, float y, float z, float a, float len, float up, float droop, float wide, int parts, float[] low, float[] high, float own) {
         float dx = cos(a), dz = sin(a), bx = x, by = y, bz = z, was = wide * 0.6f;
         for (int k = 1; k <= parts; k++) {
             float t = k / (float) parts, nx = x + dx * len * t, ny = y + up * t - droop * t * t, nz = z + dz * len * t, now = k == parts ? 0f : wide * (1f - 0.35f * t);
@@ -453,7 +462,7 @@ public final class Tilth {
         }
     }
 
-    private static void flower(Carpentry c, float x, float y, float z, float size, int rgb, int eye, int level, float own) {
+    static void flower(Carpentry c, float x, float y, float z, float size, int rgb, int eye, int level, float own) {
         int petals = level == NEAR ? 5 : 3;
         for (int k = 0; k < petals; k++) {
             float a = k * 6.2832f / petals + own * 6f, b = a + 6.2832f / petals * 0.92f, m = (a + b) / 2f, out = level == NEAR ? size : size * 1.5f;

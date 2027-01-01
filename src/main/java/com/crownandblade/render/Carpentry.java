@@ -560,6 +560,13 @@ final class Carpentry {
         }
     }
 
+    /** Lets all made since bend, as much as if it stood {@code per} high for each unit over {@code foot}. */
+    void sways(int since, float foot, float per, float bends) {
+        for (int i = since; i < n; i++) {
+            tex[i * 4 + 3] = bends + Math.max(0f, pos[i * 3 + 1] - foot) * per;
+        }
+    }
+
     /** Lets nothing of it bend. */
     void still(float bends) {
         for (int i = 3; i < n * 4; i += 4) {

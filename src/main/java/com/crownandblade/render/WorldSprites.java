@@ -1384,7 +1384,17 @@ public final class WorldSprites {
         this.season = season;
     }
 
+    private Orchards orchards;
+
+    public void setOrchards(Orchards all) {
+        orchards = all;
+    }
+
     private void orchard(BattleMap map, Settlement s) {
+        if (orchards != null) {
+            orchards.show(s, season);
+            return;
+        }
         int state = season.ordinal();
         if (season == com.crownandblade.core.GameClock.Season.AUTUMN && s.fruit < 1f) {
             state = com.crownandblade.render.bake.Trees.FRUIT_STATES - 1;
