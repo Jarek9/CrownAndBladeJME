@@ -48,6 +48,9 @@ public final class Reflections implements SceneProcessor {
     private ViewPort view;
     private boolean ready;
     private float grain = 1f;
+    /** The view it was last drawn for. */
+    private float atX, atZ, atHigh = 1f;
+    private int turn;
 
     /** @param across how many dots wide the picture is */
     public Reflections(RenderManager manager, Node world, Material ground, BattleMap map, int across) {
@@ -101,7 +104,11 @@ public final class Reflections implements SceneProcessor {
      * @param wide half the width of the view, {@code high} half its height
      */
     public void update(Camera eye, float x, float y, float z, float wide, float high, boolean wanted) {
-        boolean on = wanted && high < FARTHEST && watery(x, z, wide, high);
+        show(eye, x, y, z, wide, high, wanted && high < FARTHEST && watery(x, z, wide, high));
+    }
+
+    /** The same, whether there is water in view or not. */
+    public void show(Camera eye, float x, float y, float z, float wide, float high, boolean on) {
         view.setEnabled(on);
         if (!on) {
             if (ground.getParam("MirrorMap") != null) {
@@ -109,11 +116,20 @@ public final class Reflections implements SceneProcessor {
             }
             return;
         }
+        boolean rests = ++turn % 2 == 0 && Math.abs(x - atX) + Math.abs(z - atZ) < high * 0.03f && Math.abs(high / atHigh - 1f) < 0.03f && ground.getParam("MirrorMap") != null;
+        view.setEnabled(!rests);
+        if (rests) {
+            // Every other frame, in turn with the shadows: on moving water nobody can tell.
+            return;
+        }
+        atX = x;
+        atZ = z;
+        atHigh = high;
         Vector3f way = eye.getDirection();
         below.setLocation(new Vector3f(x, y, z));
         below.lookAtDirection(new Vector3f(way.x, -way.y, way.z), Vector3f.UNIT_Y);
-        float tall = high + SPARE;
-        below.setFrustum(-1500f, 1500f, -wide, wide, tall, -tall);
+        float tall = high * 1.07f + SPARE, broad = wide * 1.07f;
+        below.setFrustum(-1500f, 1500f, -broad, broad, tall, -tall);
         below.update();
         grain = 2f * wide / across;
         from.set(below.getViewProjectionMatrix());
@@ -140,7 +156,7 @@ public final class Reflections implements SceneProcessor {
 
     /** For tests: how many things there were, and how many were drawn. */
     public int[] drawn() {
-        return view.isEnabled() ? new int[]{sieve.came, sieve.passed} : new int[2];
+        return new int[]{sieve.came, sieve.passed};
     }
 
     public void stop() {

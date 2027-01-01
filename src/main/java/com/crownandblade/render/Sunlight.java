@@ -41,6 +41,10 @@ public final class Sunlight implements SceneProcessor {
     private ViewPort view;
     private boolean ready, on;
     private float dark, grain = 1f;
+    /** Half the height of the view above which it is drawn every other frame; the view it was last drawn for. */
+    private static final float RESTING = 40f;
+    private float atX, atZ, atHigh = 1f;
+    private int turn;
     private final Vector4f how = new Vector4f();
     private final Matrix4f from = new Matrix4f();
 
@@ -84,6 +88,17 @@ public final class Sunlight implements SceneProcessor {
             }
             return;
         }
+        boolean rests = high > RESTING && ++turn % 2 == 1 && Math.abs(x - atX) + Math.abs(z - atZ) < high * 0.03f && Math.abs(high / atHigh - 1f) < 0.03f
+                && ground.getParam("ShadeMap") != null;
+        view.setEnabled(!rests);
+        if (rests) {
+            // From some way off the last one does for two frames: it knows itself where it was seen from.
+            BridgeMesh.sunlit(depth, from, how);
+            return;
+        }
+        atX = x;
+        atZ = z;
+        atHigh = high;
         // What a unit of height throws along the ground.
         float[] cast = Windmills.thrown(falls);
         // Drawn out a little: most of a shadow falls behind what throws it, where it is not seen.
@@ -93,7 +108,7 @@ public final class Sunlight implements SceneProcessor {
         Vector3f away = new Vector3f(-0.70710678f, 0f, -0.70710678f), left = away.cross(way).normalizeLocal(), up = way.cross(left).normalizeLocal();
         sun.setAxes(left, up, way);
         // All that can be seen, and what may throw a shadow into it.
-        float w = wide + 8f, d = high * 1.585f + 12f, reach = (float) Math.hypot(cast[0], cast[1]) * HIGH;
+        float w = wide * 1.07f + 8f, d = high * 1.585f * 1.07f + 12f, reach = (float) Math.hypot(cast[0], cast[1]) * HIGH;
         float l0 = Float.MAX_VALUE, l1 = -Float.MAX_VALUE, u0 = Float.MAX_VALUE, u1 = -Float.MAX_VALUE, n0 = Float.MAX_VALUE, n1 = -Float.MAX_VALUE;
         for (int i = 0; i < 8; i++) {
             float a = (i & 1) == 0 ? -w : w, b = (i & 2) == 0 ? -d : d, h = (i & 4) == 0 ? -DEEP : HIGH;

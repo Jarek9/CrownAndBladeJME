@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update233** (2027-01-01)
+Ostatnia aktualizacja: **update234** (2027-01-01)
 
 ---
 
@@ -455,6 +455,14 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Płynność (update234)**
+
+- Naprawiony błąd z update229: przezroczystość postaci była wpisywana do kodu shadera, więc każda jej nowa wartość kazała karcie kompilować shader od zera. Stąd zacięcia do ponad sekundy, takie same na każdym poziomie jakości.
+- Wszystkie odmiany shadera kompilują się na końcu ekranu wczytywania (`Primer`), a nie w trakcie gry.
+- Przy zmianie przybliżenia drzewa, pola i przedmioty przechodzą na inny poziom szczegółu stopniowo, po ok. 2 ms na klatkę (ludzie i zwierzęta do 4 ms).
+- Cienie (z większej odległości) i odbicia odświeżają się na zmianę, co drugą klatkę, gdy widok stoi.
+- Ekran tytułowy: domki i drzewa nie wystają już spod menu, zniknął pionowy szew na górach.
 
 **Jakość grafiki (update233)**
 
@@ -1583,7 +1591,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update230 | Koniec sprite'ów: cała gra jest w 3D i niczego nie generuje przy starcie. |
 | update231 | Prawdziwe cienie wszystkiego, co stoi i chodzi; usunięty stary kod malujący domy, drzewa i uprawy. |
 | update232 | Odbicia w wodzie, nocą także smugi światła od ognia. |
-| **update233** | Wybór jakości grafiki, licznik klatek (F8), lżejsze cienie i odbicia. |
+| update233 | Wybór jakości grafiki, licznik klatek (F8), lżejsze cienie i odbicia. |
+| **update234** | Koniec zacięć przy przybliżaniu; czysty obraz pod menu. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |

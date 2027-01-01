@@ -118,9 +118,12 @@ public final class BridgeMesh {
         node.attachChild(afloat);
     }
 
+    /** What a geometry starts with, until it is given something. */
+    private static final Mesh NOTHING = new Carpentry().mesh();
+
     /** A geometry the mouse goes through: nothing here is clicked on, and the interface asks every triangle of a scene otherwise. */
     static Geometry unpicked(String name, Material material) {
-        Geometry g = new Geometry(name, new Carpentry().mesh()) {
+        Geometry g = new Geometry(name, NOTHING) {
             @Override
             public int collideWith(com.jme3.collision.Collidable other, com.jme3.collision.CollisionResults results) {
                 return 0;

@@ -21,7 +21,8 @@ MaterialDef CnbTimber {
         // The colour of whoever's cloth it is, for what carries a wear of less than nought.
         Vector3 Livery
         // How much of it is there, 0..1.
-        Float Fade
+        // In x. Never a Float: the value of one goes into the source of the shader, and each new value is a new shader to compile.
+        Vector2 Fade
         // The bright line round whoever is pointed out: the same thing a little larger, behind it.
         Boolean Hull
         // What the sun sees, how the world lies to it, and how dark, how fine and how careful; see render.Sunlight.

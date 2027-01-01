@@ -47,7 +47,7 @@ public final class FrameBatch {
         /** What it was told the last time: much of it stands still. */
         final float[] told = new float[EACH];
         final Vector3f dye = new Vector3f();
-        final MatParamOverride livery = new MatParamOverride(VarType.Vector3, "Livery", dye), there = new MatParamOverride(VarType.Float, "Fade", 1f);
+        final MatParamOverride livery = new MatParamOverride(VarType.Vector3, "Livery", dye), there = new MatParamOverride(VarType.Vector2, "Fade", new com.jme3.math.Vector2f(1f, 0f));
     }
 
     public FrameBatch(Sprites sprites, AssetManager assets, Node parent, String name) {
@@ -166,7 +166,6 @@ public final class FrameBatch {
             if (s.mesh != m) {
                 s.mesh = m;
                 s.thing.setMesh(m);
-                s.thing.updateModelBound();
             }
             float a = data[o + 7], size = data[o + 3];
             if (!Arrays.equals(s.told, 0, EACH, data, o, o + EACH)) {
@@ -175,7 +174,7 @@ public final class FrameBatch {
                 s.dye.set(dyed(r, grey), dyed(g, grey), dyed(b, grey));
                 s.there.setEnabled(a < 1f);
                 if (a < 1f) {
-                    s.there.setValue(a);
+                    ((com.jme3.math.Vector2f) s.there.getValue()).x = a;
                 }
                 Quaternion way = STANDING;
                 if (data[o + 9] != 0f || data[o + 10] != 0f || data[o + 11] != 0f) {

@@ -50,6 +50,9 @@ public final class Beasts {
     /** Plainer ones made at once since the last picture while the fine ones are in the making, and how many may be. */
     private int made;
     private static final int AT_ONCE = 5;
+    /** How long a frame may be kept waiting for what is seen from afar, in nanoseconds. */
+    private static final long LONGEST = 4_000_000L;
+    private long began;
     private final List<Slot> pool = new ArrayList<>();
     private int used, last, level = MID;
 
@@ -60,7 +63,7 @@ public final class Beasts {
         Geometry body, rim;
         final Vector3f dye = new Vector3f();
         final MatParamOverride livery = new MatParamOverride(VarType.Vector3, "Livery", dye),
-                there = new MatParamOverride(VarType.Float, "Fade", 1f),
+                there = new MatParamOverride(VarType.Vector2, "Fade", new com.jme3.math.Vector2f(1f, 0f)),
                 struck = new MatParamOverride(VarType.Vector4, "Tint", ColorRGBA.White);
         boolean rimmed;
     }
@@ -108,6 +111,7 @@ public final class Beasts {
         used = 0;
         made = 0;
         book.collect();
+        began = System.nanoTime();
     }
 
     /**
@@ -220,7 +224,6 @@ public final class Beasts {
         Geometry g = s.body;
         if (g.getMesh() != m) {
             g.setMesh(m);
-            g.updateModelBound();
         }
         if (s.rimmed) {
             s.rim.setCullHint(Spatial.CullHint.Always);
@@ -234,7 +237,7 @@ public final class Beasts {
         }
         s.there.setEnabled(a < 1f);
         if (a < 1f) {
-            s.there.setValue(a);
+            ((com.jme3.math.Vector2f) s.there.getValue()).x = a;
         }
         s.struck.setEnabled(a > 1f);
         if (a > 1f) {
@@ -308,6 +311,13 @@ public final class Beasts {
             return m;
         }
         if (level >= FAR) {
+            for (int finer = FAR - 1; finer >= NEAR && System.nanoTime() - began > LONGEST; finer--) {
+                // Enough for this frame: a finer one does as well, if there is one.
+                m = book.get(key(kind, anim, f, finer));
+                if (m != null) {
+                    return m;
+                }
+            }
             return book.now(key, hands -> make(hands, kind, anim, f, n, level));
         }
         book.want(key, hands -> make(hands, kind, anim, f, n, level));

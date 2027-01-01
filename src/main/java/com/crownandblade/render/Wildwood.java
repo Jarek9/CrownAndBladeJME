@@ -39,6 +39,8 @@ public final class Wildwood {
     /** Corners laid in a frame at the most, unless there is nothing to show at all. */
     private static final int A_FRAME = 60000;
     /** Frames out of view after which a chunk is let go of. */
+    /** How long a frame may be kept waiting for this, in nanoseconds. */
+    private static final long LONGEST = 2_000_000L;
     private static final int FORGOTTEN = 900;
     /** Frames at least between two makings of the same chunk. */
     private static final int REFRESH = 40;
@@ -130,6 +132,7 @@ public final class Wildwood {
         level = want;
         clock++;
         int left = A_FRAME;
+        long began = System.nanoTime();
         float reach = zoom * 2.7f + 12f + SIDE / 2f;
         for (int i = 0; i < chunks.length; i++) {
             Chunk c = chunks[i];
@@ -149,18 +152,21 @@ public final class Wildwood {
                 continue;
             }
             if (c.level < 0) {
-                // Something, at once.
+                // Something, at once: but not all of a wide view in one frame.
+                if (System.nanoTime() - began > 2 * LONGEST) {
+                    continue;
+                }
                 whole(c, at, TINY);
                 left -= 2000;
                 if (level == TINY) {
                     continue;
                 }
             }
-            if (left <= 0) {
+            if (left <= 0 || System.nanoTime() - began > LONGEST) {
                 continue;
             }
             if (level == NEAR) {
-                left = each(c, at, left);
+                left = each(c, at, left, began);
             } else {
                 left -= whole(c, at, level);
             }
@@ -205,11 +211,11 @@ public final class Wildwood {
     }
 
     /** Each tree by itself, if all the meshes for that are there; makes what is missing of them, as far as there is time. */
-    private int each(Chunk c, Vector3f at, int left) {
+    private int each(Chunk c, Vector3f at, int left, long began) {
         for (int k = 0; k < c.n; k++) {
             int kind = (int) c.trees[k * 6 + 4];
             if (!meshes.containsKey(kind * 4 + NEAR)) {
-                if (left <= 0) {
+                if (left <= 0 || System.nanoTime() - began > LONGEST) {
                     return left;
                 }
                 left -= mesh(kind, NEAR).getVertexCount() * 2;
@@ -229,7 +235,6 @@ public final class Wildwood {
             // The other way round than Carpentry.lay counts it.
             g.setLocalRotation(new Quaternion().fromAngleAxis(-c.trees[i + 5], Vector3f.UNIT_Y));
             g.setLocalScale(c.trees[i + 3]);
-            g.updateModelBound();
             c.node.attachChild(g);
         }
         if (c.whole != null) {

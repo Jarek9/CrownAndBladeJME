@@ -92,6 +92,7 @@ public final class Tilth {
     /** @param dots how many dots of the screen a unit takes */
     public void view(float dots) {
         left = A_FRAME;
+        began = System.nanoTime();
         // Not to and fro at the edge of it.
         level = dots > BROADER * (level == NEAR ? 0.92f : 1f) ? NEAR : dots > TUFTS * (level <= MID ? 0.92f : 1f) ? MID : FAR;
     }
@@ -153,7 +154,7 @@ public final class Tilth {
             return;
         }
         int work = level == MID ? 3 : level == FAR ? 1 : 0;
-        if (work > left) {
+        if (work > left || !ready(p)) {
             // Its turn comes in a frame or two; until then it is shown as it was.
             p.stale = true;
             return;
@@ -167,6 +168,28 @@ public final class Tilth {
         } else {
             whole(f, p, rows, cols);
         }
+    }
+
+    /** How long a frame may be kept waiting for this, in nanoseconds. */
+    private static final long LONGEST = 2_000_000L;
+    private long began;
+
+    /** Whether there is everything a field is made of; makes what is missing, as far as there is time. */
+    private boolean ready(Plot p) {
+        for (int what : p.what) {
+            if (level == NEAR ? meshes.containsKey(what) : patches.containsKey(what * 4 + level)) {
+                continue;
+            }
+            if (System.nanoTime() - began > LONGEST) {
+                return false;
+            }
+            if (level == NEAR) {
+                meshes.put(what, patch(what, NEAR).mesh());
+            } else {
+                patch(what, level);
+            }
+        }
+        return System.nanoTime() - began <= 2 * LONGEST;
     }
 
     private static float tall(int kind, float growth) {
@@ -218,7 +241,6 @@ public final class Tilth {
                 Mesh m = meshes.computeIfAbsent(what, k -> patch(k, NEAR).mesh());
                 if (g.getMesh() != m) {
                     g.setMesh(m);
-                    g.updateModelBound();
                 }
                 g.setLocalScale(2f * f.halfWidth / cols / SIDE, grows(what) ? p.grown : 1f, 2f * f.halfDepth / rows / SIDE);
             }

@@ -769,7 +769,7 @@ public class BattleState extends BaseAppState {
     private boolean loadStep() {
         Application app = getApplication();
         boolean again = false;
-        if (loadStage >= 0) {
+        if (loadStage >= 0 && loadStage < STAGES.length) {
             switch (loadStage) {
                 case 0:
                     loadLand(app);
@@ -791,10 +791,13 @@ public class BattleState extends BaseAppState {
                     break;
             }
         }
-        if (!again) {
+        if (!again && loadStage < STAGES.length) {
             loadStage++;
         }
         if (loadStage >= STAGES.length) {
+            if (prime()) {
+                return true;
+            }
             loader.detach();
             loader = null;
             world = null;
@@ -809,6 +812,32 @@ public class BattleState extends BaseAppState {
             done += STAGE_WEIGHTS[2] * groundPainter.progress();
         }
         loader.progress(done, STAGES[loadStage]);
+        return true;
+    }
+
+    private com.crownandblade.render.Primer primer;
+    private int primed;
+
+    /** Has the card compile every shader the game will want, a few frames long, before the loading screen goes. */
+    private boolean prime() {
+        if (primed >= 5) {
+            primer.node().removeFromParent();
+            primer = null;
+            return false;
+        }
+        if (primer == null) {
+            primer = new com.crownandblade.render.Primer(getApplication().getAssetManager());
+            worldNode.attachChild(primer.node());
+        }
+        // With shadows and without, with something to see in the water and without.
+        Camera eye = getApplication().getCamera();
+        if (sunlight != null) {
+            sunlight.update(new com.jme3.math.Vector4f(1f, 0f, 0.5f, 0f), focus.x, focusGround, focus.z, zoom, zoom, primed < 3);
+        }
+        if (reflections != null) {
+            reflections.show(eye, focus.x, focusGround, focus.z, zoom, zoom, primed < 2 || primed == 4);
+        }
+        primed++;
         return true;
     }
 

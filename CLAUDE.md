@@ -56,6 +56,10 @@ Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wer
 
 ## Pułapki, które już kosztowały czas
 
+- Parametr materiału typu `Float` lub `Int` podpięty w `Defines` trafia do kodu shadera z wartością: każda nowa wartość to nowa kompilacja. Do włączania używaj `Boolean` albo wektora (`Fade` jest `Vector2`).
+- Nowa kombinacja parametrów `Timber` używanych w `Defines` powinna mieć swój wpis w `Primer`.
+- `Geometry.updateModelBound()` przechodzi po wszystkich wierzchołkach. Po samym `setMesh()` nie jest potrzebne, bo siatki z `Carpentry` i `Clay` znają już swoje granice.
+- Budowanie siatek w trakcie gry ma limit czasu na klatkę (`LONGEST`). Zanim będzie gotowa nowa, pokazuj poprzednią.
 - Kolory podane do `Carpentry.dye` wychodzą na ekranie ciemniejsze i mocniej nasycone. Używaj jasnych, zgaszonych.
 - `LOG` ciemnieje, gdy stoi pionowo. Na słupy i tyczki używaj `PILE`.
 - `CAP` ciemnieje z odległością od środka: podawaj `u`, `v` w zakresie ok. -0,5..0,5, nie współrzędne świata.

@@ -109,6 +109,9 @@ final class Dusk {
 
     // --------------------------------------------------------------- the sky
 
+    /** Where the board of the menu begins, as a share of the width; it ends as far from the other side. */
+    private static final float MENU_FROM = 0.385f;
+
     private static final float[] AT = {0f, 0.32f, 0.58f, 0.80f, 0.94f, 1f};
     private static final float[][] SKY = {rgb(0x0C0E28), rgb(0x2A2150), rgb(0x67405E), rgb(0xB8644E), rgb(0xEDA060), rgb(0xFBC884)};
 
@@ -243,7 +246,8 @@ final class Dusk {
                 float f = 9f - 3.4f * k.rough, bend = 0.10f * (Chart.noise(u * 7f, v * 7f + salt % 53) - 0.5f);
                 float a = field((u + bend) * f, v * f * 0.52f, salt), e = 0.055f;
                 float dx = (field((u + bend) * f + e, v * f * 0.52f, salt) - a) / e, dy = (field((u + bend) * f, v * f * 0.52f + e, salt) - a) / e;
-                float side = x < sun ? 1f : -1f, lit = 0.46f - side * dx * 0.42f * (0.5f + 0.5f * k.rough) - dy * 0.16f;
+                // Turning over gently under the sun itself, or there would be a seam down the picture.
+                float side = Math.max(-1f, Math.min(1f, (sun - x) / (w * 0.06f))), lit = 0.46f - side * dx * 0.42f * (0.5f + 0.5f * k.rough) - dy * 0.16f;
                 lit = Math.max(0f, Math.min(1f, lit)) * (0.72f + 0.42f * toward);
                 float cr = mix(k.dark[0], k.lit[0], lit), cg = mix(k.dark[1], k.lit[1], lit), cb = mix(k.dark[2], k.lit[2], lit);
                 if (k.snow < 1f) {
@@ -308,8 +312,9 @@ final class Dusk {
     private void village(Graphics2D g, float[] ridge, float[] next, float castle) {
         float s = h * 0.0088f;
         for (int k = 0; k < 13; k++) {
-            float x = castle + h * (0.20f + 0.026f * k + 0.012f * r.nextFloat());
-            if (x < s * 4 || x > w - s * 4) {
+            // To either side of the castle, and never where the menu hangs: half a roof looks like a mistake.
+            float x = castle + (k % 2 == 0 ? 1f : -1f) * h * (0.19f + 0.030f * (k / 2) + 0.012f * r.nextFloat());
+            if (x < s * 4 || x > w * MENU_FROM) {
                 continue;
             }
             float up = ridge[Math.round(x)] + h * 0.012f, down = next[Math.round(x)] - h * 0.006f;
@@ -622,7 +627,9 @@ final class Dusk {
         int n = 34;
         float[][] at = new float[n + 7][];
         for (int i = 0; i < n; i++) {
-            float x = r.nextFloat() * w, deep = r.nextFloat();
+            float x = r.nextFloat(), deep = r.nextFloat();
+            // None behind the menu, with its foot sticking out below.
+            x = x < 0.5f ? x * 2f * w * MENU_FROM : w * (1f - MENU_FROM) + (x * 2f - 1f) * w * MENU_FROM;
             at[i] = new float[]{x, ridge[Math.min(w, Math.round(x))] + h * (0.004f + 0.05f * deep), h * (0.055f + 0.07f * r.nextFloat()) * (0.8f + 0.6f * deep)};
         }
         for (int i = 0; i < 7; i++) {
@@ -650,12 +657,19 @@ final class Dusk {
         for (int k = 0; k < tiers; k++) {
             branch(body, x, ends[tiers + k], tall / tiers, true);
         }
-        body.lineTo(x + tall * 0.018f, y);
-        body.lineTo(x - tall * 0.018f, y);
+        body.lineTo(x + tall * 0.022f, y + tall * 0.05f);
+        body.lineTo(x - tall * 0.022f, y + tall * 0.05f);
         for (int k = tiers - 1; k >= 0; k--) {
             branch(body, x, ends[k], tall / tiers, false);
         }
         body.closePath();
+        // The dark it stands in, so that it does not hang over the slope.
+        java.awt.geom.AffineTransform flat = g.getTransform();
+        g.translate(x, y + tall * 0.02f);
+        g.scale(1.0, 0.22);
+        g.setPaint(new RadialGradientPaint(0f, 0f, broad * 1.5f, new float[]{0f, 0.55f, 1f}, new Color[]{new Color(10, 7, 14, 235), new Color(10, 7, 14, 170), new Color(10, 7, 14, 0)}));
+        g.fill(new Ellipse2D.Float(-broad * 1.5f, -broad * 1.5f, broad * 3f, broad * 3f));
+        g.setTransform(flat);
         g.setPaint(new GradientPaint(0, y - tall, new Color(30, 20, 34), 0, y, new Color(10, 7, 14)));
         g.fill(body);
         // The tips on the side of the sun are edged with its light.
@@ -663,7 +677,7 @@ final class Dusk {
         for (int k = 0; k < tiers; k++) {
             float[] a = ends[(side > 0 ? tiers : 0) + k];
             float dx = a[0] - x;
-            g.setColor(new Color(206, 116, 78, Math.round(96 * (1f - 0.7f * k / tiers))));
+            g.setColor(new Color(206, 116, 78, Math.round(96 * Math.max(0f, 1f - (tall > h * 0.2f ? 1.9f : 0.9f) * k / tiers))));
             light.reset();
             light.moveTo(x + dx * 0.45f, a[2] + (a[1] - a[2]) * 0.30f);
             light.quadTo(x + dx * 0.75f, a[2] + (a[1] - a[2]) * 0.55f, a[0], a[1]);

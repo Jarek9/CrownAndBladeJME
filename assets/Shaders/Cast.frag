@@ -4,14 +4,14 @@
 // itself. Only what is cut out of a strip has to be cut out here too.
 
 #ifdef FADE
-uniform float m_Fade;
+uniform vec2 m_Fade;
 #endif
 
 varying vec4 grain;
 
 void main() {
 #ifdef FADE
-    if (m_Fade < 0.5) {
+    if (m_Fade.x < 0.5) {
         discard;
     }
 #endif

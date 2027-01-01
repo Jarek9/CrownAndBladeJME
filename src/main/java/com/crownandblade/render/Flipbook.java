@@ -27,6 +27,8 @@ final class Flipbook {
 
     /** Corners kept at most: some 300 MB, a good part less than the pictures took that these are instead of. */
     private static final int KEPT = 6_000_000;
+    /** Corners taken in from the side in one frame. */
+    private static final int TAKEN = 120_000;
     /** Wanted and not begun at most: what was asked for longer ago is hardly wanted now. */
     private static final int WAITING = 400;
     /** Seconds without work after which the thread is let go. */
@@ -142,11 +144,14 @@ final class Flipbook {
             release((Mesh) spent.pollFirst()[1]);
         }
         Object[] d;
-        while ((d = done.poll()) != null) {
+        // The card takes them in when they are first drawn: not too much of that in one frame.
+        int room = TAKEN;
+        while (room > 0 && (d = done.poll()) != null) {
             if (d[1] != null) {
                 // One that failed stays asked for, and is not tried again.
                 asked.remove((Long) d[0]);
                 keep((Long) d[0], (Mesh) d[1]);
+                room -= ((Mesh) d[1]).getVertexCount();
             }
         }
     }

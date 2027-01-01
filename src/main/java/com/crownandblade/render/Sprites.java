@@ -75,12 +75,25 @@ public final class Sprites {
     }
 
     private static final int MANY = 6000;
+    /** How long a frame may be kept waiting for things to be made, and how long it has been, in nanoseconds. */
+    private static final long LONGEST = 2_000_000L;
+    private long spent;
     private final Sculptor hands = new Sculptor();
 
     /** The thing itself, made when it is first asked for and kept from then on: there are not many. */
     Mesh mesh(Frame f, int level) {
         int k = Math.min(level, f.solid.length - 1);
         if (f.solid[k] == null) {
+            if (spent > LONGEST) {
+                // Enough for this frame: as it was seen from another distance, if it was.
+                for (int i = f.solid.length - 1; i >= 0; i--) {
+                    if (f.solid[i] != null) {
+                        return f.solid[i];
+                    }
+                }
+                k = f.solid.length - 1;
+            }
+            long began = System.nanoTime();
             hands.begin(k);
             f.draw.into(hands);
             if (k == 0 && hands.done().triangles() > MANY) {
@@ -89,6 +102,7 @@ public final class Sprites {
                 f.draw.into(hands);
             }
             f.solid[k] = hands.done().mesh();
+            spent += System.nanoTime() - began;
         }
         return f.solid[k];
     }
@@ -129,6 +143,7 @@ public final class Sprites {
 
     /** @param dots how many dots of the screen a unit takes */
     public void view(float dots) {
+        spent = 0L;
         level = dots > 20f * (level == 0 ? 0.92f : 1f) ? 0 : dots > 7.5f * (level <= 1 ? 0.92f : 1f) ? 1 : 2;
     }
 

@@ -21,7 +21,7 @@ uniform int m_FireCount;
 uniform vec3 m_Livery;
 #endif
 #ifdef FADE
-uniform float m_Fade;
+uniform vec2 m_Fade;
 #endif
 
 varying vec3 worldPos;
@@ -185,7 +185,7 @@ void main() {
 #endif
 #ifdef FADE
     // A screen-door, as for the sprites.
-    if (m_Fade < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453)) {
+    if (m_Fade.x < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453)) {
         discard;
     }
 #endif
