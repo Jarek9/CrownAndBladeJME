@@ -79,7 +79,7 @@ public final class Picker {
         float bestDepth = Float.MAX_VALUE;
 
         for (Vegetation.Plant p : vegetation.plants()) {
-            float size = Math.max(0.1f, vegetation.scaleOf(p, day)) * (p.species.woody() ? com.crownandblade.render.Wildwood.GROWN : 1f);
+            float size = Math.max(0.1f, vegetation.scaleOf(p, day)) * com.crownandblade.render.Wildwood.GROWN;
             float depth = frameDepth(cam, cursor, p.x, map.elevationAt(p.x, p.z), p.z,
                     sprites.treeFrame(p, season), size);
             if (depth < bestDepth) {

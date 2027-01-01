@@ -48,7 +48,7 @@ public final class VegetationMesh {
             if (scale < 0.03f) {
                 continue;
             }
-            if (wood != null && p.species.woody()) {
+            if (wood != null) {
                 wood.plant(chunk, p, scale, stateOf(p, season));
                 continue;
             }
@@ -89,7 +89,7 @@ public final class VegetationMesh {
             if (scale < 0.03f) {
                 continue;
             }
-            if (wood != null && p.species.woody()) {
+            if (wood != null) {
                 wood.plant(c, p, scale, stateOf(p, season));
                 continue;
             }
@@ -106,7 +106,7 @@ public final class VegetationMesh {
     private final float[] tone = new float[3];
     private Wildwood wood;
 
-    /** Trees are left to it then; only what is lower is drawn here. */
+    /** All of them are left to it then. */
     public void setWood(Wildwood all) {
         wood = all;
     }

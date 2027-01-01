@@ -16,12 +16,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The trees of the woods: oak, cherry, birch and beech; spruce of three
- * shades and pine. Each through the seasons, withering, and dead.
+ * What grows wild: oak, cherry, birch and beech; spruce of three shades and
+ * pine; hazel, hawthorn, broom and dog rose; reeds and bulrushes. Each through
+ * the seasons, withering, and dead.
  *
  * VegetationMesh says what stands in each chunk of the map. From close by
- * every tree is a mesh shared with others of its kind; from farther off all
- * the trees of a chunk are laid into one mesh, of fewer pieces the farther it
+ * every plant is a mesh shared with others of its kind; from farther off all
+ * that grows in a chunk is laid into one, of fewer pieces the farther it
  * is. Those are made a few to a frame, and until a better one is ready the
  * one there is goes on being shown.
  *
@@ -109,9 +110,13 @@ public final class Wildwood {
         return Churchyards.hash(p.x, p.z, 1401) * 6.28f;
     }
 
+    /** Sorts of plant, beside 0 for a broadleaf tree and 1 for a conifer. */
+    private static final int BUSH = 2, REEDS = 3;
+
     private static int kind(Vegetation.Plant p, int state) {
         int form = Churchyards.hash(p.z, p.x, 1402) < 0.5f ? 0 : 1;
-        return ((p.species == Vegetation.Species.CONIFER ? 1 : 0) * 8 + (p.variant & 3) * 2 + form) * 8 + state;
+        int sort = p.species == Vegetation.Species.BROADLEAF ? 0 : p.species == Vegetation.Species.CONIFER ? 1 : p.species == Vegetation.Species.SHRUB ? BUSH : REEDS;
+        return (sort * 8 + (p.variant & 3) * 2 + form) * 8 + state;
     }
 
     // ------------------------------------------------------------ what is shown
@@ -172,7 +177,7 @@ public final class Wildwood {
         c.dark = true;
     }
 
-    /** All the trees of a chunk in one; answers how many corners that took. */
+    /** All the plants of a chunk in one; answers how many corners that took. */
     private int whole(Chunk c, Vector3f at, int level) {
         Carpentry out = bench.empty();
         for (int k = 0; k < c.n; k++) {
@@ -242,6 +247,11 @@ public final class Wildwood {
         for (int k = 0; k < c.n; k++) {
             int i = k * 6, kind = (int) c.trees[i + 4], state = kind & 7;
             float size = c.trees[i + 3];
+            if (kind >> 6 >= BUSH) {
+                boolean bush = kind >> 6 == BUSH;
+                s.spot(c.trees[i], c.trees[i + 1], (bush ? 0.95f : 0.55f) * size, (bush ? 1.3f : 1.7f) * size, bush && state != WINTER && state != DEAD ? 0.32f : 0.16f);
+                continue;
+            }
             boolean needles = kind >> 6 > 0, bare = state == DEAD || !needles && state == WINTER;
             s.spot(c.trees[i], c.trees[i + 1], (needles ? 1.55f : 1.95f) * size, (needles ? 4.2f : 5.2f) * size, bare ? 0.15f : state == WITHERED ? 0.24f : 0.34f);
         }
@@ -288,7 +298,11 @@ public final class Wildwood {
         Carpentry c = new Carpentry();
         c.plain = level > NEAR;
         int state = kind & 7, form = kind >> 3 & 1, variant = kind >> 4 & 3;
-        if (kind >> 6 == 0) {
+        if (kind >> 6 == REEDS) {
+            reeds(c, state, variant, form, level);
+        } else if (kind >> 6 == BUSH) {
+            bush(c, state, variant, form, level);
+        } else if (kind >> 6 == 0) {
             broadleaf(c, state, variant, form, level);
         } else if (variant == PINE) {
             pine(c, state, form, level);
@@ -559,5 +573,154 @@ public final class Wildwood {
             }
         }
         c.sways(since, 2f, 0.08f, BENDS);
+    }
+
+    private static final int HAWTHORN = 1, BROOM = 2, ROSE = 3;
+    private static final int[][] BUSHES = {{0x90A674, 0x80966A, 0xA2B684}, {0x889E70, 0x789064, 0x98AC7E}, {0x94AA78, 0x86A06C, 0xA6B888}, {0x8EA47C, 0x7E966E, 0xA0B48C}},
+            TURNED = {{0xD6BC80, 0xC6A870, 0xBCB47C}, {0xC48C70, 0xB47C60, 0xC8A074}, {0xB8AC78, 0xA89C6C, 0xC4B480}, {0xCC9C74, 0xBC8864, 0xC0AC7C}};
+
+    /** Many stems from one root. Hazel plain, hawthorn with its haws, broom all rods and yellow flowers, a rose arching over with hips. */
+    private static void bush(Carpentry c, int state, int variant, int form, int level) {
+        int salt = 1500 + variant * 5 + form * 2, bark = state == DEAD ? 0xB0A898 : variant == BROOM ? 0x9CA878 : 0xA0907C;
+        boolean bare = state == WINTER || state == DEAD, broom = variant == BROOM, rose = variant == ROSE;
+        float high = (variant == 0 ? 1.95f : variant == HAWTHORN ? 1.80f : broom ? 1.55f : 1.45f) * (0.94f + 0.12f * hash(form, 1f, salt)), wide = rose ? 1.02f : broom ? 0.72f : 0.86f;
+        int stems = level == NEAR ? broom ? 20 : 11 : level == MID ? 7 : bare ? 5 : 0, since = c.corners();
+        float w = level == NEAR ? 0.030f : level == MID ? 0.034f : 0.060f;
+        for (int i = 0; i < stems; i++) {
+            float h = hash(i, 2f, salt), g = hash(i, 3f, salt), a = i * 2.4f + h, out = wide * (0.35f + 0.60f * g), ty = high * (0.66f + 0.30f * h), mx = out * 0.42f * cos(a), mz = out * 0.42f * sin(a), my = ty * (rose ? 0.72f : 0.56f), ex = out * cos(a), ez = out * sin(a), ey = rose ? ty * 0.78f : ty;
+            bough(c, 0.07f * cos(a), -0.06f, 0.07f * sin(a), mx, my, mz, w, w * 0.72f, bark, 0.84f, h);
+            bough(c, mx, my, mz, ex, ey, ez, w * 0.72f, w * 0.30f, bark, 0.94f, h);
+            int twigs = bare ? level == NEAR ? 7 : level == MID ? 4 : 1 : broom && level <= MID ? level == NEAR ? 7 : 3 : level == NEAR ? 2 : 0;
+            for (int k = 0; k < twigs; k++) {
+                float e = hash(k, i, salt + 1), b = a + (e - 0.5f) * (broom ? 1.3f : 3.4f), t = 0.30f + 0.70f * (k + e) / twigs, bx = mx + (ex - mx) * t, by = my + (ey - my) * t, bz = mz + (ez - mz) * t, l = (broom ? 0.30f : 0.36f) * (0.7f + 0.6f * e), r0 = level == NEAR ? 0.012f : level == MID ? 0.018f : 0.045f;
+                bough(c, bx, by, bz, bx + l * (broom ? 0.4f : 0.8f) * cos(b), by + l * (broom ? 1.1f : 0.5f), bz + l * (broom ? 0.4f : 0.8f) * sin(b), r0, r0 * 0.35f, broom && !bare ? 0x98B07C : bark, 1f, e);
+            }
+        }
+        c.sways(since, 0.25f, 0.34f, BENDS);
+        if (!bare) {
+            foliage(c, state, variant, form, level, high, wide);
+        }
+        if (level < FAR && state != DEAD && state != SPRING && (variant == HAWTHORN || rose) && !(state == SUMMER && level == MID)) {
+            // Haws and hips; green in summer, and some left in winter for the birds.
+            since = c.corners();
+            int n = level == NEAR ? state == WINTER ? 22 : 44 : 14;
+            for (int k = 0; k < n; k++) {
+                float h = hash(k, 4f, salt), g = hash(k, 5f, salt), a = k * 2.4f, y = high * (0.30f + 0.58f * g), q = wide * (float) Math.sqrt(Math.max(0.05f, 1f - Math.pow(2f * g - 0.9f, 2))) * (0.84f + 0.10f * h);
+                berry(c, q * cos(a), y, q * sin(a), (level == NEAR ? rose ? 0.036f : 0.028f : 0.060f), state == SUMMER ? 0xB4C080 : rose ? 0xD8603C : 0xC84C44, rose ? 1.5f : 1f, h, level);
+            }
+            c.sways(since, 0.25f, 0.34f, BENDS);
+        }
+        int blades = level == NEAR ? 26 : level == MID ? 7 : 0;
+        for (int k = 0; k < blades; k++) {
+            // Grass the scythe and the sheep do not reach.
+            float h = hash(k, 6f, salt), a = k * 2.4f, d = 0.25f + 0.45f * h, tall = 0.26f + 0.24f * hash(k, 7f, salt);
+            int rgb = state == WINTER ? 0xC4B890 : state >= AUTUMN ? 0xB8B484 : 0x9CB47C;
+            Tilth.blade(c, d * cos(a), -0.03f, d * sin(a), a + h, 0.16f, tall, tall * 0.3f, level == NEAR ? 0.016f : 0.036f, 2, Carpentry.dye(rgb, 0.55f), Carpentry.dye(rgb, 0.95f), h * 0.98f);
+        }
+    }
+
+    private static void foliage(Carpentry c, int state, int variant, int form, int level, float high, float wide) {
+        int salt = 1520 + variant * 5 + form * 2, n = level == NEAR ? 9 : level == MID ? 6 : level == FAR ? 2 : 1, since = c.corners();
+        boolean broom = variant == BROOM, dry = state == WITHERED;
+        int[] dye = state == AUTUMN ? TURNED[variant] : dry ? new int[]{0xB8AC88, 0xA89C78, 0xB0A880} : BUSHES[variant];
+        int bloom = state != SPRING || variant == 0 ? 0 : variant == HAWTHORN ? 0xFAF4EE : broom ? 0xF4D868 : 0xF4C4D0;
+        float fresh = state == SPRING ? 1.14f : 1f, size = level == NEAR ? broom ? 0.10f : 0.165f : level == MID ? 0.24f : 0.42f, share = bloom == 0 ? 0f : variant == ROSE ? 0.16f : 0.42f;
+        int leaves = level == NEAR ? broom ? 120 : 96 : level == MID ? 15 : level == FAR ? 9 : 0;
+        for (int i = 0; i < n; i++) {
+            float h = hash(i, 1f, salt), g = hash(i, 2f, salt), a = i * 2.4f + form, d = n == 1 ? 0f : wide * (level == FAR ? 0.34f : 0.20f + 0.42f * g), rad = n == 1 ? wide * 1.02f : level == FAR ? wide * 0.80f : wide * (0.44f + 0.14f * h), y = n <= 2 ? high * 0.52f : high * (0.36f + 0.42f * h), x = d * cos(a), z = d * sin(a), flat = n <= 2 ? high * 0.50f / rad : broom ? 1.15f : 0.92f;
+            if (dry && level < FAR && h < 0.3f) {
+                continue;
+            }
+            mass(c, x, y - 0.03f, z, rad * (level == NEAR ? 0.56f : level == MID ? 0.84f : 0.96f), flat, bloom != 0 && level >= FAR && share > 0.3f ? mix(dye[i % 3], bloom, 0.55f) : dye[i % 3], fresh * (level == NEAR ? 0.58f : level == MID ? 0.72f : 0.88f), level == NEAR ? 7 : 5, level <= MID ? 4 : 3, i + salt);
+            for (int k = 0; k < (dry ? leaves / 2 : leaves); k++) {
+                float e = hash(k, i, salt + 3), q = hash(k, i, salt + 4), u = hash(k, i, salt + 5), up = 1f - 1.75f * (k + 0.5f) / leaves, b = k * 2.39996f + i, ring = (float) Math.sqrt(Math.max(0f, 1f - up * up)), far = rad * (0.70f + 0.40f * e);
+                float nx = ring * cos(b), nz = ring * sin(b), px = x + nx * far, py = Math.max(0.10f, y + up * far * flat), pz = z + nz * far, lit = (0.66f + 0.22f * up + 0.20f * Math.min(1f, py / high) + 0.22f * q) * (0.86f + 0.2f * e) * fresh;
+                boolean flower = u < share;
+                if (flower && level == NEAR) {
+                    Tilth.flower(c, px + nx * 0.02f, py + 0.01f, pz + nz * 0.02f, variant == ROSE ? 0.062f : broom ? 0.036f : 0.034f, bloom, variant == ROSE ? 0xE8D080 : 0xD8CC90, level, e * 0.98f);
+                    if (k % 2 == 0) {
+                        continue;
+                    }
+                }
+                flower &= level > NEAR;
+                Orchards.leaf(c, px, py, pz, nx, up, nz, size * (0.78f + 0.44f * u), e * 6.28f, Carpentry.dye(flower ? bloom : dye[(int) (q * 2.99f)], flower ? 0.82f + 0.26f * lit : lit * 1.10f), Math.min(0.98f, 0.07f * i + 0.05f * q));
+            }
+        }
+        c.sways(since, 0.25f, 0.34f, BENDS);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int out = 0;
+        for (int k = 16; k >= 0; k -= 8) {
+            int x = a >> k & 255, y = b >> k & 255;
+            out |= Math.round(x + (y - x) * t) << k;
+        }
+        return out;
+    }
+
+    private static void berry(Carpentry c, float x, float y, float z, float r, int rgb, float tall, float own, int level) {
+        int round = level == NEAR ? 5 : 4;
+        float[] up = {-1f, 0f, 1f}, wide = {0.1f, 1f, 0.1f};
+        for (int j = 0; j < 2; j++) {
+            for (int e = 0; e < round; e++) {
+                for (int[] t : QUAD) {
+                    int jj = j + t[1];
+                    double a = (e + t[0]) * 6.2832 / round;
+                    c.corner(x + cos(a) * r * wide[jj], y + r * tall * up[jj], z + sin(a) * r * wide[jj], cos(a) * 0.7f, 0.5f + 0.5f * up[jj], sin(a) * 0.7f, 0.2f * up[jj], 0.1f, Carpentry.CAP + 0.4f, 9f, Carpentry.dye(rgb, 0.92f + 0.16f * up[jj]), 0f);
+                }
+            }
+        }
+    }
+
+    /** What the reeds are through the year: blade and stalk, and the plume. */
+    private static final int[] BLADE = {0xA0BC78, 0x90AC6C, 0xD4C088, 0xDCD0A8, 0xC4B890, 0xB8B098}, PLUME = {0xC8B898, 0xA88C80, 0xB89C80, 0xDCD0B8, 0xB0A488, 0xB0A488};
+
+    /** Reeds with plumes that hang to one side; in every fourth and third clump bulrushes stand instead. */
+    private static void reeds(Carpentry c, int state, int variant, int form, int level) {
+        int salt = 1540 + variant * 5 + form * 2;
+        boolean rush = variant >= 2, short1 = state == WITHERED || state == DEAD;
+        float high = short1 ? 0.75f : (rush ? 2.15f : 2.55f) * (state == SPRING ? 0.74f : 1f);
+        int stalks = level == NEAR ? 30 : level == MID ? 13 : level == FAR ? 6 : 3, rgb = BLADE[state], old = mix(rgb, 0xD0C090, 0.4f);
+        float w = level == NEAR ? 0.018f : level == MID ? 0.036f : level == FAR ? 0.085f : 0.16f;
+        for (int i = 0; i < stalks; i++) {
+            float h = hash(i, 1f, salt), g = hash(i, 2f, salt), e = hash(i, 3f, salt), a = i * 2.4f + h, d = 0.52f * (float) Math.sqrt((i + 0.4f) / stalks), x = d * cos(a), z = d * sin(a), tall = high * (0.74f + 0.34f * g), lean = 0.10f * tall, tx = x + lean * (cos(a) + 0.5f) * 0.8f, tz = z + lean * (sin(a) - 0.5f) * 0.8f, own = e * 0.98f, shade = 0.84f + 0.30f * h;
+            float[] low = Carpentry.dye(old, 0.50f * shade), mid = Carpentry.dye(rgb, 0.90f * shade), top = Carpentry.dye(rgb, 1.06f * shade);
+            boolean broken = !short1 && h < (state == WINTER ? 0.32f : 0.06f);
+            if (level >= FAR) {
+                Tilth.strip(c, x, -0.05f, z, tx, tall, tz, -0.785f, w, w * 0.35f, mid, Carpentry.dye(state == SPRING || short1 || rush ? rgb : mix(rgb, PLUME[state], 0.6f), 1.04f * shade), own);
+                continue;
+            }
+            float bx = x + (tx - x) * 0.55f, by = tall * 0.56f, bz = z + (tz - z) * 0.55f;
+            Tilth.strip(c, x, -0.06f, z, bx, by, bz, level == NEAR ? a : -0.785f, w, w * 0.85f, low, mid, own);
+            if (broken) {
+                Tilth.strip(c, bx, by, bz, bx + 0.55f * cos(a), by * 0.55f, bz + 0.55f * sin(a), a + 1.57f, w * 0.85f, w * 0.4f, mid, mid, own);
+                continue;
+            }
+            Tilth.strip(c, bx, by, bz, tx, tall, tz, level == NEAR ? a : -0.785f, w * 0.85f, w * 0.5f, mid, top, own);
+            for (int k = 0; k < (short1 ? 0 : level == NEAR ? rush ? 2 : 5 : 2); k++) {
+                // Long blades off the stalk, all the way up; those of a bulrush from its root.
+                float q = hash(k, i, salt + 1), t = rush ? 0.02f : 0.24f + 0.14f * k, b = a + k * 2.5f + q, l = rush ? 0.30f + 0.2f * q : 0.50f + 0.25f * q, up = rush ? tall * (0.80f + 0.25f * q) : 0.40f, hang = rush ? tall * 0.16f : 0.34f + 0.22f * q;
+                Tilth.blade(c, x + (tx - x) * t, tall * t, z + (tz - z) * t, b, l, up, hang, w * (rush ? 1.5f : 1.3f), level == NEAR ? 3 : 2, mid, top, own);
+            }
+            if (state == SPRING || short1) {
+                continue;
+            }
+            if (rush) {
+                if (g < 0.55f) {
+                    float r0 = level == NEAR ? 0.056f : 0.064f;
+                    int brown = state == WINTER ? 0xB09C84 : 0x94705C, since = c.corners();
+                    c.log(tx, tall, tz, tx + 0.02f, tall + 0.36f, tz - 0.02f, r0, r0 * 0.9f, Carpentry.CAP, own, Carpentry.dye(brown, 0.95f), 0f, 0f, 0f);
+                    c.sways(since, 0f, 1f, BENDS);
+                    Tilth.strip(c, tx + 0.02f, tall + 0.36f, tz - 0.02f, tx + 0.03f, tall + 0.54f, tz - 0.03f, -0.785f, 0.012f, 0.004f, top, top, own);
+                }
+            } else {
+                // The plume: soft branches off its stalk, all blown to the same side.
+                float[] soft = Carpentry.dye(PLUME[state], 0.92f * shade), pale = Carpentry.dye(PLUME[state], 1.16f * shade);
+                for (int k = 0; k < (level == NEAR ? 8 : 3); k++) {
+                    float q = hash(k, i, salt + 2), t = k / (level == NEAR ? 8f : 3f), b = -0.785f + 2.2f * (q - 0.5f), l = (0.26f - 0.12f * t) * (level == NEAR ? 1f : 1.2f);
+                    Tilth.strip(c, tx, tall - 0.06f + 0.34f * t, tz, tx + l * cos(b), tall + 0.06f + 0.36f * t - 0.10f * q, tz + l * sin(b), b + 1.57f, level == NEAR ? 0.022f : 0.055f, level == NEAR ? 0.008f : 0.02f, soft, pale, own);
+                }
+            }
+        }
     }
 }
