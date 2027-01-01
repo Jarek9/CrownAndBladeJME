@@ -1063,6 +1063,9 @@ public class BattleState extends BaseAppState {
         worldNode.attachChild(cottages.node());
         worldSprites.setCottages(cottages);
         worldSprites.setTilth(tilth);
+        beasts = new com.crownandblade.render.Beasts(app.getAssetManager(), map);
+        worldNode.attachChild(beasts.node());
+        worldSprites.setBeasts(beasts);
         com.crownandblade.render.Orchards orchards = new com.crownandblade.render.Orchards(app.getAssetManager(), map, tilth);
         worldNode.attachChild(orchards.node());
         worldSprites.setOrchards(orchards);
@@ -3760,6 +3763,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Hearths hearths;
     private com.crownandblade.render.Cottages cottages;
     private com.crownandblade.render.Tilth tilth;
+    private com.crownandblade.render.Beasts beasts;
     private com.crownandblade.render.Wildwood wildwood;
     private com.crownandblade.render.Wagons wagons;
     private com.crownandblade.render.Watermills watermills;
@@ -4306,6 +4310,9 @@ public class BattleState extends BaseAppState {
         tilth.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         tilth.fires(worldSprites.fires(), worldSprites.firesLit());
         tilth.parted(parting);
+        beasts.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        beasts.light(realTime, bridgeTint, clouds, mist, wind, wetness, blaze);
+        beasts.fires(worldSprites.fires(), worldSprites.firesLit());
         wildwood.update(focus.x, focus.z, zoom, getApplication().getCamera().getHeight() / (2f * zoom));
         wildwood.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.view(getApplication().getCamera().getHeight() / (2f * zoom));

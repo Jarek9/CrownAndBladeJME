@@ -73,6 +73,8 @@ public final class Fauna implements java.io.Serializable {
         public float hunger;
         public float ageDays;
         public byte variant;
+        /** What its fleece is like, 0..59, for the look of it only; in older saves 0. */
+        public byte coat;
         public int frame;
         public float strideCarry;
 
@@ -1223,6 +1225,8 @@ public final class Fauna implements java.io.Serializable {
         s.hunger = 0.2f;
         s.variant = (byte) rng.nextInt(VARIANTS);
         s.deer = deer;
+        // Not from the dice: that would change everything after it.
+        s.coat = (byte) Math.floorMod(Math.round(x * 7f) * 31 + Math.round(z * 13f) * 17, 60);
         sheep.add(s);
         chooseTarget(s);
         return s;
@@ -1287,6 +1291,7 @@ public final class Fauna implements java.io.Serializable {
         public boolean deer;
         public boolean stag;
         public boolean wolf;
+        public byte coat;
     }
 
     /** Game days a carcass lies before only bones are left. */
@@ -1317,6 +1322,7 @@ public final class Fauna implements java.io.Serializable {
         c.deer = target.deer;
         c.wolf = target.wolf;
         c.stag = target.stag();
+        c.coat = target.coat;
         carcasses.add(c);
         return true;
     }

@@ -920,6 +920,17 @@ public final class WorldSprites {
         }
     }
 
+    private Beasts solid;
+
+    public void setBeasts(Beasts all) {
+        solid = all;
+    }
+
+    /** One in a dozen is brown; of the rest one in five is a ram. */
+    private static int fleece(int coat, boolean lamb) {
+        return lamb ? Beasts.LAMB : coat > 54 ? Beasts.BROWN : coat > 43 ? Beasts.RAM : Beasts.SHEEP;
+    }
+
     private void beasts(BattleMap map, Fauna fauna) {
         for (Fauna.Sheep s : fauna.sheep()) {
             float size = (s.adult() ? 1f : 0.68f) * ANIMAL_SCALE;
@@ -935,6 +946,12 @@ public final class WorldSprites {
             shaken(s.posture, s.x, s.z);
             s.posture.pace = s.wolf ? 0.5f : 1f;
             s.drawn = s.walk;
+            if (solid != null && kind == Animals.Beast.SHEEP) {
+                if (seen(s.x, s.z, 3f)) {
+                    solid.show(fleece(s.coat, !s.adult()), animOf(s.posture), s.posture.at, s.x, s.z, s.turned, s.facing, size, 0f);
+                }
+                continue;
+            }
             batch.add(frameOf(s), s.x, map.elevationAt(s.x, s.z), s.z, size, ColorRGBA.White, LIFT_FIGURE * size);
         }
         if (dogs == null) {
@@ -981,6 +998,9 @@ public final class WorldSprites {
         airs();
         batch.clear();
         corn.clear();
+        if (solid != null) {
+            solid.begin();
+        }
         fruitTrees.clear();
         torchesLit = 0;
         greenLit = false;
@@ -1320,6 +1340,10 @@ public final class WorldSprites {
             Frame fallen = c.wolf ? sprites.wolf(Animals.Anim.DEATH, c.facing, ft)
                     : c.deer ? sprites.deer(Animals.Anim.DEATH, c.facing, ft, c.stag)
                     : sprites.sheep(Animals.Anim.DEATH, c.facing, ft);
+            if (solid != null && !c.wolf && !c.deer) {
+                solid.show(fleece(c.coat, !c.adult), Animals.Anim.DEATH, ft, c.x, c.z, -1f, c.facing, size, 1f - alpha);
+                continue;
+            }
             batch.add(fallen,
                     c.x, map.elevationAt(c.x, c.z), c.z, size, 1f, 1f, 1f, alpha, LIFT_FIGURE * size);
         }
@@ -1363,6 +1387,9 @@ public final class WorldSprites {
             }
         }
         batch.flush();
+        if (solid != null) {
+            solid.end();
+        }
         corn.flush();
         fruitTrees.flush();
         if (smoke != null) {
@@ -2528,6 +2555,10 @@ public final class WorldSprites {
             p.posture.pace = 0.5f;
             p.posture.update(frameTime, p.moving, false, (p.walked - p.drawn) * 13f / p.size, p.rests && !p.moving, 0.7f);
             p.drawn = p.walked;
+            if (solid != null) {
+                solid.show(l.pigs.indexOf(p) % 2 == 0 ? Beasts.PIG : Beasts.SPOTTED, animOf(p.posture), p.posture.at, p.x, p.z, p.turned, p.facing, 1.45f * p.size, 0f);
+                continue;
+            }
             batch.add(sprites.pig(animOf(p.posture), Unit.finely(p.turned, p.facing), p.posture.at), p.x, map.elevationAt(p.x, p.z), p.z,
                     1.45f * p.size, 1f, 1f, 1f, 1f, LIFT_FIGURE);
         }
@@ -2640,6 +2671,12 @@ public final class WorldSprites {
             e.turned = e.course.turn(e.turned, e.facing, e.x, e.z, e.moving, frameTime);
             e.posture.update(seconds, e.moving, false, (e.walked - e.drawn) * Animals.ticks(Animals.Beast.SHEEP, false, size), late && !e.moving, 0.6f);
             e.drawn = e.walked;
+            if (solid != null) {
+                if (e.seen > 0.5f) {
+                    solid.show(e.lamb ? Beasts.LAMB : f.flock.indexOf(e) == 1 ? Beasts.RAM : f.flock.indexOf(e) == 4 ? Beasts.BROWN : Beasts.SHEEP, animOf(e.posture), e.posture.at, e.x, e.z, e.turned, e.facing, size, 0f);
+                }
+                continue;
+            }
             batch.add(sprites.sheep(animOf(e.posture), Unit.finely(e.turned, e.facing), e.posture.at), e.x, map.elevationAt(e.x, e.z), e.z, size, fade(ColorRGBA.White, Math.min(1f, e.seen)),
                     LIFT_FIGURE * size);
         }
