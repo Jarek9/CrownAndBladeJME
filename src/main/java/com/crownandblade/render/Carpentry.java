@@ -540,6 +540,33 @@ final class Carpentry {
     }
 
     /** Never without a corner: the mouse is picked against everything in the scene, and an empty mesh makes that throw. */
+    /**
+     * Lays another's work into this: turned about y, stretched, set down at
+     * {x, z, height} where the ground rises by the last two along x and z.
+     *
+     * @param bends what is added to the height of things that bend, see Tilth
+     */
+    void lay(Carpentry o, float angle, float sx, float sy, float sz, float[] at, float bends) {
+        float ca = (float) Math.cos(angle), sa = (float) Math.sin(angle);
+        float[] rgb = new float[3];
+        for (int i = 0; i < o.n; i++) {
+            int p = i * 3, t = i * 4;
+            float lx = o.pos[p] * sx, lz = o.pos[p + 2] * sz, x = ca * lx - sa * lz, z = sa * lx + ca * lz, nx = o.nor[p], nz = o.nor[p + 2], over = o.tex[t + 3];
+            rgb[0] = o.col[t];
+            rgb[1] = o.col[t + 1];
+            rgb[2] = o.col[t + 2];
+            corner(at[0] + x, at[2] + o.pos[p + 1] * sy + x * at[3] + z * at[4], at[1] + z, ca * nx - sa * nz, o.nor[p + 1], sa * nx + ca * nz,
+                    o.tex[t], o.tex[t + 1], o.tex[t + 2], over > 15f ? bends + (over - bends) * sy : over, rgb, o.col[t + 3]);
+        }
+    }
+
+    /** Lets nothing of it bend. */
+    void still(float bends) {
+        for (int i = 3; i < n * 4; i += 4) {
+            tex[i] = tex[i] > 15f ? bends : tex[i];
+        }
+    }
+
     Mesh mesh() {
         while (n < 3) {
             corner(0f, -50f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 9f, new float[3], 0f);

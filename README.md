@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update221** (2027-01-01)
+Ostatnia aktualizacja: **update222** (2027-01-01)
 
 ---
 
@@ -455,6 +455,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Pola z bliska (update222)**
+
+- Uprawy są geometrią 3D (`render/Tilth.java`): zboże z kłosami, makami i chabrami, kwitnący len, rzepa i kapusta na redlinach, ściernisko ze snopami ustawionymi w mendle. Pod każdym polem leży uprawiona ziemia.
+- Rośliny są wyższe: dojrzałe zboże ma ok. 1,6 jednostki (człowiek 2,95), wcześniej ok. 1,0. Rosną płynnie między pięcioma etapami.
+- Trzy poziomy szczegółu: z bliska łaty ze wspólnych siatek, dalej całe pole w jednej siatce z szerszych roślin, z oddali kępy. Przebudowa pól jest rozłożona na klatki (`Tilth.A_FRAME`).
+- Wiatr i rozchylanie roślin przez ludzi działa w `Timber.vert` (`Sway`), tak jak w `Sprite.vert`.
 
 **Lżejszy widok z oddali (update221)**
 
@@ -1471,7 +1478,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update218 | Chaty wieśniaków w 3D, wyższe o 45%, cztery style, ruchome drzwi i okiennice, pożar i odbudowa po kawałku. |
 | update219 | Chaty długie i stodoły w 3D, otwierane wrota, lukarna z sianem, dym z chat długich. |
 | update220 | Warsztaty w 3D: spichlerz, dom rybacki, dom łowiecki, tartak i kuźnia; poprawione szyby. |
-| **update221** | Prostsze bryły budynków na oddalenie, teren w kaflach: o 33-48% mniej trójkątów w kadrze. |
+| update221 | Prostsze bryły budynków na oddalenie, teren w kaflach: o 33-48% mniej trójkątów w kadrze. |
+| **update222** | Pola w 3D: łany zboża i lnu, rzepa, kapusta, ścierniska i mendle; falują na wietrze i rozstępują się przed ludźmi. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1583,7 +1591,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Pola z bliska**: zboża, warzywa, ścierniska i snopy w 3D zamiast sprite'ów.
+1. **Sady z bliska**: drzewa owocowe przy osadach w 3D, jako próba przed drzewami leśnymi.
 
 ---
 

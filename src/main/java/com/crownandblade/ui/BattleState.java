@@ -1056,6 +1056,9 @@ public class BattleState extends BaseAppState {
         cottages = new com.crownandblade.render.Cottages(app.getAssetManager(), map);
         worldNode.attachChild(cottages.node());
         worldSprites.setCottages(cottages);
+        tilth = new com.crownandblade.render.Tilth(app.getAssetManager(), map);
+        worldNode.attachChild(tilth.node());
+        worldSprites.setTilth(tilth);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3749,6 +3752,7 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Tents tents;
     private com.crownandblade.render.Hearths hearths;
     private com.crownandblade.render.Cottages cottages;
+    private com.crownandblade.render.Tilth tilth;
     private com.crownandblade.render.Wagons wagons;
     private com.crownandblade.render.Watermills watermills;
     private com.crownandblade.render.Encampments encampments;
@@ -4290,6 +4294,10 @@ public class BattleState extends BaseAppState {
         wagons.fires(worldSprites.fires(), worldSprites.firesLit());
         hearths.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         hearths.fires(worldSprites.fires(), worldSprites.firesLit());
+        tilth.view(getApplication().getCamera().getHeight() / (2f * zoom));
+        tilth.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        tilth.fires(worldSprites.fires(), worldSprites.firesLit());
+        tilth.parted(parting);
         cottages.view(getApplication().getCamera().getHeight() / (2f * zoom));
         cottages.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         cottages.fires(worldSprites.fires(), worldSprites.firesLit());

@@ -22,6 +22,13 @@ MaterialDef CnbTimber {
         Boolean Afloat
         // Made about its own middle and turned: the body and the sails of a windmill.
         Boolean Turning
+        // Crops: they bend in the wind, and aside from whoever goes through them (x, z, how much).
+        Boolean Sway
+        Float Wind : 0.3
+        Vector2 Gusts
+        Float Across : 0.0
+        Vector4Array Press
+        Int PressCount : 0
         // The shadow of a windmill: where it stands and which way it faces; how far its
         // sails are round, how much cloth is set, how dark; what a unit of height throws.
         Vector4 Mill
@@ -41,6 +48,7 @@ MaterialDef CnbTimber {
         Defines {
             AFLOAT : Afloat
             TURNING : Turning
+            SWAY : Sway
             VANES : Vanes
         }
 

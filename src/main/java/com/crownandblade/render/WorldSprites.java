@@ -1410,7 +1410,17 @@ public final class WorldSprites {
         }
     }
 
+    private Tilth tilth;
+
+    public void setTilth(Tilth all) {
+        tilth = all;
+    }
+
     private void fields(BattleMap map, Settlement s) {
+        if (tilth != null) {
+            tilth.show(s, season);
+            return;
+        }
         for (Settlement.Field f : s.fields) {
             float ca = (float) Math.cos(f.angle), sa = (float) Math.sin(f.angle);
             Crops.Kind kind = Crops.Kind.valueOf(f.crop.name());
