@@ -1017,6 +1017,9 @@ public final class WorldSprites {
         if (monuments != null) {
             monuments.update();
         }
+        if (fleet != null) {
+            fleet.begin();
+        }
         if (squares != null) {
             squares.update();
         }
@@ -1104,7 +1107,9 @@ public final class WorldSprites {
                 orchard(map, s);
             }
             float shut = closed(s);
-            if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
+            if (watermills != null && s.mill != null && seen(s.mill[0], s.mill[1], 6f)) {
+                watermills.show(s, Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]), millRound + s.id * 0.37f, shut);
+            } else if (s.mill != null && seen(s.mill[0], s.mill[1], 4f)) {
                 int o = Unit.direction(s.mill[2] - s.mill[0], s.mill[3] - s.mill[1]);
                 float my = map.elevationAt(s.mill[0], s.mill[1]);
                 batch.add(sprites.mill(o), s.mill[0], my, s.mill[1], 1f, Sprites.SCENERY, LIFT_HOUSE);
@@ -1118,11 +1123,14 @@ public final class WorldSprites {
                 // On the river side of the walls: before them, or behind.
                 float round = millRound + s.id * 0.37f;
                 boolean before = o <= 2 || o >= 6;
-                batch.add(sprites.millWheel(o, round), s.mill[0], my, s.mill[1], 1f, ColorRGBA.White, LIFT_HOUSE + (before ? 0.3f : -0.3f));
+                if (watermills == null) {
+                    batch.add(sprites.millWheel(o, round), s.mill[0], my, s.mill[1], 1f, ColorRGBA.White, LIFT_HOUSE + (before ? 0.3f : -0.3f));
+                }
                 // Two paddles to an eighth of the way round.
                 if (Math.floor(round * 2f) != Math.floor((round - milled) * 2f)) {
                     float[] way = ahead(o);
-                    float wx = s.mill[0] + way[0] * (float) Structures.WHEEL_OUT, wz = s.mill[1] + way[1] * (float) Structures.WHEEL_OUT;
+                    float out = watermills != null ? Watermills.OUT : (float) Structures.WHEEL_OUT;
+                    float wx = s.mill[0] + way[0] * out, wz = s.mill[1] + way[1] * out;
                     paddles.add(new float[]{wx, wz});
                     hear(Sfx.Cue.MILL, wx, wz, 1f);
                 }
@@ -1490,6 +1498,13 @@ public final class WorldSprites {
         float y = SettlementMesh.surface(map, x, z) + 0.05f * swell * (float) Math.sin(lastRealTime * 1.7f + own);
         float roll = 0.045f * swell * (float) (Math.sin(lastRealTime * 1.25f + own * 1.7f)
                 + 0.4 * Math.sin(lastRealTime * 2.9f + own));
+        if (fleet != null) {
+            // Soldiers come many together, and in smaller ones.
+            float size = who instanceof Warband.Soldier ? 0.78f : 1f;
+            fleet.put(Fleet.BOAT, x, y, z, fleet.heading(who, who.facing, frameTime), roll, size);
+            batch.add(body, x, y + 0.10f, z, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f, ABOARD, roll);
+            return;
+        }
         batch.add(sprites.boat(who.facing, false), x, y, z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE - 0.45f, roll);
         batch.add(body, x, y + 0.02f, z, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f, LIFT_FIGURE, roll);
         batch.add(sprites.boat(who.facing, true), x, y, z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
@@ -1513,12 +1528,18 @@ public final class WorldSprites {
         c.turned = m.turned = Unit.turn(c.turned, c.facing, frameTime);
         int dir = Unit.heading(c.turned, c.facing);
         com.crownandblade.render.bake.V ahead = com.crownandblade.render.bake.View.facing(dir);
-        batch.add(sprites.barge(dir, false), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE - 0.45f, roll);
+        if (fleet != null) {
+            fleet.put(Fleet.BARGE, c.x, y, c.z, fleet.heading(c, dir, frameTime * 3f), roll, 1f);
+        } else {
+            batch.add(sprites.barge(dir, false), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE - 0.45f, roll);
+        }
         // Head up, looking about: in a boat there is nothing to graze.
         Frame horse = sprites.horse(Animals.Anim.IDLE, dir, m.posture.show == Posture.Show.IDLE ? m.posture.at : 0f, m.coat);
-        aboard(horse, c, y, HORSE_AT * BOAT_SIZE, ahead, dir, colour, roll);
-        aboard(rowing(c), c, y + 0.02f, LORD_AT * BOAT_SIZE, ahead, dir, colour, roll);
-        batch.add(sprites.barge(dir, true), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
+        aboard(horse, c, fleet != null ? y + 0.14f : y, fleet != null ? 0.75f : HORSE_AT * BOAT_SIZE, ahead, dir, colour, roll);
+        aboard(rowing(c), c, fleet != null ? y + 0.10f : y + 0.02f, fleet != null ? -1.95f : LORD_AT * BOAT_SIZE, ahead, dir, colour, roll);
+        if (fleet == null) {
+            batch.add(sprites.barge(dir, true), c.x, y, c.z, BOAT_SIZE, 1f, 1f, 1f, 1f, LIFT_FIGURE + 0.45f, roll);
+        }
     }
 
     /** Someone standing off the middle of a boat: goes over with it, and stays between its two sides. */
@@ -1530,7 +1551,7 @@ public final class WorldSprites {
         // The nearer of the two is a little before the other.
         float order = 0.2f * Math.signum(toward) * Math.min(1f, Math.abs(toward) * 4f);
         batch.add(f, c.x + ox, y - across * roll, c.z + oz, FIGURE_SCALE, colour.r, colour.g, colour.b, 1f,
-                LIFT_FIGURE + order - toward, roll);
+                fleet != null ? ABOARD : LIFT_FIGURE + order - toward, roll);
     }
 
     /** Someone at the oars for a crossing; they rest when he does. */
@@ -1649,6 +1670,10 @@ public final class WorldSprites {
                 float own = b.x * 1.7f + b.z, swell = (0.5f + 0.8f * wind) * (1f - 0.9f * snowLies);
                 y = SettlementMesh.surface(map, b.x, b.z) + 0.04f * swell * (float) Math.sin(lastRealTime * 1.5f + own);
                 roll = 0.028f * swell * (float) (Math.sin(lastRealTime * 1.1f + own * 1.7f) + 0.4 * Math.sin(lastRealTime * 2.7f + own));
+            }
+            if (fleet != null) {
+                fleet.lie(b, y, roll);
+                continue;
             }
             batch.add(sprites.idleBoat(b.dir, b.ashore), b.x, y, b.z, BOAT_SIZE, Sprites.SCENERY.r, Sprites.SCENERY.g,
                     Sprites.SCENERY.b, b.shown, LIFT_FIGURE - 0.45f, roll);
@@ -2767,6 +2792,19 @@ public final class WorldSprites {
                 batch.add(sprites.fowl(Animals.Fowl.GULL, dir, f), x, y, z, 1f, ColorRGBA.White, 0.9f);
             }
         }
+    }
+
+    /** How much nearer than the middle of his boat someone in it is drawn: before its far side, behind the near one. */
+    private static final float ABOARD = 0.12f;
+    private Fleet fleet;
+    private Watermills watermills;
+
+    public void setFleet(Fleet all) {
+        fleet = all;
+    }
+
+    public void setWatermills(Watermills all) {
+        watermills = all;
     }
 
     private Bulwarks bulwarks;

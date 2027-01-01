@@ -30,7 +30,9 @@ public final class Ripples {
     private static final int MAX = 420;
     private static final float[] QX = {-1, 1, 1, -1, 1, -1}, QZ = {-1, -1, 1, -1, 1, 1};
     /** Toward the camera, so a sloping bed does not cut the ring. */
-    private static final float VX = 0.5487f, VY = 0.6310f, VZ = 0.5487f, LIFT = 0.5f;
+    private static final float VX = 0.5487f, VY = 0.6310f, VZ = 0.5487f, LIFT = 0.5f, DEEP = 0.05f;
+    /** How far each is lifted: over deep water hardly at all, or it would be seen inside the boats. */
+    private final float[] lift = new float[MAX];
     private static final float RING = 0f, FOAM = 1f, WAKE = 2f;
     private static final int MOST_WAKES = 110;
 
@@ -127,6 +129,7 @@ public final class Ripples {
                 force[i] = force[count];
                 kind[i] = kind[count];
                 seed[i] = seed[count];
+                lift[i] = lift[count];
             }
         }
         for (java.util.Iterator<Wake> i = wakes.values().iterator(); i.hasNext(); ) {
@@ -199,12 +202,12 @@ public final class Ripples {
                 if (rng.nextFloat() < tpf * 7f) {
                     // Foam off the stern, a little to one side or the other.
                     float off = (rng.nextFloat() - 0.5f) * 0.7f;
-                    add(FOAM, u.x - fx * 1.0f + fz * off, u.z - fz * 1.0f - fx * off, 0.25f, 0.95f,
+                    add(FOAM, u.x - fx * 2.2f + fz * off, u.z - fz * 2.2f - fx * off, 0.25f, 0.95f,
                             1.6f + rng.nextFloat() * 0.8f, 0.55f);
                 }
                 if (rng.nextFloat() < tpf * 2.2f) {
                     // An oar dips, port or starboard.
-                    float side = rng.nextBoolean() ? 0.95f : -0.95f;
+                    float side = rng.nextBoolean() ? 1.35f : -1.35f;
                     add(RING, u.x + fz * side, u.z - fx * side, 0.1f, 0.85f, 1.0f, 0.6f);
                     if (oarTimer <= 0f) {
                         oarTimer = 0.9f + rng.nextFloat() * 0.5f;
@@ -212,7 +215,7 @@ public final class Ripples {
                     }
                 }
             } else if (rng.nextFloat() < tpf * 0.55f) {
-                add(RING, u.x, u.z, 0.7f, 2.0f, 2.4f, 0.32f);
+                add(RING, u.x, u.z, 1.2f, 3.0f, 2.4f, 0.32f);
             } else if (u.act == Unit.Act.WORK && rng.nextFloat() < tpf * 0.5f) {
                 add(RING, u.x + fx * 2.1f, u.z + fz * 2.1f, 0.05f, 0.6f, 1.2f, 0.55f);
             }
@@ -261,6 +264,7 @@ public final class Ripples {
         to[i] = end;
         force[i] = Math.min(1f, strength);
         kind[i] = what;
+        lift[i] = SettlementMesh.afloat(map, x, z) ? DEEP : LIFT;
         seed[i] = rng.nextFloat();
     }
 
@@ -270,9 +274,9 @@ public final class Ripples {
         col.clear();
         for (Wake w : wakes.values()) {
             // From a little before the bow to well behind the stern.
-            float along = w.boat ? 3.6f : 0.75f, across = w.boat ? 2.3f * w.narrow : 0.55f, back = along - (w.boat ? 1.35f : 0.30f);
-            float cx = w.x - w.wayX * back + VX * LIFT, cz = w.z - w.wayZ * back + VZ * LIFT;
-            float y = SettlementMesh.surface(map, w.x, w.z) + 0.04f + VY * LIFT, much = w.much * (w.boat ? 0.85f : 0.70f);
+            float along = w.boat ? 4.2f : 0.75f, across = w.boat ? 2.5f * w.narrow : 0.55f, back = along - (w.boat ? 2.0f : 0.30f);
+            float up = w.boat ? DEEP : LIFT, cx = w.x - w.wayX * back + VX * up, cz = w.z - w.wayZ * back + VZ * up;
+            float y = SettlementMesh.surface(map, w.x, w.z) + 0.04f + VY * up, much = w.much * (w.boat ? 0.85f : 0.70f);
             for (int c = 0; c < 6; c++) {
                 float a = QX[c] * along, b = QZ[c] * across;
                 pos.put(cx + w.wayX * a - w.wayZ * b).put(y).put(cz + w.wayZ * a + w.wayX * b);
@@ -285,7 +289,7 @@ public final class Ripples {
             float t = none ? 1f : age[i] / life[i];
             // A ring slows as it spreads.
             float half = none ? 0f : from[i] + (to[i] - from[i]) * (1f - (1f - t) * (1f - t));
-            float ox = none ? 0f : px[i] + VX * LIFT, oy = none ? 0f : py[i] + VY * LIFT, oz = none ? 0f : pz[i] + VZ * LIFT;
+            float ox = none ? 0f : px[i] + VX * lift[i], oy = none ? 0f : py[i] + VY * lift[i], oz = none ? 0f : pz[i] + VZ * lift[i];
             for (int c = 0; c < 6; c++) {
                 pos.put(ox + QX[c] * half).put(oy).put(oz + QZ[c] * half);
                 tex.put(QX[c]).put(QZ[c]).put(none ? 0f : seed[i]).put(t);

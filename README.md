@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update214** (2026-12-31)
+Ostatnia aktualizacja: **update215** (2026-12-31)
 
 ---
 
@@ -455,6 +455,13 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Młyn wodny i łodzie z bliska (update215)**
+
+- **Młyn** (`render/Watermills.java`): dom z desek na kamiennej podmurówce, dach z gontu z mchem, okna z okiennicami, worki i zużyte żarno przy drzwiach. Koło o dwóch wieńcach i szesnastu łopatach obraca się w drewnianym korycie ze śluzą. Rusztowanie budowanego młyna ma te same wymiary.
+- **Łodzie** (`render/Fleet.java`): kadłub z klepek na zakładkę, wręgi, ławki, dulki, zwój liny. Skręcają płynnie. Łódź żołnierza jest mniejsza od rybackiej, a lord z koniem płynie szeroką łodzią ze słomą na dnie.
+- **Przystań** (`render/Landing.java`): łodzie cumowane liną do palika mają w środku wiosła, sieć i czerpak. Wyciągnięte leżą dnem do góry na dwóch kłodach, zawsze na suchym lądzie.
+- **Ślad na wodzie** (`render/Ripples.java`) jest dopasowany do dłuższego kadłuba i nie rysuje się w środku łodzi.
 
 **Palisada osady i szturm z bliska (update214)**
 
@@ -1406,7 +1413,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update211 | Gródek z bliska: palisada, brama, dom załogi i kamienna wieża w 3D, budowa etapami, wartownik i ogień na wieży. |
 | update212 | Kapliczka, kamienny krąg i stos sygnałowy w 3D i w ludzkiej skali, stos rosnący po kłodzie, pielgrzymi omijający świece. |
 | update213 | Studnia z ruchomym kołowrotem, pomnik i stragany w 3D i w ludzkiej skali, trzy rodzaje towaru. |
-| **update214** | Palisada, brama przy drodze, podnoszone drabiny, taran i przewracające się pale w 3D i w ludzkiej skali. |
+| update214 | Palisada, brama przy drodze, podnoszone drabiny, taran i przewracające się pale w 3D i w ludzkiej skali. |
+| **update215** | Młyn wodny z kołem w korycie, łodzie rybackie i żołnierskie, szeroka łódź lorda i przystań w 3D i w ludzkiej skali. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1518,7 +1526,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Młyn wodny i łodzie z bliska**: młyn z obracającym się kołem, łodzie rybackie i barki w 3D zamiast sprite'ów i w ludzkiej skali.
+1. **Namioty i wozy z bliska**: namioty obozu i wozy handlarzy w 3D zamiast sprite'ów i w ludzkiej skali.
 
 ---
 

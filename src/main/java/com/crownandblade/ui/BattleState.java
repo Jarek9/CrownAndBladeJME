@@ -1035,6 +1035,12 @@ public class BattleState extends BaseAppState {
         bulwarks = new com.crownandblade.render.Bulwarks(app.getAssetManager(), map);
         worldNode.attachChild(bulwarks.node());
         worldSprites.setBulwarks(bulwarks);
+        fleet = new com.crownandblade.render.Fleet(app.getAssetManager(), map);
+        worldNode.attachChild(fleet.node());
+        worldSprites.setFleet(fleet);
+        watermills = new com.crownandblade.render.Watermills(app.getAssetManager(), map);
+        worldNode.attachChild(watermills.node());
+        worldSprites.setWatermills(watermills);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3724,6 +3730,8 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Monuments monuments;
     private com.crownandblade.render.Squares squares;
     private com.crownandblade.render.Bulwarks bulwarks;
+    private com.crownandblade.render.Fleet fleet;
+    private com.crownandblade.render.Watermills watermills;
     private com.crownandblade.render.Encampments encampments;
     private com.crownandblade.render.Waysides waysides;
     private ColorRGBA bridgeTint = ColorRGBA.White;
@@ -4253,6 +4261,10 @@ public class BattleState extends BaseAppState {
         squares.fires(worldSprites.fires(), worldSprites.firesLit());
         bulwarks.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         bulwarks.fires(worldSprites.fires(), worldSprites.firesLit());
+        fleet.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        fleet.fires(worldSprites.fires(), worldSprites.firesLit());
+        watermills.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        watermills.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
         homesteads.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         homesteads.fires(worldSprites.fires(), worldSprites.firesLit());

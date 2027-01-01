@@ -147,6 +147,16 @@ final class Carpentry {
         }
     }
 
+    /** Turns all that is built so far over about x, and lifts it by so much. */
+    void flip(float up) {
+        for (int i = 0; i < n * 3; i += 3) {
+            pos[i + 1] = up - pos[i + 1];
+            pos[i + 2] = -pos[i + 2];
+            nor[i + 1] = -nor[i + 1];
+            nor[i + 2] = -nor[i + 2];
+        }
+    }
+
     /** Makes everything built since there were so many corners larger, about one point. */
     void grow(int since, float x, float y, float z, float by) {
         for (int i = since; i < n; i++) {

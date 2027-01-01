@@ -361,15 +361,15 @@ public final class BridgeMesh {
         }
     }
 
-    private static final float STACK_X = 2.7f, STACK_Z = -2.6f;
+    private static final float STACK_X = 3.4f, STACK_Z = -3.3f;
 
     private void atMill(Work w) {
         // In the mill's own axes the river is before it: the yard is behind.
-        float[] at = yard(w, -1.75f, -0.75f), look = Structures.spot(w.from, 1, 0, 0.1);
+        float[] at = yard(w, -2.45f, -1.0f), look = Structures.spot(w.from, 1, 0, 0.1);
         w.strikes = firm(at[0], at[1]) ? stand(at[0], map.groundAt(at[0], at[1]), at[1], look[0], look[2]) : null;
-        float[] bench = yard(w, -2.4f, -3.1f), toward = Structures.spot(w.from, 0, 0, 1);
+        float[] bench = yard(w, -2.9f, -3.9f), toward = Structures.spot(w.from, 0, 0, 1);
         w.hews = hewer(bench[0], bench[1], toward[0], toward[2]);
-        float[] from = yard(w, STACK_X - 1.5f, STACK_Z - 0.3f), to = yard(w, 0.5f, -1.75f);
+        float[] from = yard(w, STACK_X - 1.5f, STACK_Z - 0.3f), to = yard(w, 0.5f, -2.35f);
         if (firm(from[0], from[1]) && firm(to[0], to[1])) {
             w.haul.add(point(from[0], from[1]));
             w.haul.add(point(to[0], to[1]));
@@ -884,14 +884,14 @@ public final class BridgeMesh {
 
     /** A point of the mill in the world, in its own axes: across, up, and toward the river. */
     private float[] of(Work w, double x, double y, double z) {
-        float[] p = Structures.spot(w.from, x, y, z);
+        float[] p = Structures.spot(w.from, x * Watermills.SIZE, y * Watermills.SIZE, z * Watermills.SIZE);
         return new float[]{w.site[0] + p[0], map.groundAt(w.site[0], w.site[1]) + p[1], w.site[1] + p[2]};
     }
 
     private void beam(Carpentry wood, Work w, double x0, double y0, double z0, double x1, double y1, double z1, float r, int salt) {
         float[] a = of(w, x0, y0, z0), b = of(w, x1, y1, z1);
         float h0 = hash(w.site[0] + salt, w.site[1], 111);
-        wood.log(a[0], a[1], a[2], b[0], b[1], b[2], r, r * 0.92f, Carpentry.LOG, h0, Carpentry.dye(FRESH, 0.78f + 0.16f * h0), 1f, 0.006f, 0f);
+        wood.log(a[0], a[1], a[2], b[0], b[1], b[2], r * 1.3f, r * 1.2f, Carpentry.LOG, h0, Carpentry.dye(FRESH, 0.78f + 0.16f * h0), 1f, 0.006f, 0f);
     }
 
     /** How far a stage has got between two shares of the whole. */
@@ -908,7 +908,7 @@ public final class BridgeMesh {
             float t = (i % 23 + (i >= 23 ? 0.5f : 0f)) / 23f * 9.2f, h0 = hash(w.site[0] + i, w.site[1], 121);
             float x = t < 2.5f ? t - 1.25f : t < 4.6f ? 1.25f : t < 7.1f ? 5.85f - t : -1.25f, z = t < 2.5f ? -1.05f : t < 4.6f ? t - 3.55f : t < 7.1f ? 1.05f : 8.15f - t;
             float[] p = of(w, x, i >= 23 ? 0.27 : 0.05, z);
-            wood.stone(p[0], p[1], p[2], 0.21f + 0.05f * h0, 0.21f + 0.03f * h0, h0, Carpentry.dye(STONES, 0.85f + 0.3f * h0));
+            wood.stone(p[0], p[1], p[2], 0.31f + 0.07f * h0, 0.31f + 0.05f * h0, h0, Carpentry.dye(STONES, 0.85f + 0.3f * h0));
         }
         double[] xs = {-1.15, 0, 1.15}, zs = {-1.0, 0.80};
         int pieces = Math.round(frame * 20), n = 0;
@@ -968,7 +968,7 @@ public final class BridgeMesh {
                 boolean door = side == 2 && k < 6;
                 for (int half = door ? -1 : 0; half <= (door ? 1 : 0); half += 2) {
                     float[] c = door ? of(w, half * 0.78, y, -1.07) : m;
-                    wood.plank(c[0], c[1], c[2], a[0], a[2], -a[2], a[0], 0.022f, door ? 0.42f : end ? 0.93f : 1.20f, 0.070f, 0f, h0, Carpentry.dye(FRESH, 0.80f + 0.22f * h0), 0.05f);
+                    wood.plank(c[0], c[1], c[2], a[0], a[2], -a[2], a[0], 0.033f, (door ? 0.42f : end ? 0.93f : 1.20f) * Watermills.SIZE, 0.105f, 0f, h0, Carpentry.dye(FRESH, 0.80f + 0.22f * h0), 0.05f);
                     if (!door) {
                         break;
                     }
