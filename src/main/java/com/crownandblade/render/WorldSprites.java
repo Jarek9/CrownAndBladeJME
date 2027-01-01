@@ -762,7 +762,7 @@ public final class WorldSprites {
         float into = smith != null && smith.shownAct == Unit.Act.WORK && smith.stroke(smith.shownTime) == Unit.BREATHER
                 ? smith.breather(smith.shownTime) : 0f;
         if (k[2] < QUENCHES && into >= QUENCHES && into < QUENCHES + 4f) {
-            place(s, h, TUB, aside);
+            place(s, h, solid(h) ? Workshops.TUB : TUB, aside);
             steams.add(new float[]{h.x + aside[0], aside[1], h.z + aside[2]});
         }
         k[2] = into;
@@ -1031,9 +1031,6 @@ public final class WorldSprites {
         }
         if (hearths != null) {
             hearths.begin(halted ? 0f : frameTime * Math.min(3f, pace));
-        }
-        if (cottages != null) {
-            cottages.update();
         }
         if (squares != null) {
             squares.update();
@@ -2875,7 +2872,7 @@ public final class WorldSprites {
     }
 
     private boolean solid(Settlement.House h) {
-        return cottages != null && Cottages.shows(h);
+        return cottages != null;
     }
 
     private Hearths hearths;
@@ -3430,7 +3427,7 @@ public final class WorldSprites {
         int o = Unit.direction(s.x - h.x, s.z - h.z);
         final int style = s.style == null ? 0 : s.style.ordinal();
         boolean whole = solid(h);
-        float[][] panes = whole ? cottagePanes.computeIfAbsent((h.kind.ordinal() * 4 + style) * 8 + (o & 7), k -> Cottages.plan(s, h).panes(o)).toArray(new float[0][])
+        float[][] panes = whole ? cottagePanes.computeIfAbsent(Cottages.plan(s, h).id() * 8 + (o & 7), k -> Cottages.plan(s, h).panes(o)).toArray(new float[0][])
                 : h.kind == Settlement.HouseKind.HALL && h.trade != null ? sprites.panes(h.trade.ordinal(), o)
                 : sprites.panes(KINDS[h.kind.ordinal()], style, h.variant, o);
         for (int i = 0; i < panes.length; i++) {
@@ -3600,10 +3597,10 @@ public final class WorldSprites {
         helper(s, h, map, realTime, seed);
         if (h.trade == Settlement.Craft.MINING) {
             if (smoke != null) {
-                place(s, h, Structures.FLUE, vent);
+                place(s, h, solid(h) ? Workshops.FLUE : Structures.FLUE, vent);
                 smoke.column(h.x + vent[0], ground + vent[1], h.z + vent[2], 1f, seed, 7, 0.8f, 0.6f, 0.45f, 0.15f);
             }
-            place(s, h, Structures.FORGE, vent);
+            place(s, h, solid(h) ? Workshops.FORGE : Structures.FORGE, vent);
             float fx = h.x + vent[0], fz = h.z + vent[2];
             // The bellows: the fire swells and sinks.
             float blow = 0.72f + 0.28f * (float) Math.sin(realTime * 2.4f + seed * 6f);
@@ -3612,13 +3609,13 @@ public final class WorldSprites {
             }
             if (flames != null && vent[0] + vent[2] > 0.3f) {
                 // Only where the forge is on the near side of the walls.
-                fire(fx, ground + vent[1], fz, 2, 0.24f, 0.55f * blow, 0.12f, 0.9f, LIFT_HOUSE + 0.2f, s.id * 7);
+                fire(fx, ground + vent[1], fz, 2, 0.24f, 0.55f * blow, 0.12f, 0.9f, solid(h) ? 0.25f : LIFT_HOUSE + 0.2f, s.id * 7);
                 if (blow > 0.9f) {
                     flames.embers(fx, ground + vent[1] + 0.2f, fz, 4, 0.12f, 1.3f, seed, realTime);
                 }
             }
         } else if (h.trade == Settlement.Craft.FISHING && smoke != null) {
-            smoke.column(h.x, ground + 3.0f, h.z, 1f, seed, 5, 0.6f, 0.34f, 0.92f, 0f);
+            smoke.column(h.x, ground + (solid(h) ? (float) Workshops.VENT[1] : 3.0f), h.z, 1f, seed, 5, 0.6f, 0.34f, 0.92f, 0f);
         }
     }
 

@@ -15,13 +15,13 @@ import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.Map;
 
 /**
  * The cottages, longhouses and barns, in the four ways of building: timber
  * frames and daub under thatch, fieldstone under slate, wattle on piles under
- * reed, and logs under turf; how each is made is in Joinery. Doors and shutters move, icicles grow, roofs burn off and are laid
+ * reed, and logs under turf; and the houses of the trades. How each is made is
+ * in Joinery and Workshops. Doors and shutters move, icicles grow, roofs burn off and are laid
  * again piece by piece. When each of it happens is in Household and
  * HouseWorks.
  */
@@ -46,7 +46,7 @@ public final class Cottages {
     private final BattleMap map;
     private final Node node = new Node("cottages");
     private final Material walls;
-    private static final Joinery[] PLANS = new Joinery[12];
+    private static final Joinery[] PLANS = new Joinery[32];
     private float clock, passed;
     private final Map<Integer, Mesh> meshes = new HashMap<>();
     private final Map<Settlement.House, Home> all = new IdentityHashMap<>();
@@ -65,10 +65,10 @@ public final class Cottages {
     /** For tests: cottages standing, meshes made, corners of the heaviest whole one. */
     public int[] counts() {
         int most = 0;
-        for (int k = 0; k < PLANS.length; k++) {
-            boolean longer = k >= 6;
-            int style = k % 6;
-            if (longer ? style == 0 || style == Joinery.BARN : style == Joinery.PLANKED) {
+        for (int k = 0; k < 27; k++) {
+            boolean longer = k >= 16;
+            int style = k % 16;
+            if (style > Workshops.SMITHY || longer && (style == 0 || style > 4)) {
                 continue;
             }
             Joinery p = plan(style, longer);
@@ -80,9 +80,9 @@ public final class Cottages {
     }
 
     private static Joinery plan(int style, boolean longer) {
-        int k = style + (longer ? 6 : 0);
+        int k = style + (longer ? 16 : 0);
         if (PLANS[k] == null) {
-            PLANS[k] = new Joinery(style, longer);
+            PLANS[k] = style >= Workshops.FIRST ? new Workshops(style - Workshops.FIRST) : new Joinery(style, longer);
         }
         return PLANS[k];
     }
@@ -90,12 +90,15 @@ public final class Cottages {
     /** How a house is built, in a village that builds this way. */
     static Joinery plan(Settlement s, Settlement.House h) {
         int style = s.style == null ? 0 : s.style.ordinal();
-        boolean longer = h.kind == Settlement.HouseKind.LONGHOUSE;
+        if (h.kind == Settlement.HouseKind.HALL && h.trade != null) {
+            return plan(Workshops.FIRST + h.trade.ordinal(), false);
+        }
+        boolean longer = h.kind == Settlement.HouseKind.LONGHOUSE || h.kind == Settlement.HouseKind.HALL;
         return h.kind == Settlement.HouseKind.BARN ? plan(Joinery.BARN, false) : plan(longer && style == 0 ? Joinery.PLANKED : style, longer);
     }
 
     private Mesh mesh(Joinery p, int v, int what) {
-        return meshes.computeIfAbsent((p == PLANS[p.style] ? 0 : 100000) + p.style * 1000 + v * 100 + what, k -> p.mesh(v, what));
+        return meshes.computeIfAbsent(p.id() * 1000 + v * 100 + what, k -> p.mesh(v, what));
     }
 
     public void light(float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet, float blaze) {
@@ -106,10 +109,6 @@ public final class Cottages {
 
     public void fires(Vector4f[] fires, int count) {
         BridgeMesh.fires(walls, fires, count);
-    }
-
-    static boolean shows(Settlement.House h) {
-        return h.kind != Settlement.HouseKind.HALL;
     }
 
     private static int forms(int style) {
@@ -154,6 +153,12 @@ public final class Cottages {
         Joinery plan = plan(s, h);
         int style = plan.style, v = h.variant & forms(style) - 1;
         Home q = all.get(h);
+        if (q != null && q.plan != plan) {
+            // Made over for a trade.
+            q.node.removeFromParent();
+            q.shade.removeFromParent();
+            q = null;
+        }
         if (q == null) {
             q = new Home();
             q.plan = plan;
@@ -171,6 +176,9 @@ public final class Cottages {
                 }
             } else {
                 dark.under(h.x, h.z, 1.95f, 3.2f, 0.42f);
+            }
+            for (float[] o : plan.shades()) {
+                dark.under(h.x + f[1] * o[0] + f[0] * o[1], h.z - f[0] * o[0] + f[1] * o[1], o[2], o[3], 0.34f);
             }
             q.shade = dark.done(assets);
             node.attachChild(q.shade);
@@ -267,18 +275,6 @@ public final class Cottages {
                 q.pieces[k] = part(q, v, PART + k);
             }
             put(q.pieces[k], there);
-        }
-    }
-
-    /** Takes down those that are something else now. */
-    void update() {
-        for (Iterator<Map.Entry<Settlement.House, Home>> i = all.entrySet().iterator(); i.hasNext(); ) {
-            Map.Entry<Settlement.House, Home> e = i.next();
-            if (!shows(e.getKey())) {
-                e.getValue().node.removeFromParent();
-                e.getValue().shade.removeFromParent();
-                i.remove();
-            }
         }
     }
 }

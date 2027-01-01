@@ -887,7 +887,7 @@ public final class Settlement implements java.io.Serializable {
     public Style style;
 
     /** Where a craftsman stands before each trade house, in the house's own axes: across, and out to the front. */
-    private static final float[][] BENCH = {{-1.0f, 3.2f}, {2.5f, 1.5f}, {-2.5f, 1.5f}, {0.4f, 1.4f}, {-0.6f, 3.0f}};
+    private static final float[][] BENCH = {{-1.0f, 3.2f}, {2.5f, 1.5f}, {-2.6f, 1.6f}, {-0.3f, 1.9f}, {-0.6f, 3.1f}};
 
     /** Where the craftsman stands at the trade house, and which way it lies from him: {x, z, dx, dz}; or null. */
     public float[] bench() {

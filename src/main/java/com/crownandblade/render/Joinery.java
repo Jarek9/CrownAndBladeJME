@@ -9,18 +9,27 @@ import java.util.List;
  * the four ways of building, and the barn. In its own axes, the door toward
  * +z; seen from there left is +x.
  */
-final class Joinery {
+class Joinery {
 
     /** Two ways of building besides the four of Settlement.Style. */
     static final int PLANKED = 4, BARN = 5;
-    private static final int OAK = 0x8C7860, FRESH = 0xD6C096, BOARD = 0xA48E70, GREY = 0xB2ADA2, WARM = 0xB8AC98, IRON = 0x6E6A64, CHAR = 0x3A342E, GLASS = 0x46565E, LEAD = 0x7C8084, INSIDE = 0x2E2822, HEMP = 0xC4B48E, LOGS = 0xA08868;
-    private static final int[] DAUB = {0xEADEC2, 0xE2D2B2, 0xEEE6D4, 0xDACAA8}, THATCH = {0xD4C09C, 0xC6B08C, 0xDCCAA6, 0xBEAA88}, SLATE = {0x8C96A0, 0x989298}, REED = {0xE6D6A4, 0xDCCC9C};
-    private static final int STRAW = Carpentry.HAY, PLASTER = 16;
+    static final int OAK = 0x8C7860, FRESH = 0xD6C096, BOARD = 0xA48E70, GREY = 0xB2ADA2, WARM = 0xB8AC98, IRON = 0x6E6A64, CHAR = 0x3A342E, GLASS = 0x46565E, LEAD = 0x7C8084, INSIDE = 0x2E2822, HEMP = 0xC4B48E, LOGS = 0xA08868;
+    static final int[] DAUB = {0xEADEC2, 0xE2D2B2, 0xEEE6D4, 0xDACAA8}, THATCH = {0xD4C09C, 0xC6B08C, 0xDCCAA6, 0xBEAA88}, SLATE = {0x8C96A0, 0x989298}, REED = {0xE6D6A4, 0xDCCC9C};
+    static final int STRAW = Carpentry.HAY, PLASTER = 16;
 
     final int style;
     /** Half the length and the depth of the house. */
     final float halfX, halfZ;
     private final boolean big;
+    /** How dark its stones are. */
+    float tone = 1f;
+
+    Joinery(int style, float halfX, float halfZ) {
+        this.style = style;
+        big = false;
+        this.halfX = halfX;
+        this.halfZ = halfZ;
+    }
 
     /** @param longer a longhouse rather than a cottage */
     Joinery(int style, boolean longer) {
@@ -28,6 +37,35 @@ final class Joinery {
         big = longer || style == BARN;
         halfX = style == BARN ? 2.46f : longer ? 2.64f : 1.83f;
         halfZ = style == BARN ? 1.92f : style == PLANKED ? 1.42f : 1.36f;
+    }
+
+    /** Which of its kind it is, for whoever keeps something by plan. */
+    int id() {
+        return style + (big && style < BARN ? 16 : 0);
+    }
+
+    /** What else throws a shadow: {across, out, how wide, how tall}. */
+    float[][] shades() {
+        return new float[][]{};
+    }
+
+    /** Shingles of cleft oak rather than slates. */
+    boolean shingled() {
+        return style == BARN;
+    }
+
+    /** Ends closed with boards under slates or shingles. */
+    boolean boarded() {
+        return style == BARN;
+    }
+
+    /** Where its boards begin, above the ground. */
+    float sole() {
+        return 0.30f;
+    }
+
+    int boards(int v) {
+        return style == BARN ? v == 0 ? 0xB4937E : 0xB49878 : v == 0 ? 0xB2967A : 0xA48E74;
     }
 
     /** How high a flag stands on it. */
@@ -51,11 +89,11 @@ final class Joinery {
         return style == PLANKED ? new float[]{0f, 5.05f, 0f} : style == 2 ? new float[]{0f, 5.25f, 0f} : new float[]{chimney(variant), 5.32f, -0.30f};
     }
 
-    private static float chimney(int variant) {
+    static float chimney(int variant) {
         return variant % 2 == 0 ? 0.90f : -0.90f;
     }
 
-    private static final float RX = 0.70710678f, RZ = -0.70710678f, UX = -0.4462f, UY = 0.7758f, UZ = -0.4462f, TX = 0.5487f, TY = 0.6310f, TZ = 0.5487f;
+    static final float RX = 0.70710678f, RZ = -0.70710678f, UX = -0.4462f, UY = 0.7758f, UZ = -0.4462f, TX = 0.5487f, TY = 0.6310f, TZ = 0.5487f;
 
     /**
      * The panes of a cottage that are seen: for each what Glow.window wants,
@@ -89,17 +127,17 @@ final class Joinery {
     }
 
     /** Half the width and the height of a window. */
-    private static final float GW = 0.27f, GH = 0.30f;
-    private float eaves(int style) {
+    static final float GW = 0.27f, GH = 0.30f;
+    float eaves(int style) {
         return style == BARN ? 3.05f : style == PLANKED ? 2.40f : style == 2 ? 2.32f : style == 3 ? 2.36f : style == 1 ? 2.48f : 2.46f;
     }
 
-    private float ridge(int style) {
+    float ridge(int style) {
         return style == BARN ? 5.50f : style == PLANKED ? 4.50f : style == 2 ? 5.05f : style == 3 ? 4.05f : style == 1 ? 4.45f : 4.72f;
     }
 
     /** Windows: across, up, out; and whether in the end wall. */
-    private float[][] windows(int style) {
+    float[][] windows(int style) {
         switch (style) {
             case BARN:
                 return new float[][]{};
@@ -117,7 +155,7 @@ final class Joinery {
     }
 
     /** The door: middle, sill, head, half its width, how far out. */
-    private float[] door(int style) {
+    float[] door(int style) {
         return style == BARN ? new float[]{0f, 0.22f, 2.62f, 0.96f, halfZ + 0.05f} : style == PLANKED ? new float[]{0f, 0.32f, 2.20f, 0.45f, halfZ + 0.045f} : style == 1 ? new float[]{big ? -0.42f : 0.05f, 0.30f, 2.22f, 0.42f, halfZ + 0.05f} : style == 2 ? new float[]{0f, 0.78f, 2.36f, 0.42f, halfZ - 0.02f} : style == 3 ? new float[]{0f, 0.28f, 2.16f, 0.42f, halfZ + 0.15f} : new float[]{0f, 0.34f, 2.26f, 0.42f, halfZ + 0.01f};
     }
 
@@ -180,40 +218,44 @@ final class Joinery {
         return c.mesh();
     }
 
-    private static float hash(float a, float b, int k) {
+    static float hash(float a, float b, int k) {
         return Churchyards.hash(a, b, k);
     }
 
-    private static float cos(double a) {
+    static float cos(double a) {
         return (float) Math.cos(a);
     }
 
-    private static float sin(double a) {
+    static float sin(double a) {
         return (float) Math.sin(a);
     }
 
-    private static float[] v(float x, float y, float z) {
+    static float[] v(float x, float y, float z) {
         return new float[]{x, y, z};
     }
 
-    private static void quad(Carpentry c, float[] a, float[] b, float[] d, float[] e, float nx, float ny, float nz, float kind, float[] rgb, float worn) {
+    static void quad(Carpentry c, float[] a, float[] b, float[] d, float[] e, float nx, float ny, float nz, float kind, float[] rgb, float worn) {
         float[][] p = {a, b, d, a, d, e};
-        for (float[] o : p) {
-            c.corner(o[0], o[1], o[2], nx, ny, nz, o[0] + o[2], o[1], kind, o[1], rgb, worn);
+        float[] u = {-0.4f, 0.4f, 0.4f, -0.4f, 0.4f, -0.4f}, w = {-0.4f, -0.4f, 0.4f, -0.4f, 0.4f, 0.4f};
+        // A smooth surface darkens from its middle outward: it wants to know where that is.
+        boolean smooth = (int) kind == Carpentry.CAP;
+        for (int k = 0; k < 6; k++) {
+            float[] o = p[k];
+            c.corner(o[0], o[1], o[2], nx, ny, nz, smooth ? u[k] : o[0] + o[2], smooth ? w[k] : o[1], kind, o[1], rgb, worn);
         }
     }
 
     /** A point of a wall: along it, up, and out of it; the walls 0 front, 1 back, 2 and 3 the ends at +x and -x. */
-    private float[] on(int wall, float u, float y, float out) {
+    float[] on(int wall, float u, float y, float out) {
         return wall == 0 ? v(u, y, halfZ + out) : wall == 1 ? v(u, y, -halfZ - out) : wall == 2 ? v(halfX + out, y, u) : v(-halfX - out, y, u);
     }
 
-    private static float[] face(int wall, float k) {
+    static float[] face(int wall, float k) {
         return wall == 0 ? v(0f, 0f, k) : wall == 1 ? v(0f, 0f, -k) : wall == 2 ? v(k, 0f, 0f) : v(-k, 0f, 0f);
     }
 
     /** A squared timber let into a wall, from (u0, y0) to (u1, y1). */
-    private void timber(Carpentry c, int wall, float u0, float y0, float u1, float y1, float wide, float proud, float[] rgb, float own) {
+    void timber(Carpentry c, int wall, float u0, float y0, float u1, float y1, float wide, float proud, float[] rgb, float own) {
         float[] a = on(wall, u0, y0, 0.005f), b = on(wall, u1, y1, 0.005f);
         float dx = (b[0] - a[0]) / 2f, dy = (b[1] - a[1]) / 2f, dz = (b[2] - a[2]) / 2f, l = Math.max(1e-4f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
         float[] n = face(wall, 1f);
@@ -222,7 +264,7 @@ final class Joinery {
     }
 
     /** Stones laid in courses along all four walls, from one height to another. */
-    private void courses(Carpentry c, float low, float high, int rows, float out, float long1, float[][] holes, float soot, int salt) {
+    void courses(Carpentry c, float low, float high, int rows, float out, float long1, float[][] holes, float soot, int salt) {
         for (int r = 0; r < rows; r++) {
             float half = (high - low) / rows / 2f, y = low + half * (2 * r + 1), black = soot * Cottages.smooth((y - 0.3f) / 1.3f);
             for (int wall = 0; wall < 4; wall++) {
@@ -250,15 +292,26 @@ final class Joinery {
                         }
                     }
                     float[] m = on(wall, (u0 + u1) / 2f, y, out / 2f - 0.10f + 0.022f * h), t = face(wall, out / 2f + 0.10f), a = wall < 2 ? v((u1 - u0) / 2f * 0.985f, 0f, 0f) : v(0f, 0f, (u1 - u0) / 2f * 0.985f);
-                    c.block(m[0], m[1], m[2], a, v(0f, half * 0.965f, 0f), t, h, Carpentry.dye(h < 0.3f ? WARM : GREY, (0.80f + 0.34f * hash(k, r + wall * 9, 802)) * (1f - 0.75f * black)));
+                    c.block(m[0], m[1], m[2], a, v(0f, half * 0.965f, 0f), t, h, Carpentry.dye(h < 0.3f ? WARM : GREY, tone * (0.80f + 0.34f * hash(k, r + wall * 9, 802)) * (1f - 0.75f * black)));
                 }
             }
         }
     }
 
-    private void walls(Carpentry c, int style, int v, float soot) {
-        float top = eaves(style) + 0.14f;
+    void walls(Carpentry c, int style, int v, float soot) {
         float[] d = door(style);
+        shell(c, style, v, soot, d, eaves(style) + 0.14f);
+        opening(c, style, v, soot, d);
+        for (float[] w : windows(style)) {
+            window(c, w, soot);
+        }
+        if (style != 2 && style < PLANKED) {
+            stack(c, style, v, soot);
+        }
+    }
+
+    /** The walls themselves. */
+    void shell(Carpentry c, int style, int v, float soot, float[] d, float top) {
         float[][] holes = {{d[0] - d[3], d[0] + d[3], d[1], d[2]}};
         if (style == 1) {
             float[][] w = windows(style);
@@ -297,7 +350,10 @@ final class Joinery {
         } else {
             framed(c, v, soot, d, top);
         }
-        // Dark behind the door, its posts and head.
+    }
+
+    /** Dark behind the door, its posts and head, and what leads up to it. */
+    void opening(Carpentry c, int style, int v, float soot, float[] d) {
         float[] oak = Carpentry.dye(OAK, soot > 0f ? 0.4f : 0.96f);
         float z = d[4];
         quad(c, v(d[0] - d[3], d[1], z), v(d[0] + d[3], d[1], z), v(d[0] + d[3], d[2], z), v(d[0] - d[3], d[2], z), 0f, 0f, 1f, Carpentry.CAP + 0.4f, Carpentry.dye(INSIDE, 1f), 0f);
@@ -315,16 +371,10 @@ final class Joinery {
             c.block(d[0], d[1] * 0.30f - 0.05f, z + 0.30f, v(d[3] + 0.16f, 0f, 0f), v(0f, d[1] * 0.38f + 0.05f, 0f), v(0f, 0f, 0.24f), 0.5f, Carpentry.dye(0xC0BAAC, 1f));
             c.block(d[0] + 0.04f, -0.06f, z + 0.70f, v(d[3] + 0.06f, 0f, 0f), v(0f, 0.12f, 0f), v(0f, 0f, 0.20f), 0.2f, Carpentry.dye(GREY, 0.95f));
         }
-        for (float[] w : windows(style)) {
-            window(c, w, soot);
-        }
-        if (style != 2 && style < PLANKED) {
-            stack(c, style, v, soot);
-        }
     }
 
     /** Posts, plates, rails and braces over daub, on a stone footing. */
-    private void framed(Carpentry c, int v, float soot, float[] d, float top) {
+    void framed(Carpentry c, int v, float soot, float[] d, float top) {
         float base = 0.34f;
         courses(c, -0.9f, base, 3, 0.09f, 0.52f, null, soot * 0.5f, 40 + v);
         float[] clay = Carpentry.dye(DAUB[v], 1f);
@@ -385,7 +435,7 @@ final class Joinery {
     }
 
     /** Rods woven between stakes, on a floor that stands on piles. */
-    private void reedWalls(Carpentry c, int v, float soot, float[] d) {
+    void reedWalls(Carpentry c, int v, float soot, float[] d) {
         float floor = 0.74f, top = eaves(2) + 0.25f, shade = soot > 0f ? 0.35f : 1f;
         float[] pole = Carpentry.dye(0xA8987C, shade), clay = Carpentry.dye(0xA89470, 0.72f);
         for (int k = 0; k < 8; k++) {
@@ -427,7 +477,7 @@ final class Joinery {
     }
 
     /** Round logs notched over one another at the corners, moss in the chinks. */
-    private void logWalls(Carpentry c, int v, float soot, float[] d, float top) {
+    void logWalls(Carpentry c, int v, float soot, float[] d, float top) {
         courses(c, -0.9f, 0.28f, 2, 0.14f, 0.6f, null, soot * 0.5f, 60 + v);
         float shade = soot > 0f ? 0.32f : 1f, r = 0.165f;
         int rows = 7, moss = Math.round(6.5f * halfX);
@@ -463,11 +513,13 @@ final class Joinery {
     }
 
     /** Upright boards between posts, two rails over them; a barn is braced besides. */
-    private void planked(Carpentry c, int v, float soot, float[] d, float top) {
+    void planked(Carpentry c, int v, float soot, float[] d, float top) {
         boolean barn = style == BARN;
-        float base = 0.30f, shade = soot > 0f ? 0.34f : 1f;
-        courses(c, -0.9f, base, 3, 0.10f, 0.56f, null, soot * 0.5f, 80 + v);
-        int rgb = barn ? v == 0 ? 0xB4937E : 0xB49878 : v == 0 ? 0xB2967A : 0xA48E74;
+        float base = sole(), shade = soot > 0f ? 0.34f : 1f;
+        if (base < 0.5f) {
+            courses(c, -0.9f, base, 3, 0.10f, 0.56f, null, soot * 0.5f, 80 + v);
+        }
+        int rgb = boards(v);
         for (int w = 0; w < 4; w++) {
             float side = w < 2 ? halfX : halfZ;
             int n = Math.round(2f * side / 0.25f);
@@ -512,7 +564,7 @@ final class Joinery {
                 }
             }
         }
-        if (!barn) {
+        if (style == PLANKED) {
             for (int i = 0; i < 6; i++) {
                 // Raking props against the thrust of the roof.
                 float e = i < 3 ? 1f : -1f, x = (i % 3 - 1) * (halfX - 0.10f) + (i % 3 == 1 ? e * 0.95f : 0f);
@@ -522,7 +574,7 @@ final class Joinery {
         }
     }
 
-    private void window(Carpentry c, float[] w, float soot) {
+    void window(Carpentry c, float[] w, float soot) {
         boolean side = w[3] > 0f;
         float x = w[0], y = w[1], z = w[2];
         // Across it and out of it.
@@ -547,7 +599,7 @@ final class Joinery {
     }
 
     /** Both shutters of every window, closed so far. */
-    private void shutters(Carpentry c, int style, float shut) {
+    void shutters(Carpentry c, int style, float shut) {
         for (float[] w : windows(style)) {
             boolean side = w[3] > 0f;
             float ax = side ? 0f : 1f, az = side ? -1f : 0f, nx = side ? 1f : 0f, nz = side ? 0f : 1f;
@@ -569,7 +621,7 @@ final class Joinery {
         }
     }
 
-    private void leaf(Carpentry c, int style) {
+    void leaf(Carpentry c, int style) {
         float[] d = door(style);
         float wide = d[3] * 2f, high = d[2] - d[1];
         float[] iron = Carpentry.dye(IRON, 1f);
@@ -631,7 +683,7 @@ final class Joinery {
         }
     }
 
-    private void stack(Carpentry c, int style, int v, float soot) {
+    void stack(Carpentry c, int style, int v, float soot) {
         float x = chimney(v), z = -0.30f, low = eaves(style) - 0.1f, high = 5.02f, half = 0.255f;
         int rows = 11;
         for (int r = 0; r < rows; r++) {
@@ -650,11 +702,11 @@ final class Joinery {
 
     // --------------------------------------------------------------- the roofs
 
-    private static boolean in(int piece, int which) {
+    static boolean in(int piece, int which) {
         return piece < 0 || piece == which;
     }
 
-    private void roof(Carpentry c, int style, int v, int piece) {
+    void roof(Carpentry c, int style, int v, int piece) {
         if (style == 1) {
             slates(c, v, piece);
         } else if (style == 3) {
@@ -670,12 +722,12 @@ final class Joinery {
     }
 
     /** Half the length of a hipped roof's ridge. */
-    private float ends(int style) {
+    float ends(int style) {
         return halfX - (style == 2 ? 0.88f : 0.73f);
     }
 
     /** A point of a hipped roof of straw: so far round it, 0..1, and up it, 0 the eaves .. 1 the ridge. */
-    private float[] hip(int style, double round, float t, float out) {
+    float[] hip(int style, double round, float t, float out) {
         float a = halfX + (style == 2 ? 0.50f : 0.38f), b = halfZ + (style == 2 ? 0.52f : 0.38f), low = eaves(style), high = ridge(style);
         float ra = ends(style), q = (float) Math.pow(1f - t, 0.94);
         float hx = ra + (a - ra) * q + out, hz = 0.05f + (b - 0.05f) * q + out;
@@ -685,7 +737,7 @@ final class Joinery {
         return v(x, low + (high - low) * t + 0.05f * sin(Math.PI * t), z);
     }
 
-    private void thatch(Carpentry c, int style, int v, int piece) {
+    void thatch(Carpentry c, int style, int v, int piece) {
         int n = big ? 128 : 96, courses = style == 2 ? 4 : 5, fine = 4, rgb = style == 2 ? REED[v] : THATCH[v];
         float thick = style == 2 ? 0.34f : 0.26f;
         float mid = eaves(style) + 0.6f;
@@ -745,7 +797,7 @@ final class Joinery {
     }
 
     /** A strip of straw between two lines round a roof; smooth across from one strip to the next. */
-    private static void strip(Carpentry c, float[] a, float[] b, float[] d, float[] e, float mid, int i, float t0, float t1, float[] rgb) {
+    static void strip(Carpentry c, float[] a, float[] b, float[] d, float[] e, float mid, int i, float t0, float t1, float[] rgb) {
         float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2];
         float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
         if (l < 1e-7f) {
@@ -765,8 +817,8 @@ final class Joinery {
         }
     }
 
-    private void slates(Carpentry c, int v, int piece) {
-        boolean barn = style == BARN;
+    void slates(Carpentry c, int v, int piece) {
+        boolean barn = shingled();
         float low = eaves(style) - 0.02f, high = ridge(style), run = halfZ + 0.34f, slope = (high - low) / run, along = halfX + 0.30f;
         int rows = barn ? 15 : 11, n = Math.round(along * (barn ? 9.5f : 8f));
         for (int e = -1; e <= 1; e += 2) {
@@ -778,7 +830,7 @@ final class Joinery {
                     float h = hash(k + 20 * r, e + 2 * v, 871), out = run * (r + 0.52f) / rows, x = -along + 2f * along * (k + (r % 2 == 0 ? 0.35f : 0.65f)) / n, half = run / rows * 0.74f;
                     if (barn) {
                         // Cleft oak, silvered by the weather. None where the loft stands.
-                        if (e > 0 && Math.abs(x) < 0.66f && high - out * slope + 0.10f < eaves(style) + 1.47f - 0.77f * Math.abs(x)) {
+                        if (style == BARN && e > 0 && Math.abs(x) < 0.66f && high - out * slope + 0.10f < eaves(style) + 1.47f - 0.77f * Math.abs(x)) {
                             continue;
                         }
                         c.beam(x, high - out * slope + 0.05f + 0.020f * h, out * e, v(along / n * 0.94f, 0f, 0f), v(0f, -half * slope, half * e), v(0f, 0.016f, 0.016f * slope * e), h, Carpentry.dye(h < 0.3f ? 0xB4AC9E : v == 0 ? 0xB09E86 : 0xA69C8C, 0.74f + 0.40f * hash(k, r + 20 * e, 873)));
@@ -798,8 +850,8 @@ final class Joinery {
                 }
             }
         }
-        if (barn) {
-            gable(c, piece, low, high, run, v == 0 ? 0xB4937E : 0xB49878);
+        if (boarded()) {
+            gable(c, piece, low, high, run, boards(v));
         }
         int m = Math.round(along * 5.2f);
         for (int k = 0; k < m && in(piece, 2); k++) {
@@ -811,7 +863,7 @@ final class Joinery {
     }
 
     /** Boards that close the ends of a roof, from the plate up to the slope. */
-    private void gable(Carpentry c, int piece, float low, float high, float run, int rgb) {
+    void gable(Carpentry c, int piece, float low, float high, float run, int rgb) {
         int n = Math.round(halfZ / 0.25f);
         for (int e = -1; e <= 1; e += 2) {
             for (int f = -1; f <= 1; f += 2) {
@@ -828,7 +880,7 @@ final class Joinery {
     }
 
     /** Straw on a roof with open gables, and beasts' heads where the verge boards cross. */
-    private void ricked(Carpentry c, int v, int piece) {
+    void ricked(Carpentry c, int v, int piece) {
         float low = eaves(style), high = ridge(style), run = halfZ + 0.42f, slope = (high - low) / run, along = halfX + 0.30f, thick = 0.26f, mid = low + 0.5f;
         int n = 44, courses = 5, fine = 3, rgb = THATCH[v + 1 & 3];
         float[] dark = Carpentry.dye(rgb, 0.56f);
@@ -870,8 +922,11 @@ final class Joinery {
                     quad(c, v(x, a[1] - thick - 0.04f, a[2]), v(x, b[1] - thick - 0.04f, b[2]), b, a, f, 0f, 0f, STRAW + 0.4f, Carpentry.dye(rgb, 0.80f), 0f);
                 }
                 float[] oak = Carpentry.dye(OAK, 1.06f);
-                float rise = 0.52f, len = (float) Math.hypot(rise / slope + run, rise + high - low), sy = run / (float) Math.hypot(run, high - low), sz = (high - low) / (float) Math.hypot(run, high - low), top = high + rise, far = -rise / slope;
+                float rise = style == PLANKED ? 0.52f : 0.16f, sy = run / (float) Math.hypot(run, high - low), sz = (high - low) / (float) Math.hypot(run, high - low), top = high + rise, far = -rise / slope;
                 c.beam(x + 0.035f * f + 0.02f * e, (top + low) / 2f - 0.10f, (far + run) / 2f * e, v(0f, 0.095f * sy, 0.095f * sz * e), v(0f, (low - top) / 2f, (run - far) / 2f * e), v(0.026f, 0f, 0f), 0.4f, oak);
+                if (style != PLANKED) {
+                    continue;
+                }
                 // A beast looks out from the end of each.
                 float hx = x + 0.035f * f + 0.02f * e, hz = (far - 0.04f) * e, hy = top + 0.02f - 0.10f;
                 c.log(hx, hy - 0.04f, hz + 0.03f * e, hx, hy + 0.10f, hz - 0.10f * e, 0.095f, 0.075f, Carpentry.PILE, 0.4f, oak, 0f, 0f, -99f);
@@ -882,7 +937,7 @@ final class Joinery {
                 }
             }
         }
-        gable(c, piece, low, high, run, v == 0 ? 0xB2967A : 0xA48E74);
+        gable(c, piece, low, high, run, boards(v));
         if (in(piece, 2)) {
             float[] roll = Carpentry.dye(rgb, 1.04f), hazel = Carpentry.dye(0xA08A68, 1f);
             c.log(-along + 0.05f, high + 0.02f, 0f, along - 0.05f, high + 0.02f, 0f, 0.16f, 0.16f, STRAW, 0.3f, roll, 0f, 0.002f, 0f);
@@ -896,29 +951,35 @@ final class Joinery {
                 }
                 c.log(-along + 0.1f, y1, z1, along - 0.1f, y1, z1, 0.018f, 0.018f, Carpentry.PILE, 0.6f, hazel, 0f, 0f, -99f);
             }
-            // A louvre over the hearth, where the smoke gets out.
-            for (int k = 0; k < 4; k++) {
-                c.log((k & 1) == 0 ? -0.34f : 0.34f, high - 0.10f, (k & 2) == 0 ? -0.17f : 0.17f, (k & 1) == 0 ? -0.34f : 0.34f, high + 0.48f, (k & 2) == 0 ? -0.17f : 0.17f, 0.036f, 0.034f, Carpentry.PILE, 0.2f * k, Carpentry.dye(OAK, 1f), 0f, 0f, -99f);
+            if (style == PLANKED) {
+                louvre(c, high);
             }
-            for (int e = -1; e <= 1; e += 2) {
-                for (int k = 0; k < 2; k++) {
-                    c.beam(0f, high + 0.27f + 0.12f * k, 0.20f * e, v(0f, 0.035f, 0.035f * e), v(0.36f, 0f, 0f), v(0f, 0.008f, -0.008f * e), 0.3f * k, Carpentry.dye(BOARD, 0.9f));
-                }
-                for (int k = 0; k < 3; k++) {
-                    c.beam(-0.30f + 0.30f * k, high + 0.58f, 0.16f * e, v(0.146f, 0f, 0f), v(0f, -0.11f, 0.19f * e), v(0f, 0.018f, 0.010f * e), 0.3f * k, Carpentry.dye(BOARD, 0.85f + 0.1f * k));
-                }
+        }
+    }
+
+    /** Over the hearth, where the smoke gets out. */
+    void louvre(Carpentry c, float high) {
+        for (int k = 0; k < 4; k++) {
+            c.log((k & 1) == 0 ? -0.34f : 0.34f, high - 0.10f, (k & 2) == 0 ? -0.17f : 0.17f, (k & 1) == 0 ? -0.34f : 0.34f, high + 0.48f, (k & 2) == 0 ? -0.17f : 0.17f, 0.036f, 0.034f, Carpentry.PILE, 0.2f * k, Carpentry.dye(OAK, 1f), 0f, 0f, -99f);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            for (int k = 0; k < 2; k++) {
+                c.beam(0f, high + 0.27f + 0.12f * k, 0.20f * e, v(0f, 0.035f, 0.035f * e), v(0.36f, 0f, 0f), v(0f, 0.008f, -0.008f * e), 0.3f * k, Carpentry.dye(BOARD, 0.9f));
+            }
+            for (int k = 0; k < 3; k++) {
+                c.beam(-0.30f + 0.30f * k, high + 0.58f, 0.16f * e, v(0.146f, 0f, 0f), v(0f, -0.11f, 0.19f * e), v(0f, 0.018f, 0.010f * e), 0.3f * k, Carpentry.dye(BOARD, 0.85f + 0.1f * k));
             }
         }
     }
 
     /** So far up a slope, 0..1, and so far out from it. */
-    private static float[] slope(float x, float t, float out, float low, float high, float run, int e) {
+    static float[] slope(float x, float t, float out, float low, float high, float run, int e) {
         float l = (float) Math.hypot(run, high - low);
         return v(x, low + (high - low) * t + out * run / l, (run * (1f - t) + out * (high - low) / l) * e);
     }
 
     /** The door to a barn's loft stands up out of the roof: hay in it, a beam with a rope and hook over it. */
-    private void loft(Carpentry c, int piece) {
+    void loft(Carpentry c, int piece) {
         if (!in(piece, 5)) {
             return;
         }
@@ -964,7 +1025,7 @@ final class Joinery {
         }
     }
 
-    private void turf(Carpentry c, int v, int piece) {
+    void turf(Carpentry c, int v, int piece) {
         float low = eaves(3) - 0.06f, high = ridge(3), run = halfZ + 0.50f, along = halfX + 0.40f, slope = (high - low) / run;
         float[] soil = Carpentry.dye(0x8A7458, 1f), bark = Carpentry.dye(0xCFC4B0, 0.9f);
         int n = big ? 24 : 16, m = 8;
@@ -1011,7 +1072,7 @@ final class Joinery {
     }
 
     /** The bare rafters, of new timber or what a fire has left of them. */
-    private void rafters(Carpentry c, int style, boolean burnt) {
+    void rafters(Carpentry c, int style, boolean burnt) {
         float low = eaves(style) + 0.02f, high = ridge(style) - 0.10f, hx = halfX + 0.18f, hz = halfZ + 0.24f, ridge = style == 0 || style == 2 ? ends(style) : hx;
         int n = Math.round(halfX * 4.4f);
         for (int i = 0; i <= n; i++) {
@@ -1040,7 +1101,7 @@ final class Joinery {
         }
     }
 
-    private void icicles(Carpentry c, int style) {
+    void icicles(Carpentry c, int style) {
         float[] ice = Carpentry.dye(0xE2EEF6, 1.05f);
         int n = Math.round(halfX * 17.5f) * 2;
         for (int i = 0; i < n; i++) {
@@ -1061,7 +1122,7 @@ final class Joinery {
 
     // ------------------------------------------------------------ what is left
 
-    private void ruin(Carpentry c, int style, int v) {
+    void ruin(Carpentry c, int style, int v) {
         int salt = style * 40 + v * 7;
         if (style == 2) {
             for (int k = 0; k < 8; k++) {
@@ -1146,7 +1207,7 @@ final class Joinery {
     }
 
     /** Before a house that is going up: poles, a deck to stand on, a ladder, timber and shavings. */
-    private void scaffold(Carpentry c) {
+    void scaffold(Carpentry c) {
         float z = halfZ + 0.95f, deck = 1.55f;
         float[] pole = Carpentry.dye(0xB8A482, 1f), rope = Carpentry.dye(HEMP, 1f);
         for (int i = 0; i < 3; i++) {
@@ -1173,7 +1234,7 @@ final class Joinery {
 
     // ---------------------------------------------------------- what lies about
 
-    private void props(Carpentry c, int style, int v) {
+    void props(Carpentry c, int style, int v) {
         float z = halfZ;
         if (style == PLANKED) {
             shield(c, -0.86f, 1.52f, z + 0.10f, v == 0 ? 0xC07464 : 0x7892B0);
@@ -1269,7 +1330,7 @@ final class Joinery {
         }
     }
 
-    private void shield(Carpentry c, float x, float y, float z, int rgb) {
+    void shield(Carpentry c, float x, float y, float z, int rgb) {
         float[] iron = Carpentry.dye(IRON, 1.1f);
         for (int k = 0; k < 7; k++) {
             // Boards side by side, cut to the round.
@@ -1285,7 +1346,7 @@ final class Joinery {
     }
 
     /** Hay spilt before the doors, a fork in it. */
-    private void heap(Carpentry c, float x, float z) {
+    void heap(Carpentry c, float x, float z) {
         c.turned(x, -0.02f, z, new float[]{0.66f, 0.54f, 0.34f, 0.12f, 0.01f}, new float[]{0f, 0.20f, 0.38f, 0.48f, 0.50f}, 14, STRAW + 0.4f, Carpentry.dye(0xD6C48E, 0.9f), 0.08f);
         for (int k = 0; k < 260; k++) {
             float h = hash(k, 1f, 972), a = k * 2.4f, d = 0.92f * (float) Math.sqrt((k + 0.5f) / 260f), up = Math.max(0f, 0.50f - 0.76f * d) + 0.02f, t = h * 21f;
@@ -1298,12 +1359,12 @@ final class Joinery {
         }
     }
 
-    private void cask(Carpentry c, float x, float z) {
+    void cask(Carpentry c, float x, float z) {
         c.barrel(x, 0f, z, 0.25f, 0.80f, 0.4f, Carpentry.dye(0xA88C68, 1f), Carpentry.dye(IRON, 0.9f));
         c.turned(x, 0.72f, z, new float[]{0.215f, 0.001f}, new float[]{0f, 0.004f}, 12, Carpentry.POOL + 0.4f, Carpentry.dye(0x3E5C68, 1f), 0f);
     }
 
-    private void bench(Carpentry c, float x, float z) {
+    void bench(Carpentry c, float x, float z) {
         c.beam(x, 0.62f, z, v(0f, 0f, 0.16f), v(0.58f, 0f, 0f), v(0f, 0.035f, 0f), 0.4f, Carpentry.dye(BOARD, 1.02f));
         for (int e = -1; e <= 1; e += 2) {
             for (int f = -1; f <= 1; f += 2) {
@@ -1314,7 +1375,7 @@ final class Joinery {
     }
 
     /** Bunches drying under the eaves. */
-    private void herbs(Carpentry c, float x, float y, float z) {
+    void herbs(Carpentry c, float x, float y, float z) {
         for (int i = 0; i < 3; i++) {
             float bx = x + 0.17f * (i - 1);
             for (int k = 0; k < 12; k++) {
@@ -1326,7 +1387,7 @@ final class Joinery {
     }
 
     /** A box of flowers under a window. */
-    private void blooms(Carpentry c, float x, float y, float z) {
+    void blooms(Carpentry c, float x, float y, float z) {
         c.beam(x, y - 0.10f, z + 0.17f, v(0f, 0.085f, 0f), v(0.33f, 0f, 0f), v(0f, 0f, 0.10f), 0.4f, Carpentry.dye(0x9A8262, 1f));
         int[] dye = {0xD06A5A, 0xECD070, 0xF0ECE2, 0xB07AB8};
         for (int k = 0; k < 15; k++) {
@@ -1342,7 +1403,7 @@ final class Joinery {
         }
     }
 
-    private void ladder(Carpentry c, float x, float z) {
+    void ladder(Carpentry c, float x, float z) {
         for (int e = -1; e <= 1; e += 2) {
             c.log(x + 0.20f * e, 0f, z + 0.85f, x + 0.17f * e, 3.0f, z + 0.42f, 0.042f, 0.036f, Carpentry.PILE, 0.4f, Carpentry.dye(0xB8A482, 1f), 0f, 0.003f, -99f);
         }
@@ -1352,7 +1413,7 @@ final class Joinery {
         }
     }
 
-    private void wood(Carpentry c, float x, float z, boolean end) {
+    void wood(Carpentry c, float x, float z, boolean end) {
         for (int row = 0; row < 4; row++) {
             for (int k = 0; k < 6 - row % 2; k++) {
                 float h = hash(k, row, 953), at = -0.50f + 0.20f * k + 0.10f * (row % 2), y = 0.11f + 0.19f * row, r = 0.088f + 0.016f * h;
@@ -1363,7 +1424,7 @@ final class Joinery {
         }
     }
 
-    private void wheel(Carpentry c, float x, float z) {
+    void wheel(Carpentry c, float x, float z) {
         float r = 0.58f;
         float[] iron = Carpentry.dye(IRON, 1f);
         for (int k = 0; k < 24; k++) {

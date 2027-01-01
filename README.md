@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update219** (2027-01-01)
+Ostatnia aktualizacja: **update220** (2027-01-01)
 
 ---
 
@@ -456,13 +456,22 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
 
+**Warsztaty z bliska (update220)**
+
+- Pięć domów rzemiosł (`HALL`) jest geometrią 3D: klasa `render/Workshops.java`, rozszerzenie `Joinery`. Wszystkie budynki osady są teraz bryłami.
+- Spichlerz na kamiennych grzybkach, z drabiną, klepiskiem, snopami, brogami i workami. Dom rybacki z desek na zakład, z suszarnią ryb, siecią, łodzią stępką do góry, wiosłami, kotwicą i wiklinowymi pułapkami.
+- Dom łowiecki z bali, z porożem nad drzwiami, skórami na ramach, łukiem i oszczepami. Tartak: otwarta wiata, kłoda na kozłach z piłą w rzazie, stosy kłód i desek. Kuźnia: palenisko z żarem pod okapem, miech z drągiem, kowadło, klingi, koło, węgiel drzewny.
+- Sprzęty stoją tam, gdzie pracują rzemieślnik (`Settlement.BENCH`) i jego pomocnik. Zmiana rzemiosła osady przebudowuje bryłę.
+- Każda ruina warsztatu ma własne pozostałości: ziarno, suszarnię, poroże, piłę lub kowadło.
+- Poprawione szyby w oknach chat: były czarne zamiast szarozielonych.
+
 **Chaty długie i stodoły z bliska (update219)**
 
 - `LONGHOUSE` i `BARN` są geometrią 3D, tak jak chaty. Wykonanie brył jest w nowej klasie `render/Joinery.java` (długość i głębokość domu są parametrem), a `render/Cottages.java` decyduje, co pokazać.
 - Chata długa: w osadach szachulcowych z desek pod strzechą (skrzyżowane wiatrownice z głowami bestii, tarcze przy drzwiach, podpory, dymnik w kalenicy), w pozostałych z kamienia, plecionki lub bali.
 - Stodoła: deski między słupami, dach z gontu, lukarna z sianem i wciągarką, podwójne wrota otwarte za dnia i zamykane na noc.
 - Chaty długie dymią (wcześniej tylko `COTTAGE`). Pożar, odbudowa, ruiny, śnieg, sople, okiennice i światło w oknach działają jak w chatach; płomienie i budowniczowie są dopasowani do wielkości domu.
-- Najcięższy budynek ma ok. 72 tys. wierzchołków. Warsztaty (`HALL`) są nadal sprite'ami.
+- Najcięższy budynek ma ok. 72 tys. wierzchołków.
 
 **Chaty z bliska (update218)**
 
@@ -1453,7 +1462,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update216 | Namioty, szałasy banitów, kozły z bronią i wozy z ładunkiem w 3D i w ludzkiej skali, płynne rozbijanie obozu. |
 | update217 | Ognisko z kociołkiem, stos dożynkowy, stoły, wieniec i girlanda w 3D i w ludzkiej skali, biesiada omija szopy i płoty. |
 | update218 | Chaty wieśniaków w 3D, wyższe o 45%, cztery style, ruchome drzwi i okiennice, pożar i odbudowa po kawałku. |
-| **update219** | Chaty długie i stodoły w 3D, otwierane wrota, lukarna z sianem, dym z chat długich. |
+| update219 | Chaty długie i stodoły w 3D, otwierane wrota, lukarna z sianem, dym z chat długich. |
+| **update220** | Warsztaty w 3D: spichlerz, dom rybacki, dom łowiecki, tartak i kuźnia; poprawione szyby. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1565,7 +1575,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Warsztaty z bliska**: spichlerz, dom rybacki, dom łowiecki, tartak i kuźnia w 3D zamiast sprite'ów.
+1. **Wieś z oddali**: prostsze bryły budynków na oddalenie, żeby duże osady nie obciążały karty graficznej.
 
 ---
 

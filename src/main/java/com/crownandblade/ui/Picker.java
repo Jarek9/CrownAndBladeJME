@@ -97,7 +97,7 @@ public final class Picker {
         for (Settlement s : settlements.all()) {
             for (Settlement.House h : s.houses) {
                 float depth = frameDepth(cam, cursor, h.x, map.elevationAt(h.x, h.z), h.z,
-                        sprites.houseFrame(s, h), h.kind != com.crownandblade.world.Settlement.HouseKind.HALL ? 1.3f : 1f);
+                        sprites.houseFrame(s, h), 1.3f);
                 if (depth < bestDepth) {
                     bestDepth = depth;
                     best = new Pick();
