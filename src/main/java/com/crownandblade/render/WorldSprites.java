@@ -537,11 +537,17 @@ public final class WorldSprites {
             boolean rolls = c.moving();
             c.turned = c.course.turn(c.turned, c.facing, c.x, c.z, rolls, frameTime * 0.5f);
             c.muleTurned = c.muleCourse.turn(c.muleTurned, c.muleFacing, c.muleX, c.muleZ, rolls, frameTime * 0.5f);
-            batch.add(sprites.cart(c.load, Unit.finely(c.turned, c.facing), c.rolled / WHEEL_ROUND * 6f),
+            if (wagons != null) {
+                if (c.seen > 0.35f) {
+                    wagons.show(c, c.load, c.x, c.z, c.muleX - c.x, c.muleZ - c.z, c.rolled, false);
+                }
+            } else {
+                batch.add(sprites.cart(c.load, Unit.finely(c.turned, c.facing), c.rolled / WHEEL_ROUND * 6f),
                     c.x, map.elevationAt(c.x, c.z), c.z, MULE_SCALE,
                     Sprites.SCENERY.r, Sprites.SCENERY.g, Sprites.SCENERY.b, c.seen, LIFT_FIGURE);
+            }
             batch.add(sprites.draught(animOf(c.posture), Unit.finely(c.muleTurned, c.muleFacing), c.posture.at),
-                    c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, MULE_SCALE, 1f, 1f, 1f, c.seen, LIFT_FIGURE);
+                    c.muleX, map.elevationAt(c.muleX, c.muleZ), c.muleZ, MULE_SCALE, 1f, 1f, 1f, c.seen, wagons != null ? ABOARD : LIFT_FIGURE);
         }
     }
 
@@ -1019,6 +1025,9 @@ public final class WorldSprites {
         }
         if (fleet != null) {
             fleet.begin();
+        }
+        if (wagons != null) {
+            wagons.begin();
         }
         if (squares != null) {
             squares.update();
@@ -1715,6 +1724,9 @@ public final class WorldSprites {
         if (!halted) {
             revel.update(frameTime * Math.min(2f, pace), gameSeconds / 8f, Math.max(rain, snowFalls), map);
         }
+        if (tents != null) {
+            tents.update(camps.all(), air, halted ? 0f : frameTime * Math.min(2f, pace));
+        }
         if (encampments != null) {
             encampments.update(camps.all(), settlements, air, halted ? 0f : frameTime * pace);
             for (float[] k : encampments.knocks) {
@@ -1741,7 +1753,16 @@ public final class WorldSprites {
                     continue;
                 }
                 float ty = map.elevationAt(t.x, t.z);
-                if (t.kind == Camps.STORES) {
+                if (t.kind == Camps.STORES && wagons != null) {
+                    if (t.up > 0.5f) {
+                        wagons.show(t, com.crownandblade.world.Carts.GRAIN, t.x, t.z, c.x - t.x, c.z - t.z, 0f, true);
+                    }
+                } else if (tents != null && t.kind <= Camps.ARMS) {
+                    if (t.kind == Camps.PAVILION && glow != null && lamps > 0.1f && t.up >= 1f) {
+                        float gx = c.x - t.x, gz = c.z - t.z, far = Math.max(0.1f, (float) Math.hypot(gx, gz));
+                        glow.pool(t.x + gx / far * 2.9f, ty, t.z + gz / far * 2.9f, 3.0f, 0.26f * lamps, realTime, 0.3f);
+                    }
+                } else if (t.kind == Camps.STORES) {
                     batch.add(sprites.cart(com.crownandblade.world.Carts.GRAIN, 2, 0f), t.x, ty, t.z, MULE_SCALE,
                             Sprites.SCENERY.r, Sprites.SCENERY.g, Sprites.SCENERY.b, Math.min(1f, t.up * 2f), LIFT_FIGURE);
                 } else if (t.kind == Camps.ARMS) {
@@ -2805,6 +2826,22 @@ public final class WorldSprites {
 
     public void setWatermills(Watermills all) {
         watermills = all;
+    }
+
+    private Tents tents;
+    private Wagons wagons;
+
+    public void setTents(Tents all) {
+        tents = all;
+    }
+
+    public void setWagons(Wagons all) {
+        wagons = all;
+    }
+
+    /** How much larger a cart is than in Structures.cart. */
+    public static float cartSize() {
+        return MULE_SCALE;
     }
 
     private Bulwarks bulwarks;

@@ -176,14 +176,14 @@ final class Camps {
             int k = n % 13;
             c.rough = n / 13;
             int side = (k + 1) / 2 * (k % 2 == 0 ? 1 : -1);
-            double a = back + side * 0.62;
-            float r = ring + 3.4f + (k > 6 ? 3.2f : 0f);
+            double a = back + side * 0.60;
+            float r = ring + 4.0f + (k > 6 ? 4.4f : 0f);
             boolean first = c.things.isEmpty();
             int kind = outlaws ? SHELTER : first && !c.band.lieutenant ? PAVILION : TENT;
             if (kind == PAVILION) {
                 r += 0.8f;
             }
-            if (add(c, kind, a, r, 2.1f, settlements, map)) {
+            if (add(c, kind, a, r, 2.5f, settlements, map)) {
                 tents--;
             }
         }
@@ -230,7 +230,7 @@ final class Camps {
             }
         }
         for (Thing t : c.things) {
-            if (Math.hypot(t.x - x, t.z - z) < (kind <= SHELTER && t.kind <= SHELTER ? 3.6 : kind == TABLE || t.kind == STORES && kind > STORES ? 3.2 : 2.4)) {
+            if (Math.hypot(t.x - x, t.z - z) < (kind <= SHELTER && t.kind <= SHELTER ? kind == PAVILION || t.kind == PAVILION ? 5.0 : 4.5 : kind <= SHELTER || t.kind <= SHELTER ? t.kind == PAVILION ? 3.7 : 3.2 : kind == TABLE || t.kind == STORES && kind > STORES ? 3.2 : 2.4)) {
                 return false;
             }
             // Nothing in front of a tent's door, which is toward the fire.
@@ -244,7 +244,7 @@ final class Camps {
                 continue;
             }
             for (Settlement.House h : s.houses) {
-                if (Math.hypot(h.x - x, h.z - z) < 3.4) {
+                if (Math.hypot(h.x - x, h.z - z) < (kind <= SHELTER ? 4.6 : 3.4)) {
                     return false;
                 }
             }

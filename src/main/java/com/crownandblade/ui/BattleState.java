@@ -1041,6 +1041,12 @@ public class BattleState extends BaseAppState {
         watermills = new com.crownandblade.render.Watermills(app.getAssetManager(), map);
         worldNode.attachChild(watermills.node());
         worldSprites.setWatermills(watermills);
+        tents = new com.crownandblade.render.Tents(app.getAssetManager(), map);
+        worldNode.attachChild(tents.node());
+        worldSprites.setTents(tents);
+        wagons = new com.crownandblade.render.Wagons(app.getAssetManager(), map, WorldSprites.cartSize(), (float) com.crownandblade.render.bake.Structures.CART_WHEEL);
+        worldNode.attachChild(wagons.node());
+        worldSprites.setWagons(wagons);
         waysides = new com.crownandblade.render.Waysides(app.getAssetManager(), map);
         worldNode.attachChild(waysides.node());
         jetties = new com.crownandblade.render.Jetties(app.getAssetManager(), map);
@@ -3731,6 +3737,8 @@ public class BattleState extends BaseAppState {
     private com.crownandblade.render.Squares squares;
     private com.crownandblade.render.Bulwarks bulwarks;
     private com.crownandblade.render.Fleet fleet;
+    private com.crownandblade.render.Tents tents;
+    private com.crownandblade.render.Wagons wagons;
     private com.crownandblade.render.Watermills watermills;
     private com.crownandblade.render.Encampments encampments;
     private com.crownandblade.render.Waysides waysides;
@@ -4265,6 +4273,10 @@ public class BattleState extends BaseAppState {
         fleet.fires(worldSprites.fires(), worldSprites.firesLit());
         watermills.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         watermills.fires(worldSprites.fires(), worldSprites.firesLit());
+        tents.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        tents.fires(worldSprites.fires(), worldSprites.firesLit());
+        wagons.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        wagons.fires(worldSprites.fires(), worldSprites.firesLit());
         worldSprites.tend(settlements, clock.season(), clock.seasonProgress());
         homesteads.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         homesteads.fires(worldSprites.fires(), worldSprites.firesLit());
