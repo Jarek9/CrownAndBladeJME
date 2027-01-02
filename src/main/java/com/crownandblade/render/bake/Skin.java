@@ -7,9 +7,26 @@ package com.crownandblade.render.bake;
  * head and each leg; as all of them lie on the same surface no seam is seen
  * where they meet.
  */
-final class Skin {
+public final class Skin {
 
+    /** A tube of skin as it was laid: its points ring after ring, the middle of each ring, how far round and down each is, and how much light reaches it. */
+    public static final class Laid {
+        public V[][] net;
+        public V[] mid;
+        public double[][] u, lit;
+        public double[] v;
+        /** Which way round each point of a ring is from the back, and how far along the line each ring, 0..1. */
+        public double[] round, along;
+    }
+
+    /** How far the surface stands out at a place, as a factor: to the side, up, and along, 0..1. */
+    public interface Relief {
+        double at(double ux, double uy, double t);
+    }
+
+    /** What is drawn on, or null where only the skin itself is wanted; and how plain it may be. */
     private final Raster r;
+    private final int plain;
     /** How far apart two things may be for the skin to go over the gap. */
     private final double soft;
     /** Limbs: both ends and both radii; balls: the middle, three axes as unit ways, and their lengths. */
@@ -17,20 +34,28 @@ final class Skin {
     private double[][] near = new double[64][];
     private int many;
 
-    Skin(Raster r, double soft) {
-        this.r = r;
+    /** @param plain as Raster.plainness */
+    public Skin(int plain, double soft) {
+        r = null;
+        this.plain = plain;
         this.soft = soft;
     }
 
-    void capsule(V a, V b, double ra, double rb) {
+    Skin(Raster r, double soft) {
+        this.r = r;
+        plain = r.plainness();
+        this.soft = soft;
+    }
+
+    public void capsule(V a, V b, double ra, double rb) {
         parts.add(new double[]{a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z, ra, rb});
     }
 
-    void sphere(V c, double rad) {
+    public void sphere(V c, double rad) {
         capsule(c, c, rad, rad);
     }
 
-    void ellipsoid(V c, V a1, V a2, V a3) {
+    public void ellipsoid(V c, V a1, V a2, V a3) {
         double l1 = a1.len(), l2 = a2.len(), l3 = a3.len();
         parts.add(new double[]{c.x, c.y, c.z, a1.x / l1, a1.y / l1, a1.z / l1, a2.x / l2, a2.y / l2, a2.z / l2, a3.x / l3, a3.y / l3, a3.z / l3, l1, l2, l3});
     }
@@ -81,7 +106,7 @@ final class Skin {
     }
 
     /** The spot of the skin nearest to one near it, and so far off it. */
-    V onto(V q, double off) {
+    public V onto(V q, double off) {
         about(q, 0.25);
         double e = 0.004;
         for (int k = 0; k < 3; k++) {
@@ -97,7 +122,7 @@ final class Skin {
 
     /** A strap from one spot to another, lying on the skin all the way. */
     void strap(V a, V b, double thick, Mat m) {
-        int n = r.plainness() == 0 ? 5 : r.plainness() == 1 ? 3 : 1;
+        int n = plain == 0 ? 5 : plain == 1 ? 3 : 1;
         V last = onto(a, thick * 0.35);
         for (int k = 1; k <= n; k++) {
             V next = onto(a.lerp(b, k / (double) n), thick * 0.35);
@@ -124,7 +149,12 @@ final class Skin {
      * @param shut   whether it is closed at the one end, and {@code ended} at the other
      */
     void lay(V[] line, V up, double reach, int rings, int round, boolean shut, boolean ended, Mat m) {
-        int plain = r.plainness();
+        Laid l = laid(line, up, reach, rings, round, shut, ended, null);
+        r.sheet(l.net, l.mid, l.u, l.v, l.lit, m);
+    }
+
+    /** The same, for somebody else to draw; {@code relief} may be null. */
+    public Laid laid(V[] line, V up, double reach, int rings, int round, boolean shut, boolean ended, Relief relief) {
         double less = plain == 0 ? 1 : plain == 1 ? 0.62 : plain == 2 ? 0.42 : 0.28;
         rings = Math.max(line.length > 3 ? 5 : 2, (int) Math.round(rings * less));
         round = Math.max(4, (int) Math.round(round * less));
@@ -157,6 +187,9 @@ final class Skin {
                     }
                 }
                 out = Math.max(0.004, Math.min(reach, out));
+                if (relief != null) {
+                    out *= relief.at(Math.sin(a) * ca, Math.cos(a) * ca, t / (line.length - 1));
+                }
                 net[j][e] = c.add(d, out);
                 u[j][e] = a * 0.15;
                 // Between two muscles, and where a leg meets the belly, less light comes.
@@ -167,6 +200,20 @@ final class Skin {
             u[j][round] = Math.PI * 0.15;
             lit[j][round] = lit[j][0];
         }
-        r.sheet(net, mid, u, v, lit, m);
+        Laid l = new Laid();
+        l.net = net;
+        l.mid = mid;
+        l.u = u;
+        l.v = v;
+        l.lit = lit;
+        l.round = new double[round + 1];
+        for (int e = 0; e <= round; e++) {
+            l.round[e] = (e / (double) round - 0.5) * 2 * Math.PI;
+        }
+        l.along = new double[all];
+        for (int j = 0; j < all; j++) {
+            l.along[j] = Math.max(0, Math.min(rings, j - before)) / (double) rings;
+        }
+        return l;
     }
 }

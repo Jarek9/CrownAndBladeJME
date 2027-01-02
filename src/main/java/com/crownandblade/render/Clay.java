@@ -142,6 +142,27 @@ final class Clay {
         quads(from, round, rings);
     }
 
+    /** A skin laid over bones; what paints it is told which way round from the back a point is, and in uz how far along, 0..1. */
+    void skin(com.crownandblade.render.bake.Skin.Laid l, Paint paint) {
+        int rings = l.net.length, round = l.net[0].length - 1, from = n;
+        for (int j = 0; j < rings; j++) {
+            for (int e = 0; e <= round; e++) {
+                int a = e > 0 ? e - 1 : round - 1, b = e < round ? e + 1 : 1;
+                V p = l.net[j][e], across = l.net[j][b].sub(l.net[j][a]), along = l.net[Math.min(rings - 1, j + 1)][e].sub(l.net[Math.max(0, j - 1)][e]), m = across.cross(along), out = p.sub(l.mid[j]);
+                m = m.len() < 1e-10 ? (out.len() < 1e-6 ? V.UP : out.norm()) : m.norm();
+                if (m.dot(out) < 0) {
+                    m = m.mul(-1);
+                }
+                double ux = Math.sin(l.round[e]), uy = Math.cos(l.round[e]), t = l.along[j];
+                int q = corner(p, m, paint.at(ux, uy, t, p, m), 0.12 * ux, 0.12 * (2 * t - 1)) * 4;
+                for (int i = 0; i < 3; i++) {
+                    col[q + i] *= (float) l.lit[j][e];
+                }
+            }
+        }
+        quads(from, round, rings - 1);
+    }
+
     void ball(V c, double r, int round, int rings, Paint paint) {
         ball(c, V.of(r, 0, 0), V.of(0, r, 0), V.of(0, 0, r), round, rings, paint);
     }

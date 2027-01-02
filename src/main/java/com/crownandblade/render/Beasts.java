@@ -21,6 +21,7 @@ import com.jme3.shader.VarType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.crownandblade.render.bake.Skin;
 
 /**
  * Everyone who goes on two legs or four, as solids: beasts, the lords who ride, soldiers and villagers.
@@ -411,7 +412,7 @@ public final class Beasts {
         return V.of(Math.cos(a) * q, y, Math.sin(a) * q);
     }
 
-    private static void legs(Clay c, Gait.Pose p, double foreTop, double hindTop, double mid, double low, int rgb, int hoof, int level) {
+    private static void legs(Clay c, Skin skin, Gait.Pose p, double foreTop, double hindTop, double mid, double low, int rgb, int hoof, int level) {
         int round = level == NEAR ? 9 : level == MID ? 6 : 4;
         Clay.Paint coat = plain(rgb), horn = plain(hoof);
         for (int i = 0; i < 4; i++) {
@@ -421,11 +422,8 @@ public final class Beasts {
                 c.limb(p.g(hip), p.g(foot), top, low * 1.3, round, coat);
                 continue;
             }
-            c.limb(p.g(hip), p.g(joint), top, mid, round, coat);
-            c.limb(p.g(joint), p.g(foot.add(V.of(0, low * 0.7, 0))), mid * 0.95, low, round, coat);
+            bones(skin, p, i, top, mid, low, low * 0.9);
             if (level == NEAR) {
-                c.limb(p.g(hip.lerp(joint, 0.12).add(V.of(0, 0, i < 2 ? 0.012 : -0.020))), p.g(hip.lerp(joint, 0.62)), top * 1.10, mid * 1.02, round, coat);
-                c.ball(p.g(joint), mid * 1.12, round, 5, coat);
                 for (int e = -1; e <= 1; e += 2) {
                     // Cloven.
                     V toe = foot.add(V.of(e * low * 0.55, 0, 0));
@@ -434,6 +432,25 @@ public final class Beasts {
             } else {
                 c.limb(p.g(foot.add(V.of(0, low, 0))), p.g(foot.add(V.of(0, 0, low * 0.6))), low * 1.1, low * 0.9, 5, horn);
             }
+        }
+    }
+
+    /** What is under the skin of a leg: the long muscle above the joint, the joint, the shin with its sinew. */
+    private static void bones(Skin skin, Gait.Pose p, int i, double top, double mid, double low, double off) {
+        V hip = p.hip[i], joint = p.joint[i], foot = p.foot[i].add(V.of(0, off, 0));
+        skin.capsule(p.g(hip), p.g(joint), top, mid * 0.94);
+        skin.capsule(p.g(hip.lerp(joint, 0.10).add(V.of(0, 0, i < 2 ? 0.014 : -0.024))), p.g(hip.lerp(joint, 0.62).add(V.of(0, 0, i < 2 ? 0.006 : -0.010))), top * 1.12, mid * 1.06);
+        skin.sphere(p.g(joint.add(V.of(0, 0, i < 2 ? 0.004 : -0.007))), mid * 1.04);
+        skin.capsule(p.g(joint), p.g(foot), mid * 0.84, low * 0.90);
+        skin.capsule(p.g(joint.lerp(foot, 0.10).add(V.of(0, 0, -mid * 0.45))), p.g(joint.lerp(foot, 0.85).add(V.of(0, 0, -low * 0.55))), mid * 0.38, low * 0.42);
+        skin.sphere(p.g(joint.lerp(foot, 0.84)), low * 1.06);
+    }
+
+    /** The skin of all four; what paints it is told in uz how far down it is, the joint half way. */
+    private static void shanks(Clay c, Skin skin, Gait.Pose p, double fore, double hind, double off, Clay.Paint paint) {
+        for (int i = 0; i < 4; i++) {
+            V hip = p.hip[i], joint = p.joint[i], foot = p.foot[i].add(V.of(0, off, 0));
+            c.skin(skin.laid(new V[]{p.g(hip), p.g(hip.lerp(joint, 0.5)), p.g(joint), p.g(joint.lerp(foot, 0.5)), p.g(foot)}, p.d(0, 0, 1), i < 2 ? fore : hind, 14, 12, false, true, null), paint);
         }
     }
 
@@ -458,30 +475,46 @@ public final class Beasts {
         return Math.sqrt(Math.max(0, 1 - best / 0.048));
     }
 
+    /** The locks of a fleece that is laid as a skin. */
+    private static double tuffet(double ux, double uy, double t) {
+        double z = 1.9 * t - 0.95, q = Math.sqrt(1 - z * z);
+        return lock(ux * q, uy * q, z);
+    }
+
+    /** Wool so far down a leg, and short hair below. */
+    private static Clay.Paint fleeced(int wool, int leg, double to) {
+        return (ux, uy, t, at, n) -> t < to ? wool : leg;
+    }
+
     private static void sheep(Clay c, Gait.Pose p, int kind, int level) {
         boolean lamb = kind == LAMB, brown = kind == BROWN;
         int wool = brown ? 0xA88E78 : lamb ? 0xFAF6EC : 0xF0E8D8, deep = brown ? 0x6E5A4A : lamb ? 0xD8D0C0 : 0xB8AC98, face = brown ? 0x6A5648 : lamb ? 0x8A7C72 : 0x645A52, leg = brown ? 0x5E4E42 : lamb ? 0x7E7268 : 0x585048, hoof = 0x4A423C, ear = brown ? 0x7A6656 : 0x74685E;
         double fluff = lamb ? 0.84 : 1;
-        legs(c, p, 0.042, 0.046, 0.030, 0.022, leg, hoof, level);
+        Skin skin = level > MID ? null : new Skin(level, 0.045);
+        legs(c, skin, p, 0.042, 0.046, 0.030, 0.022, leg, hoof, level);
         int round = level == NEAR ? 9 : 6;
         Clay.Paint fleece = plain(wool);
-        for (int i = 0; i < 4 && level <= MID; i++) {
-            // Wool to the knees.
-            c.limb(p.g(p.hip[i]), p.g(p.hip[i].lerp(p.joint[i], 0.62)), 0.078 * fluff, (lamb ? 0.036 : 0.055), round, fleece);
+        V dock = V.of(0, p.by + 0.17, -0.47 * p.stretch), mid = V.of(0, p.by + 0.145, -0.12);
+        if (skin == null) {
+            c.ball(p.w(mid), p.d(0.262 * fluff, 0, 0), p.d(0, 0.245 * fluff, 0), p.d(0, 0.015, 0.415 * p.stretch * (lamb ? 0.94 : 1)), 8, 5, fleece, null);
+            c.limb(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.32)), 0.125 * fluff, 0.088 * fluff, 7, fleece);
+        } else {
+            shanks(c, skin, p, 0.070, 0.075, 0.018, fleeced(wool, leg, lamb ? 0.20 : 0.34));
+            // One fleece over all of it: broad behind, rising a little over the shoulders, and up the neck to behind the ears.
+            double f = fluff, l = p.stretch * (lamb ? 0.94 : 1);
+            Skin coat = new Skin(level, 0.075);
+            coat.ellipsoid(p.w(mid), p.d(0.240 * f, 0, 0), p.d(0, 0.222 * f, 0), p.d(0, 0.015, 0.385 * l));
+            coat.ellipsoid(p.w(mid.add(V.of(0, 0.020, -0.17 * l))), p.d(0.222 * f, 0, 0), p.d(0, 0.205 * f, 0), p.d(0, 0, 0.200));
+            coat.ellipsoid(p.w(mid.add(V.of(0, 0.005, 0.20 * l))), p.d(0.196 * f, 0, 0), p.d(0, 0.212 * f, 0), p.d(0, 0, 0.165));
+            for (int i = 0; i < 4; i++) {
+                // Wool to the knees.
+                coat.capsule(p.g(p.hip[i]), p.g(p.hip[i].lerp(p.joint[i], 0.45)), 0.082 * f, 0.056 * f);
+            }
+            coat.capsule(p.w(p.neck.add(V.of(0, -0.01, -0.05))), p.w(p.head.lerp(p.neck, 0.28)), 0.128 * f, 0.086 * f);
+            V[] line = {p.w(mid.add(V.of(0, 0.01, -0.25 * l))), p.w(mid.add(V.of(0, 0.005, -0.10 * l))), p.w(mid.add(V.of(0, 0, 0.06 * l))), p.w(mid.add(V.of(0, 0.01, 0.20 * l))), p.w(p.neck), p.w(p.head.lerp(p.neck, 0.30))};
+            c.skin(coat.laid(line, p.d(0, 1, 0), 0.34, 30, 34, true, true, (ux, uy, t) -> 0.965 + 0.075 * tuffet(ux, uy, t)), (ux, uy, t, at, n) -> mix(deep, wool, 0.34 + 0.72 * tuffet(ux, uy, t)));
         }
-        V mid = V.of(0, p.by + 0.145, -0.12);
-        // One fleece over all of it: broad behind, and rising a little over the shoulders.
-        c.ball(p.w(mid), p.d(0.262 * fluff, 0, 0), p.d(0, 0.245 * fluff, 0), p.d(0, 0.015, 0.415 * p.stretch * (lamb ? 0.94 : 1)), level == NEAR ? 30 : level == MID ? 14 : 8, level == NEAR ? 20 : level == MID ? 9 : 5,
-                (ux, uy, uz, at, n) -> level > MID ? wool : mix(deep, wool, 0.30 + 0.75 * lock(ux, uy, uz)), level > MID ? null : (ux, uy, uz) -> 0.93 + 0.085 * lock(ux, uy, uz) + 0.05 * Math.max(0, uy) * (1 - uz * uz));
-        V dock = V.of(0, p.by + 0.17, -0.47 * p.stretch);
         c.limb(p.w(dock), p.w(dock.add(V.of(0.04 * p.wag, -0.14, -0.03 - 0.05 * p.stream))), 0.05 * fluff, 0.034, round, fleece);
-        // The neck, woolly to behind the ears.
-        c.limb(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.32)), 0.125 * fluff, 0.088 * fluff, level == NEAR ? 14 : 7, fleece);
-        for (int k = 0; k < 14 && level == NEAR; k++) {
-            double a = k * 2.4, u = k / 14.0;
-            V at = p.neck.lerp(p.head, 0.74 * u);
-            c.ball(p.w(at.add(V.of(Math.cos(a) * (0.100 - 0.03 * u) * fluff, Math.sin(a) * (0.095 - 0.03 * u) * fluff, 0))), 0.040 * fluff, 7, 5, plain(mix(deep, wool, 0.80 + 0.2 * Math.sin(k * 3.3))));
-        }
         head(c, p, lamb ? 1.12 : 1, face, ear, level);
         for (int k = 0; k < (level == NEAR ? 7 : level == MID ? 1 : 0); k++) {
             // The topknot.
@@ -540,7 +573,8 @@ public final class Beasts {
 
     private static void pig(Clay c, Gait.Pose p, boolean spotted, int level) {
         int skin = 0xE2C6B8, snout = 0xD8AEA2, bristle = 0xB09A8A, patch = 0x5A4C46, mud = 0x8E745C, round = level == NEAR ? 9 : 6;
-        legs(c, p, 0.052, 0.062, 0.034, 0.026, skin, 0x5A4C44, level);
+        Skin under = level > MID ? null : new Skin(level, 0.050);
+        legs(c, under, p, 0.052, 0.062, 0.034, 0.026, skin, 0x5A4C44, level);
         double by = p.by;
         // Dark along the back, mud to the elbows; black patches on some.
         Clay.Paint hide = (ux, uy, uz, at, n) -> {
@@ -552,22 +586,40 @@ public final class Beasts {
             }
             return mix(rgb, mud, (0.24 - at.y) * 3.2);
         };
-        c.ball(p.w(V.of(0, by + 0.10, -0.03)), p.d(0.178, 0, 0), p.d(0, 0.172, 0), p.d(0, 0, 0.395 * p.stretch), level == NEAR ? 22 : level == MID ? 12 : 7, level == NEAR ? 16 : level == MID ? 8 : 5, hide);
         Clay.Paint flesh = (ux, uy, uz, at, n) -> mix(skin, mud, (0.22 - at.y) * 3.0);
-        for (int e = -1; e <= 1 && level <= MID; e += 2) {
-            c.ball(p.w(V.of(e * 0.080, by + 0.05, 0.20)), p.d(0.082, 0, 0), p.d(0, 0.130, -0.02), p.d(0, 0.02, 0.100), round + 1, 7, flesh);
-            c.ball(p.w(V.of(e * 0.078, by + 0.06, -0.26)), p.d(0.090, 0, 0), p.d(0, 0.142, 0.02), p.d(0, -0.02, 0.122), round + 1, 7, flesh);
+        if (under == null) {
+            c.ball(p.w(V.of(0, by + 0.10, -0.03)), p.d(0.178, 0, 0), p.d(0, 0.172, 0), p.d(0, 0, 0.395 * p.stretch), 7, 5, hide);
+            c.limb(p.w(p.neck), p.w(p.head), 0.130, 0.097, 7, flesh);
+            c.ball(p.w(p.head), 0.097, 7, 5, flesh);
+            c.limb(p.onHead(0, -0.010, 0.05), p.onHead(0, -0.030, 0.175), 0.061, 0.042, 6, flesh);
+            return;
         }
+        double l = p.stretch;
+        under.ellipsoid(p.w(V.of(0, by + 0.095, -0.03)), p.d(0.176, 0, 0), p.d(0, 0.172, 0), p.d(0, 0, 0.395 * l));
+        // A belly that hangs, hams, shoulders.
+        under.ellipsoid(p.w(V.of(0, by + 0.045, -0.05)), p.d(0.150, 0, 0), p.d(0, 0.145, 0), p.d(0, 0, 0.240 * l));
+        for (int e = -1; e <= 1; e += 2) {
+            under.ellipsoid(p.w(V.of(e * 0.080, by + 0.05, 0.20 * l)), p.d(0.084, 0, 0), p.d(0, 0.135, -0.02), p.d(0, 0.02, 0.105));
+            under.ellipsoid(p.w(V.of(e * 0.082, by + 0.07, -0.26 * l)), p.d(0.092, 0, 0), p.d(0, 0.145, 0.02), p.d(0, -0.02, 0.128));
+        }
+        under.capsule(p.w(p.neck.add(V.of(0, 0, -0.04))), p.w(p.head), 0.138, 0.096);
+        under.capsule(p.onHead(0, -0.010, 0.05), p.onHead(0, -0.030, 0.178), 0.062, 0.041);
+        for (int e = -1; e <= 1; e += 2) {
+            // Jowls.
+            under.sphere(p.onHead(e * 0.040, -0.045, 0.000), 0.058);
+        }
+        V[] line = {p.w(V.of(0, by + 0.095, -0.30 * l)), p.w(V.of(0, by + 0.09, -0.15 * l)), p.w(V.of(0, by + 0.085, 0.02 * l)), p.w(V.of(0, by + 0.09, 0.17 * l)), p.w(p.neck), p.w(p.head)};
+        c.skin(under.laid(line, p.d(0, 1, 0), 0.26, 26, 24, true, true, null), (ux, uy, t, at, n) -> {
+            double z = Math.min(1, t * 2.5 - 1), q = Math.sqrt(Math.max(0, 1 - z * z));
+            return t > 0.82 ? flesh.at(ux, uy, t, at, n) : hide.at(ux * Math.max(0.5, q), uy, z, at, n);
+        });
+        c.skin(under.laid(new V[]{p.onHead(0, 0, 0), p.onHead(0, -0.012, 0.09), p.onHead(0, -0.029, 0.185)}, p.headAxis(0, 1, 0), 0.13, 8, 18, true, true, null), flesh);
+        shanks(c, under, p, 0.095, 0.105, 0.022, flesh);
         for (int k = 0; k < 44 && level == NEAR; k++) {
             // Bristles stand along its back.
             V at = V.of(0.011 * (k % 3 - 1), by + 0.262 - 0.00014 * (k - 18) * (k - 18), 0.25 - 0.0136 * k);
-            c.limb(p.w(at), p.w(at.add(V.of(0.006 * (k % 3 - 1), 0.026 + 0.006 * (k % 2), -0.040))), 0.013, 0.003, 4, plain(spotted ? 0x6A5A52 : 0xA48E80));
-        }
-        c.limb(p.w(p.neck), p.w(p.head), 0.130, 0.097, level == NEAR ? 14 : 7, flesh);
-        c.ball(p.w(p.head), 0.097, level == NEAR ? 14 : 7, level == NEAR ? 9 : 5, flesh);
-        c.limb(p.onHead(0, -0.010, 0.05), p.onHead(0, -0.030, 0.175), 0.061, 0.042, level == NEAR ? 12 : 6, flesh);
-        if (level > MID) {
-            return;
+            V root = under.onto(p.w(at), -0.004);
+            c.limb(root, root.add(p.d(0.006 * (k % 3 - 1), 0.020 + 0.005 * (k % 2), -0.040)), 0.008, 0.002, 4, plain(spotted ? 0x8A766C : 0xD4B8A8));
         }
         c.limb(p.onHead(0, -0.052, -0.02), p.onHead(p.jawX, -0.050 - p.jawY, 0.110), 0.060, 0.030, round, flesh);
         c.ball(p.onHead(0, -0.030, 0.204), p.headAxis(0.045, 0, 0), p.headAxis(0, 0.041, 0), p.headAxis(0, 0, 0.018), level == NEAR ? 12 : 6, level == NEAR ? 7 : 4, plain(snout));
@@ -600,6 +652,12 @@ public final class Beasts {
         c.limb(p.w(at), p.w(to), thick, thick * 0.12, 5, plain(rgb));
     }
 
+    /** The same, rooted in the skin wherever that has come to lie. */
+    private static void tuft(Clay c, Skin skin, Gait.Pose p, V at, V to, double thick, int rgb) {
+        V from = p.w(at), root = skin.onto(from, -0.35 * thick), end = skin.onto(root.add(p.w(to).sub(from)), 0.25 * thick);
+        c.limb(root, end, thick, thick * 0.12, 5, plain(rgb));
+    }
+
     /** Darker or lighter, by a factor. */
     private static int shade(int rgb, double k) {
         return mix(k < 1 ? 0 : 0xFFFFFF, rgb, k < 1 ? k : 2 - k);
@@ -610,7 +668,8 @@ public final class Beasts {
         boolean stag = kind == STAG, fawn = kind == FAWN, near = level == NEAR;
         int hide = stag ? 0xB0947E : fawn ? 0xC6A48A : 0xBE9C84, pale = 0xE6DCCC, back = shade(hide, 0.62), leg = shade(hide, 0.84), nose = 0x3A322E;
         int round = near ? 9 : 6;
-        legs(c, p, 0.050, 0.070, 0.030, 0.021, leg, 0x3E342C, level);
+        Skin skin = level > MID ? null : new Skin(level, 0.040);
+        legs(c, skin, p, 0.050, 0.070, 0.030, 0.021, leg, 0x3E342C, level);
         double by = p.by, s = p.stretch;
         // Dark along the back, pale beneath and behind; a fawn is dappled.
         Clay.Paint coat = (ux, uy, uz, at, n) -> {
@@ -620,26 +679,53 @@ public final class Beasts {
             rgb = mix(rgb, pale, (-0.42 - uy) * 3.0);
             return mix(rgb, pale, (-0.88 - uz) * 12);
         };
-        c.ball(p.w(V.of(0, by + 0.10, -0.05)), p.d(0.172, 0, 0), p.d(0, 0.190, 0), p.d(0, 0.015, 0.455 * s), near ? 26 : level == MID ? 12 : 7, near ? 26 : level == MID ? 9 : 5, coat,
-                level > MID ? null : (ux, uy, uz) -> 1 + 0.07 * uz * Math.abs(uz) - 0.10 * Math.max(0, -uy) * Math.exp(-(uz + 0.35) * (uz + 0.35) * 9));
-        Clay.Paint flank = (ux, uy, uz, at, n) -> mix(hide, leg, -uy * 0.8);
+        if (skin == null) {
+            c.ball(p.w(V.of(0, by + 0.10, -0.05)), p.d(0.172, 0, 0), p.d(0, 0.190, 0), p.d(0, 0.015, 0.455 * s), 7, 5, coat, null);
+        } else {
+            // A deep chest and a belly drawn up, the blades of the shoulders, round quarters.
+            skin.ellipsoid(p.w(V.of(0, by + 0.105, -0.05)), p.d(0.158, 0, 0), p.d(0, 0.168, 0), p.d(0, 0.015, 0.440 * s));
+            skin.ellipsoid(p.w(V.of(0, by + 0.085, 0.17 * s)), p.d(0.150, 0, 0), p.d(0, 0.190, 0), p.d(0, 0, 0.190));
+            for (int e = -1; e <= 1; e += 2) {
+                skin.ellipsoid(p.w(V.of(e * 0.092, by + 0.07, 0.24 * s)), p.d(0.072, 0, 0), p.d(0, 0.172, -0.045), p.d(0, 0.03, 0.095));
+                skin.ellipsoid(p.w(V.of(e * 0.082, by + 0.09, -0.31 * s)), p.d(0.084, 0, 0), p.d(0, 0.172, 0.02), p.d(0, -0.03, 0.135));
+                skin.sphere(p.w(V.of(e * 0.045, by + 0.02, 0.33 * s)), 0.070);
+            }
+            skin.capsule(p.w(p.neck.add(V.of(0, -0.035, -0.06))), p.w(p.head.lerp(p.neck, 0.45)), stag ? 0.136 : 0.116, stag ? 0.086 : 0.068);
+            skin.capsule(p.w(p.head.lerp(p.neck, 0.45)), p.w(p.head), stag ? 0.086 : 0.068, 0.058);
+            skin.ellipsoid(p.onHead(0, 0.002, 0), p.headAxis(0.058, 0, 0), p.headAxis(0, 0.066, 0), p.headAxis(0, 0, 0.085));
+            skin.capsule(p.onHead(0, 0.004, 0.04), p.onHead(0, -0.008, 0.122), 0.047, 0.028);
+            V[] line = {p.w(V.of(0, by + 0.11, -0.36 * s)), p.w(V.of(0, by + 0.105, -0.20 * s)), p.w(V.of(0, by + 0.10, -0.02 * s)), p.w(V.of(0, by + 0.095, 0.15 * s)), p.w(p.neck.add(V.of(0, -0.045, -0.05))), p.w(p.neck.lerp(p.head, 0.5)), p.w(p.head)};
+            c.skin(skin.laid(line, p.d(0, 1, 0), 0.28, 32, 24, true, true, null), (ux, uy, t, at, n) -> {
+                int rgb = mix(hide, back, (uy - 0.78) * 3.2);
+                // No coat is of one colour.
+                rgb = shade(rgb, 1 + 0.06 * Math.sin(t * 33 + uy * 7) * Math.sin(ux * 13 - t * 52));
+                if (t > 0.62) {
+                    return mix(rgb, stag ? back : pale, (-uy - 0.35) * 1.6 * Math.min(1, (t - 0.62) * 8));
+                }
+                rgb = mix(rgb, leg, Math.max(0, -uy) * 0.5);
+                rgb = mix(rgb, pale, (-0.62 - uy) * 3.5);
+                return mix(rgb, pale, (0.055 - t) * 30 * (uy < 0.75 ? 1 : 0));
+            });
+            c.skin(skin.laid(new V[]{p.onHead(0, 0, 0), p.onHead(0, 0.003, 0.06), p.onHead(0, -0.006, 0.120)}, p.headAxis(0, 1, 0), 0.10, 8, 16, true, true, null), (ux, uy, t, at, n) -> mix(mix(hide, back, 0.45 * t * Math.max(0.2, uy)), pale, (-uy - 0.45) * 2));
+            shanks(c, skin, p, 0.085, 0.110, 0.019, (ux, uy, t, at, n) -> mix(hide, leg, t * 3));
+        }
         for (int e = -1; e <= 1 && level <= MID; e += 2) {
-            c.ball(p.w(V.of(e * 0.090, by + 0.06, 0.27 * s)), p.d(0.072, 0, 0), p.d(0, 0.170, -0.03), p.d(0, 0.02, 0.100), round + 2, 8, flank);
-            c.ball(p.w(V.of(e * 0.085, by + 0.07, -0.30 * s)), p.d(0.080, 0, 0), p.d(0, 0.175, 0.02), p.d(0, -0.03, 0.130), round + 2, 8, flank);
             // The pale patch under the tail.
-            c.ball(p.w(V.of(e * 0.050, by + 0.105, -0.412 * s)), p.d(0.050, 0, 0), p.d(0, 0.115, -0.012), p.d(0, 0, 0.034), round, 6, plain(mix(pale, hide, 0.2)));
+            c.ball(p.w(V.of(e * 0.046, by + 0.115, -0.425 * s)), p.d(0.046, 0, 0), p.d(0, 0.105, -0.012), p.d(0, 0, 0.028), round, 6, plain(mix(pale, hide, 0.2)));
         }
         for (int k = 0; k < 34 && fawn && near; k++) {
             // Dappled, in rows along its sides.
             int e = k % 2 == 0 ? 1 : -1, row = k / 2 % 3;
             double high = 0.35 + 0.28 * row, along = -0.72 + 0.26 * (k / 6) + 0.08 * row, q = Math.sqrt(1 - along * along), x = e * Math.sqrt(1 - high * high) * q, y = high * q;
-            c.ball(p.w(V.of(0.172 * x, by + 0.10 + 0.190 * y, -0.05 + 0.455 * along * s)), 0.0155, 6, 4, plain(0xF4ECDC));
+            c.ball(skin.onto(p.w(V.of(0.172 * x, by + 0.10 + 0.190 * y, -0.05 + 0.455 * along * s)), -0.006), 0.0155, 6, 4, plain(0xF4ECDC));
         }
         // The scut goes up white when it runs.
         V scut = V.of(0, by + 0.20, -0.47 * s);
         c.limb(p.w(scut), p.w(scut.add(V.of(0.03 * p.wag, -0.06 + 0.15 * p.stream, -0.04))), 0.046, 0.032, round, plain(p.stream > 0.5 ? 0xFFFFFF : mix(pale, hide, 0.35)));
         Clay.Paint throat = (ux, uy, uz, at, n) -> mix(hide, stag ? back : pale, (-n.y - 0.35) * 1.4);
-        c.limb(p.w(p.neck.add(V.of(0, -0.03, -0.03))), p.w(p.head.lerp(p.neck, 0.08)), stag ? 0.124 : 0.108, stag ? 0.064 : 0.054, near ? 14 : level == MID ? 7 : 5, throat);
+        if (skin == null) {
+            c.limb(p.w(p.neck.add(V.of(0, -0.03, -0.03))), p.w(p.head.lerp(p.neck, 0.08)), stag ? 0.124 : 0.108, stag ? 0.064 : 0.054, 5, throat);
+        }
         if (stag && near) {
             // The rough mane under a stag's throat.
             for (int k = 0; k < 34; k++) {
@@ -652,8 +738,10 @@ public final class Beasts {
         }
         // A fine wedge of a head, pale at the chin, wet at the nose.
         Clay.Paint face = plain(hide);
-        c.ball(p.w(p.head), p.headAxis(0.060, 0, 0), p.headAxis(0, 0.068, 0), p.headAxis(0, 0, 0.095), near ? 12 : 6, near ? 9 : 5, face);
-        c.limb(p.onHead(0, 0.004, 0.04), p.onHead(0, -0.008, 0.120), 0.048, 0.030, near ? 12 : 5, (ux, uy, uz, at, n) -> mix(hide, back, 0.25 + 0.3 * uz));
+        if (skin == null) {
+            c.ball(p.w(p.head), p.headAxis(0.060, 0, 0), p.headAxis(0, 0.068, 0), p.headAxis(0, 0, 0.095), 6, 5, face);
+            c.limb(p.onHead(0, 0.004, 0.04), p.onHead(0, -0.008, 0.120), 0.048, 0.030, 5, (ux, uy, uz, at, n) -> mix(hide, back, 0.25 + 0.3 * uz));
+        }
         if (stag) {
             antlers(c, p, level);
         }
@@ -718,9 +806,9 @@ public final class Beasts {
     // --------------------------------------------------------- wolf and dog
 
     /** Legs that end in paws. @param low colour below the joint */
-    private static void paws(Clay c, Gait.Pose p, double foreTop, double hindTop, double mid, double end, int rgb, int low, int level) {
+    private static void paws(Clay c, Skin skin, Gait.Pose p, double foreTop, double hindTop, double mid, double end, int rgb, int low, int level) {
         int round = level == NEAR ? 9 : level == MID ? 6 : 4;
-        Clay.Paint coat = plain(rgb), sock = plain(low);
+        Clay.Paint sock = plain(low);
         for (int i = 0; i < 4; i++) {
             double top = i < 2 ? foreTop : hindTop;
             V hip = p.hip[i], joint = p.joint[i], foot = p.foot[i];
@@ -728,9 +816,7 @@ public final class Beasts {
                 c.limb(p.g(hip), p.g(foot), top, end * 1.3, round, (ux, uy, uz, at, n) -> uz > 0.5 ? low : rgb);
                 continue;
             }
-            c.limb(p.g(hip), p.g(hip.lerp(joint, 0.6)), top * 1.16, mid * 1.16, round, coat);
-            c.limb(p.g(hip.lerp(joint, 0.5)), p.g(joint), mid * 1.25, mid, round, coat);
-            c.limb(p.g(joint), p.g(foot), mid * 0.95, end, round, sock);
+            bones(skin, p, i, top, mid, end, 0);
             if (level == MID) {
                 c.limb(p.g(foot), p.g(foot.add(V.of(0, -0.004, 0.030))), end * 1.05, end * 0.8, 5, sock);
                 continue;
@@ -744,7 +830,7 @@ public final class Beasts {
     }
 
     /** Hair that lies back along the sides of a body, lock over lock. */
-    private static void shag(Clay c, Gait.Pose p, V mid, double wide, double high, double along, int n, double len, double thick, java.util.function.ToIntFunction<V> rgb) {
+    private static void shag(Clay c, Skin skin, Gait.Pose p, V mid, double wide, double high, double along, int n, double len, double thick, java.util.function.ToIntFunction<V> rgb) {
         for (int k = 0; k < n; k++) {
             V d = scattered(k, n);
             d = V.of(d.x, d.z, d.y);
@@ -753,7 +839,7 @@ public final class Beasts {
             }
             V at = mid.add(V.of(d.x * wide * 0.90, d.y * high * 0.90, d.z * along * 0.95));
             double l = len * (0.8 + 0.4 * Math.abs(Math.sin(k * 7.7)));
-            tuft(c, p, at, at.add(V.of(d.x * 0.008, d.y * 0.010 - 0.35 * l * (1 - Math.abs(d.y)), -l)), thick, rgb.applyAsInt(d));
+            tuft(c, skin, p, at, at.add(V.of(d.x * 0.008, d.y * 0.010 - 0.35 * l * (1 - Math.abs(d.y)), -l)), thick, rgb.applyAsInt(d));
         }
     }
 
@@ -761,30 +847,42 @@ public final class Beasts {
         boolean near = level == NEAR;
         int pelt = 0xA8A29A, saddle = 0x67625E, pale = 0xDAD4C6, tan = 0xB4A48E, nose = 0x2A2624, round = near ? 9 : 6;
         double by = p.by, s = p.stretch;
-        paws(c, p, 0.050, 0.060, 0.031, 0.025, mix(pelt, tan, 0.5), mix(pale, tan, 0.5), level);
+        Skin skin = level > MID ? null : new Skin(level, 0.042);
+        paws(c, skin, p, 0.050, 0.060, 0.031, 0.025, mix(pelt, tan, 0.5), mix(pale, tan, 0.5), level);
         java.util.function.ToIntFunction<V> fur = d -> shade(d.y > 0.55 ? saddle : d.y < -0.45 ? pale : mix(pelt, tan, 0.35 + 0.3 * Math.sin(d.z * 31 + d.x * 17)), 0.94 + 0.10 * Math.sin(d.z * 57 + d.x * 91));
         Clay.Paint coat = (ux, uy, uz, at, n) -> mix(mix(pelt, saddle, (uy - 0.35) * 2.4), pale, (-0.35 - uy) * 2.6);
         // Chest deep, loins narrow.
         V mid = V.of(0, by + 0.085, -0.02);
-        c.ball(p.w(mid), p.d(0.158, 0, 0), p.d(0, 0.160, 0), p.d(0, 0, 0.42 * s), near ? 20 : level == MID ? 12 : 7, near ? 18 : level == MID ? 9 : 5, coat, level > MID ? null : (ux, uy, uz) -> 1 + 0.14 * uz * Math.abs(uz) * (1 - uz * uz * 0.5) - 0.10 * Math.max(0, -uy) * Math.max(0, 0.5 - uz));
-        if (near) {
-            shag(c, p, mid, 0.160, 0.162, 0.40 * s, 110, 0.085, 0.027, fur);
+        if (skin == null) {
+            c.ball(p.w(mid), p.d(0.158, 0, 0), p.d(0, 0.160, 0), p.d(0, 0, 0.42 * s), 7, 5, coat, null);
+        } else {
+            skin.ellipsoid(p.w(V.of(0, by + 0.100, -0.03)), p.d(0.132, 0, 0), p.d(0, 0.136, 0), p.d(0, 0, 0.400 * s));
+            skin.ellipsoid(p.w(V.of(0, by + 0.070, 0.16 * s)), p.d(0.146, 0, 0), p.d(0, 0.172, 0), p.d(0, 0, 0.190));
+            for (int e = -1; e <= 1; e += 2) {
+                skin.ellipsoid(p.w(V.of(e * 0.092, by + 0.06, 0.21 * s)), p.d(0.070, 0, 0), p.d(0, 0.152, -0.030), p.d(0, 0.02, 0.092));
+                skin.ellipsoid(p.w(V.of(e * 0.080, by + 0.07, -0.27 * s)), p.d(0.076, 0, 0), p.d(0, 0.148, 0.02), p.d(0, -0.03, 0.122));
+            }
+            skin.capsule(p.w(p.neck.add(V.of(0, -0.01, -0.07))), p.w(p.head), 0.134, 0.080);
+            skin.sphere(p.w(p.head), 0.084);
+            skin.capsule(p.onHead(0, 0.010, 0.03), p.onHead(0, 0.006, 0.150), 0.047, 0.025);
+            V[] line = {p.w(V.of(0, by + 0.10, -0.31 * s)), p.w(V.of(0, by + 0.10, -0.16 * s)), p.w(V.of(0, by + 0.095, 0)), p.w(V.of(0, by + 0.085, 0.15 * s)), p.w(p.neck.add(V.of(0, -0.01, -0.02))), p.w(p.head)};
+            c.skin(skin.laid(line, p.d(0, 1, 0), 0.25, 28, 22, true, true, null), (ux, uy, t, at, n) -> mix(mix(mix(pelt, tan, 0.25 * (1 - uy)), saddle, (uy - 0.35) * 2.4), pale, (-0.45 - uy) * 2.6));
+            c.skin(skin.laid(new V[]{p.onHead(0, 0, 0), p.onHead(0, 0.006, 0.07), p.onHead(0, 0.006, 0.148)}, p.headAxis(0, 1, 0), 0.11, 8, 16, true, true, null), (ux, uy, t, at, n) -> mix(mix(mix(pelt, saddle, (uy - 0.5) * 0.9 * (1 - t)), tan, t * 0.9), pale, (-uy - 0.25) * 2));
+            shanks(c, skin, p, 0.085, 0.100, 0, (ux, uy, t, at, n) -> mix(mix(pelt, tan, 0.5), mix(pale, tan, 0.5), (t - 0.42) * 8));
         }
-        Clay.Paint thigh = (ux, uy, uz, at, n) -> mix(pelt, tan, 0.5 - 0.4 * uy);
-        for (int e = -1; e <= 1 && level <= MID; e += 2) {
-            c.ball(p.w(V.of(e * 0.092, by + 0.05, 0.22 * s)), p.d(0.070, 0, 0), p.d(0, 0.150, -0.02), p.d(0, 0.02, 0.095), round + 1, 7, thigh);
-            c.ball(p.w(V.of(e * 0.085, by + 0.06, -0.27 * s)), p.d(0.075, 0, 0), p.d(0, 0.150, 0.02), p.d(0, -0.03, 0.125), round + 1, 7, thigh);
+        if (near) {
+            shag(c, skin, p, mid, 0.160, 0.162, 0.40 * s, 190, 0.078, 0.021, fur);
         }
         // The ruff stands out round the neck, and hackles go down the back.
         V ruff = p.neck.lerp(p.head, 0.12);
         for (int k = 0; k < (near ? 44 : 0); k++) {
             double a = k * 2.399, u = (k % 5) * 0.028 - 0.03;
             V out = V.of(Math.cos(a), Math.sin(a), 0), at = ruff.add(out.mul(0.090)).add(V.of(0, 0, -u));
-            tuft(c, p, at, at.add(out.mul(0.034)).add(V.of(0, -0.010, -0.095)), 0.036, shade(out.y > 0.3 ? saddle : out.y < -0.3 ? pale : pelt, 0.92 + 0.05 * (k % 3)));
+            tuft(c, skin, p, at, at.add(out.mul(0.034)).add(V.of(0, -0.010, -0.095)), 0.036, shade(out.y > 0.3 ? saddle : out.y < -0.3 ? pale : pelt, 0.92 + 0.05 * (k % 3)));
         }
         for (int k = 0; k < (near ? 20 : 0); k++) {
             V at = V.of(0.014 * (k % 3 - 1), by + 0.235 - 0.0018 * k, (0.19 - 0.029 * k) * s);
-            tuft(c, p, at, at.add(V.of(0, 0.008, -0.070)), 0.022, shade(saddle, 0.86));
+            tuft(c, skin, p, at, at.add(V.of(0, 0.008, -0.070)), 0.022, shade(saddle, 0.86));
         }
         // Tail low and bushy, swinging with the gait, straight out at a run.
         V root = V.of(0, by + 0.12, -0.38 * s), tip = root.add(V.of(0.08 * p.wag, -0.30 + 0.27 * p.stream, -0.24 - 0.14 * p.stream));
@@ -796,9 +894,11 @@ public final class Beasts {
             V out = V.of(Math.cos(a), 0.8 * Math.sin(a), 0), at = root.lerp(tip, u).add(out.mul(0.024)), end = root.lerp(tip, Math.min(1.14, u + 0.25)).add(out.mul(0.060 * (1.1 - u)));
             c.limb(p.g(Gait.grounded(p.rocked(at))), p.g(Gait.grounded(p.rocked(end))), 0.030, 0.005, 5, plain(k > 15 ? 0x4E4A48 : shade(out.y > 0.2 ? saddle : pelt, 0.94 + 0.05 * (k % 3))));
         }
-        c.limb(p.w(p.neck.add(V.of(0, -0.01, -0.06))), p.w(p.head), 0.128, 0.080, near ? 14 : level == MID ? 7 : 5, (ux, uy, uz, at, n) -> mix(mix(pelt, saddle, (n.y - 0.3) * 1.4), pale, (-n.y - 0.2) * 1.6));
-        c.ball(p.w(p.head), 0.086, near ? 14 : 6, near ? 9 : 5, plain(pelt));
-        c.limb(p.onHead(0, 0.010, 0.03), p.onHead(0, 0.006, 0.150), 0.048, 0.026, near ? 11 : 5, plain(mix(pelt, tan, 0.6)));
+        if (skin == null) {
+            c.limb(p.w(p.neck.add(V.of(0, -0.01, -0.06))), p.w(p.head), 0.128, 0.080, 5, (ux, uy, uz, at, n) -> mix(mix(pelt, saddle, (n.y - 0.3) * 1.4), pale, (-n.y - 0.2) * 1.6));
+            c.ball(p.w(p.head), 0.086, 6, 5, plain(pelt));
+            c.limb(p.onHead(0, 0.010, 0.03), p.onHead(0, 0.006, 0.150), 0.048, 0.026, 5, plain(mix(pelt, tan, 0.6)));
+        }
         if (level > MID) {
             for (int e = -1; e <= 1; e += 2) {
                 c.limb(p.onHead(e * 0.05, 0.06, -0.03), p.onHead(e * 0.07, 0.16, -0.04), 0.032, 0.006, 4, plain(saddle));
@@ -836,11 +936,33 @@ public final class Beasts {
         boolean near = level == NEAR;
         int white = 0xF0EADC, dark = shade(rgb, 0.80), round = near ? 9 : 6;
         double by = p.by, s = p.stretch;
-        paws(c, p, 0.042, 0.054, 0.028, 0.021, rgb, white, level);
+        Skin skin = level > MID ? null : new Skin(level, 0.038);
+        paws(c, skin, p, 0.042, 0.054, 0.028, 0.021, rgb, white, level);
         V mid = V.of(0, by + 0.075, -0.02);
-        c.ball(p.w(mid), p.d(0.124, 0, 0), p.d(0, 0.125, 0), p.d(0, 0, 0.325 * s), near ? 18 : level == MID ? 11 : 7, near ? 14 : level == MID ? 8 : 5, (ux, uy, uz, at, n) -> mix(uy > 0.5 ? dark : rgb, white, (uz - 0.72 - 0.3 * uy) * 6), level > MID ? null : (ux, uy, uz) -> 1 + 0.10 * uz * Math.abs(uz));
+        if (skin == null) {
+            c.ball(p.w(mid), p.d(0.124, 0, 0), p.d(0, 0.125, 0), p.d(0, 0, 0.325 * s), 7, 5, (ux, uy, uz, at, n) -> mix(uy > 0.5 ? dark : rgb, white, (uz - 0.72 - 0.3 * uy) * 6), null);
+            c.ball(p.w(V.of(0, by + 0.065, 0.215 * s)), 0.100, 6, 4, plain(white));
+            c.limb(p.w(p.neck.add(V.of(0, -0.01, -0.04))), p.w(p.head), 0.100, 0.066, 5, (ux, uy, uz, at, n) -> mix(rgb, white, (-n.y - 0.1) * 5));
+            c.ball(p.w(p.head), 0.076, 6, 5, plain(rgb));
+            c.limb(p.onHead(0, 0.0, 0.03), p.onHead(0, -0.004, 0.125), 0.046, 0.027, 5, plain(white));
+        } else {
+            skin.ellipsoid(p.w(V.of(0, by + 0.085, -0.02)), p.d(0.108, 0, 0), p.d(0, 0.110, 0), p.d(0, 0, 0.315 * s));
+            skin.ellipsoid(p.w(V.of(0, by + 0.065, 0.13 * s)), p.d(0.112, 0, 0), p.d(0, 0.134, 0), p.d(0, 0, 0.145));
+            for (int e = -1; e <= 1; e += 2) {
+                skin.ellipsoid(p.w(V.of(e * 0.070, by + 0.05, 0.16 * s)), p.d(0.056, 0, 0), p.d(0, 0.118, -0.022), p.d(0, 0.015, 0.074));
+                skin.ellipsoid(p.w(V.of(e * 0.064, by + 0.06, -0.20 * s)), p.d(0.062, 0, 0), p.d(0, 0.120, 0.015), p.d(0, -0.02, 0.096));
+            }
+            skin.capsule(p.w(p.neck.add(V.of(0, -0.01, -0.045))), p.w(p.head), 0.104, 0.066);
+            skin.sphere(p.w(p.head), 0.075);
+            skin.capsule(p.onHead(0, 0.0, 0.03), p.onHead(0, -0.004, 0.125), 0.045, 0.026);
+            V[] line = {p.w(V.of(0, by + 0.085, -0.24 * s)), p.w(V.of(0, by + 0.085, -0.12 * s)), p.w(V.of(0, by + 0.08, 0)), p.w(V.of(0, by + 0.075, 0.12 * s)), p.w(p.neck.add(V.of(0, -0.01, -0.01))), p.w(p.head)};
+            // The white bib runs up under the throat.
+            c.skin(skin.laid(line, p.d(0, 1, 0), 0.20, 26, 20, true, true, null), (ux, uy, t, at, n) -> mix(mix(rgb, dark, (uy - 0.35) * 3), white, t < 0.52 || t > 0.97 ? 0 : (0.12 - uy) * 6 * Math.min(1, (t - 0.52) * 12)));
+            c.skin(skin.laid(new V[]{p.onHead(0, 0, 0), p.onHead(0, 0.001, 0.06), p.onHead(0, -0.003, 0.124)}, p.headAxis(0, 1, 0), 0.10, 8, 16, true, true, null), (ux, uy, t, at, n) -> mix(rgb, white, Math.max((t - 0.42) * 8, Math.max((-uy - 0.3) * 5, (uy - 0.93) * 40))));
+            shanks(c, skin, p, 0.070, 0.085, 0, (ux, uy, t, at, n) -> mix(rgb, white, (t - 0.46) * 9));
+        }
         if (near) {
-            shag(c, p, mid, 0.126, 0.126, 0.31 * s, 84, 0.064, 0.025, d -> d.z > 0.72 && d.y < 0.3 ? white : shade(d.y > 0.5 ? dark : rgb, 0.96 + 0.07 * Math.sin(d.z * 57 + d.x * 91)));
+            shag(c, skin, p, mid, 0.126, 0.126, 0.31 * s, 150, 0.060, 0.019, d -> d.z > 0.72 && d.y < 0.3 ? white : shade(d.y > 0.5 ? dark : rgb, 0.96 + 0.07 * Math.sin(d.z * 57 + d.x * 91)));
             for (int k = 0; k < 11; k++) {
                 for (int e = -1; e <= 1; e += 2) {
                     // Feathering under the belly.
@@ -849,13 +971,11 @@ public final class Beasts {
                 }
             }
         }
-        // The white bib.
-        c.ball(p.w(V.of(0, by + 0.065, 0.215 * s)), 0.100, near ? 12 : 6, near ? 8 : 4, plain(white));
         V ruff = p.neck.lerp(p.head, 0.10);
         for (int k = 0; k < (near ? 32 : 0); k++) {
             double a = k * 2.399;
             V out = V.of(Math.cos(a), Math.sin(a), 0), at = ruff.add(out.mul(0.068)).add(V.of(0, 0, 0.01 - 0.022 * (k % 4)));
-            tuft(c, p, at, at.add(out.mul(0.022)).add(V.of(0, -0.020, -0.060)), 0.029, out.y < 0.1 ? shade(white, 0.94 + 0.03 * (k % 3)) : shade(rgb, 0.90 + 0.07 * (k % 3)));
+            tuft(c, skin, p, at, at.add(out.mul(0.022)).add(V.of(0, -0.020, -0.060)), 0.029, out.y < 0.1 ? shade(white, 0.94 + 0.03 * (k % 3)) : shade(rgb, 0.90 + 0.07 * (k % 3)));
         }
         // The tail up and waving, or streaming out behind.
         V root = V.of(0, by + 0.12, -0.30 * s), bend = root.add(V.of(0.07 * p.wag, 0.05 - 0.05 * p.stream, -0.13)), tip = root.add(V.of(0.17 * p.wag, 0.17 - 0.16 * p.stream, -0.19 - 0.08 * p.stream));
@@ -865,9 +985,6 @@ public final class Beasts {
             V at = root.lerp(bend, 0.2 + 0.07 * k), end = bend.lerp(tip, 0.085 * k);
             tuft(c, p, at, end.add(V.of(0.016 * (k % 3 - 1), -0.060 + 0.030 * p.stream, -0.020)), 0.026, k > 6 ? white : shade(rgb, 0.9 + 0.08 * (k % 3)));
         }
-        c.limb(p.w(p.neck.add(V.of(0, -0.01, -0.04))), p.w(p.head), 0.100, 0.066, near ? 13 : level == MID ? 7 : 5, (ux, uy, uz, at, n) -> mix(rgb, white, (-n.y - 0.1) * 5));
-        c.ball(p.w(p.head), 0.076, near ? 14 : 6, near ? 9 : 5, plain(rgb));
-        c.limb(p.onHead(0, 0.0, 0.03), p.onHead(0, -0.004, 0.125), 0.046, 0.027, near ? 11 : 5, plain(white));
         for (int e = -1; e <= 1; e += 2) {
             double back = 0.03 * p.stream + 0.03 * p.ear(e);
             V prick = p.onHead(e * 0.065, 0.115 - back, -0.025 - back);
