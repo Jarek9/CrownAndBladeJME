@@ -349,16 +349,16 @@ public final class TerrainTexture {
                 c[0] = mix(c[0], c[0] * (1f + lift) + dry * 0.10f, k);
                 c[1] = mix(c[1], c[1] * (1f + lift * 0.9f) + dry * 0.04f, k);
                 c[2] = mix(c[2], c[2] * (1f + lift * 0.6f) - dry * 0.02f, k);
-                // Flecks: flowers and seed heads in open grass.
+                // Flecks: a hint of flowers in open grass, for when it is too far off to see them stand.
                 float fleck = hash(Math.round(x * 3f), Math.round(z * 3f));
                 if (fleck > 0.985f && forest < 0.3f) {
                     float hue = hash(Math.round(x * 3f) + 7, Math.round(z * 3f));
                     float[] tint = hue < 0.4f ? new float[]{0.95f, 0.90f, 0.55f}
                             : hue < 0.7f ? new float[]{0.92f, 0.92f, 0.95f}
                             : new float[]{0.75f, 0.55f, 0.85f};
-                    c[0] = mix(c[0], tint[0], 0.55f * k);
-                    c[1] = mix(c[1], tint[1], 0.55f * k);
-                    c[2] = mix(c[2], tint[2], 0.55f * k);
+                    c[0] = mix(c[0], tint[0], 0.20f * k);
+                    c[1] = mix(c[1], tint[1], 0.20f * k);
+                    c[2] = mix(c[2], tint[2], 0.20f * k);
                 }
             }
             if (forest > 0f) {

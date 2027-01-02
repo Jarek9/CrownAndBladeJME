@@ -19,6 +19,9 @@ final class Sieve {
 
     private static final RenderQueue.Bucket[] KEPT = {RenderQueue.Bucket.Opaque, RenderQueue.Bucket.Transparent, RenderQueue.Bucket.Translucent};
 
+    /** Under this name a thing says of itself that it is too slight for any such pass. */
+    static final String SLIGHT = "slight";
+
     private final String technique;
     /** For each corner of the squares of the map, how many squares of water lie before it; null if water does not matter. */
     private final int[] water;
@@ -77,6 +80,9 @@ final class Sieve {
     }
 
     private boolean passes(Geometry g, float dot) {
+        if (g.getUserData(SLIGHT) != null) {
+            return false;
+        }
         Material m = g.getMaterial();
         if (m.getMaterialDef().getTechniqueDefs(technique) == null || Boolean.TRUE.equals(m.getParamValue("Afloat")) || Boolean.TRUE.equals(m.getParamValue("Hull"))) {
             return false;

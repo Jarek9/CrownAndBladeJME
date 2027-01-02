@@ -21,21 +21,25 @@ public final class Primer {
     private final Node node = new Node("primer");
 
     public Primer(AssetManager assets) {
-        for (int k = 0; k < 10; k++) {
-            boolean afloat = k >= 7;
+        for (int k = 0; k < 11; k++) {
+            boolean afloat = k >= 7 && k < 10;
             Material m = BridgeMesh.timber(assets, afloat);
-            if (k > 0 && k < 7 || k == 8) {
+            if (k > 0 && k < 7 || k == 8 || k == 10) {
                 m.setBoolean("Turning", true);
             }
             if (k >= 2 && k <= 4) {
                 m.setVector3("Livery", new Vector3f(0.3f, 0.3f, 0.3f));
             }
-            if (k == 3 || k == 5) {
+            if (k == 3 || k == 5 || k == 10) {
                 m.setVector2("Fade", new Vector2f(0.5f, 0f));
             }
             if (k == 4) {
                 m.setBoolean("Sway", true);
                 m.clearParam("Livery");
+            }
+            if (k == 10) {
+                // Grass.
+                m.setBoolean("Sway", true);
             }
             if (k == 6) {
                 m.setBoolean("Hull", true);

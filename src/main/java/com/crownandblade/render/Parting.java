@@ -20,7 +20,7 @@ import com.jme3.math.Vector4f;
 public final class Parting {
 
     /** Must be as many as in Timber.vert. */
-    static final int MOST = 24;
+    static final int MOST = 40;
     /** Paces between two places, and seconds for one to close. */
     private static final float APART = 0.60f, CLOSES = 1.7f;
     /** The height of the view above which it is too small to see. */

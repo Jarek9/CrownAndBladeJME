@@ -904,6 +904,8 @@ public class BattleState extends BaseAppState {
     private void loadTerrain(Application app) {
         terrain = TerrainMesh.build(app.getAssetManager(), map, groundPainter);
         ground = TerrainMesh.paint(terrain);
+        meadow = new com.crownandblade.render.Meadow(app.getAssetManager(), map, new com.crownandblade.render.Meadow.Turf(groundPainter));
+        worldNode.attachChild(meadow.node());
         groundPainter = null;
         trackTexture = new com.crownandblade.render.TrackTexture();
         map.tracks().setGround(settlements.mask());
@@ -1348,6 +1350,7 @@ passes();
                 break;
         }
         ground.setColor("Color", tint);
+        groundTint = tint;
         surround.getMaterial().setColor("Color", tint);
         bridgeTint = new ColorRGBA(0.5f + tint.r * 0.5f, 0.5f + tint.g * 0.5f, 0.5f + tint.b * 0.5f, 1f);
     }
@@ -3766,13 +3769,14 @@ passes();
     private com.crownandblade.render.Hearths hearths;
     private com.crownandblade.render.Cottages cottages;
     private com.crownandblade.render.Tilth tilth;
+    private com.crownandblade.render.Meadow meadow;
     private com.crownandblade.render.Beasts beasts;
     private com.crownandblade.render.Wildwood wildwood;
     private com.crownandblade.render.Wagons wagons;
     private com.crownandblade.render.Watermills watermills;
     private com.crownandblade.render.Encampments encampments;
     private com.crownandblade.render.Waysides waysides;
-    private ColorRGBA bridgeTint = ColorRGBA.White;
+    private ColorRGBA bridgeTint = ColorRGBA.White, groundTint = ColorRGBA.White;
     private int builtBridges = -1;
 
     private float concealTimer;
@@ -4027,6 +4031,10 @@ passes();
         if (worldNode != null) {
             worldNode.removeFromParent();
             worldNode = null;
+        }
+        if (meadow != null) {
+            meadow.stop();
+            meadow = null;
         }
         surround = null;
         forest = null;
@@ -4369,6 +4377,11 @@ passes();
         tilth.light(realTime, bridgeTint, clouds, mist, wind, snowCover(), wetness, blaze);
         tilth.fires(worldSprites.fires(), worldSprites.firesLit());
         tilth.parted(parting);
+        meadow.update(Math.min(0.1f, getApplication().getTimer().getTimePerFrame()), focus.x, focus.z, zoom, getApplication().getCamera().getWidth() / (float) getApplication().getCamera().getHeight(), dots(),
+                settlements, battlefield, clock.season(), clock.seasonProgress());
+        meadow.light(realTime, groundTint, clouds, mist, wind, snowCover(), wetness, blaze);
+        meadow.fires(worldSprites.fires(), worldSprites.firesLit());
+        meadow.parted(parting);
         beasts.view(dots());
         beasts.light(realTime, bridgeTint, clouds, mist, wind, wetness, blaze);
         beasts.fires(worldSprites.fires(), worldSprites.firesLit());

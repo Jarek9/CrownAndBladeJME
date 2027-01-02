@@ -35,7 +35,7 @@ Zoom to połowa wysokości kadru w jednostkach: od 14 do 420, domyślnie 45. Kam
 - Materiał: `BridgeMesh.timber(...)`, geometria: `BridgeMesh.unpicked(...)`. Co klatkę wołaj `light(...)`, a przy ogniu także `fires(...)`.
 - Geometria przesuwana lub obracana przez węzeł wymaga `setBoolean("Turning", true)`.
 
-**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Beasts` (zwierzęta, jeźdźcy, ludzie), `Flipbook` (siatki klatek ruchu, robione w osobnym wątku), `TerrainMesh` (teren w 64 kaflach).
+**Kto co rysuje:** `Cottages` (co pokazać), `Joinery` (chaty i stodoły), `Workshops` (warsztaty), `Tilth` (pola), `Orchards` (sady), `Wildwood` (drzewa, krzewy, trzciny), `Meadow` (trawa i kwiaty łąk), `Beasts` (zwierzęta, jeźdźcy, ludzie), `Flipbook` (siatki klatek ruchu, robione w osobnym wątku), `TerrainMesh` (teren w 64 kaflach).
 
 **Animowane bryły.** `Gait` liczy pozy (ten sam rachunek co w `bake/Animals`), `Clay` składa obłe kształty, na każdą klatkę ruchu jest jedna siatka.
 Konie, muły i ludzi robi `Sculptor`: podstawia się za `Raster` i zamienia to, co rysują `bake/Figure` i `bake/Animals`, w bryły. Rysuj zawsze dla kierunku 0. Faktury `Mat.Grain` odtwarza `Timber.frag` (rodzaje 30 i dalej, w kolejności enuma), a wartość `worn` poniżej zera oznacza kolor strony (`Livery`).
@@ -68,6 +68,9 @@ Cięższe przebudowy rozkładaj na klatki. Do tego czasu pokazuj poprzednią wer
 - `LOG` ciemnieje, gdy stoi pionowo. Na słupy i tyczki używaj `PILE`.
 - `CAP` ciemnieje z odległością od środka: podawaj `u`, `v` w zakresie ok. -0,5..0,5, nie współrzędne świata.
 - W materiale z `Sway` wartość `over` powyżej 15 oznacza roślinę, która się gnie (20 + wysokość). Dla `PILE` podaj tam `water` ok. -8, nie -99.
+- `Meadow` robi siatki kwadratów 16 x 16 na własnym wątku. Wątek czyta tylko `Meadow.Turf` i wysokości ziemi; maskę wiosek, ścieżki i pobojowisko sprawdza klatka (`room`).
+- Kolory podłoża z `TerrainTexture` idą do shadera wprost, bez `Carpentry.dye`: dlatego trawa mnoży kolor ziemi i nie ma widocznej granicy.
+- `setUserData(Sieve.SLIGHT, true)` wyłącza rzecz z map cienia i odbić.
 - `Parting.MOST` musi się zgadzać z rozmiarem `m_Press` w `Timber.vert`, a `Glow.LIGHTS` z `m_Fires`.
 - `Geometry.updateModelBound()` na kaflu terenu policzyłoby granice całej mapy, bo kafle mają wspólne wierzchołki.
 - Po zmianie wysokości obiektu sprawdź też: płomienie, dym, światło okien, chorągwie, pszczoły, liście i `Picker`.

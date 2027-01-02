@@ -431,9 +431,11 @@ void main() {
             }
             rgb *= max(0.0, 1.0 + d * bare * (1.0 - steepG));
             // Rank grass goes to straw at the tips; clover is deeper and bluer, its heads pale.
-            rgb *= mix(vec3(1.0), mix(vec3(0.90, 0.94, 0.92), vec3(1.26, 1.10, 0.80), herb.r), wild.g * k.r * bare);
+            rgb *= mix(vec3(1.0), mix(vec3(0.90, 0.94, 0.92), vec3(1.10, 1.04, 0.90), herb.r), wild.g * k.r * bare);
             rgb *= mix(vec3(1.0), vec3(0.84, 1.00, 0.92), wild.a * (1.0 - wild.g) * k.r * bare);
-            float heads = smoothstep(0.86, 0.94, herb.g) * wild.a * (1.0 - wild.g) * k.r * bare;
+            // From close by there are real ones, see render.Meadow.
+            float painted = 0.15 + 0.85 * smoothstep(16.0, 52.0, m_Zoom);
+            float heads = painted * smoothstep(0.86, 0.94, herb.g) * wild.a * (1.0 - wild.g) * k.r * bare;
 #ifdef HAS_COLOR
             heads *= smoothstep(0.90, 1.02, m_Color.g);
 #endif
@@ -447,7 +449,7 @@ void main() {
 #ifdef HAS_COLOR
             open *= smoothstep(0.90, 1.02, m_Color.g);
 #endif
-            float head = smoothstep(0.30, 0.55, litter.a) * k.r * open * bare;
+            float head = smoothstep(0.30, 0.55, litter.a) * k.r * open * bare * painted;
             if (head > 0.0) {
                 float drift = cnoise(gpos * 0.21 + 77.0);
                 vec3 petal = drift < 0.40 ? vec3(0.93, 0.92, 0.88) : drift < 0.55 ? vec3(0.93, 0.79, 0.24)

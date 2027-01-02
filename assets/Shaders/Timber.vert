@@ -27,7 +27,7 @@ uniform float m_Wind;
 uniform vec2 m_Gusts;
 uniform float m_Across;
 // Must be Parting.MOST long.
-uniform vec4 m_Press[24];
+uniform vec4 m_Press[40];
 uniform int m_PressCount;
 #import "Shaders/Clouds.glsllib"
 
@@ -46,7 +46,7 @@ vec3 bent(vec3 p, float h, float own) {
         // Pushed aside, and down, by whoever goes through it.
         vec2 aside = vec2(0.0);
         float down = 0.0;
-        for (int i = 0; i < 24; i++) {
+        for (int i = 0; i < 40; i++) {
             if (i >= m_PressCount) {
                 break;
             }

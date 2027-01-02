@@ -2,7 +2,7 @@
 
 Dokument roboczy aktualizowany po każdej iteracji. Najnowsze wpisy są na górze każdej sekcji.
 
-Ostatnia aktualizacja: **update237** (2027-01-01)
+Ostatnia aktualizacja: **update238** (2027-01-02)
 
 ---
 
@@ -455,6 +455,10 @@ Crown and Blade to strategia w duchu Powermongera. Działa na jMonkeyEngine 3.8.
 - **Rywale** (`Rival.raidHall`): od 40. dnia, poza zimą i najwyżej raz na 30 dni, robią to samo wrogim panom. Wolą kuźnie, zwłaszcza pracujące na zamówienie. Zawracają, gdy w pobliżu jest dość silna drużyna pana wioski.
 - **Optymalizacja:** klatki identyczne co do piksela są w atlasie tylko raz (`Sprites.pack`). Atlas ma 4 strony zamiast 5. Budynki zajmują tylko ok. pół strony, więc wcześniejszy pomysł z mniejszą liczbą kierunków nic by nie dał.
 - **Próby** (`FireRaid`): z 39 podpalonych domów rzemiosła wioski ugasiły 29. Wypad gracza udał się w 2 z 6 prób na najmniejsze wioski, w pozostałych wioska poddała się wcześniej albo drużyna przegrała. Rywale: 2 wypady w 6 regionach przez 320 dni. W 36 regionach średnia ludność to 139 wobec 138 przed zmianą.
+
+**Łąki w 3D (update238)**
+
+Na otwartej ziemi rośnie prawdziwa trawa: niska murawa, wyższa trawa pod lasem i przy bagnach, kłosy latem i jesienią, a wśród niej stokrotki, jaskry, koniczyna, chabry i maki, każde w swoich skupiskach. Trawa kołysze się na wietrze i rozchyla pod nogami. Ma kolor ziemi, z której wyrasta. Wiosną jest niska i rośnie, jesienią żółknie, zimą ze śniegu wystają suche źdźbła. Nie ma jej na drogach, polach, placach, pod domami, na wydeptanych ścieżkach, pogorzeliskach i w błocie po bitwie. Widać ją z bliska: od około 9 punktów ekranu na jednostkę, w pełni od 12,5, najwyżej do wysokości widoku 80.
 
 **Pozostałe zwierzęta z jednej skóry (update237)**
 
@@ -1609,7 +1613,8 @@ Priorytety według briefu: 1 świat, 2 osady/ekonomia, 3 NPC, 4 frakcje/AI, 5 op
 | update234 | Koniec zacięć przy przybliżaniu; czysty obraz pod menu. |
 | update235 | Ubrania ludzi jako ciągła tkanina z fałdami. |
 | update236 | Konie i muły z jednej gładkiej skóry, grzywa i ogon w pasmach. |
-| **update237** | Owce, świnie, jelenie, wilki i psy z jednej gładkiej skóry. |
+| update237 | Owce, świnie, jelenie, wilki i psy z jednej gładkiej skóry. |
+| **update238** | Łąki w 3D: kępy trawy i kwiaty, które kołyszą się na wietrze i rozchylają pod nogami. |
 | update127 | Falowanie gorącego powietrza, żar z shadera ognia, płynne rozpalanie i dogasanie, wiatr w płomieniach; poprawka: ogień nie prześwituje przez wzgórza i domy. |
 | update126 | Ogień rysowany shaderem: płonące dachy, drzewa, mosty i ogniska jako płynnie liżące płomienie zamiast wypiekanych klatek. |
 | update125 | Rywal ocenia obronę wioski z bronią z magazynu i palisadą (`Rival.defence`); obwarowanej, uzbrojonej wioski nie atakuje zbyt słabym oddziałem. |
@@ -1721,7 +1726,7 @@ Od update166 najważniejsze są złożoność, detal, dokładność i ostrość 
 
 Wzorem szczegółowości jest Age of Empires 2.
 
-1. **Łąki w 3D**: kępy trawy i kwiaty na pustych łąkach, które kołyszą się na wietrze i rozchylają pod nogami.
+1. **Wrzosowiska i torfowiska w 3D**: krzewinki wrzosu i kępy turzycy w miejsce samej malowanej ziemi.
 
 ---
 

@@ -109,6 +109,12 @@ public final class Battlefield {
         stamp(turf, x + (rng.nextFloat() - 0.5f) * 1.2f, z + (rng.nextFloat() - 0.5f) * 1.2f, reach, amount, 0.9f);
     }
 
+    /** How much grass there is left here, 0..1: none where it has burnt or been trampled into mud. */
+    float left(float x, float z) {
+        int o = Math.max(0, Math.min(SIZE - 1, (int) (z * PER_UNIT))) * SIZE + Math.max(0, Math.min(SIZE - 1, (int) (x * PER_UNIT)));
+        return Math.max(0f, 1f - 2.2f * turf[o]) * Math.max(0f, 1f - 3f * burnt[o]);
+    }
+
     /** A wound: a few drops. A death: a pool, and drops round it. */
     public void bleed(float x, float z, boolean mortal) {
         if (map.isWater(Math.round(x), Math.round(z))) {
